@@ -1,0 +1,25 @@
+node_modules/
+.turbo/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets
+.env*
+!.env.example
+*.pem
+
+# real bills must never be committed
+real-bills/
+
+.vercel/
+.DS_Store
+*.log
+
+# personal Claude settings and test output
+.claude/settings.local.json
+CLAUDE.local.md
+test-results/
+playwright-report/

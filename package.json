@@ -1,0 +1,35 @@
+{
+  "name": "bill-check",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "packageManager": "npm@11.17.0",
+  "engines": {
+    "node": ">=24.19.0 <25"
+  },
+  "scripts": {
+    "dev": "TURBO_TELEMETRY_DISABLED=1 turbo run dev",
+    "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
+    "lint": "TURBO_TELEMETRY_DISABLED=1 turbo run lint",
+    "typecheck": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck",
+    "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && TURBO_TELEMETRY_DISABLED=1 turbo run lint typecheck test build",
+    "check:fresh": "npm run format:check && TURBO_TELEMETRY_DISABLED=1 turbo run lint typecheck test build --force",
+    "e2e": "TURBO_TELEMETRY_DISABLED=1 turbo run e2e",
+    "prepare": "git config --local core.hooksPath .githooks || true"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "turbo": "^2.11.17",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

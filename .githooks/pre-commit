@@ -1,0 +1,17 @@
+#!/bin/sh
+# Runs before every commit. Stops keys, bills and the wrong identity reaching a public repository.
+fail() { echo "Commit stopped: $1" >&2; exit 1; }
+
+git config --local user.email >/dev/null ||
+  fail "set an email for this repository first: git config --local user.email you@example.com"
+
+bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -iE '(^|/)real-bills/|(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$')
+[ -z "$bad" ] || fail "these files must stay private:
+$bad"
+
+docs=$(git diff --cached --name-only --diff-filter=ACMR | grep -iE '\.(pdf|jpe?g|png|heic|heif|tiff?|webp)$' | grep -vE '^apps/web/(public|app)/')
+[ -z "$docs" ] || fail "pictures and PDFs may be bills. Only site images in apps/web/public or apps/web/app are allowed:
+$docs"
+
+command -v gitleaks >/dev/null || fail "gitleaks is missing. Install it with: brew install gitleaks"
+gitleaks git --staged --redact --no-banner --log-level error . || fail "a key or password was found."
