@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { wording } from "@bill-check/core";
 import { expect, pages, test } from "./support";
 
 for (const path of pages)
@@ -52,4 +53,84 @@ for (const path of pages)
     const total = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
     expect(total).toBeGreaterThan(50_000);
     expect(total).toBeLessThan(300 * 1024);
+  });
+
+test("every page has its own title", async ({ page }) => {
+  const titles: string[] = [];
+  for (const path of pages) {
+    await page.goto(path);
+    titles.push(await page.title());
+  }
+  expect(new Set(titles).size, titles.join(", ")).toBe(pages.length);
+});
+
+test("a screen reader hears the new page after a move", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: wording.start.begin }).click();
+  // Next.js announces the new title here. It stays silent if the title does not change.
+  await expect(page.locator("next-route-announcer [aria-live]")).toContainText(
+    wording.consent.heading,
+  );
+});
+
+test("the outline of a selected button stands out from the page", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  const button = page.getByRole("link", { name: wording.start.begin });
+  await expect(button).toBeFocused();
+  const contrast = () =>
+    button.evaluate((element) => {
+      // Paint the outline's colour on white, then compare the two as WCAG does.
+      const outline = getComputedStyle(element)
+        .boxShadow.split(/,(?![^(]*\))/)
+        .find((shadow) => / 3px/.test(shadow));
+      if (!outline) return 0; // still fading in
+      const colour = outline.match(/[a-z]+\([^)]*\)/)![0];
+      const canvas = document.createElement("canvas").getContext("2d")!;
+      canvas.fillStyle = "white";
+      canvas.fillRect(0, 0, 1, 1);
+      canvas.fillStyle = colour;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) =>
+        v / 255 <= 0.04045
+          ? v / 255 / 12.92
+          : ((v / 255 + 0.055) / 1.055) ** 2.4,
+      );
+      return 1.05 / (0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05);
+    });
+  // The outline fades in.
+  await expect.poll(contrast).toBeGreaterThanOrEqual(3);
+});
+
+for (const textSize of ["16px", "32px"])
+  test(`the bottom bar never hides a selected field, with ${textSize} text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/");
+    // Start has no fields, so the test adds some. S2 brings the real ones.
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size;
+      for (let i = 0; i < 12; i++) {
+        const field = document.createElement("input");
+        field.type = "checkbox";
+        field.className = "size-6 shrink-0";
+        document.querySelector("main")!.append(field);
+      }
+    }, textSize);
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      const covered = await page.evaluate(() => {
+        const box = document.activeElement!.getBoundingClientRect();
+        return box.bottom >
+          document.querySelector("footer")!.getBoundingClientRect().top
+          ? `field ends at ${box.bottom}`
+          : document.activeElement!.matches("input")
+            ? ""
+            : "no field selected";
+      });
+      expect(covered, `field ${i + 1}`).toBe("");
+    }
   });

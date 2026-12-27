@@ -10,7 +10,7 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: wording.appName,
+  title: { default: wording.appName, template: `%s | ${wording.appName}` },
   description: wording.appDescription,
 };
 

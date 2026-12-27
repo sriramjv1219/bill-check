@@ -25,3 +25,24 @@ test("the guard catches the words it is for", () => {
   ])
     expect(bad).toMatch(blocked);
 });
+
+// Written out again on purpose. If a sentence changes or goes missing, this fails until the
+// founder has approved the new one.
+test("S1.1 S1.2 Start has exactly the approved sentences", () => {
+  expect(wording.start).toEqual({
+    heading: "Understand a hospital bill, one line at a time",
+    intro:
+      "Add photos or a PDF of the bill. We read the lines, show where the money went, and suggest polite questions for the hospital.",
+    points: [
+      "Free, with no sign-up",
+      "No name or phone number asked",
+      "Your phone reads the bill first. An AI service helps only with pages or rows your phone cannot read clearly",
+      "We never keep the pages on a server",
+      "Your phone's copy is erased when you finish",
+    ],
+    limitsHeading: "What this does not do",
+    limits:
+      "It does not give medical or legal advice, and it cannot prove that a bill is right or wrong. It does not contact the hospital.",
+    begin: "Check a bill",
+  });
+});
