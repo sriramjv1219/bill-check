@@ -173,3 +173,20 @@ test("S5.8 saying no after agreeing erases everything saved", async ({
   await button(page, declined.readAgain).click();
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
 });
+
+test("S5.7 when the saved check is gone, Consent says so in view", async ({
+  page,
+}) => {
+  await openMoment(page);
+  await button(page, back).click();
+  await expect(heading(page)).toHaveText(consent.heading);
+  await page.evaluate(async () => {
+    await new Promise((done) => {
+      indexedDB.deleteDatabase("bill-check").onsuccess = done;
+    });
+    scrollTo(0, document.body.scrollHeight);
+  });
+  await button(page, consent.agree).click();
+  await expect(page.getByText(wording.notOpened)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+});

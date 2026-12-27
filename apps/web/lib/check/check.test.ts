@@ -145,6 +145,12 @@ test("S3.2 saying no while the answers are being saved still leaves nothing", as
   await Promise.all([agreed, declined]);
   expect(check.getState().screen).toBe("declined");
   expect(await vault.open()).toBeNull();
+
+  // The next agreement starts a new check.
+  check.begin();
+  check.answer(complete);
+  await check.agree();
+  expect(check.getState()).toMatchObject({ screen: "moment", notice: null });
 });
 
 test("S3.2 S8.6 when erasing fails, the family is told, and a second try works", async () => {

@@ -37,6 +37,14 @@ export function Consent() {
       ?.scrollIntoView({ block: "center" });
   }, [problem, id]);
 
+  // Consent may already be open and scrolled down when its notice appears.
+  useEffect(() => {
+    if (notice)
+      document.getElementById(`${id}-notice`)?.scrollIntoView({
+        block: "center",
+      });
+  }, [notice, id]);
+
   const message = (field: Field) =>
     problem?.field === field && (
       <p id={`${id}-${field}`} role="alert" className="font-semibold">
@@ -68,7 +76,7 @@ export function Consent() {
       }
     >
       {notice && (
-        <p role="alert" className="font-semibold">
+        <p id={`${id}-notice`} role="alert" className="font-semibold">
           {wording[notice]}
         </p>
       )}

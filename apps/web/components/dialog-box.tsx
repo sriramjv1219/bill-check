@@ -36,10 +36,7 @@ export function DialogBox({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-base sm:max-w-md forced-colors:border"
-      >
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-base sm:max-w-md forced-colors:border">
         <DialogTitle
           ref={heading}
           tabIndex={-1}

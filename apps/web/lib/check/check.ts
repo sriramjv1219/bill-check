@@ -67,21 +67,24 @@ export function createCheck(vault: Vault, go: (address: string) => void) {
     saving = true;
     set({ problem: null });
     let changes: Partial<State>;
+    let kept = begun;
     try {
       const saved: Saved = { version: 1, screen, answers };
       await inOrder(() => save(saved));
-      begun = true;
+      kept = true;
       changes = { screen, answers, notice: null };
     } catch (error) {
       if (error instanceof Gone) {
         // Trying again cannot work: the family has to start again.
-        begun = false;
+        kept = false;
         await inOrder(vault.erase).catch(() => {});
         changes = { ...fresh, notice: "notOpened" };
       } else changes = { problem: { field } };
     }
     saving = false;
-    if (mine === visit) set(changes);
+    if (mine !== visit) return; // the family left this check meanwhile
+    begun = kept;
+    set(changes);
   };
 
   return {
