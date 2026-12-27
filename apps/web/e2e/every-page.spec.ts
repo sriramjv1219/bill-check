@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { wording } from "@bill-check/core";
 import { expect, pages, test } from "./support";
@@ -23,6 +24,7 @@ for (const path of pages)
     page,
   }) => {
     await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const tooSmall = await page.evaluate(() => {
       const found: string[] = [];
       for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
@@ -34,8 +36,14 @@ for (const path of pages)
         const size = parseFloat(getComputedStyle(element).fontSize);
         if (ownText && size < 16)
           found.push(`text ${size}: ${element.innerText}`);
-        if (element.matches("a, button, input") && box.height < 44)
-          found.push(`button ${box.height}: ${element.innerText}`);
+        // A radio button or tick box is tapped by its whole row.
+        const target = element.matches("[role=radio], [role=checkbox]")
+          ? element.closest("label")
+          : element.matches("a, button")
+            ? element
+            : null;
+        const height = target?.getBoundingClientRect().height ?? 44;
+        if (height < 44) found.push(`button ${height}: ${element.innerText}`);
       }
       return found;
     });
@@ -73,6 +81,25 @@ test("a screen reader hears the new page after a move", async ({ page }) => {
   );
 });
 
+/** How much the outline of an element stands out from a white page, as WCAG measures it. */
+const outlineContrast = (element: Locator) =>
+  element.evaluate((e) => {
+    const outline = getComputedStyle(e)
+      .boxShadow.split(/,(?![^(]*\))/)
+      .find((shadow) => / 3px/.test(shadow));
+    if (!outline) return 0; // still fading in
+    const colour = outline.match(/[a-z]+\([^)]*\)/)![0];
+    const canvas = document.createElement("canvas").getContext("2d")!;
+    canvas.fillStyle = "white";
+    canvas.fillRect(0, 0, 1, 1);
+    canvas.fillStyle = colour;
+    canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) =>
+      v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+    );
+    return 1.05 / (0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05);
+  });
+
 test("the outline of a selected button stands out from the page", async ({
   page,
 }) => {
@@ -80,28 +107,24 @@ test("the outline of a selected button stands out from the page", async ({
   await page.keyboard.press("Tab");
   const button = page.getByRole("link", { name: wording.start.begin });
   await expect(button).toBeFocused();
-  const contrast = () =>
-    button.evaluate((element) => {
-      // Paint the outline's colour on white, then compare the two as WCAG does.
-      const outline = getComputedStyle(element)
-        .boxShadow.split(/,(?![^(]*\))/)
-        .find((shadow) => / 3px/.test(shadow));
-      if (!outline) return 0; // still fading in
-      const colour = outline.match(/[a-z]+\([^)]*\)/)![0];
-      const canvas = document.createElement("canvas").getContext("2d")!;
-      canvas.fillStyle = "white";
-      canvas.fillRect(0, 0, 1, 1);
-      canvas.fillStyle = colour;
-      canvas.fillRect(0, 0, 1, 1);
-      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) =>
-        v / 255 <= 0.04045
-          ? v / 255 / 12.92
-          : ((v / 255 + 0.055) / 1.055) ** 2.4,
-      );
-      return 1.05 / (0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05);
-    });
   // The outline fades in.
-  await expect.poll(contrast).toBeGreaterThanOrEqual(3);
+  await expect.poll(() => outlineContrast(button)).toBeGreaterThanOrEqual(3);
+});
+
+test("the outline of a selected field stands out, with a message too", async ({
+  page,
+}) => {
+  await page.goto("/check");
+  const field = page.getByRole("checkbox", { name: wording.consent.agreement });
+  await page.getByRole("radio").first().click();
+  await page.keyboard.press("Tab");
+  await expect(field).toBeFocused();
+  await expect.poll(() => outlineContrast(field)).toBeGreaterThanOrEqual(3);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toBeFocused();
+  await expect.poll(() => outlineContrast(field)).toBeGreaterThanOrEqual(3);
 });
 
 for (const textSize of ["16px", "32px"])
@@ -109,44 +132,42 @@ for (const textSize of ["16px", "32px"])
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 });
-    await page.goto("/");
-    // Start has no fields, so the test adds some. S2 brings the real ones.
+    await page.goto("/check");
     await page.evaluate((size) => {
       document.documentElement.style.fontSize = size;
-      for (let i = 0; i < 12; i++) {
-        const field = document.createElement("input");
-        field.type = "checkbox";
-        field.className = "size-6 shrink-0";
-        document.querySelector("main")!.append(field);
-      }
     }, textSize);
-    for (let i = 0; i < 12; i++) {
+    await page.getByRole("radio").nth(1).click();
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.getByRole("radio").first().focus();
+    for (const role of ["radio", "checkbox", "checkbox"]) {
+      const selected = page.locator(":focus");
+      await expect(selected).toHaveRole(role as "radio");
+      const field = await selected.boundingBox();
+      const bar = await page.getByRole("contentinfo").boundingBox();
+      expect(field!.y + field!.height).toBeLessThanOrEqual(bar!.y);
       await page.keyboard.press("Tab");
-      const covered = await page.evaluate(() => {
-        const box = document.activeElement!.getBoundingClientRect();
-        return box.bottom >
-          document.querySelector("footer")!.getBoundingClientRect().top
-          ? `field ends at ${box.bottom}`
-          : document.activeElement!.matches("input")
-            ? ""
-            : "no field selected";
-      });
-      expect(covered, `field ${i + 1}`).toBe("");
     }
   });
 
-test("a selected button also shows in high contrast mode", async ({ page }) => {
+test("a selected button or field also shows in high contrast mode", async ({
+  page,
+}) => {
   // This mode removes shadows and chooses its own border colours, so only a real outline is left.
   await page.emulateMedia({ forcedColors: "active" });
+  const expectOutline = async (element: Locator) => {
+    const outline = () =>
+      element.evaluate((e) => {
+        const { outlineStyle, outlineWidth } = getComputedStyle(e);
+        return outlineStyle === "none" ? 0 : parseFloat(outlineWidth);
+      });
+    expect(await outline()).toBe(0);
+    await page.keyboard.press("Tab");
+    await expect(element).toBeFocused();
+    await expect.poll(outline).toBeGreaterThanOrEqual(2);
+  };
   await page.goto("/");
-  const button = page.getByRole("link", { name: wording.start.begin });
-  const outline = () =>
-    button.evaluate((element) => {
-      const { outlineStyle, outlineWidth } = getComputedStyle(element);
-      return outlineStyle === "none" ? 0 : parseFloat(outlineWidth);
-    });
-  expect(await outline()).toBe(0);
-  await page.keyboard.press("Tab");
-  await expect(button).toBeFocused();
-  await expect.poll(outline).toBeGreaterThanOrEqual(2);
+  await expectOutline(page.getByRole("link", { name: wording.start.begin }));
+  await page.goto("/check");
+  await expectOutline(page.getByRole("radio").first());
+  await expectOutline(page.getByRole("checkbox").first());
 });

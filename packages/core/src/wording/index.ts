@@ -20,6 +20,39 @@ export const wording = {
   },
   consent: {
     heading: "Before you add the bill",
+    handlingHeading: "What happens to the bill",
+    handling: [
+      "Your phone reads the bill first. For photos, it may first download about 19 MB of reading tools. This uses your mobile data if you are not on Wi-Fi.",
+      "If your phone cannot read something clearly, that page or part of it is sent through Vercel to an AI service on Amazon Web Services (AWS). This can be the whole bill.",
+      "What is sent can include names and medical details printed there.",
+      "The AI and all storage are in India. A page may briefly pass through another country on the way.",
+      "We never keep the page itself on a server, and the AI service is set up not to keep it. Your phone keeps a locked copy until you finish.",
+      "You can erase everything at any time from the Menu.",
+      "At the end, we will ask separately if we may save a copy without names in our database in India. You can say no and still get your full report.",
+    ],
+    limitsHeading: "Good to know",
+    limits:
+      "We can misread a bill, and some checks may not be possible. A question from us does not mean the hospital made a mistake.",
+    question: "Whose bill is this?",
+    relationships: {
+      self: "Mine. I am the patient",
+      minor: "A child's. I am the parent or guardian of a patient under 18",
+      adult: "Another adult's. I have their permission or authority",
+      passed:
+        "A family member who has passed away. I am settling the bill for the family",
+    },
+    guardian: "I confirm that I am this child's parent or legal guardian.",
+    agreement:
+      "I agree that the bill can be read as described above, so that it can be checked.",
+    agree: "Agree and continue",
+    problems: {
+      relationship: "Please choose whose bill this is.",
+      guardian: "Please confirm that you are the parent or guardian.",
+      agreement: 'Please tick the box to agree, or choose "I do not agree".',
+    },
+  },
+  moment: {
+    heading: "Where are things with the bill?",
   },
   notFound: {
     heading: "We could not find this page.",

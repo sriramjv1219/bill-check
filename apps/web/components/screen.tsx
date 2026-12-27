@@ -1,13 +1,17 @@
 import type { ReactNode } from "react";
 import { wording } from "@bill-check/core";
+import { Heading } from "./heading";
 
 /** The frame of every screen: the app's name, one heading, and actions that stay in view at the bottom. */
 export function Screen({
   heading,
+  selectOnLoad,
   actions,
   children,
 }: {
-  heading: string;
+  /** Left out only while the right screen is not known yet. */
+  heading?: string;
+  selectOnLoad?: boolean;
   actions?: ReactNode;
   children?: ReactNode;
 }) {
@@ -17,7 +21,7 @@ export function Screen({
         <p className="text-lg font-bold">{wording.appName}</p>
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 pt-5 pb-8">
-        <h1 className="text-2xl font-bold text-balance">{heading}</h1>
+        {heading && <Heading text={heading} selectOnLoad={selectOnLoad} />}
         {children}
       </main>
       {actions && (

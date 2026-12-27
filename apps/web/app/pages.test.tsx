@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { wording } from "@bill-check/core";
+import { Consent } from "@/components/check/consent";
 import Failed from "./error";
 import GlobalError from "./global-error";
 import RootLayout from "./layout";
@@ -46,6 +47,26 @@ test("S1.1 S1.2 Start says what the app does, and what it does not do", () => {
     expect(html).toContain(sentence);
 });
 
-test("S1.3 the check opens on Consent", () => {
-  expect(renderToStaticMarkup(<Check />)).toContain(wording.consent.heading);
+test("the check shows only the app's name until its screen is known", () => {
+  const html = renderToStaticMarkup(<Check />);
+  expect(html).toContain("Bill Check");
+  expect(html).not.toContain("<h1");
+});
+
+test("S2.1 S2.2 S2.3 Consent says everything, with nothing chosen or ticked", () => {
+  const html = renderToStaticMarkup(<Consent />)
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"');
+  const { handling, limits, relationships, agreement, guardian } =
+    wording.consent;
+  for (const sentence of [
+    ...handling,
+    limits,
+    ...Object.values(relationships),
+    agreement,
+  ])
+    expect(html).toContain(sentence);
+  expect(html.indexOf(handling.at(-1)!)).toBeLessThan(html.indexOf(agreement));
+  expect(html).not.toContain(guardian);
+  expect(html).not.toContain('aria-checked="true"');
 });
