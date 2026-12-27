@@ -59,10 +59,10 @@ test("the screen hears about each change until it stops listening", () => {
   expect(listener).toHaveBeenCalledTimes(1);
 });
 
-test("S3.1 S3.4 saying no forgets every answer, and the notice opens fresh", () => {
+test("S3.1 S3.4 saying no forgets every answer, and the notice opens fresh", async () => {
   const check = answered({ relationship: "minor", guardian: true });
   check.answer({ guardian: true, agreement: true });
-  check.decline();
+  await check.decline();
   expect(check.getState()).toEqual({
     screen: "declined",
     answers: noAnswers,
@@ -137,4 +137,25 @@ test("S3.2 saying no while the answers are being saved still leaves nothing", as
   await Promise.all([agreed, declined]);
   expect(check.getState().screen).toBe("declined");
   expect(await vault.open()).toBeNull();
+});
+
+test("S3.2 S8.6 when erasing fails, the family is told, and a second try works", async () => {
+  const store = memoryStore();
+  const { erase } = store;
+  const vault = createVault(store, memoryTab(), () => 0);
+  const check = answered(complete, vault);
+  const agreed = check.agree();
+  store.erase = () => Promise.reject(new Error("busy"));
+  await Promise.all([agreed, check.decline()]);
+  expect(check.getState()).toEqual({
+    screen: "consent",
+    answers: noAnswers,
+    problem: { field: "erase" },
+  });
+  expect(store.all().checks).toHaveLength(1);
+
+  store.erase = erase;
+  await check.decline();
+  expect(check.getState().screen).toBe("declined");
+  expect(store.all().checks).toEqual([]);
 });

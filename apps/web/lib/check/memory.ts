@@ -25,7 +25,10 @@ export function memoryStore() {
       pages = pages.filter((page) => page.check !== id);
     },
   };
-  return { ...store, all: () => ({ checks: [...checks.values()], pages }) };
+  // The same object, so a test can replace a function to make it fail.
+  return Object.assign(store, {
+    all: () => ({ checks: [...checks.values()], pages }),
+  });
 }
 
 export function memoryTab(): Tab {

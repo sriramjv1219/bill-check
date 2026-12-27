@@ -85,6 +85,12 @@ test("S2.1 S2.2 Consent has exactly the approved sentences", () => {
   });
 });
 
+test("S8.6 a failure to erase is said in the approved words", () => {
+  expect(wording.notErased).toBe(
+    "We could not erase everything. Please close any other Bill Check tabs, then try again.",
+  );
+});
+
 test("S3.1 S3.3 Declined has exactly the approved sentences", () => {
   expect(wording.declined).toEqual({
     heading: "That is fine. Nothing was sent",

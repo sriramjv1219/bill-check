@@ -35,7 +35,7 @@ export function Consent() {
   const message = (field: Field) =>
     problem?.field === field && (
       <p id={`${id}-${field}`} role="alert" className="font-semibold">
-        {words.problems[field]}
+        {field === "erase" ? wording.notErased : words.problems[field]}
       </p>
     );
   const refused = (field: Field) =>
@@ -135,6 +135,7 @@ export function Consent() {
         </Choice>
       </section>
       {message("lock")}
+      {message("erase")}
     </Screen>
   );
 }

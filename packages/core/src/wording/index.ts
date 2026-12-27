@@ -75,6 +75,8 @@ export const wording = {
         "A bill that lists every charge on its own line, with quantity and rate.",
     },
   },
+  notErased:
+    "We could not erase everything. Please close any other Bill Check tabs, then try again.",
   notFound: {
     heading: "We could not find this page.",
     back: "Back to start",

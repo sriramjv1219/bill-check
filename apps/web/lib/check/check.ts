@@ -15,10 +15,11 @@ export type State = {
   screen: "opening" | "consent" | "declined" | "moment";
   answers: Answers;
   /**
-   * What stopped "Agree and continue": a missing answer, or a browser that cannot lock the check.
+   * Why the family is still on Consent: a missing answer, a browser that cannot lock the check, or one
+   * that could not erase it.
    * A new object each time, so each press moves to the field again.
    */
-  problem: { field: Problem | "lock" } | null;
+  problem: { field: Problem | "lock" | "erase" } | null;
 };
 
 export const opening: State = {
@@ -95,10 +96,15 @@ export function createCheck(vault: Vault) {
     },
 
     /** "I do not agree". Every answer is forgotten, and erased if it was saved. */
-    decline() {
+    async decline() {
       visit++;
-      set({ ...fresh, screen: "declined" });
-      return inOrder(vault.erase);
+      try {
+        await inOrder(vault.erase);
+        set({ ...fresh, screen: "declined" });
+      } catch {
+        // Declined says that nothing was kept, so it must not open.
+        set({ ...fresh, problem: { field: "erase" } });
+      }
     },
   };
 }

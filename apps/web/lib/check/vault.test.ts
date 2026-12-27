@@ -111,3 +111,13 @@ test("the key is forgotten even when erasing the rest fails", async () => {
   await expect(vault.erase()).rejects.toThrow("busy");
   expect(tab.read()).toBeNull();
 });
+
+test("a second check in the same tab replaces the first", async () => {
+  const { store, vault } = setUp();
+  await vault.begin(answers);
+  await vault.addPage(page);
+  await vault.begin({ ...answers, note: "second" });
+  expect(store.all().checks).toHaveLength(1);
+  expect(store.all().pages).toEqual([]);
+  expect(await vault.open()).toEqual({ ...answers, note: "second" });
+});

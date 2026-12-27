@@ -75,6 +75,9 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     return saved ? fromBytes(await unlock(await openKey(found), saved)) : null;
   };
 
+  // Checks that could not be erased. They have no key any more, and are tried again next time.
+  const left = new Set<string>();
+
   const vault = {
     /**
      * Locks a new check. It is read back and compared before the family is told that it worked.
@@ -83,6 +86,7 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     async begin(value: unknown) {
       const mine = { id: crypto.randomUUID(), key: await newKey() };
       try {
+        await vault.erase(); // an earlier check in this tab
         const locked = await lock(await openKey(mine), toBytes(value));
         await store.add({ id: mine.id, seen: now(), ...locked });
         tab.write(mine);
@@ -124,7 +128,11 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     async erase() {
       const mine = tab.read();
       tab.clear();
-      if (mine) await store.erase(mine.id);
+      if (mine) left.add(mine.id);
+      for (const id of left) {
+        await store.erase(id);
+        left.delete(id);
+      }
     },
   };
   return vault;
