@@ -265,6 +265,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     async start() {
       if (started) return;
       started = true;
+      // What is left here has no key any more. If this fails, the next page tries again.
+      void inOrder(vault.eraseOld).catch(() => {});
       const leaving = tab.leaving();
       const lastUsed = vault.lastUsed();
       if (leaving) await arrive(leaving);

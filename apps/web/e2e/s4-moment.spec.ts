@@ -58,15 +58,17 @@ test("S4.4 a choice that cannot be saved is not lost in silence", async ({
   await openMoment(page);
   await page.evaluate(() => {
     const { put } = IDBObjectStore.prototype;
-    IDBObjectStore.prototype.put = () => {
-      IDBObjectStore.prototype.put = put; // works again the second time
+    IDBObjectStore.prototype.put = function (...all) {
+      if (document.title !== "full") return put.apply(this, all);
       throw new DOMException("full", "QuotaExceededError");
     };
+    document.title = "full";
   });
   await button(page, moment.choices.paid).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
     failed.heading,
   );
+  await page.evaluate(() => (document.title = "free again"));
   await button(page, moment.choices.paid).click();
   await expect(heading(page)).toHaveText(upload.heading);
 });

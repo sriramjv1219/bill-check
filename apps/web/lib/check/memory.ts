@@ -24,6 +24,10 @@ export function memoryStore() {
       checks.delete(id);
       pages = pages.filter((page) => page.check !== id);
     },
+    async eraseOld(tooOld) {
+      for (const check of [...checks.values()])
+        if (tooOld(check)) await store.erase(check.id);
+    },
     async eraseAll() {
       checks.clear();
       pages = [];

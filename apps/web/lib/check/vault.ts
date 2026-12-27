@@ -1,3 +1,4 @@
+import { judge } from "./idle";
 import type { Store } from "./store";
 import type { Tab, TabNote } from "./tab";
 
@@ -154,6 +155,19 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
         await store.erase(id);
         left.delete(id);
       }
+    },
+
+    /**
+     * Erases what closed tabs left behind, once it is too old. This tab's own check is left out, because its
+     * note says better when it was used.
+     */
+    async eraseOld() {
+      const mine = tab.read()?.id;
+      const time = now();
+      await store.eraseOld(({ id, seen }) => {
+        const verdict = judge(seen, time);
+        return id !== mine && (verdict === "idle" || verdict === "clock");
+      });
     },
 
     /** Erases the checks of every tab. This tab's key goes first. */

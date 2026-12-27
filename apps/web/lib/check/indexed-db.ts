@@ -14,11 +14,12 @@ const finished = (transaction: IDBTransaction) =>
     transaction.onabort = () => reject(transaction.error);
   });
 
+const databaseName = "bill-check";
 let opened: Promise<IDBDatabase> | undefined;
 
 function open() {
   opened ??= (async () => {
-    const request = indexedDB.open("bill-check", 1);
+    const request = indexedDB.open(databaseName, 1);
     request.onupgradeneeded = () => {
       request.result.createObjectStore("checks", { keyPath: "id" });
       request.result
@@ -93,6 +94,17 @@ export const indexedDbStore: Store = {
 
   erase: (id) =>
     run("readwrite", (checks, pages) => eraseCheck(id, checks, pages)),
+
+  async eraseOld(tooOld) {
+    // Looking for old checks must not create the storage: before agreeing, nothing is kept at all. Older
+    // versions of Firefox cannot list what there is.
+    const all = await indexedDB.databases?.();
+    if (all && !all.some(({ name }) => name === databaseName)) return;
+    await run("readwrite", async (checks, pages) => {
+      for (const check of await result<LockedCheck[]>(checks.getAll()))
+        if (tooOld(check)) await eraseCheck(check.id, checks, pages);
+    });
+  },
 
   async eraseAll() {
     await run("readwrite", async (checks, pages) => {

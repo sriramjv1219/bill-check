@@ -1,5 +1,6 @@
 import { wording } from "@bill-check/core";
 import {
+  button,
   discard,
   expect,
   heading,
@@ -60,4 +61,16 @@ test("S10.4 Back after the session ended leads to a new check, never the old one
   await page.getByRole("link", { name: start.begin }).click();
   await expect(heading(page)).toHaveText(consent.heading);
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+});
+
+test("leaving a page at once does not block the storage of the next one", async ({
+  page,
+}) => {
+  await openUpload(page);
+  for (let i = 0; i < 10; i++)
+    for (const address of ["/", "/no-such-page", "/check"])
+      await page.goto(address, { waitUntil: "domcontentloaded" });
+  await expect(heading(page)).toHaveText(upload.heading);
+  await button(page, wording.back).click();
+  await expect(heading(page)).toHaveText(wording.moment.heading);
 });

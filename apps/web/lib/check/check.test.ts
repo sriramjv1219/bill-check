@@ -911,3 +911,35 @@ test("S10.4 a page that was left does nothing when the browser wakes it", async 
   expect(store.all().checks).toHaveLength(1);
   expect(go).not.toHaveBeenCalled();
 });
+
+test("S10.1 S10.3 a new tab starts fresh, and erases what a closed tab left 30 minutes ago", async () => {
+  const { store, sleep } = await clocked();
+  const open = async () => {
+    const tab = memoryTab();
+    const now = () => Date.now();
+    const page = createCheck(
+      createVault(store, tab, now),
+      browser(tab, { now }),
+    );
+    await page.start();
+    await vi.advanceTimersByTimeAsync(0);
+    return page.getState();
+  };
+  sleep(29, 59);
+  expect(await open()).toMatchObject({ screen: "consent", answers: noAnswers });
+  expect(store.all().checks).toHaveLength(1);
+  sleep(0, 1);
+  expect(await open()).toMatchObject({
+    screen: "consent",
+    answers: noAnswers,
+    notice: null,
+  });
+  expect(store.all().checks).toEqual([]);
+});
+
+test("a failure to erase old checks does not stop a new one", async () => {
+  const store = memoryStore();
+  store.eraseOld = () => Promise.reject(new Error("busy"));
+  const { check } = await openTab(store);
+  expect(check.getState().screen).toBe("upload");
+});

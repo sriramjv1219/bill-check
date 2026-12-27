@@ -165,3 +165,28 @@ test("a save that ends after the key was forgotten does not write the key again"
   await saved;
   expect(tab.read()).toBeNull();
 });
+
+test("S10.3 what other tabs left is erased at 30:00, or when it is from the future", async () => {
+  const { store, tab, vault, clock } = setUp();
+  const minute = 60_000;
+  clock.now = 100 * minute;
+  await vault.begin(answers);
+  const leave = async (seen: number) => {
+    const closed = createVault(store, memoryTab(), () => seen);
+    await closed.begin(answers);
+    await closed.addPage(page);
+  };
+  await leave(100 * minute); // exactly 30 minutes old below
+  await leave(100 * minute + 1000); // 29:59
+  await leave(130 * minute + 1); // the clock was moved back since
+  clock.now = 130 * minute;
+  await vault.eraseOld();
+  const { checks, pages } = store.all();
+  // This tab's own check is just as old, but only its own note decides about it.
+  expect(checks.map(({ seen }) => seen)).toEqual([
+    100 * minute,
+    100 * minute + 1000,
+  ]);
+  expect(checks[0]!.id).toBe(tab.read()!.id);
+  expect(pages).toHaveLength(1);
+});

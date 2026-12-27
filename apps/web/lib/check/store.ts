@@ -27,6 +27,10 @@ export interface Store {
   pages(check: string): Promise<LockedPage[]>;
   /** Erases one check and its pages. */
   erase(id: string): Promise<void>;
+  /** Erases each check, with its pages, whose last use makes it too old. */
+  eraseOld(
+    tooOld: (check: { id: string; seen: number }) => boolean,
+  ): Promise<void>;
   /** Erases everything, of every tab, and looks again to be sure. Throws if anything is left. */
   eraseAll(): Promise<void>;
 }
