@@ -67,6 +67,20 @@ export const wording = {
   },
   moment: {
     heading: "Where are things with the bill?",
+    headingAfterDeath:
+      "We are sorry for your loss. Where are things with the bill?",
+    effect:
+      "This only changes the wording and next steps. The checks are the same.",
+    choices: {
+      stay: "Still in hospital",
+      discharge: "At discharge",
+      paid: "Already paid",
+    },
+  },
+  upload: {
+    heading: "Add the bill",
+    notReady:
+      "Adding a bill is not ready yet. This is as far as you can go for now.",
   },
   terms: {
     itemisedBill: {

@@ -3,23 +3,24 @@ import {
   firstProblem,
   noAnswers,
   type Answers,
+  type Moment,
   type Problem,
 } from "./answers";
-import type { Saved } from "./saved";
+import type { Saved, SavedScreen } from "./saved";
 import type { Vault } from "./vault";
 
 // One check, from the notice to the end. It is kept outside React, so drawing a screen twice changes nothing.
 
 export type State = {
   /** "opening" shows only the app's name, until the right screen is known. */
-  screen: "opening" | "consent" | "declined" | "moment";
+  screen: "opening" | "consent" | "declined" | "moment" | "upload";
   answers: Answers;
   /**
-   * Why the family is still on Consent: a missing answer, a browser that cannot lock the check, or one
-   * that could not erase it.
+   * Why the family is still on this screen: a missing answer, a browser that cannot lock the check, one
+   * that could not erase it, or an answer that could not be saved.
    * A new object each time, so each press moves to the field again.
    */
-  problem: { field: Problem | "lock" | "erase" } | null;
+  problem: { field: Problem | "lock" | "erase" | "failed" } | null;
 };
 
 export const opening: State = {
@@ -49,6 +50,28 @@ export function createCheck(vault: Vault) {
     for (const listener of listeners) listener();
   };
 
+  /** Saves the answers, then opens the next screen. If saving fails, the family stays and is told. */
+  const saveAndOpen = async (
+    screen: SavedScreen,
+    answers: Answers,
+    save: Vault["save"],
+    field: "lock" | "failed",
+  ) => {
+    const mine = visit;
+    saving = true;
+    set({ problem: null });
+    let changes: Partial<State>;
+    try {
+      const saved: Saved = { version: 1, screen, answers };
+      await inOrder(() => save(saved));
+      changes = { screen, answers };
+    } catch {
+      changes = { problem: { field } };
+    }
+    saving = false;
+    if (mine === visit) set(changes);
+  };
+
   return {
     getState: () => state,
 
@@ -75,24 +98,14 @@ export function createCheck(vault: Vault) {
       const { answers } = state;
       const field = firstProblem(answers);
       if (field) return set({ problem: { field } });
-      const mine = visit;
-      saving = true;
-      set({ problem: null });
-      let changes: Partial<State>;
-      try {
-        await inOrder(() =>
-          vault.begin({
-            version: 1,
-            screen: "moment",
-            answers,
-          } satisfies Saved),
-        );
-        changes = { screen: "moment" };
-      } catch {
-        changes = { problem: { field: "lock" } };
-      }
-      saving = false;
-      if (mine === visit) set(changes);
+      await saveAndOpen("moment", answers, vault.begin, "lock");
+    },
+
+    /** Where things are with the bill. */
+    async choose(moment: Moment) {
+      if (saving) return;
+      const answers = { ...state.answers, moment };
+      await saveAndOpen("upload", answers, vault.save, "failed");
     },
 
     /** "I do not agree". Every answer is forgotten, and erased if it was saved. */

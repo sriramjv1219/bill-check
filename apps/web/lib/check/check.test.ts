@@ -1,7 +1,8 @@
 import { expect, test, vi } from "vitest";
-import { noAnswers, type Answers } from "./answers";
+import { noAnswers, type Answers, type Moment } from "./answers";
 import { createCheck } from "./check";
 import { memoryStore, memoryTab } from "./memory";
+import { readSaved } from "./saved";
 import { createVault, type Vault } from "./vault";
 
 const vaultInMemory = () => createVault(memoryStore(), memoryTab(), () => 0);
@@ -101,7 +102,12 @@ test("S6.4 the answers are saved once the family agrees, and Moment waits for it
   expect(await vault.open()).toEqual({
     version: 1,
     screen: "moment",
-    answers: { relationship: "adult", guardian: false, agreement: true },
+    answers: {
+      relationship: "adult",
+      guardian: false,
+      agreement: true,
+      moment: null,
+    },
   });
 });
 
@@ -158,4 +164,42 @@ test("S3.2 S8.6 when erasing fails, the family is told, and a second try works",
   await check.decline();
   expect(check.getState().screen).toBe("declined");
   expect(store.all().checks).toEqual([]);
+});
+
+test.each<Moment>(["stay", "discharge", "paid"])(
+  "S4.4 %s is remembered, and Add the bill opens",
+  async (moment) => {
+    const vault = vaultInMemory();
+    const check = answered(complete, vault);
+    await check.agree();
+    await check.choose(moment);
+    const answers = { ...noAnswers, ...complete, moment };
+    expect(check.getState()).toEqual({
+      screen: "upload",
+      answers,
+      problem: null,
+    });
+    expect(readSaved(await vault.open())).toEqual({
+      version: 1,
+      screen: "upload",
+      answers,
+    });
+  },
+);
+
+test("an answer that cannot be saved keeps the family on Moment and says so", async () => {
+  const vault = vaultInMemory();
+  const check = answered(complete, vault);
+  await check.agree();
+  const { save } = vault;
+  vault.save = () => Promise.reject(new Error("full"));
+  await check.choose("paid");
+  expect(check.getState()).toMatchObject({
+    screen: "moment",
+    answers: { moment: null },
+    problem: { field: "failed" },
+  });
+  vault.save = save;
+  await check.choose("paid");
+  expect(check.getState()).toMatchObject({ screen: "upload", problem: null });
 });

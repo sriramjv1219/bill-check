@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { wording } from "@bill-check/core";
 import { Consent } from "@/components/check/consent";
 import { Declined } from "@/components/check/declined";
+import { Moment } from "@/components/check/moment";
 import Failed from "./error";
 import GlobalError from "./global-error";
 import RootLayout from "./layout";
@@ -78,4 +79,12 @@ test("S3.3 Declined explains what the family can still do", () => {
   for (const sentence of [heading, stopped, ask.before, ask.after])
     expect(html).toContain(sentence);
   expect(html).toContain('href="/"');
+});
+
+test("S4.1 S4.2 Moment offers three choices and says what they change", () => {
+  const html = renderToStaticMarkup(<Moment />);
+  const { heading, effect, choices } = wording.moment;
+  for (const sentence of [heading, effect, ...Object.values(choices)])
+    expect(html).toContain(sentence);
+  expect(html).not.toContain('aria-pressed="true"');
 });

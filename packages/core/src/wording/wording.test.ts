@@ -109,3 +109,23 @@ test("S3.1 S3.3 Declined has exactly the approved sentences", () => {
       "A bill that lists every charge on its own line, with quantity and rate.",
   });
 });
+
+test("S4.1 S4.2 S4.3 S4.5 Moment and Add the bill have exactly the approved sentences", () => {
+  expect(wording.moment).toEqual({
+    heading: "Where are things with the bill?",
+    headingAfterDeath:
+      "We are sorry for your loss. Where are things with the bill?",
+    effect:
+      "This only changes the wording and next steps. The checks are the same.",
+    choices: {
+      stay: "Still in hospital",
+      discharge: "At discharge",
+      paid: "Already paid",
+    },
+  });
+  expect(wording.upload).toEqual({
+    heading: "Add the bill",
+    notReady:
+      "Adding a bill is not ready yet. This is as far as you can go for now.",
+  });
+});

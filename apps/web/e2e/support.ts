@@ -30,6 +30,12 @@ export async function openMoment(page: Page, relationship?: Relationship) {
   await expect(heading(page)).toContainText(wording.moment.heading);
 }
 
+export async function openUpload(page: Page, relationship?: Relationship) {
+  await openMoment(page, relationship);
+  await button(page, wording.moment.choices.discharge).click();
+  await expect(heading(page)).toHaveText(wording.upload.heading);
+}
+
 /** Takes away what a browser needs to lock a check. */
 export const breakLock = (page: Page) =>
   page.addInitScript(() => {
@@ -57,6 +63,8 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
     await expect(heading(page)).toHaveText(wording.declined.heading);
   },
   Moment: (page) => openMoment(page),
+  "Moment after a death": (page) => openMoment(page, "passed"),
+  "Add the bill": (page) => openUpload(page),
   "the unknown page": (page) => page.goto("/no-such-page"),
 };
 

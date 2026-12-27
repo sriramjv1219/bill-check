@@ -10,7 +10,7 @@ import type { Relationship } from "@/lib/check/answers";
 import type { State } from "@/lib/check/check";
 import { check, useCheck } from "./use-check";
 
-type Field = NonNullable<State["problem"]>["field"];
+type Field = Exclude<NonNullable<State["problem"]>["field"], "failed">;
 
 const words = wording.consent;
 const relationships = Object.entries(words.relationships) as [
@@ -26,7 +26,7 @@ export function Consent() {
   // Select the field to put right, if there is one, with its message in view.
   useEffect(() => {
     if (!problem) return;
-    fields.current[problem.field]?.focus({ preventScroll: true });
+    fields.current[problem.field as Field]?.focus({ preventScroll: true });
     document
       .getElementById(`${id}-${problem.field}`)
       ?.scrollIntoView({ block: "center" });

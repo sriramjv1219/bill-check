@@ -50,7 +50,12 @@ test("S6.4 answers and page open again in the same tab, byte for byte", async ({
     answers: {
       version: 1,
       screen: "moment",
-      answers: { relationship: "passed", guardian: false, agreement: true },
+      answers: {
+        relationship: "passed",
+        guardian: false,
+        agreement: true,
+        moment: null,
+      },
     },
     name: page1.name,
     type: "application/pdf",

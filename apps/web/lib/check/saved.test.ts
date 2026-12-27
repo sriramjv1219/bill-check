@@ -4,7 +4,12 @@ import { readSaved, type Saved } from "./saved";
 const good: Saved = {
   version: 1,
   screen: "moment",
-  answers: { relationship: "minor", guardian: true, agreement: true },
+  answers: {
+    relationship: "minor",
+    guardian: true,
+    agreement: true,
+    moment: null,
+  },
 };
 
 test("S6.4 a saved check is recognised, and nothing else in it is kept", () => {
@@ -27,6 +32,8 @@ test.each<[string, unknown]>([
     { ...good, answers: { ...good.answers, guardian: false } },
   ],
   ["no agreement", { ...good, answers: { ...good.answers, agreement: false } }],
+  ["an unknown moment", { ...good, answers: { ...good.answers, moment: "" } }],
+  ["Add the bill without a moment", { ...good, screen: "upload" }],
 ])("S2.9 %s is refused", (_, value) => {
   expect(readSaved(value)).toBeNull();
 });

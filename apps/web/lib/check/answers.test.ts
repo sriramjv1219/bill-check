@@ -10,7 +10,12 @@ import {
 const relationships = [null, "self", "minor", "adult", "passed"] as const;
 const every: Answers[] = relationships.flatMap((relationship) =>
   [false, true].flatMap((guardian) =>
-    [false, true].map((agreement) => ({ relationship, guardian, agreement })),
+    [false, true].map((agreement) => ({
+      ...noAnswers,
+      relationship,
+      guardian,
+      agreement,
+    })),
   ),
 );
 
@@ -19,12 +24,15 @@ test("S2.3 nothing is chosen or ticked at first", () => {
     relationship: null,
     guardian: false,
     agreement: false,
+    moment: null,
   });
 });
 
 test("S2.4 S2.5 S2.7 S2.8 only complete answers go through, out of all 20", () => {
   const complete = every.filter((answers) => !firstProblem(answers));
-  expect(complete).toEqual([
+  expect(every).toHaveLength(20);
+  expect(complete).toHaveLength(7);
+  expect(complete).toMatchObject([
     { relationship: "self", guardian: false, agreement: true },
     { relationship: "self", guardian: true, agreement: true },
     { relationship: "minor", guardian: true, agreement: true },
@@ -53,7 +61,7 @@ test.each<Relationship>(["self", "adult", "passed"])(
     const away = change(confirmed, { relationship: other });
     expect(away.guardian).toBe(false);
     const back = change(away, { relationship: "minor" });
-    expect(back).toEqual({
+    expect(back).toMatchObject({
       relationship: "minor",
       guardian: false,
       agreement: true,
