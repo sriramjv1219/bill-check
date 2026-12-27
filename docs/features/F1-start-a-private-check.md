@@ -1,6 +1,6 @@
 # F1. Start a private check
 
-Status: all questions settled with the founder on 27 December 2026. Nothing is built yet. Building starts only when the founder says so.
+Status: built on the branch `f1-start-a-private-check`, 28 December 2026. Not yet accepted by the founder. Open points are in [F1-open-questions.md](F1-open-questions.md).
 Date: 26 December 2026, updated for design version 4 on 27 December 2026
 
 Sources: the feature plan (F1), the approved mockup (`design-v4/mockup-v4.html`), the version 4 design (`design-v4/`) and the PRD. All are outside this repository. Where they differ, follow "If two documents disagree" in `design-v4/README.md`.
@@ -343,6 +343,23 @@ Settled on 27 December 2026:
 | S4.5  | Adding a bill is not ready yet. This is as far as you can go for now.                                       |
 | S6.7  | This browser cannot keep the bill locked on your phone, so we have not started. Please try another browser. |
 | S8.6  | We could not erase everything. Please close any other Bill Check tabs, then try again.                      |
+
+Settled on 27 December 2026, while building:
+
+- When 30 idle minutes end in one tab, the checks in every tab are erased. "I do not agree" erases only the check of its own tab.
+- The idle warning always says "in 5 minutes". Escape means "Keep going".
+- "Your session has ended" leaves out the sentence about downloaded papers until F6.
+- "Delete my saved data" is left out of the Menu until F7.
+- The browser's Back button from the check goes to Start, and "Check a bill" returns to the check. "← Back" moves between screens.
+- The three next-step sentences under S4 are approved.
+- These sentences are approved.
+
+| Where                       | Approved wording                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| S9.7                        | We could not tell how long this page was left, so we erased the bill from this phone to keep it private. |
+| A saved check does not open | We could not open your check, so we erased it from this phone. Please start again.                       |
+| An unknown address          | We could not find this page.                                                                             |
+| An unexpected failure       | Something went wrong. Please try again.                                                                  |
 
 ## Where each requirement is covered
 

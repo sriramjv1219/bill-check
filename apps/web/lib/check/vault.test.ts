@@ -190,3 +190,18 @@ test("S10.3 what other tabs left is erased at 30:00, or when it is from the futu
   expect(checks[0]!.id).toBe(tab.read()!.id);
   expect(pages).toHaveLength(1);
 });
+
+test("a check that another tab uses at that very moment is not from the future", async () => {
+  const { store, vault, clock } = setUp();
+  const other = createVault(store, memoryTab(), () => clock.now);
+  await other.begin(answers);
+  const { eraseOld } = store;
+  store.eraseOld = async (tooOld) => {
+    clock.now += 20; // waiting for the storage
+    other.use();
+    await other.touch();
+    await eraseOld(tooOld);
+  };
+  await vault.eraseOld();
+  expect(store.all().checks).toHaveLength(1);
+});

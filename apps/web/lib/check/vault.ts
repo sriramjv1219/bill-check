@@ -163,9 +163,9 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
      */
     async eraseOld() {
       const mine = tab.read()?.id;
-      const time = now();
       await store.eraseOld(({ id, seen }) => {
-        const verdict = judge(seen, time);
+        // The clock is read only here. Another tab may note a use while this one waits for the storage.
+        const verdict = judge(seen, now());
         return id !== mine && (verdict === "idle" || verdict === "clock");
       });
     },

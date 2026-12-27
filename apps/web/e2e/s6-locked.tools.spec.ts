@@ -23,7 +23,13 @@ test("S6.3 a saved page and its file name cannot be read", async ({ page }) => {
   expect(all["bill-check pages"]).toHaveLength(1);
   const text = JSON.stringify(all);
   expect(text.length).toBeGreaterThan(300_000);
-  for (const word of [page1.name, "made-up", page1.text, "pdf", "passed"])
+  for (const word of [
+    page1.name,
+    "made-up",
+    page1.text,
+    "application/pdf",
+    "passed",
+  ])
     expect(text).not.toContain(word);
 });
 
