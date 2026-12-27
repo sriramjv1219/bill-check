@@ -32,7 +32,7 @@ const newKey = async () => {
   return (await crypto.subtle.exportKey("jwk", key)).k!;
 };
 
-const openKey = ({ key }: TabNote) =>
+const openKey = ({ key }: Pick<TabNote, "key">) =>
   crypto.subtle.importKey(
     "jwk",
     { kty: "oct", k: key, alg: "A256GCM", ext: true },
@@ -84,11 +84,15 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
      * If anything fails, nothing is left behind.
      */
     async begin(value: unknown) {
-      const mine = { id: crypto.randomUUID(), key: await newKey() };
+      const mine = {
+        id: crypto.randomUUID(),
+        key: await newKey(),
+        seen: now(),
+      };
       try {
         await vault.erase(); // an earlier check in this tab
         const locked = await lock(await openKey(mine), toBytes(value));
-        await store.add({ id: mine.id, seen: now(), ...locked });
+        await store.add({ id: mine.id, seen: mine.seen, ...locked });
         tab.write(mine);
         if (JSON.stringify(await open()) !== JSON.stringify(value))
           throw new Error("the saved check came back different");
@@ -102,7 +106,20 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     async save(value: unknown) {
       const mine = note();
       const locked = await lock(await openKey(mine), toBytes(value));
-      if (!(await store.update(mine.id, locked))) throw new Gone();
+      const seen = now();
+      if (!(await store.update(mine.id, { ...locked, seen }))) throw new Gone();
+      tab.write({ ...mine, seen });
+    },
+
+    /** When this tab's check was last used, or null if the tab has none. */
+    lastUsed: () => tab.read()?.seen ?? null,
+
+    /** Notes that the check is being used now. */
+    async touch() {
+      const mine = note();
+      const seen = now();
+      tab.write({ ...mine, seen });
+      if (!(await store.update(mine.id, { seen }))) throw new Gone();
     },
 
     /** What was saved, or null if there is nothing or this tab has no key. Throws if it cannot be opened. */

@@ -12,14 +12,20 @@ const sessionStorage = (items: Record<string, string> = {}) => ({
 test("the tab keeps the key until it is cleared", () => {
   vi.stubGlobal("sessionStorage", sessionStorage());
   expect(browserTab.read()).toBeNull();
-  browserTab.write({ id: "a", key: "b" });
-  expect(browserTab.read()).toEqual({ id: "a", key: "b" });
+  browserTab.write({ id: "a", key: "b", seen: 1 });
+  expect(browserTab.read()).toEqual({ id: "a", key: "b", seen: 1 });
   browserTab.clear();
   expect(browserTab.read()).toBeNull();
 });
 
 test("damaged notes, or a browser that refuses, count as nothing", () => {
-  for (const note of ["{", "5", '{"id":1,"key":"b"}', '{"id":"a"}']) {
+  for (const note of [
+    "{",
+    "5",
+    '{"id":1,"key":"b","seen":1}',
+    '{"id":"a","seen":1}',
+    '{"id":"a","key":"b"}',
+  ]) {
     vi.stubGlobal("sessionStorage", sessionStorage({ "bill-check": note }));
     expect(browserTab.read()).toBeNull();
   }

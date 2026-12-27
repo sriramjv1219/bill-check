@@ -27,7 +27,7 @@ test("S6.3 a saved page and its file name cannot be read", async ({ page }) => {
     expect(text).not.toContain(word);
 });
 
-test("S6.4 answers and page open again in the same tab, byte for byte", async ({
+test("S6.4 S7.2 answers and page open again after a reload in the same tab, byte for byte", async ({
   page,
 }) => {
   await page.reload();

@@ -128,9 +128,6 @@ test("S5.6 every new screen is announced", async ({ page }) => {
   // Leaving with the browser's Back button, and returning.
   await page.goto("/");
   await page.getByRole("link", { name: start.begin }).click();
-  await page.getByText(consent.relationships.self).click();
-  await page.getByText(consent.agreement).click();
-  await button(page, consent.agree).click();
   await expectAnnounced(page, moment.heading);
   await page.goBack();
   await expectAnnounced(page, start.heading);

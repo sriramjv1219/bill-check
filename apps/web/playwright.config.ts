@@ -29,6 +29,7 @@ export default defineConfig({
   testDir: "./e2e",
   forbidOnly: true,
   fullyParallel: true,
+  timeout: 15_000,
   reporter: "list",
   use: {
     channel: "chrome",

@@ -50,6 +50,7 @@ test("S6.2 S6.6 saved answers cannot be read, and nothing identifies the family 
   expect(tab).toEqual({
     id: saved!.id,
     key: expect.stringMatching(/^[\w-]{43}$/),
+    seen: expect.any(Number),
   });
 
   expect(await context.cookies()).toEqual([]);

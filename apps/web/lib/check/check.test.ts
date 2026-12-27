@@ -9,12 +9,14 @@ const vaultInMemory = () => createVault(memoryStore(), memoryTab(), () => 0);
 const complete = { relationship: "adult", agreement: true } as const;
 
 const go = vi.fn();
+const browser = { go, now: () => 0 };
 
 const answered = (
   answers: Partial<Answers>,
   vault: Vault = vaultInMemory(),
 ) => {
-  const check = createCheck(vault, go);
+  const check = createCheck(vault, browser);
+  void check.start();
   check.answer(answers);
   return check;
 };
@@ -43,8 +45,8 @@ test("S2.8 a complete answer opens Moment", async () => {
 });
 
 test("a message goes away once its problem is solved, and not before", () => {
-  const check = createCheck(vaultInMemory(), go);
-  check.agree();
+  const check = answered({});
+  void check.agree();
   check.answer({ agreement: true });
   expect(check.getState().problem).toEqual({ field: "relationship" });
   check.answer({ relationship: "self" });
@@ -52,7 +54,7 @@ test("a message goes away once its problem is solved, and not before", () => {
 });
 
 test("the screen hears about each change until it stops listening", () => {
-  const check = createCheck(vaultInMemory(), go);
+  const check = answered({});
   const listener = vi.fn();
   const stop = check.subscribe(listener);
   check.answer({ relationship: "self" });
@@ -308,4 +310,94 @@ test("S8.6 a discard that fails does not open Start", async () => {
     answers: noAnswers,
     problem: { field: "erase" },
   });
+});
+
+/** Agrees, chooses a moment, then opens a new page in the same tab at the given time. */
+const reload = async (
+  minutes: number,
+  prepare?: (parts: {
+    first: ReturnType<typeof createCheck>;
+    store: ReturnType<typeof memoryStore>;
+    tab: ReturnType<typeof memoryTab>;
+  }) => unknown,
+) => {
+  const store = memoryStore();
+  const tab = memoryTab();
+  let time = 1_000_000;
+  const vault = createVault(store, tab, () => time);
+  const first = answered(complete, vault);
+  await first.agree();
+  await first.choose("paid");
+  await prepare?.({ first, store, tab });
+  time += minutes * 60_000;
+  const second = createCheck(vault, { go, now: () => time });
+  expect(second.getState().screen).toBe("opening");
+  await second.start();
+  return { check: second, store, tab, vault };
+};
+
+test("S7.1 S7.6 each screen comes back after a reload, with its answers", async () => {
+  const answers = { ...noAnswers, ...complete, moment: "paid" };
+  for (const [backs, screen] of ["upload", "moment", "consent"].entries()) {
+    const { check } = await reload(29, async ({ first }) => {
+      for (let i = 0; i < backs; i++) await first.back();
+    });
+    expect(check.getState()).toEqual({
+      screen,
+      answers,
+      problem: null,
+      notice: null,
+    });
+  }
+});
+
+test("S7.1 at 29:59 the check comes back and counts as used; at 30:00 it is erased", async () => {
+  const kept = await reload(30 - 1 / 60);
+  expect(kept.check.getState().screen).toBe("upload");
+  expect(kept.vault.lastUsed()).toBe(1_000_000 + 1_799_000);
+
+  const erased = await reload(30);
+  expect(erased.check.getState()).toMatchObject({
+    screen: "ended",
+    answers: noAnswers,
+  });
+  expect(erased.store.all().checks).toEqual([]);
+  expect(erased.tab.read()).toBeNull();
+});
+
+test("S7.3 a check that came back can go on", async () => {
+  const { check, store } = await reload(5);
+  await check.back();
+  check.begin();
+  expect(check.getState().screen).toBe("moment");
+  await check.choose("stay");
+  expect(check.getState()).toMatchObject({ screen: "upload", problem: null });
+  expect(store.all().checks).toHaveLength(1);
+});
+
+test("a saved check that is damaged or gone is erased, and the family is told", async () => {
+  for (const damage of [
+    ({ store }: { store: ReturnType<typeof memoryStore> }) =>
+      store.erase(store.all().checks[0]!.id),
+    ({ store }: { store: ReturnType<typeof memoryStore> }) =>
+      store.update(store.all().checks[0]!.id, { data: new ArrayBuffer(40) }),
+  ]) {
+    const { check, store, tab } = await reload(1, damage);
+    expect(check.getState()).toEqual({
+      screen: "consent",
+      answers: noAnswers,
+      problem: null,
+      notice: "notOpened",
+    });
+    expect(store.all().checks).toEqual([]);
+    expect(tab.read()).toBeNull();
+  }
+});
+
+test("a page starts only once", async () => {
+  const check = createCheck(vaultInMemory(), browser);
+  await check.start();
+  check.answer({ relationship: "self" });
+  await check.start();
+  expect(check.getState().answers.relationship).toBe("self");
 });

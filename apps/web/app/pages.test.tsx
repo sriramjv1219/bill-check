@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { wording } from "@bill-check/core";
 import { Consent } from "@/components/check/consent";
 import { Declined } from "@/components/check/declined";
+import { Ended } from "@/components/check/ended";
 import { Moment } from "@/components/check/moment";
 import Failed from "./error";
 import GlobalError from "./global-error";
@@ -87,4 +88,10 @@ test("S4.1 S4.2 Moment offers three choices and says what they change", () => {
   for (const sentence of [heading, effect, ...Object.values(choices)])
     expect(html).toContain(sentence);
   expect(html).not.toContain('aria-pressed="true"');
+});
+
+test("S9.3 the end of a session gives the reason and a way on", () => {
+  const html = renderToStaticMarkup(<Ended />);
+  for (const sentence of Object.values(wording.ended))
+    expect(html).toContain(sentence);
 });

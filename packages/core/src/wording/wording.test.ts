@@ -158,3 +158,11 @@ test("S5.1 S5.2 S5.3 S5.4 S8.1 progress, the Menu and its boxes have exactly the
     keep: "Keep going",
   });
 });
+
+test("S9.3 the end of a session has exactly the approved sentences", () => {
+  expect(wording.ended).toEqual({
+    heading: "Your session has ended",
+    idle: "There was no activity for 30 minutes, so we erased the bill from this phone to keep it private.",
+    again: "Start again",
+  });
+});

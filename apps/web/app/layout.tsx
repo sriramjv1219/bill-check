@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { wording } from "@bill-check/core";
 import "./globals.css";
 import { Geist } from "next/font/google";
+import { Starter } from "@/components/check/starter";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({
@@ -17,7 +18,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-IN" className={cn("font-sans", geist.variable)}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Starter />
+      </body>
     </html>
   );
 }

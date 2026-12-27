@@ -12,7 +12,8 @@ const page: Page = {
 const setUp = () => {
   const store = memoryStore();
   const tab = memoryTab();
-  return { store, tab, vault: createVault(store, tab, () => 1000) };
+  const clock = { now: 1000 };
+  return { store, tab, clock, vault: createVault(store, tab, () => clock.now) };
 };
 
 /** All that is stored, as text, with every saved byte read as a letter. */
@@ -57,7 +58,11 @@ test("S6.5 another tab, or a wrong key, cannot open it", async () => {
   await expect(elsewhere.pages()).rejects.toThrow(Gone);
 
   const { id, key } = tab.read()!;
-  other.write({ id, key: key.replace(/^./, (c) => (c === "A" ? "B" : "A")) });
+  other.write({
+    id,
+    seen: 1000,
+    key: key.replace(/^./, (c) => (c === "A" ? "B" : "A")),
+  });
   await expect(elsewhere.open()).rejects.toThrow();
 });
 
@@ -120,4 +125,19 @@ test("a second check in the same tab replaces the first", async () => {
   expect(store.all().checks).toHaveLength(1);
   expect(store.all().pages).toEqual([]);
   expect(await vault.open()).toEqual({ ...answers, note: "second" });
+});
+
+test("S7.1 every save and every use moves the last-used time", async () => {
+  const { store, clock, vault } = setUp();
+  const saved = () => store.all().checks[0]!.seen;
+  expect(vault.lastUsed()).toBeNull();
+  await vault.begin(answers);
+  expect([vault.lastUsed(), saved()]).toEqual([1000, 1000]);
+  clock.now = 2000;
+  await vault.save(answers);
+  expect([vault.lastUsed(), saved()]).toEqual([2000, 2000]);
+  clock.now = 3000;
+  await vault.touch();
+  expect([vault.lastUsed(), saved()]).toEqual([3000, 3000]);
+  expect(await vault.open()).toEqual(answers);
 });

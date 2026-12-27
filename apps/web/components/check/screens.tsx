@@ -3,6 +3,7 @@
 import { Screen } from "@/components/screen";
 import { Consent } from "./consent";
 import { Declined } from "./declined";
+import { Ended } from "./ended";
 import { Moment } from "./moment";
 import { Upload } from "./upload";
 import { useCheck } from "./use-check";
@@ -21,5 +22,7 @@ export function CheckScreens() {
       return <Moment />;
     case "upload":
       return <Upload />;
+    case "ended":
+      return <Ended />;
   }
 }

@@ -6,14 +6,15 @@ import {
   type Moment,
   type Problem,
 } from "./answers";
-import type { Saved, SavedScreen } from "./saved";
+import { hasExpired } from "./idle";
+import { readSaved, type Saved, type SavedScreen } from "./saved";
 import { Gone, type Vault } from "./vault";
 
 // One check, from the notice to the end. It is kept outside React, so drawing a screen twice changes nothing.
 
 export type State = {
   /** "opening" shows only the app's name, until the right screen is known. */
-  screen: "opening" | "consent" | "declined" | "moment" | "upload";
+  screen: "opening" | "consent" | "declined" | "moment" | "upload" | "ended";
   answers: Answers;
   /**
    * Why the family is still on this screen: a missing answer, a browser that cannot lock the check, one
@@ -34,9 +35,15 @@ export const opening: State = {
 
 const fresh: State = { ...opening, screen: "consent" };
 
-/** `go` opens an address with a full page load, so nothing of the check stays in memory or behind Back. */
-export function createCheck(vault: Vault, go: (address: string) => void) {
-  let state = fresh;
+export type Browser = {
+  /** Opens an address with a full page load, so nothing of the check stays in memory or behind Back. */
+  go: (address: string) => void;
+  now: () => number;
+};
+
+export function createCheck(vault: Vault, { go, now }: Browser) {
+  let state = opening;
+  let started = false;
   // Whether this tab has a saved check. From then on, answers are changed instead of started again.
   let begun = false;
   // Goes up when the family leaves a check, so an answer that comes later cannot change the screen.
@@ -93,6 +100,35 @@ export function createCheck(vault: Vault, go: (address: string) => void) {
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+
+    /**
+     * Runs once when a page has loaded. It brings back this tab's unfinished check, or erases it if it is too
+     * old. Until it is done, only the app's name is shown, so no wrong screen appears for a moment.
+     */
+    async start() {
+      if (started) return;
+      started = true;
+      const lastUsed = vault.lastUsed();
+      if (lastUsed === null) return set(fresh);
+      const mine = visit;
+      let next: State;
+      try {
+        if (hasExpired(lastUsed, now())) {
+          await inOrder(vault.erase);
+          next = { ...fresh, screen: "ended" };
+        } else {
+          const saved = readSaved(await inOrder(vault.open));
+          if (!saved) throw new Gone();
+          await inOrder(vault.touch);
+          begun = true;
+          next = { ...fresh, screen: saved.screen, answers: saved.answers };
+        }
+      } catch {
+        await inOrder(vault.erase).catch(() => {});
+        next = { ...fresh, notice: "notOpened" };
+      }
+      if (mine === visit) set(next);
     },
 
     /** "Check a bill", or "Read the notice again". An unfinished check stays as it is. */

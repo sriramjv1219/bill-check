@@ -5,6 +5,8 @@ export type TabNote = {
   id: string;
   /** The key that opens it, as text. Without it, the saved check cannot be read. */
   key: string;
+  /** When the check was last used. */
+  seen: number;
 };
 
 export interface Tab {
@@ -19,7 +21,9 @@ export const browserTab: Tab = {
   read() {
     try {
       const note = JSON.parse(sessionStorage.getItem(name) ?? "null");
-      return typeof note?.id === "string" && typeof note.key === "string"
+      return typeof note?.id === "string" &&
+        typeof note.key === "string" &&
+        typeof note.seen === "number"
         ? note
         : null;
     } catch {

@@ -109,6 +109,11 @@ export const wording = {
         "A bill that lists every charge on its own line, with quantity and rate.",
     },
   },
+  ended: {
+    heading: "Your session has ended",
+    idle: "There was no activity for 30 minutes, so we erased the bill from this phone to keep it private.",
+    again: "Start again",
+  },
   notOpened:
     "We could not open your check, so we erased it from this phone. Please start again.",
   notErased:

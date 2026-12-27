@@ -37,6 +37,14 @@ export async function openUpload(page: Page, relationship?: Relationship) {
   await expect(heading(page)).toHaveText(wording.upload.heading);
 }
 
+/** Moves the browser's clock, without waiting, and reloads the page. */
+export async function laterReload(page: Page, seconds: number) {
+  const time = await page.evaluate(() => Date.now());
+  // Rounded up, because the last use was a moment before this.
+  await page.clock.setFixedTime(time + seconds * 1000);
+  await page.reload();
+}
+
 /** Takes away what a browser needs to lock a check. */
 export const breakLock = (page: Page) =>
   page.addInitScript(() => {
@@ -66,6 +74,11 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
   Moment: (page) => openMoment(page),
   "Moment after a death": (page) => openMoment(page, "passed"),
   "Add the bill": (page) => openUpload(page),
+  "the end of a session": async (page) => {
+    await openMoment(page);
+    await laterReload(page, 30 * 60);
+    await expect(heading(page)).toHaveText(wording.ended.heading);
+  },
   "the open Menu": async (page) => {
     await openMoment(page);
     await button(page, wording.menu.title).click();
