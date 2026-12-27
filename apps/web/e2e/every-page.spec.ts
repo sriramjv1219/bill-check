@@ -171,3 +171,20 @@ test("a selected button or field also shows in high contrast mode", async ({
   await expectOutline(page.getByRole("radio").first());
   await expectOutline(page.getByRole("checkbox").first());
 });
+
+test("a chosen answer also shows in high contrast mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/check");
+  for (const field of [
+    page.getByRole("radio").first(),
+    page.getByRole("checkbox").first(),
+  ]) {
+    const before = await field.screenshot();
+    await field.click();
+    // Remove the outline, so any difference is the answer itself.
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await expect(field).toBeChecked();
+    await page.waitForTimeout(300); // colours fade
+    expect((await field.screenshot()).equals(before)).toBe(false);
+  }
+});
