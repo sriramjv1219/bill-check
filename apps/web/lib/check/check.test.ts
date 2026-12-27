@@ -8,11 +8,13 @@ import { createVault, type Vault } from "./vault";
 const vaultInMemory = () => createVault(memoryStore(), memoryTab(), () => 0);
 const complete = { relationship: "adult", agreement: true } as const;
 
+const go = vi.fn();
+
 const answered = (
   answers: Partial<Answers>,
   vault: Vault = vaultInMemory(),
 ) => {
-  const check = createCheck(vault);
+  const check = createCheck(vault, go);
   check.answer(answers);
   return check;
 };
@@ -41,7 +43,7 @@ test("S2.8 a complete answer opens Moment", async () => {
 });
 
 test("a message goes away once its problem is solved, and not before", () => {
-  const check = createCheck(vaultInMemory());
+  const check = createCheck(vaultInMemory(), go);
   check.agree();
   check.answer({ agreement: true });
   expect(check.getState().problem).toEqual({ field: "relationship" });
@@ -50,7 +52,7 @@ test("a message goes away once its problem is solved, and not before", () => {
 });
 
 test("the screen hears about each change until it stops listening", () => {
-  const check = createCheck(vaultInMemory());
+  const check = createCheck(vaultInMemory(), go);
   const listener = vi.fn();
   const stop = check.subscribe(listener);
   check.answer({ relationship: "self" });
@@ -220,4 +222,84 @@ test("when the saved check is gone, the family starts again and is told why", as
   check.answer(complete);
   await check.agree();
   expect(check.getState()).toMatchObject({ screen: "moment", notice: null });
+});
+
+test("S5.7 S7.6 Back opens the screen before, with the answers kept and saved", async () => {
+  const vault = vaultInMemory();
+  const check = answered(complete, vault);
+  await check.agree();
+  await check.choose("stay");
+  const answers = { ...noAnswers, ...complete, moment: "stay" };
+  for (const screen of ["moment", "consent"]) {
+    await check.back();
+    expect(check.getState()).toMatchObject({ screen, answers });
+    expect(readSaved(await vault.open())).toMatchObject({ screen, answers });
+  }
+  await check.back();
+  expect(check.getState().screen).toBe("consent");
+});
+
+test("agreeing again after Back changes the saved check, and keeps its pages", async () => {
+  const vault = vaultInMemory();
+  const check = answered(complete, vault);
+  await check.agree();
+  const page = { name: "a.pdf", type: "", bytes: new Uint8Array([1]) };
+  await vault.addPage(page);
+  await check.back();
+  check.answer({ relationship: "passed" });
+  await check.agree();
+  expect(readSaved(await vault.open())).toMatchObject({
+    screen: "moment",
+    answers: { relationship: "passed" },
+  });
+  expect(await vault.pages()).toEqual([page]);
+});
+
+test("S5.8 saying no after agreeing erases everything saved, and agreeing starts new", async () => {
+  const store = memoryStore();
+  const vault = createVault(store, memoryTab(), () => 0);
+  const check = answered(complete, vault);
+  await check.agree();
+  await vault.addPage({ name: "a", type: "", bytes: new Uint8Array() });
+  await check.back();
+  await check.decline();
+  expect(check.getState()).toMatchObject({
+    screen: "declined",
+    answers: noAnswers,
+  });
+  expect(store.all()).toEqual({ checks: [], pages: [] });
+
+  check.begin();
+  check.answer(complete);
+  await check.agree();
+  expect(check.getState().screen).toBe("moment");
+});
+
+test("S8.3 discarding erases the check and opens Start", async () => {
+  const store = memoryStore();
+  const vault = createVault(store, memoryTab(), () => 0);
+  const check = answered(complete, vault);
+  await check.agree();
+  go.mockClear();
+  await check.discard();
+  expect(go).toHaveBeenCalledExactlyOnceWith("/");
+  expect(store.all().checks).toEqual([]);
+});
+
+test("S8.6 a discard that fails does not open Start", async () => {
+  const store = memoryStore();
+  const check = answered(
+    complete,
+    createVault(store, memoryTab(), () => 0),
+  );
+  await check.agree();
+  store.erase = () => Promise.reject(new Error("busy"));
+  go.mockClear();
+  await check.discard();
+  expect(go).not.toHaveBeenCalled();
+  expect(check.getState()).toMatchObject({
+    screen: "consent",
+    answers: noAnswers,
+    problem: { field: "erase" },
+  });
 });

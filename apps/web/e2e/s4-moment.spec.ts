@@ -14,9 +14,8 @@ const { consent, moment, upload, failed } = wording;
 
 test("S4.1 S4.2 three choices, and what they change", async ({ page }) => {
   await openMoment(page);
-  await expect(page.getByRole("main").getByRole("button")).toHaveText(
-    Object.values(moment.choices),
-  );
+  for (const choice of Object.values(moment.choices))
+    await expect(button(page, choice)).toBeVisible();
   await expect(page.getByText(moment.effect)).toBeVisible();
 });
 
@@ -93,7 +92,7 @@ test("S4.5 Add the bill says it is not ready, and offers nothing that does nothi
 }) => {
   await openUpload(page);
   await expect(page.getByText(upload.notReady)).toBeVisible();
-  await expect(page.getByRole("main").locator("button, a, input")).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("main").locator("button, a, input")).toHaveText([
+    /Back$/,
+  ]);
 });

@@ -6,8 +6,8 @@ const blocked =
   /\b(fraud\w*|scam\w*|cheat\w*|illegal\w*|overcharg\w*|guilt\w*|refund\w*|sav(ed|ings?)\b.*₹)|!/i;
 
 const sentences = (part: unknown): string[] =>
-  typeof part === "string"
-    ? [part]
+  typeof part !== "object"
+    ? [String(part)]
     : Object.values(part as Record<string, unknown>).flatMap(sentences);
 
 test("no sentence contains a blocked word or an exclamation mark", () => {
@@ -133,5 +133,28 @@ test("S4.1 S4.2 S4.3 S4.5 Moment and Add the bill have exactly the approved sent
     heading: "Add the bill",
     notReady:
       "Adding a bill is not ready yet. This is as far as you can go for now.",
+  });
+});
+
+test("S5.1 S5.2 S5.3 S5.4 S8.1 progress, the Menu and its boxes have exactly the approved sentences", () => {
+  expect(wording.progress).toEqual({
+    steps: 5,
+    before: "Step 1 of 5: Before you start",
+    upload: "Step 2 of 5: Add the bill",
+  });
+  expect([wording.close, wording.back]).toEqual(["Close", "Back"]);
+  expect(wording.menu).toEqual({
+    title: "Menu",
+    howThisWorks: {
+      title: "How this works",
+      text: "Your phone reads the bill. An AI service helps with parts your phone cannot read clearly. Fixed rules, not AI, run 16 checks and choose the wording. Points are questions for the hospital, not conclusions.",
+    },
+  });
+  expect(wording.discard).toEqual({
+    action: "Discard everything",
+    question: "Discard everything?",
+    warning:
+      "This erases the bill, your answers and any papers you have not downloaded. It cannot be undone.",
+    keep: "Keep going",
   });
 });

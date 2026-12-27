@@ -3,11 +3,11 @@ import { firstProblem, type Answers } from "./answers";
 // What is kept for a check, and how to recognise it when it comes back.
 
 /** The screens a family can return to. Nothing is kept before they agree. */
-export type SavedScreen = "moment" | "upload";
+export type SavedScreen = "consent" | "moment" | "upload";
 
 export type Saved = { version: 1; screen: SavedScreen; answers: Answers };
 
-const screens: SavedScreen[] = ["moment", "upload"];
+const screens: SavedScreen[] = ["consent", "moment", "upload"];
 const relationships = ["self", "minor", "adult", "passed"];
 const moments = [null, "stay", "discharge", "paid"];
 

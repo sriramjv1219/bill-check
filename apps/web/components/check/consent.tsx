@@ -10,9 +10,14 @@ import type { Relationship } from "@/lib/check/answers";
 import type { State } from "@/lib/check/check";
 import { check, useCheck } from "./use-check";
 
-type Field = Exclude<NonNullable<State["problem"]>["field"], "failed">;
+type Field = NonNullable<State["problem"]>["field"];
 
 const words = wording.consent;
+const sentences: Record<Field, string> = {
+  ...words.problems,
+  erase: wording.notErased,
+  failed: wording.failed.heading,
+};
 const relationships = Object.entries(words.relationships) as [
   Relationship,
   string,
@@ -26,7 +31,7 @@ export function Consent() {
   // Select the field to put right, if there is one, with its message in view.
   useEffect(() => {
     if (!problem) return;
-    fields.current[problem.field as Field]?.focus({ preventScroll: true });
+    fields.current[problem.field]?.focus({ preventScroll: true });
     document
       .getElementById(`${id}-${problem.field}`)
       ?.scrollIntoView({ block: "center" });
@@ -35,7 +40,7 @@ export function Consent() {
   const message = (field: Field) =>
     problem?.field === field && (
       <p id={`${id}-${field}`} role="alert" className="font-semibold">
-        {field === "erase" ? wording.notErased : words.problems[field]}
+        {sentences[field]}
       </p>
     );
   const refused = (field: Field) =>
@@ -50,6 +55,7 @@ export function Consent() {
     <Screen
       heading={words.heading}
       selectOnLoad
+      step={1}
       actions={
         <>
           <Button size="touch" onClick={check.agree}>
@@ -141,6 +147,7 @@ export function Consent() {
       </section>
       {message("lock")}
       {message("erase")}
+      {message("failed")}
     </Screen>
   );
 }

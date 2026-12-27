@@ -16,6 +16,12 @@ test("S6.4 a saved check is recognised, and nothing else in it is kept", () => {
   expect(readSaved({ ...good, extra: 1 })).toEqual(good);
 });
 
+test("S7.6 Consent and Add the bill are recognised too", () => {
+  const answers = { ...good.answers, moment: "paid" };
+  for (const screen of ["consent", "upload"])
+    expect(readSaved({ ...good, screen, answers })).toMatchObject({ screen });
+});
+
 test.each<[string, unknown]>([
   ["nothing", null],
   ["text", "moment"],

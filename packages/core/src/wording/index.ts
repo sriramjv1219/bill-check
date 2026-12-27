@@ -3,6 +3,26 @@ export const wording = {
   appName: "Bill Check",
   appDescription: "Check a hospital bill, line by line",
   close: "Close",
+  back: "Back",
+  menu: {
+    title: "Menu",
+    howThisWorks: {
+      title: "How this works",
+      text: "Your phone reads the bill. An AI service helps with parts your phone cannot read clearly. Fixed rules, not AI, run 16 checks and choose the wording. Points are questions for the hospital, not conclusions.",
+    },
+  },
+  discard: {
+    action: "Discard everything",
+    question: "Discard everything?",
+    warning:
+      "This erases the bill, your answers and any papers you have not downloaded. It cannot be undone.",
+    keep: "Keep going",
+  },
+  progress: {
+    steps: 5,
+    before: "Step 1 of 5: Before you start",
+    upload: "Step 2 of 5: Add the bill",
+  },
   start: {
     heading: "Understand a hospital bill, one line at a time",
     intro:

@@ -32,6 +32,7 @@ test("S1.3 Consent is one tap from Start, and Back returns", async ({
 
 test("S1.3 Consent opens with the keyboard alone", async ({ page }) => {
   await page.goto("/");
+  await page.keyboard.press("Tab"); // Menu
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: start.begin })).toBeFocused();
   await page.keyboard.press("Enter");

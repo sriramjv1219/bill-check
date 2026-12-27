@@ -6,7 +6,8 @@ const { consent } = wording;
 /** Every page a family can open directly. Add new pages here, so every S11 test covers them. */
 export const pages = ["/", "/check", "/no-such-page"];
 
-export const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+/** The heading on the screen, also under an open box. Next.js keeps the page before it in the document, hidden. */
+export const heading = (page: Page) => page.locator("h1:visible");
 
 export const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
@@ -65,6 +66,21 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
   Moment: (page) => openMoment(page),
   "Moment after a death": (page) => openMoment(page, "passed"),
   "Add the bill": (page) => openUpload(page),
+  "the open Menu": async (page) => {
+    await openMoment(page);
+    await button(page, wording.menu.title).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  },
+  "How this works": async (page) => {
+    await page.goto("/");
+    await button(page, wording.menu.title).click();
+    await button(page, wording.menu.howThisWorks.title).click();
+  },
+  "the question before discarding": async (page) => {
+    await openUpload(page);
+    await button(page, wording.menu.title).click();
+    await button(page, wording.discard.action).click();
+  },
   "the unknown page": (page) => page.goto("/no-such-page"),
 };
 

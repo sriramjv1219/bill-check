@@ -14,6 +14,7 @@ export function Declined() {
     <Screen
       heading={heading}
       selectOnLoad
+      step={1}
       actions={
         <>
           <Button size="touch" onClick={check.begin}>

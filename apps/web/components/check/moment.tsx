@@ -5,6 +5,7 @@ import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import type { Moment as Choice } from "@/lib/check/answers";
+import { Failed } from "./failed";
 import { check, useCheck } from "./use-check";
 
 const { heading, headingAfterDeath, effect, choices } = wording.moment;
@@ -15,13 +16,11 @@ export function Moment() {
     <Screen
       heading={answers.relationship === "passed" ? headingAfterDeath : heading}
       selectOnLoad
+      step={1}
+      onBack={check.back}
     >
       <p>{effect}</p>
-      {problem && (
-        <p role="alert" className="font-semibold">
-          {wording.failed.heading}
-        </p>
-      )}
+      {problem && <Failed />}
       <div className="grid gap-2">
         {(Object.entries(choices) as [Choice, string][]).map(
           ([moment, label]) => {

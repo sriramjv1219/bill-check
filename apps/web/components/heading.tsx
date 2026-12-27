@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { wording } from "@bill-check/core";
 
 // Whether a screen has been shown since the page was loaded.
 let shownBefore = false;
@@ -23,6 +24,11 @@ export function Heading({
     }
     shownBefore = true;
   }, [selectOnLoad]);
+
+  // The screens of a check share one address, so Next.js does not change the title between them.
+  useEffect(() => {
+    if (selectOnLoad) document.title = `${text} | ${wording.appName}`;
+  }, [text, selectOnLoad]);
 
   return (
     <h1

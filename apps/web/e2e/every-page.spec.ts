@@ -111,6 +111,7 @@ test("the outline of a selected button stands out from the page", async ({
 }) => {
   await page.goto("/");
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   const button = page.getByRole("link", { name: wording.start.begin });
   await expect(button).toBeFocused();
   // The outline fades in.
@@ -172,6 +173,7 @@ test("a selected button or field also shows in high contrast mode", async ({
     await expect.poll(outline).toBeGreaterThanOrEqual(2);
   };
   await page.goto("/");
+  await expectOutline(page.getByRole("button", { name: wording.menu.title }));
   await expectOutline(page.getByRole("link", { name: wording.start.begin }));
   await page.goto("/check");
   await expectOutline(page.getByRole("radio").first());

@@ -34,8 +34,11 @@ export const opening: State = {
 
 const fresh: State = { ...opening, screen: "consent" };
 
-export function createCheck(vault: Vault) {
+/** `go` opens an address with a full page load, so nothing of the check stays in memory or behind Back. */
+export function createCheck(vault: Vault, go: (address: string) => void) {
   let state = fresh;
+  // Whether this tab has a saved check. From then on, answers are changed instead of started again.
+  let begun = false;
   // Goes up when the family leaves a check, so an answer that comes later cannot change the screen.
   let visit = 0;
   let saving = false;
@@ -67,10 +70,12 @@ export function createCheck(vault: Vault) {
     try {
       const saved: Saved = { version: 1, screen, answers };
       await inOrder(() => save(saved));
+      begun = true;
       changes = { screen, answers, notice: null };
     } catch (error) {
       if (error instanceof Gone) {
         // Trying again cannot work: the family has to start again.
+        begun = false;
         await inOrder(vault.erase).catch(() => {});
         changes = { ...fresh, notice: "notOpened" };
       } else changes = { problem: { field } };
@@ -105,7 +110,8 @@ export function createCheck(vault: Vault) {
       const { answers } = state;
       const field = firstProblem(answers);
       if (field) return set({ problem: { field } });
-      await saveAndOpen("moment", answers, vault.begin, "lock");
+      if (begun) await saveAndOpen("moment", answers, vault.save, "failed");
+      else await saveAndOpen("moment", answers, vault.begin, "lock");
     },
 
     /** Where things are with the bill. */
@@ -115,14 +121,35 @@ export function createCheck(vault: Vault) {
       await saveAndOpen("upload", answers, vault.save, "failed");
     },
 
+    /** "← Back". Everything answered so far stays. */
+    async back() {
+      const { screen, answers } = state;
+      if (saving || (screen !== "moment" && screen !== "upload")) return;
+      const previous = screen === "upload" ? "moment" : "consent";
+      await saveAndOpen(previous, answers, vault.save, "failed");
+    },
+
     /** "I do not agree". Every answer is forgotten, and erased if it was saved. */
     async decline() {
       visit++;
+      begun = false;
       try {
         await inOrder(vault.erase);
         set({ ...fresh, screen: "declined" });
       } catch {
         // Declined says that nothing was kept, so it must not open.
+        set({ ...fresh, problem: { field: "erase" } });
+      }
+    },
+
+    /** "Discard everything", after the family has confirmed. S8 adds the other tabs and work in progress. */
+    async discard() {
+      visit++;
+      begun = false;
+      try {
+        await inOrder(vault.erase);
+        go("/");
+      } catch {
         set({ ...fresh, problem: { field: "erase" } });
       }
     },
