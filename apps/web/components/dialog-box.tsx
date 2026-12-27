@@ -12,12 +12,15 @@ import {
 export function DialogBox({
   open,
   onClose,
+  onlyButtons = false,
   title,
   text,
   children,
 }: {
   open: boolean;
   onClose: () => void;
+  /** A tap outside does nothing, because it could come from a phone in a pocket. */
+  onlyButtons?: boolean;
   title: string;
   text?: string;
   /** The buttons, main one first. */
@@ -35,7 +38,11 @@ export function DialogBox({
   }, [open, title]);
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      disablePointerDismissal={onlyButtons}
+    >
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-base sm:max-w-md forced-colors:border">
         <DialogTitle
           ref={heading}

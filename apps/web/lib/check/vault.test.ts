@@ -137,6 +137,8 @@ test("S7.1 every save and every use moves the last-used time", async () => {
   await vault.save(answers);
   expect([vault.lastUsed(), saved()]).toEqual([2000, 2000]);
   clock.now = 3000;
+  vault.use();
+  clock.now = 4000; // the saved check hears of it later, and the time stays right
   await vault.touch();
   expect([vault.lastUsed(), saved()]).toEqual([3000, 3000]);
   expect(await vault.open()).toEqual(answers);

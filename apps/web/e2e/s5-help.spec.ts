@@ -9,6 +9,7 @@ import {
   openUpload,
   screens,
   stored,
+  storedWithoutTime,
   test,
 } from "./support";
 
@@ -31,7 +32,7 @@ for (const [screen, sentence] of steps)
   });
 
 const plain = Object.keys(screens).filter(
-  (name) => !/Menu|How|question/.test(name),
+  (name) => !/Menu|How|question|warning/.test(name),
 );
 for (const name of plain)
   test(`S5.3 S5.5 the Menu works on ${name}, by touch and by keyboard`, async ({
@@ -90,13 +91,13 @@ test("S5.5 S8.2 Keep going closes the question and changes nothing", async ({
   page,
 }) => {
   await openUpload(page);
-  const before = await stored(page);
+  const before = await storedWithoutTime(page);
   await button(page, menu.title).click();
   await button(page, discard.action).click();
   await button(page, discard.keep).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(heading(page)).toHaveText(upload.heading);
-  expect(await stored(page)).toEqual(before);
+  expect(await storedWithoutTime(page)).toEqual(before);
 });
 
 /** The new heading is selected, so a screen reader reads it, and the page's title says the same. */

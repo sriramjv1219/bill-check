@@ -9,6 +9,7 @@ import {
   openUpload,
   screens,
   stored,
+  storedWithoutTime,
   test,
 } from "./support";
 
@@ -24,6 +25,7 @@ const breakErasing = () => {
 };
 
 const boxes = [
+  "the idle warning",
   "the open Menu",
   "How this works",
   "the question before discarding",
@@ -54,13 +56,13 @@ test("S8.2 Keep going erases nothing and stays on the screen", async ({
   page,
 }) => {
   await openUpload(page);
-  const before = await stored(page);
+  const before = await storedWithoutTime(page);
   await button(page, menu.title).click();
   await button(page, words.action).click();
   await button(page, words.keep).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(heading(page)).toHaveText(upload.heading);
-  expect(await stored(page)).toEqual(before);
+  expect(await storedWithoutTime(page)).toEqual(before);
 });
 
 test("S8.4 after discarding, a reload and Back show no answers", async ({

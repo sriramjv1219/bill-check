@@ -21,8 +21,8 @@ test("the tab keeps the key until it is cleared", () => {
 test("the reason for leaving is kept for the next page", () => {
   vi.stubGlobal("sessionStorage", sessionStorage());
   expect(browserTab.leaving()).toBeNull();
-  browserTab.leave({ why: "ended", done: true });
-  expect(browserTab.leaving()).toEqual({ why: "ended", done: true });
+  browserTab.leave({ why: "idle", done: true });
+  expect(browserTab.leaving()).toEqual({ why: "idle", done: true });
   browserTab.leave(null);
   expect(browserTab.leaving()).toBeNull();
   for (const text of ["{", '{"why":"other"}']) {

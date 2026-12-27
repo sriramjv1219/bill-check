@@ -1,11 +1,18 @@
-// When a check is too old to keep. Idle time is read from the clock, because a sleeping phone stops timers.
+// What to do with a check that was not used for a while. Idle time is read from the clock, because a sleeping
+// phone stops timers.
 
 const minute = 60_000;
+export const warnAfter = 25 * minute;
 export const eraseAfter = 30 * minute;
 
 /**
- * True when the check has to be erased: 30 minutes have passed since it was last used, or the clock now
- * shows an earlier time than that, so nobody can tell how long it was.
+ * "keep" and "warn" leave the check as it is. "idle" and "clock" mean that it has to be erased: nothing
+ * happened for 30 minutes, or the clock now shows an earlier time than the last use, so nobody can tell how
+ * long it was.
  */
-export const hasExpired = (lastUsed: number, now: number) =>
-  now < lastUsed || now - lastUsed >= eraseAfter;
+export function judge(lastUsed: number, now: number) {
+  const idle = now - lastUsed;
+  if (idle < 0) return "clock";
+  if (idle >= eraseAfter) return "idle";
+  return idle >= warnAfter ? "warn" : "keep";
+}

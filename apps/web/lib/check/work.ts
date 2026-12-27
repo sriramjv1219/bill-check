@@ -3,34 +3,44 @@
 /** The family left the check, so this result does not count any more. */
 export class Stopped extends Error {}
 
-export function createWork() {
+/** onProgress is called when a job starts, gets further, or ends by itself. */
+export function createWork(onProgress: () => void) {
   const running = new Set<AbortController>();
 
   return {
     /**
      * Runs a job that can be stopped. The job must end its worker or request when the signal says so. Even if
      * it does not, its result is thrown away: the caller gets Stopped at once.
+     *
+     * The job calls progress each time something arrives or gets done. That time does not count as idle.
+     * While a job waits for a signal or for the family, it must not call it.
      */
-    async run<T>(job: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    async run<T>(
+      job: (signal: AbortSignal, progress: () => void) => Promise<T>,
+    ): Promise<T> {
       const controller = new AbortController();
       const { signal } = controller;
       const stopped = new Promise<never>((_, reject) => {
         signal.addEventListener("abort", () => reject(new Stopped()));
       });
+      const progress = () => {
+        if (running.has(controller)) onProgress();
+      };
       running.add(controller);
+      progress();
       try {
-        return await Promise.race([job(signal), stopped]);
+        return await Promise.race([job(signal, progress), stopped]);
       } finally {
+        progress();
         running.delete(controller);
       }
     },
 
     /** Stops everything at once. */
     stop() {
-      for (const controller of running) controller.abort();
+      const all = [...running];
       running.clear();
+      for (const controller of all) controller.abort();
     },
-
-    isRunning: () => running.size > 0,
   };
 }

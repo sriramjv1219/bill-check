@@ -9,9 +9,14 @@ export type TabNote = {
   seen: number;
 };
 
-/** Why everything was erased. It holds no answers, so it can stay until the next page has said it. */
+/** Why everything was erased: the family chose it, 30 minutes passed, or the clock went back. */
+export type Why = "discarded" | "idle" | "clock";
+
+const reasons: unknown[] = ["discarded", "idle", "clock"] satisfies Why[];
+
+/** What the next page has to say, and maybe to finish. It holds no answers, so it can stay until the next page has said it. */
 export type Leaving = {
-  why: "discarded" | "ended";
+  why: Why;
   /** False until erasing is known to have worked. A page that opens meanwhile tries again. */
   done: boolean;
   /** The ended screen was shown. After another reload, the family sees Start. */
@@ -53,9 +58,7 @@ export const browserTab: Tab = {
   leaving() {
     try {
       const leaving = JSON.parse(sessionStorage.getItem(leavingName) ?? "null");
-      return leaving?.why === "discarded" || leaving?.why === "ended"
-        ? leaving
-        : null;
+      return reasons.includes(leaving?.why) ? leaving : null;
     } catch {
       return null;
     }

@@ -109,9 +109,16 @@ export const wording = {
         "A bill that lists every charge on its own line, with quantity and rate.",
     },
   },
+  idle: {
+    heading: "Are you still there?",
+    text: "To keep the bill private, it will be erased from this phone in 5 minutes if nothing happens.",
+    keep: "Keep going",
+  },
   ended: {
     heading: "Your session has ended",
     idle: "There was no activity for 30 minutes, so we erased the bill from this phone to keep it private.",
+    clock:
+      "We could not tell how long this page was left, so we erased the bill from this phone to keep it private.",
     again: "Start again",
   },
   erased: "Everything was erased from this phone.",

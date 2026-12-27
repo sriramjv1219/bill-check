@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { noAnswers, type Answers, type Moment } from "./answers";
 import { createCheck, type Browser } from "./check";
 import { memoryStore, memoryTab } from "./memory";
@@ -9,6 +9,7 @@ const vaultInMemory = () => createVault(memoryStore(), memoryTab(), () => 0);
 const complete = { relationship: "adult", agreement: true } as const;
 
 const go = vi.fn();
+afterEach(() => void vi.useRealTimers());
 const never = () => new Promise(() => {});
 /** The browser of one tab, on the check's page unless a test says otherwise. */
 const browser = (
@@ -27,8 +28,9 @@ const browser = (
 const answered = (
   answers: Partial<Answers>,
   vault: Vault = vaultInMemory(),
+  mine = browser(),
 ) => {
-  const check = createCheck(vault, browser());
+  const check = createCheck(vault, mine);
   void check.start();
   check.answer(answers);
   return check;
@@ -234,7 +236,7 @@ test("when the saved check is gone, the family starts again and is told why", as
   await check.agree();
   await store.erase(store.all().checks[0]!.id); // such as clearing the browser's data
   await check.choose("paid");
-  expect(check.getState()).toEqual({
+  expect(check.getState()).toMatchObject({
     screen: "consent",
     answers: noAnswers,
     problem: null,
@@ -309,12 +311,13 @@ const reload = async (
   const tab = memoryTab();
   let time = 1_000_000;
   const vault = createVault(store, tab, () => time);
-  const first = answered(complete, vault);
+  const mine = browser(tab, { now: () => time });
+  const first = answered(complete, vault, mine);
   await first.agree();
   await first.choose("paid");
   await prepare?.({ first, store, tab });
   time += minutes * 60_000;
-  const second = createCheck(vault, browser(tab, { now: () => time }));
+  const second = createCheck(vault, mine);
   expect(second.getState().screen).toBe("opening");
   await second.start();
   return { check: second, store, tab, vault };
@@ -326,7 +329,7 @@ test("S7.1 S7.6 each screen comes back after a reload, with its answers", async 
     const { check } = await reload(29, async ({ first }) => {
       for (let i = 0; i < backs; i++) await first.back();
     });
-    expect(check.getState()).toEqual({
+    expect(check.getState()).toMatchObject({
       screen,
       answers,
       problem: null,
@@ -342,7 +345,7 @@ test("S7.1 at 29:59 the check comes back and counts as used; at 30:00 it is eras
 
   const erased = await reload(30);
   expect(erased.check.getState().answers).toEqual(noAnswers);
-  expect(erased.tab.leaving()).toEqual({ why: "ended", done: true });
+  expect(erased.tab.leaving()).toEqual({ why: "idle", done: true });
   expect(go).toHaveBeenLastCalledWith("/check");
   expect(erased.store.all().checks).toEqual([]);
   expect(erased.tab.read()).toBeNull();
@@ -366,7 +369,7 @@ test("a saved check that is damaged or gone is erased, and the family is told", 
       store.update(store.all().checks[0]!.id, { data: new ArrayBuffer(40) }),
   ]) {
     const { check, store, tab } = await reload(1, damage);
-    expect(check.getState()).toEqual({
+    expect(check.getState()).toMatchObject({
       screen: "consent",
       answers: noAnswers,
       problem: null,
@@ -461,7 +464,7 @@ test("S8.5 discarding erases the check of another tab, which returns to Start", 
 test("S8.5 a tab with unsaved answers hears of a discard too, but one with nothing to lose stays", async () => {
   const check = answered({ relationship: "minor" });
   go.mockClear();
-  await check.heard("ended");
+  await check.heard("idle");
   expect(go).not.toHaveBeenCalled();
   await check.decline();
   await check.heard("discarded");
@@ -476,7 +479,11 @@ test("S8.5 a tab with unsaved answers hears of a discard too, but one with nothi
 
 test.each<[string, Partial<Browser>, () => Promise<void>]>([
   ["fails", {}, () => Promise.reject(new Error("busy"))],
-  ["never finishes", { wait: async () => {} }, () => new Promise(() => {})],
+  [
+    "never finishes",
+    { wait: (time) => (time === 5000 ? Promise.resolve() : never()) },
+    () => new Promise(() => {}),
+  ],
 ])(
   "S8.6 when erasing %s, Start says so, and tries again until it works",
   async (_, changes, eraseAll) => {
@@ -528,7 +535,7 @@ test("S8.7 discarding stops work at once, and a late answer changes nothing", as
 test("S9.3 the ended screen is shown once, and a reload after it opens Start", async () => {
   const { tab, next } = await openTab();
   tab.clear();
-  tab.leave({ why: "ended", done: true });
+  tab.leave({ why: "idle", done: true });
   expect((await next("/check")).getState().screen).toBe("ended");
   await next("/check");
   expect(go).toHaveBeenLastCalledWith("/");
@@ -541,7 +548,7 @@ test("S9.3 the ended screen is shown once, and a reload after it opens Start", a
 test("S10.2 a session that ended on Start is told on the ended screen", async () => {
   const { tab, next } = await openTab();
   tab.clear();
-  tab.leave({ why: "ended", done: false });
+  tab.leave({ why: "idle", done: false });
   await next("/");
   expect(go).toHaveBeenLastCalledWith("/check");
   const ended = await next("/check");
@@ -572,7 +579,7 @@ test("S8.6 a check that cannot be opened or erased is not called erased", async 
 test("a new check after an ended one stays after a reload", async () => {
   const { tab, next } = await openTab();
   tab.clear();
-  tab.leave({ why: "ended", done: true });
+  tab.leave({ why: "idle", done: true });
   const page = await next("/check");
   page.begin();
   page.answer(complete);
@@ -613,4 +620,247 @@ test("S8.5 trying again to erase tells the other tabs too", async () => {
   page.answer(complete);
   await page.agree();
   expect(tellOthers).toHaveBeenCalledTimes(3);
+});
+
+const minute = 60_000;
+
+/** A tab with a check, just used, whose clock and timers the test moves. */
+const clocked = async (store = memoryStore()) => {
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 10) });
+  const tab = memoryTab();
+  const now = () => Date.now();
+  const vault = createVault(store, tab, now);
+  const tellOthers = vi.fn();
+  const mine = browser(tab, {
+    now,
+    wait: (milliseconds) =>
+      new Promise((done) => setTimeout(done, milliseconds)),
+    tellOthers,
+  });
+  const check = createCheck(vault, mine);
+  await check.start();
+  check.answer(complete);
+  await check.agree();
+  go.mockClear();
+  return {
+    check,
+    vault,
+    tab,
+    store,
+    tellOthers,
+    next: async () => {
+      const page = createCheck(vault, mine);
+      await page.start();
+      return page;
+    },
+    /** Moves the clock while the phone is awake. */
+    pass: (minutes: number, seconds = 0) =>
+      vi.advanceTimersByTimeAsync(minutes * minute + seconds * 1000),
+    /** Moves only the clock, as when the phone sleeps or someone changes the time. */
+    sleep: (minutes: number, seconds = 0) =>
+      vi.setSystemTime(Date.now() + minutes * minute + seconds * 1000),
+  };
+};
+
+test("S9.1 the warning opens at 25:00, not at 24:59", async () => {
+  const { check, pass } = await clocked();
+  await pass(24, 59);
+  expect(check.getState().warning).toBe(false);
+  await pass(0, 1);
+  expect(check.getState()).toMatchObject({ warning: true, screen: "moment" });
+});
+
+test("S9.3 nothing is erased at 29:59, and everything at 30:00", async () => {
+  const { check, vault, store, tab, tellOthers, pass, next } = await clocked();
+  await vault.addPage({ name: "a", type: "", bytes: new Uint8Array([1]) });
+  await pass(29, 59);
+  expect(store.all().pages).toHaveLength(1);
+  expect(tab.read()).not.toBeNull();
+  await pass(0, 1);
+  expect(store.all()).toEqual({ checks: [], pages: [] });
+  expect(tab.read()).toBeNull();
+  expect(check.getState()).toMatchObject({
+    screen: "opening",
+    answers: noAnswers,
+    warning: false,
+  });
+  expect(tellOthers).toHaveBeenCalledExactlyOnceWith("idle");
+  expect(go).toHaveBeenCalledExactlyOnceWith("/check");
+  expect((await next()).getState()).toMatchObject({
+    screen: "ended",
+    ended: "idle",
+  });
+});
+
+test("S9.2 Keep going closes the warning and starts the 30 minutes again", async () => {
+  const { check, pass } = await clocked();
+  await pass(29, 59);
+  check.keepGoing();
+  expect(check.getState()).toMatchObject({ warning: false, screen: "moment" });
+  await pass(24, 59);
+  expect(check.getState().warning).toBe(false);
+  await pass(0, 1);
+  expect(check.getState().warning).toBe(true);
+  await pass(4, 59);
+  expect(go).not.toHaveBeenCalled();
+  await pass(0, 1);
+  expect(go).toHaveBeenCalledExactlyOnceWith("/check");
+});
+
+test("S9.4 use before the warning starts the 30 minutes again, but not after it", async () => {
+  const { check, pass } = await clocked();
+  await pass(24, 59);
+  check.noticed(true);
+  await pass(24, 59);
+  expect(check.getState().warning).toBe(false);
+  await pass(0, 1);
+  check.noticed(true); // such as a touch in a pocket
+  expect(check.getState().warning).toBe(true);
+  await pass(5);
+  expect(go).toHaveBeenCalledOnce();
+});
+
+test("S9.4 coming back to the tab is not use", async () => {
+  const { check, pass } = await clocked();
+  await pass(20);
+  check.noticed(false);
+  await pass(5);
+  expect(check.getState().warning).toBe(true);
+});
+
+test("S9.4 saving an answer is use, and scrolling saves the time at most once a second", async () => {
+  const { check, store, pass } = await clocked();
+  await pass(20);
+  await check.choose("paid");
+  await pass(24, 59);
+  expect(check.getState().warning).toBe(false);
+  const update = vi.spyOn(store, "update");
+  for (let i = 0; i < 100; i++) {
+    check.noticed(true);
+    await vi.advanceTimersByTimeAsync(20);
+  }
+  expect(update.mock.calls.length).toBeLessThanOrEqual(3);
+  expect(store.all().checks[0]!.seen).toBeGreaterThan(Date.now() - 1100);
+});
+
+test("S9.5 no warning while work makes progress, and counting starts when it ends", async () => {
+  const { check, pass } = await clocked();
+  let further = () => {};
+  let end = () => {};
+  const work = check.work.run((_, progress) => {
+    further = progress;
+    return new Promise<void>((done) => (end = done));
+  });
+  for (let i = 0; i < 4; i++) {
+    await pass(20);
+    further();
+  }
+  await pass(10);
+  expect(check.getState().warning).toBe(false);
+  end();
+  await work;
+  await pass(24, 59);
+  expect(check.getState().warning).toBe(false);
+  await pass(0, 1);
+  expect(check.getState().warning).toBe(true);
+});
+
+test("S9.5 waiting for a signal counts as idle, and new progress closes the warning", async () => {
+  const { check, pass } = await clocked();
+  let further = () => {};
+  void check.work
+    .run((_, progress) => {
+      further = progress;
+      return new Promise(() => {});
+    })
+    .catch(() => {});
+  await pass(25);
+  expect(check.getState().warning).toBe(true);
+  further();
+  expect(check.getState().warning).toBe(false);
+  await pass(30);
+  expect(go).toHaveBeenCalledExactlyOnceWith("/check");
+});
+
+test.each([
+  ["a tap", true],
+  ["the tab coming into view", false],
+])(
+  "S9.6 after a sleep past 30 minutes, %s finds the check erased",
+  async (_, byFamily) => {
+    const { check, tab, store, sleep, pass } = await clocked();
+    sleep(31);
+    check.noticed(byFamily);
+    expect(check.getState()).toMatchObject({
+      screen: "opening",
+      answers: noAnswers,
+    });
+    expect(tab.read()).toBeNull();
+    // The rest of the same tap reaches a button that is about to disappear.
+    void check.choose("paid");
+    void check.back();
+    void check.discard();
+    check.answer({ relationship: "self" });
+    await pass(0);
+    expect(check.getState().screen).toBe("opening");
+    expect(store.all().checks).toEqual([]);
+    expect(go).toHaveBeenCalledExactlyOnceWith("/check");
+  },
+);
+
+test("S9.6 a phone that wakes up reads the clock within 10 seconds, without a tap", async () => {
+  const { sleep, pass } = await clocked();
+  sleep(31);
+  await pass(0, 10);
+  expect(go).toHaveBeenCalledExactlyOnceWith("/check");
+});
+
+test("S9.6 Keep going cannot save a check that is already too old", async () => {
+  const { check, store, sleep, pass } = await clocked();
+  await pass(25);
+  sleep(5);
+  check.keepGoing();
+  await pass(0);
+  expect(store.all().checks).toEqual([]);
+});
+
+test("S9.7 a clock moved back erases the check, and the reason is said", async () => {
+  const { check, store, sleep, pass, next } = await clocked();
+  sleep(-60);
+  check.noticed(false);
+  await pass(0);
+  expect(store.all().checks).toEqual([]);
+  expect((await next()).getState()).toMatchObject({
+    screen: "ended",
+    ended: "clock",
+  });
+});
+
+test("S9.7 a reload after the clock moved back erases the check too", async () => {
+  const { store, sleep, next } = await clocked();
+  sleep(-1);
+  await next();
+  expect(store.all().checks).toEqual([]);
+  expect(go).toHaveBeenCalledExactlyOnceWith("/check");
+  expect((await next()).getState().ended).toBe("clock");
+});
+
+test("S9.8 before agreeing, and after saying no, no warning appears", async () => {
+  const { check, pass } = await clocked();
+  await check.decline();
+  await pass(40);
+  expect(check.getState()).toMatchObject({
+    screen: "declined",
+    warning: false,
+  });
+  check.begin();
+  check.answer({ relationship: "self" });
+  await pass(40);
+  check.noticed(true);
+  expect(check.getState()).toMatchObject({
+    screen: "consent",
+    warning: false,
+    answers: { relationship: "self" },
+  });
+  expect(go).not.toHaveBeenCalled();
 });

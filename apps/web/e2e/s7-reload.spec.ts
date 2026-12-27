@@ -7,6 +7,7 @@ import {
   heading,
   openMoment,
   openUpload,
+  reload,
   stored,
   test,
 } from "./support";
@@ -54,14 +55,14 @@ test("S7.1 a reload at 30:00 does not bring the check back", async ({
 }) => {
   await openUpload(page);
   await at(page, 30);
-  await page.reload();
+  await reload(page);
   await expect(heading(page)).toHaveText(ended.heading);
   await expect(page.getByText(ended.idle)).toBeVisible();
   const all = await stored(page);
   expect(all["bill-check checks"]).toEqual([]);
   // Only the reason stays, until the family starts again. It holds no answers and no key.
   expect(all.sessionStorage).toEqual({
-    "bill-check-leaving": '{"why":"ended","done":true,"shown":true}',
+    "bill-check-leaving": '{"why":"idle","done":true,"shown":true}',
   });
   await button(page, ended.again).click();
   await expect(heading(page)).toHaveText(start.heading);
@@ -78,7 +79,7 @@ for (const [name, leave] of Object.entries({
     await openMoment(page);
     await leave(page);
     await expect(heading(page)).toHaveText(start.heading);
-    await at(page, 29, 59);
+    await at(page, 24, 59);
     await page.getByRole("link", { name: start.begin }).click();
     await expect(heading(page)).toHaveText(moment.heading);
   });
@@ -118,7 +119,7 @@ test("S7.5 no other screen appears before the right one", async ({ page }) => {
   await button(page, moment.choices.paid).click();
   await expect(heading(page)).toHaveText(upload.heading);
   await at(page, 30);
-  await page.reload();
+  await reload(page);
   await expect(heading(page)).toHaveText(ended.heading);
   expect(await seen()).toEqual([ended.heading]);
 });

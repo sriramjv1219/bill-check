@@ -92,6 +92,7 @@ test("S4.1 S4.2 Moment offers three choices and says what they change", () => {
 
 test("S9.3 the end of a session gives the reason and a way on", () => {
   const html = renderToStaticMarkup(<Ended />);
-  for (const sentence of Object.values(wording.ended))
+  const { heading, idle, again } = wording.ended;
+  for (const sentence of [heading, idle, again])
     expect(html).toContain(sentence);
 });

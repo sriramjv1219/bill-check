@@ -160,10 +160,20 @@ test("S5.1 S5.2 S5.3 S5.4 S8.1 progress, the Menu and its boxes have exactly the
   });
 });
 
-test("S9.3 the end of a session has exactly the approved sentences", () => {
+test("S9.3 S9.7 the end of a session has exactly the approved sentences", () => {
   expect(wording.ended).toEqual({
     heading: "Your session has ended",
     idle: "There was no activity for 30 minutes, so we erased the bill from this phone to keep it private.",
+    clock:
+      "We could not tell how long this page was left, so we erased the bill from this phone to keep it private.",
     again: "Start again",
+  });
+});
+
+test("S9.1 S9.2 the warning has exactly the approved sentences", () => {
+  expect(wording.idle).toEqual({
+    heading: "Are you still there?",
+    text: "To keep the bill private, it will be erased from this phone in 5 minutes if nothing happens.",
+    keep: "Keep going",
   });
 });

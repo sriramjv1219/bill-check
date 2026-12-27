@@ -47,13 +47,23 @@ export async function discard(page: Page) {
     .click();
 }
 
-/** Moves the browser's clock, without waiting, and reloads the page. */
-export async function laterReload(page: Page, seconds: number) {
+/** Moves the browser's clock past the 30 minutes, without waiting, and reloads the page. */
+export async function laterReload(page: Page) {
   const time = await page.evaluate(() => Date.now());
-  // Rounded up, because the last use was a moment before this.
-  await page.clock.setFixedTime(time + seconds * 1000);
-  await page.reload();
+  // One second more, because the page can still notice a scroll just after this.
+  await page.clock.setFixedTime(time + (30 * 60 + 1) * 1000);
+  await reload(page);
 }
+
+/** Reloads. If the page notices first that its time is over, it opens the next page itself. */
+export const reload = (page: Page) =>
+  page.reload().catch((error: Error) => {
+    if (!/ERR_ABORTED|Not attached/.test(error.message)) throw error;
+  });
+
+/** What is stored, without the time of the last use, which every tap changes. */
+export const storedWithoutTime = async (page: Page) =>
+  JSON.stringify(await stored(page)).replace(/seen\\*":\d+/g, "seen");
 
 /** Takes away what a browser needs to lock a check. */
 export const breakLock = (page: Page) =>
@@ -86,13 +96,21 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
   "Add the bill": (page) => openUpload(page),
   "the end of a session": async (page) => {
     await openMoment(page);
-    await laterReload(page, 30 * 60);
+    await laterReload(page);
     await expect(heading(page)).toHaveText(wording.ended.heading);
   },
   "Start after discarding": async (page) => {
     await openUpload(page);
     await discard(page);
     await expect(page.getByText(wording.erased)).toBeVisible();
+  },
+  "the idle warning": async (page) => {
+    await page.clock.install();
+    await openUpload(page);
+    await page.clock.fastForward("25:00");
+    await expect(
+      page.getByRole("dialog", { name: wording.idle.heading }),
+    ).toBeVisible();
   },
   "the open Menu": async (page) => {
     await openMoment(page);

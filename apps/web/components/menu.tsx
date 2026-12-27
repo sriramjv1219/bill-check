@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useState } from "react";
 import { wording } from "@bill-check/core";
-import { check } from "./check/use-check";
+import { check, useCheck } from "./check/use-check";
 import { DialogBox } from "./dialog-box";
 import { Button } from "./ui/button";
 
@@ -20,6 +20,8 @@ export function Menu() {
   // Kept while the box fades out, so it does not turn empty.
   const [box, setBox] = useState<keyof typeof boxes>("menu");
   const close = () => setOpen(false);
+  // The warning about an unused check takes its place, and then gives it back.
+  const { warning } = useCheck();
 
   // Next.js keeps a page that the family leaves. Its open box must not come along.
   useLayoutEffect(() => close, []);
@@ -37,7 +39,7 @@ export function Menu() {
       >
         {menu.title}
       </Button>
-      <DialogBox open={open} onClose={close} {...boxes[box]}>
+      <DialogBox open={open && !warning} onClose={close} {...boxes[box]}>
         {box === "menu" && (
           <>
             <Choice onClick={() => setBox("how")}>

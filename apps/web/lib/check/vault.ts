@@ -119,12 +119,16 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     /** When this tab's check was last used, or null if the tab has none. */
     lastUsed: () => tab.read()?.seen ?? null,
 
-    /** Notes that the check is being used now. */
+    /** Notes in this tab that the check is being used now. */
+    use() {
+      const mine = tab.read();
+      if (mine) tab.write({ ...mine, seen: now() });
+    },
+
+    /** Copies the time of that use to the saved check, which other tabs can see. */
     async touch() {
-      const mine = note();
-      const seen = now();
-      tab.write({ ...mine, seen });
-      if (!(await store.update(mine.id, { seen }))) throw new Gone();
+      const { id, seen } = note();
+      if (!(await store.update(id, { seen }))) throw new Gone();
     },
 
     /** What was saved, or null if there is nothing or this tab has no key. Throws if it cannot be opened. */

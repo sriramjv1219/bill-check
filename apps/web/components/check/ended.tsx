@@ -3,9 +3,11 @@
 import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
+import { useCheck } from "./use-check";
 
 export function Ended() {
-  const { heading, idle, again } = wording.ended;
+  const { ended } = useCheck();
+  const { heading, again, ...reasons } = wording.ended;
   return (
     <Screen
       heading={heading}
@@ -17,7 +19,7 @@ export function Ended() {
         </Button>
       }
     >
-      <p>{idle}</p>
+      <p>{reasons[ended]}</p>
     </Screen>
   );
 }

@@ -46,7 +46,7 @@ test("S10.4 Back after the session ended leads to a new check, never the old one
 }) => {
   await page.goto("/");
   await openUpload(page);
-  await laterReload(page, 30 * 60);
+  await laterReload(page);
   await expect(heading(page)).toHaveText(ended.heading);
   await page.goBack({ waitUntil: "commit" });
   await expect(heading(page)).toHaveText(start.heading);
