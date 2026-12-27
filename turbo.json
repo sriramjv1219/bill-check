@@ -21,8 +21,12 @@
       "dependsOn": ["^test"]
     },
     "e2e": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "build:test"],
       "cache": false
+    },
+    "build:test": {
+      "dependsOn": ["build"],
+      "outputs": [".next-test/**", "!.next-test/cache/**"]
     }
   }
 }

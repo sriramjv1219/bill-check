@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./lib/security-policy.mts";
+
+// The test build adds the tools in lib/test-tools. It has its own folder and is never published.
+const testBuild = process.env.BILL_CHECK_TEST_BUILD === "1";
 
 const nextConfig: NextConfig = {
+  distDir: testBuild ? ".next-test" : ".next",
+  env: { TEST_TOOLS: testBuild ? "on" : "off" },
   transpilePackages: ["@bill-check/core", "@bill-check/server"],
   cacheComponents: true,
   partialPrefetching: true,
@@ -12,6 +18,9 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Not in development: its tools need inline scripts and eval. The policy is tested on the built site.
+  headers: async () =>
+    process.env.NODE_ENV === "production" ? securityHeaders : [],
 };
 
 export default nextConfig;

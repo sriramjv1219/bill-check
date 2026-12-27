@@ -24,6 +24,7 @@
     "prepare": "git config --local core.hooksPath .githooks || true"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
