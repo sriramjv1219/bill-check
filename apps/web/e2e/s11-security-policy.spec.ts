@@ -129,7 +129,7 @@ for (const path of pages) {
     expect(policy).toContain("default-src 'none'");
     expect(policy).toMatch(/script-src 'self' 'sha256-/);
     expect(policy).toContain("connect-src 'self'");
-    expect(policy).toContain("form-action 'none'");
+    expect(policy).toContain("form-action 'self'");
     expect(policy).not.toMatch(
       /unsafe-inline|unsafe-eval|unsafe-hashes|ADDED-AFTER-BUILD|https?:|data:|\*/,
     );
@@ -214,4 +214,48 @@ test("S11.6 the live build does not contain the test tools", async ({
   await page.goto("/", { waitUntil: "networkidle" });
   expect(await page.evaluate(() => "testTools" in window)).toBe(false);
   expect(builtFiles(baseURL!).filter((f) => f.includes("worker"))).toEqual([]);
+});
+
+test("S11.4 Reload works on the page Next.js shows when the server crashes", async ({
+  page,
+  baseURL,
+  watch,
+}) => {
+  const address = `${baseURL}/_global-error`;
+  await page.goto(address);
+  const again = page.waitForRequest(
+    (request) => request.isNavigationRequest(),
+    { timeout: 5000 },
+  );
+  await page.getByRole("button", { name: "Reload" }).click();
+  expect((await again).url().replace(/\?$/, "")).toBe(address);
+  await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
+
+  // The page's own inline styles are refused, and its status is 500. Reloading must not be refused.
+  expect(watch.errors.filter((error) => error.includes("form-action"))).toEqual(
+    [],
+  );
+  watch.errors.length = 0;
+});
+
+test("S11.2 a form cannot be sent to another website", async ({
+  page,
+  watch,
+}) => {
+  await page.goto("/");
+  const refused = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        document.addEventListener("securitypolicyviolation", (event) =>
+          resolve(event.effectiveDirective),
+        );
+        const form = document.createElement("form");
+        form.action = "https://outside.test/";
+        document.body.append(form);
+        form.submit();
+      }),
+  );
+  expect(refused).toBe("form-action");
+  expect(watch.outside).toEqual([]);
+  watch.errors.length = 0;
 });

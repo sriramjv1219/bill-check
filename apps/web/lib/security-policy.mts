@@ -16,7 +16,8 @@ const pagePolicy = [
   `style-src 'self' ${STYLE_HASHES}`,
   "font-src 'self'",
   "base-uri 'none'",
-  "form-action 'none'",
+  // Not 'none': the Reload button on Next.js's own crash page is a form.
+  "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
 
