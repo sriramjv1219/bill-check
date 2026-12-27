@@ -1,0 +1,38 @@
+import type { LockedCheck, LockedPage, Store } from "./store";
+import type { Tab, TabNote } from "./tab";
+
+// Stand-ins for the browser's storage, for unit tests. The real store is tested in the browser tests.
+
+export function memoryStore() {
+  const checks = new Map<string, LockedCheck>();
+  let pages: LockedPage[] = [];
+  const store: Store = {
+    add: async (check) => void checks.set(check.id, check),
+    get: async (id) => checks.get(id),
+    async update(id, changes) {
+      const check = checks.get(id);
+      if (check) checks.set(id, { ...check, ...changes });
+      return !!check;
+    },
+    async addPage(page) {
+      if (!checks.has(page.check)) return false;
+      pages.push(page);
+      return true;
+    },
+    pages: async (check) => pages.filter((page) => page.check === check),
+    async erase(id) {
+      checks.delete(id);
+      pages = pages.filter((page) => page.check !== id);
+    },
+  };
+  return { ...store, all: () => ({ checks: [...checks.values()], pages }) };
+}
+
+export function memoryTab(): Tab {
+  let note: TabNote | null = null;
+  return {
+    read: () => note,
+    write: (next) => void (note = next),
+    clear: () => void (note = null),
+  };
+}

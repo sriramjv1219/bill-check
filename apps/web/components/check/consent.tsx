@@ -6,8 +6,11 @@ import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import type { Problem, Relationship } from "@/lib/check/answers";
+import type { Relationship } from "@/lib/check/answers";
+import type { State } from "@/lib/check/check";
 import { check, useCheck } from "./use-check";
+
+type Field = NonNullable<State["problem"]>["field"];
 
 const words = wording.consent;
 const relationships = Object.entries(words.relationships) as [
@@ -18,9 +21,9 @@ const relationships = Object.entries(words.relationships) as [
 export function Consent() {
   const { answers, problem } = useCheck();
   const id = useId();
-  const fields = useRef<Partial<Record<Problem, HTMLElement | null>>>({});
+  const fields = useRef<Partial<Record<Field, HTMLElement | null>>>({});
 
-  // Select the field to put right, with its message in view.
+  // Select the field to put right, if there is one, with its message in view.
   useEffect(() => {
     if (!problem) return;
     fields.current[problem.field]?.focus({ preventScroll: true });
@@ -29,13 +32,13 @@ export function Consent() {
       ?.scrollIntoView({ block: "center" });
   }, [problem, id]);
 
-  const message = (field: Problem) =>
+  const message = (field: Field) =>
     problem?.field === field && (
       <p id={`${id}-${field}`} role="alert" className="font-semibold">
         {words.problems[field]}
       </p>
     );
-  const refused = (field: Problem) =>
+  const refused = (field: Field) =>
     problem?.field === field
       ? ({
           "aria-invalid": true,
@@ -131,6 +134,7 @@ export function Consent() {
           />
         </Choice>
       </section>
+      {message("lock")}
     </Screen>
   );
 }

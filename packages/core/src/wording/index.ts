@@ -51,6 +51,7 @@ export const wording = {
       relationship: "Please choose whose bill this is.",
       guardian: "Please confirm that you are the parent or guardian.",
       agreement: 'Please tick the box to agree, or choose "I do not agree".',
+      lock: "This browser cannot keep the bill locked on your phone, so we have not started. Please try another browser.",
     },
   },
   declined: {

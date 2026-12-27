@@ -1,0 +1,113 @@
+import { expect, test, vi } from "vitest";
+import { memoryStore, memoryTab } from "./memory";
+import { createVault, Gone, type Page } from "./vault";
+
+const answers = { relationship: "minor", note: "made-up answer" };
+const page: Page = {
+  name: "made-up bill.pdf",
+  type: "application/pdf",
+  bytes: Uint8Array.from({ length: 2000 }, (_, i) => i % 256),
+};
+
+const setUp = () => {
+  const store = memoryStore();
+  const tab = memoryTab();
+  return { store, tab, vault: createVault(store, tab, () => 1000) };
+};
+
+/** All that is stored, as text, with every saved byte read as a letter. */
+const readable = (value: unknown) =>
+  JSON.stringify(value, (_, part) =>
+    part instanceof ArrayBuffer || part instanceof Uint8Array
+      ? String.fromCharCode(...new Uint8Array(part as ArrayBuffer))
+      : part,
+  );
+
+test("S6.2 S6.3 stored answers, pages and file names cannot be read", async () => {
+  const { store, vault } = setUp();
+  await vault.begin(answers);
+  await vault.addPage(page);
+  const { checks, pages } = store.all();
+  expect([checks.length, pages.length]).toEqual([1, 1]);
+  const text = readable([checks, pages]);
+  for (const secret of ["minor", "made-up", "relationship", "pdf", " !\\"])
+    expect(text).not.toContain(secret);
+  expect(Object.keys(checks[0]!).sort()).toEqual(["data", "id", "iv", "seen"]);
+  expect(Object.keys(pages[0]!).sort()).toEqual(["check", "data", "iv"]);
+});
+
+test("S6.4 answers and pages come back exactly, in order", async () => {
+  const { vault } = setUp();
+  const empty = { name: "", type: "", bytes: new Uint8Array() };
+  const hindi = { ...page, name: "बिल 1.pdf" };
+  await vault.begin(answers);
+  for (const each of [page, empty, hindi]) await vault.addPage(each);
+  expect(await vault.open()).toEqual(answers);
+  expect(await vault.pages()).toEqual([page, empty, hindi]);
+  await vault.save({ ...answers, note: "changed" });
+  expect(await vault.open()).toEqual({ ...answers, note: "changed" });
+});
+
+test("S6.5 another tab, or a wrong key, cannot open it", async () => {
+  const { store, tab, vault } = setUp();
+  await vault.begin(answers);
+  const other = memoryTab();
+  const elsewhere = createVault(store, other, () => 1000);
+  expect(await elsewhere.open()).toBeNull();
+  await expect(elsewhere.pages()).rejects.toThrow(Gone);
+
+  const { id, key } = tab.read()!;
+  other.write({ id, key: key.replace(/^./, (c) => (c === "A" ? "B" : "A")) });
+  await expect(elsewhere.open()).rejects.toThrow();
+});
+
+test("the same answers are never locked the same way twice", async () => {
+  const { store, vault } = setUp();
+  await vault.begin(answers);
+  const first = store.all().checks[0]!;
+  await vault.save(answers);
+  const second = store.all().checks[0]!;
+  expect(readable(second.iv)).not.toBe(readable(first.iv));
+  expect(readable(second.data)).not.toBe(readable(first.data));
+});
+
+test.each<[string, (s: ReturnType<typeof setUp>) => void]>([
+  ["the store refuses", ({ store }) => (store.add = () => Promise.reject())],
+  ["the store forgets at once", ({ store }) => (store.add = async () => {})],
+  [
+    "the tab keeps nothing",
+    ({ tab }) =>
+      (tab.write = () => {
+        throw new Error("refused");
+      }),
+  ],
+])("S6.7 when %s, saving fails and leaves nothing", async (_, breakIt) => {
+  const parts = setUp();
+  breakIt(parts);
+  await expect(parts.vault.begin(answers)).rejects.not.toBeInstanceOf(Gone);
+  expect(parts.store.all()).toEqual({ checks: [], pages: [] });
+  expect(parts.tab.read()).toBeNull();
+});
+
+test("a late write cannot bring back an erased check", async () => {
+  const { store, tab, vault } = setUp();
+  await vault.begin(answers);
+  const note = tab.read()!;
+  await vault.erase();
+  expect(tab.read()).toBeNull();
+  await expect(vault.save(answers)).rejects.toThrow(Gone);
+
+  // Work that had already read the key before everything was erased.
+  tab.write(note);
+  await expect(vault.save(answers)).rejects.toThrow(Gone);
+  await expect(vault.addPage(page)).rejects.toThrow(Gone);
+  expect(store.all()).toEqual({ checks: [], pages: [] });
+});
+
+test("the key is forgotten even when erasing the rest fails", async () => {
+  const { store, tab, vault } = setUp();
+  await vault.begin(answers);
+  store.erase = vi.fn(() => Promise.reject(new Error("busy")));
+  await expect(vault.erase()).rejects.toThrow("busy");
+  expect(tab.read()).toBeNull();
+});

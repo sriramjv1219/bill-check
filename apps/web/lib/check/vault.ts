@@ -1,0 +1,133 @@
+import type { Store } from "./store";
+import type { Tab, TabNote } from "./tab";
+
+// Locks a check with AES-GCM before it is stored, and opens it again with the key this tab holds.
+
+type Bytes = Uint8Array<ArrayBuffer>;
+export type Page = { name: string; type: string; bytes: Bytes };
+
+/** The saved check is no longer there, or this tab has no key for it. */
+export class Gone extends Error {}
+
+const lock = async (key: CryptoKey, bytes: Bytes) => {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
+  return { iv, data };
+};
+
+const unlock = async (
+  key: CryptoKey,
+  { iv, data }: { iv: Bytes; data: ArrayBuffer },
+): Promise<Bytes> =>
+  new Uint8Array(
+    await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data),
+  );
+
+const newKey = async () => {
+  const key = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt", "decrypt"],
+  );
+  return (await crypto.subtle.exportKey("jwk", key)).k!;
+};
+
+const openKey = ({ key }: TabNote) =>
+  crypto.subtle.importKey(
+    "jwk",
+    { kty: "oct", k: key, alg: "A256GCM", ext: true },
+    "AES-GCM",
+    false,
+    ["encrypt", "decrypt"],
+  );
+
+const toBytes = (value: unknown): Bytes =>
+  new TextEncoder().encode(JSON.stringify(value));
+const fromBytes = (bytes: Bytes): unknown =>
+  JSON.parse(new TextDecoder().decode(bytes));
+
+/** A page is locked in one piece: the length of its description, the description, then the file. */
+function packPage({ name, type, bytes }: Page): Bytes {
+  const about = toBytes({ name, type });
+  const all = new Uint8Array(4 + about.length + bytes.length);
+  new DataView(all.buffer).setUint32(0, about.length);
+  all.set(about, 4);
+  all.set(bytes, 4 + about.length);
+  return all;
+}
+
+function unpackPage(all: Bytes): Page {
+  const end = 4 + new DataView(all.buffer).getUint32(0);
+  const about = fromBytes(all.slice(4, end)) as { name: string; type: string };
+  return { ...about, bytes: all.slice(end) };
+}
+
+export function createVault(store: Store, tab: Tab, now: () => number) {
+  const note = () => {
+    const found = tab.read();
+    if (!found) throw new Gone();
+    return found;
+  };
+
+  const open = async () => {
+    const found = tab.read();
+    const saved = found && (await store.get(found.id));
+    return saved ? fromBytes(await unlock(await openKey(found), saved)) : null;
+  };
+
+  const vault = {
+    /**
+     * Locks a new check. It is read back and compared before the family is told that it worked.
+     * If anything fails, nothing is left behind.
+     */
+    async begin(value: unknown) {
+      const mine = { id: crypto.randomUUID(), key: await newKey() };
+      try {
+        const locked = await lock(await openKey(mine), toBytes(value));
+        await store.add({ id: mine.id, seen: now(), ...locked });
+        tab.write(mine);
+        if (JSON.stringify(await open()) !== JSON.stringify(value))
+          throw new Error("the saved check came back different");
+      } catch (error) {
+        tab.clear();
+        await store.erase(mine.id).catch(() => {});
+        throw error;
+      }
+    },
+
+    async save(value: unknown) {
+      const mine = note();
+      const locked = await lock(await openKey(mine), toBytes(value));
+      if (!(await store.update(mine.id, locked))) throw new Gone();
+    },
+
+    /** What was saved, or null if there is nothing or this tab has no key. Throws if it cannot be opened. */
+    open,
+
+    async addPage(page: Page) {
+      const mine = note();
+      const locked = await lock(await openKey(mine), packPage(page));
+      if (!(await store.addPage({ check: mine.id, ...locked })))
+        throw new Gone();
+    },
+
+    async pages(): Promise<Page[]> {
+      const mine = note();
+      const key = await openKey(mine);
+      const locked = await store.pages(mine.id);
+      return Promise.all(
+        locked.map(async (page) => unpackPage(await unlock(key, page))),
+      );
+    },
+
+    /** Erases this tab's check. The key goes first, so what is left cannot be read even if the rest fails. */
+    async erase() {
+      const mine = tab.read();
+      tab.clear();
+      if (mine) await store.erase(mine.id);
+    },
+  };
+  return vault;
+}
+
+export type Vault = ReturnType<typeof createVault>;

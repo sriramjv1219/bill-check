@@ -30,6 +30,12 @@ export async function openMoment(page: Page, relationship?: Relationship) {
   await expect(heading(page)).toContainText(wording.moment.heading);
 }
 
+/** Takes away what a browser needs to lock a check. */
+export const breakLock = (page: Page) =>
+  page.addInitScript(() => {
+    Object.defineProperty(Crypto.prototype, "subtle", { value: undefined });
+  });
+
 /** Every F1 screen, and how to reach it. Tests that apply to all screens use this list. */
 export const screens: Record<string, (page: Page) => Promise<unknown>> = {
   Start: (page) => page.goto("/"),
@@ -38,6 +44,12 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
     await page.goto("/check");
     await page.getByText(consent.relationships.minor).click();
     await button(page, consent.agree).click();
+  },
+  "Consent in a browser that cannot lock": async (page) => {
+    await breakLock(page);
+    await answerConsent(page);
+    await button(page, consent.agree).click();
+    await expect(page.getByText(consent.problems.lock)).toBeVisible();
   },
   Declined: async (page) => {
     await page.goto("/check");
@@ -48,9 +60,18 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
   "the unknown page": (page) => page.goto("/no-such-page"),
 };
 
-/** Everything the browser keeps for the site, as text. */
+/** Everything the browser keeps for the site. Saved bytes are shown as letters, so a search finds any text. */
 export const stored = (page: Page) =>
   page.evaluate(async () => {
+    const letters = (value: unknown): unknown => {
+      if (value instanceof ArrayBuffer || ArrayBuffer.isView(value))
+        return new TextDecoder("latin1").decode(value);
+      if (value && typeof value === "object")
+        return Object.fromEntries(
+          Object.entries(value).map(([key, part]) => [key, letters(part)]),
+        );
+      return value;
+    };
     const all: Record<string, unknown> = {
       cookies: document.cookie,
       localStorage: { ...localStorage },
@@ -64,7 +85,7 @@ export const stored = (page: Page) =>
       for (const store of db.objectStoreNames) {
         const read = db.transaction(store).objectStore(store).getAll();
         await new Promise((done) => (read.onsuccess = done));
-        all[`${name} ${store}`] = read.result;
+        all[`${name} ${store}`] = read.result.map(letters);
       }
       db.close();
     }

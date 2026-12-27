@@ -5,6 +5,8 @@ import {
   type Answers,
   type Problem,
 } from "./answers";
+import type { Saved } from "./saved";
+import type { Vault } from "./vault";
 
 // One check, from the notice to the end. It is kept outside React, so drawing a screen twice changes nothing.
 
@@ -12,8 +14,11 @@ export type State = {
   /** "opening" shows only the app's name, until the right screen is known. */
   screen: "opening" | "consent" | "declined" | "moment";
   answers: Answers;
-  /** What stopped "Agree and continue". A new object each time, so each press moves to the field again. */
-  problem: { field: Problem } | null;
+  /**
+   * What stopped "Agree and continue": a missing answer, or a browser that cannot lock the check.
+   * A new object each time, so each press moves to the field again.
+   */
+  problem: { field: Problem | "lock" } | null;
 };
 
 export const opening: State = {
@@ -24,8 +29,18 @@ export const opening: State = {
 
 const fresh: State = { ...opening, screen: "consent" };
 
-export function createCheck() {
+export function createCheck(vault: Vault) {
   let state = fresh;
+  // Goes up when the family leaves a check, so an answer that comes later cannot change the screen.
+  let visit = 0;
+  let saving = false;
+  // Storage work runs one at a time and in order, so erasing always comes after an earlier save.
+  let queue: Promise<unknown> = Promise.resolve();
+  const inOrder = <T>(work: () => Promise<T>) => {
+    const done = queue.then(work);
+    queue = done.catch(() => {});
+    return done;
+  };
   const listeners = new Set<() => void>();
 
   const set = (changes: Partial<State>) => {
@@ -47,19 +62,43 @@ export function createCheck() {
     },
 
     answer(changes: Partial<Answers>) {
+      if (saving) return;
       const answers = change(state.answers, changes);
       const solved = firstProblem(answers) !== state.problem?.field;
       set({ answers, problem: solved ? null : state.problem });
     },
 
-    agree() {
-      const field = firstProblem(state.answers);
-      set(field ? { problem: { field } } : { problem: null, screen: "moment" });
+    /** Nothing is saved before this. Moment opens only once the answers are locked on the phone. */
+    async agree() {
+      if (saving) return;
+      const { answers } = state;
+      const field = firstProblem(answers);
+      if (field) return set({ problem: { field } });
+      const mine = visit;
+      saving = true;
+      set({ problem: null });
+      let changes: Partial<State>;
+      try {
+        await inOrder(() =>
+          vault.begin({
+            version: 1,
+            screen: "moment",
+            answers,
+          } satisfies Saved),
+        );
+        changes = { screen: "moment" };
+      } catch {
+        changes = { problem: { field: "lock" } };
+      }
+      saving = false;
+      if (mine === visit) set(changes);
     },
 
-    /** "I do not agree". Every answer is forgotten. */
+    /** "I do not agree". Every answer is forgotten, and erased if it was saved. */
     decline() {
+      visit++;
       set({ ...fresh, screen: "declined" });
+      return inOrder(vault.erase);
     },
   };
 }

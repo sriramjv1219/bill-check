@@ -1,9 +1,17 @@
 import { expect, test, vi } from "vitest";
 import { noAnswers, type Answers } from "./answers";
 import { createCheck } from "./check";
+import { memoryStore, memoryTab } from "./memory";
+import { createVault, type Vault } from "./vault";
 
-const answered = (answers: Partial<Answers>) => {
-  const check = createCheck();
+const vaultInMemory = () => createVault(memoryStore(), memoryTab(), () => 0);
+const complete = { relationship: "adult", agreement: true } as const;
+
+const answered = (
+  answers: Partial<Answers>,
+  vault: Vault = vaultInMemory(),
+) => {
+  const check = createCheck(vault);
   check.answer(answers);
   return check;
 };
@@ -25,14 +33,14 @@ test.each([
   },
 );
 
-test("S2.8 a complete answer opens Moment", () => {
-  const check = answered({ relationship: "adult", agreement: true });
-  check.agree();
+test("S2.8 a complete answer opens Moment", async () => {
+  const check = answered(complete);
+  await check.agree();
   expect(check.getState()).toMatchObject({ screen: "moment", problem: null });
 });
 
 test("a message goes away once its problem is solved, and not before", () => {
-  const check = createCheck();
+  const check = createCheck(vaultInMemory());
   check.agree();
   check.answer({ agreement: true });
   expect(check.getState().problem).toEqual({ field: "relationship" });
@@ -41,7 +49,7 @@ test("a message goes away once its problem is solved, and not before", () => {
 });
 
 test("the screen hears about each change until it stops listening", () => {
-  const check = createCheck();
+  const check = createCheck(vaultInMemory());
   const listener = vi.fn();
   const stop = check.subscribe(listener);
   check.answer({ relationship: "self" });
@@ -68,9 +76,65 @@ test("S3.1 S3.4 saying no forgets every answer, and the notice opens fresh", () 
   });
 });
 
-test('"Check a bill" keeps an unfinished check as it is', () => {
-  const check = answered({ relationship: "self", agreement: true });
-  check.agree();
+test('"Check a bill" keeps an unfinished check as it is', async () => {
+  const check = answered(complete);
+  await check.agree();
   check.begin();
   expect(check.getState().screen).toBe("moment");
+});
+
+test("S6.1 nothing is saved before the family agrees", async () => {
+  const vault = vaultInMemory();
+  const begin = vi.spyOn(vault, "begin");
+  const check = answered({ relationship: "self" }, vault);
+  await check.agree();
+  expect(begin).not.toHaveBeenCalled();
+  expect(await vault.open()).toBeNull();
+});
+
+test("S6.4 the answers are saved once the family agrees, and Moment waits for it", async () => {
+  const vault = vaultInMemory();
+  const check = answered(complete, vault);
+  const agreed = check.agree();
+  expect(check.getState().screen).toBe("consent");
+  await agreed;
+  expect(await vault.open()).toEqual({
+    version: 1,
+    screen: "moment",
+    answers: { relationship: "adult", guardian: false, agreement: true },
+  });
+});
+
+test("S6.7 a browser that cannot lock stays on Consent and says so", async () => {
+  const vault = vaultInMemory();
+  vault.begin = () => Promise.reject(new Error("no storage"));
+  const check = answered(complete, vault);
+  await check.agree();
+  expect(check.getState()).toMatchObject({
+    screen: "consent",
+    answers: complete,
+    problem: { field: "lock" },
+  });
+});
+
+test("while the answers are being saved, a second press or a change does nothing", async () => {
+  const vault = vaultInMemory();
+  const begin = vi.spyOn(vault, "begin");
+  const check = answered(complete, vault);
+  const agreed = check.agree();
+  void check.agree();
+  check.answer({ relationship: "minor" });
+  await agreed;
+  expect(begin).toHaveBeenCalledTimes(1);
+  expect(check.getState().answers.relationship).toBe("adult");
+});
+
+test("S3.2 saying no while the answers are being saved still leaves nothing", async () => {
+  const vault = vaultInMemory();
+  const check = answered(complete, vault);
+  const agreed = check.agree();
+  const declined = check.decline();
+  await Promise.all([agreed, declined]);
+  expect(check.getState().screen).toBe("declined");
+  expect(await vault.open()).toBeNull();
 });

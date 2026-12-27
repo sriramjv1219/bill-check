@@ -1,0 +1,32 @@
+import { expect, test } from "vitest";
+import { readSaved, type Saved } from "./saved";
+
+const good: Saved = {
+  version: 1,
+  screen: "moment",
+  answers: { relationship: "minor", guardian: true, agreement: true },
+};
+
+test("S6.4 a saved check is recognised, and nothing else in it is kept", () => {
+  expect(readSaved({ ...good, extra: 1 })).toEqual(good);
+});
+
+test.each<[string, unknown]>([
+  ["nothing", null],
+  ["text", "moment"],
+  ["another version", { ...good, version: 2 }],
+  ["an unknown screen", { ...good, screen: "report" }],
+  ["no answers", { ...good, answers: undefined }],
+  [
+    "an unknown relationship",
+    { ...good, answers: { ...good.answers, relationship: "friend" } },
+  ],
+  ["a wrong type", { ...good, answers: { ...good.answers, guardian: "yes" } }],
+  [
+    "a child's bill without a guardian",
+    { ...good, answers: { ...good.answers, guardian: false } },
+  ],
+  ["no agreement", { ...good, answers: { ...good.answers, agreement: false } }],
+])("S2.9 %s is refused", (_, value) => {
+  expect(readSaved(value)).toBeNull();
+});
