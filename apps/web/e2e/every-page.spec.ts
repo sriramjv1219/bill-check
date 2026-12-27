@@ -17,8 +17,7 @@ for (const path of pages)
     expect(violations).toEqual([]);
   });
 
-// Start still shows the old placeholder. S1 replaces it and adds it here.
-for (const path of ["/no-such-page"])
+for (const path of pages)
   test(`${path} has text of at least 16 pixels and buttons of at least 44`, async ({
     page,
   }) => {
@@ -40,4 +39,17 @@ for (const path of ["/no-such-page"])
       return found;
     });
     expect(tooSmall).toEqual([]);
+  });
+
+for (const path of pages)
+  test(`${path} downloads at most 300 KB of JavaScript`, async ({ page }) => {
+    const sizes: Promise<number>[] = [];
+    page.on("requestfinished", (request) => {
+      if (request.resourceType() === "script")
+        sizes.push(request.sizes().then((size) => size.responseBodySize));
+    });
+    await page.goto(path, { waitUntil: "networkidle" });
+    const total = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
+    expect(total).toBeGreaterThan(50_000);
+    expect(total).toBeLessThan(300 * 1024);
   });

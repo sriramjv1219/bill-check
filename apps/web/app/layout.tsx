@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { wording } from "@bill-check/core";
 import "./globals.css";
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
@@ -9,8 +10,8 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Bill Check",
-  description: "Check a hospital bill, line by line",
+  title: wording.appName,
+  description: wording.appDescription,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

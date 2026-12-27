@@ -5,7 +5,8 @@ import Failed from "./error";
 import GlobalError from "./global-error";
 import RootLayout from "./layout";
 import NotFound from "./not-found";
-import Home from "./page";
+import Check from "./check/page";
+import Start from "./page";
 
 // The font is prepared by Next.js during the build.
 vi.mock("next/font/google", () => ({ Geist: () => ({ variable: "font" }) }));
@@ -31,9 +32,20 @@ test("a failure of the whole site shows the same message", () => {
 test("every page is marked as Indian English", () => {
   const html = renderToStaticMarkup(
     <RootLayout params={Promise.resolve({})}>
-      <Home />
+      <Start />
     </RootLayout>,
   );
   expect(html).toContain('lang="en-IN"');
   expect(html).toContain("Bill Check");
+});
+
+test("S1.1 S1.2 Start says what the app does, and what it does not do", () => {
+  const html = renderToStaticMarkup(<Start />).replaceAll("&#x27;", "'");
+  const { heading, intro, points, limitsHeading, limits } = wording.start;
+  for (const sentence of [heading, intro, ...points, limitsHeading, limits])
+    expect(html).toContain(sentence);
+});
+
+test("S1.3 the check opens on Consent", () => {
+  expect(renderToStaticMarkup(<Check />)).toContain(wording.consent.heading);
 });

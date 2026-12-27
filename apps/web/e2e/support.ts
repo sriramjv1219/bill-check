@@ -1,7 +1,7 @@
 import { test as base, expect } from "@playwright/test";
 
 /** Every page a family can open directly. Add new pages here, so every S11 test covers them. */
-export const pages = ["/", "/no-such-page"];
+export const pages = ["/", "/check", "/no-such-page"];
 
 /** Fails any test that causes a console error or a request to another website. */
 export const test = base.extend<{
