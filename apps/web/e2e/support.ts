@@ -1,16 +1,95 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Page } from "@playwright/test";
+import { wording } from "@bill-check/core";
+
+const { consent } = wording;
 
 /** Every page a family can open directly. Add new pages here, so every S11 test covers them. */
 export const pages = ["/", "/check", "/no-such-page"];
 
-/** Fails any test that causes a console error or a request to another website. */
+export const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+
+export const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+export type Relationship = keyof typeof consent.relationships;
+
+/** Opens Consent and gives a complete answer, without agreeing yet. */
+export async function answerConsent(
+  page: Page,
+  relationship: Relationship = "self",
+) {
+  await page.goto("/check");
+  await page.getByText(consent.relationships[relationship]).click();
+  if (relationship === "minor") await page.getByText(consent.guardian).click();
+  await page.getByText(consent.agreement).click();
+}
+
+export async function openMoment(page: Page, relationship?: Relationship) {
+  await answerConsent(page, relationship);
+  await button(page, consent.agree).click();
+  await expect(heading(page)).toContainText(wording.moment.heading);
+}
+
+/** Every F1 screen, and how to reach it. Tests that apply to all screens use this list. */
+export const screens: Record<string, (page: Page) => Promise<unknown>> = {
+  Start: (page) => page.goto("/"),
+  Consent: (page) => page.goto("/check"),
+  "Consent with a message": async (page) => {
+    await page.goto("/check");
+    await page.getByText(consent.relationships.minor).click();
+    await button(page, consent.agree).click();
+  },
+  Declined: async (page) => {
+    await page.goto("/check");
+    await button(page, consent.decline).click();
+    await expect(heading(page)).toHaveText(wording.declined.heading);
+  },
+  Moment: (page) => openMoment(page),
+  "the unknown page": (page) => page.goto("/no-such-page"),
+};
+
+/** Everything the browser keeps for the site, as text. */
+export const stored = (page: Page) =>
+  page.evaluate(async () => {
+    const all: Record<string, unknown> = {
+      cookies: document.cookie,
+      localStorage: { ...localStorage },
+      sessionStorage: { ...sessionStorage },
+      caches: await caches.keys(),
+    };
+    for (const { name } of await indexedDB.databases()) {
+      const open = indexedDB.open(name!);
+      await new Promise((done) => (open.onsuccess = done));
+      const db = open.result;
+      for (const store of db.objectStoreNames) {
+        const read = db.transaction(store).objectStore(store).getAll();
+        await new Promise((done) => (read.onsuccess = done));
+        all[`${name} ${store}`] = read.result;
+      }
+      db.close();
+    }
+    return all;
+  });
+
+export const nothingStored = {
+  cookies: "",
+  localStorage: {},
+  sessionStorage: {},
+  caches: [],
+};
+
+/** Fails any test that causes a console error, a request to another website, or one that carries anything. */
 export const test = base.extend<{
-  watch: { errors: string[]; outside: string[] };
+  watch: { errors: string[]; outside: string[]; sent: string[] };
 }>({
   watch: [
-    async ({ page, baseURL }, use) => {
-      const watch = { errors: [] as string[], outside: [] as string[] };
-      page.on("console", (message) => {
+    async ({ context, baseURL }, use) => {
+      const watch = {
+        errors: [] as string[],
+        outside: [] as string[],
+        sent: [] as string[],
+      };
+      context.on("console", (message) => {
         // The browser always reports a page sent with status 404. The unknown page is one on purpose.
         const expected =
           message.location().url === `${baseURL}/no-such-page` &&
@@ -18,15 +97,27 @@ export const test = base.extend<{
         if (message.type() === "error" && !expected)
           watch.errors.push(message.text());
       });
-      page.on("pageerror", (error) => watch.errors.push(error.message));
-      page.on("request", (request) => {
-        const { origin, protocol } = new URL(request.url());
-        if (protocol.startsWith("http") && origin !== baseURL)
-          watch.outside.push(request.url());
+      context.on("weberror", (error) =>
+        watch.errors.push(error.error().message),
+      );
+      context.on("request", (request) => {
+        const { origin, protocol, searchParams } = new URL(request.url());
+        if (!protocol.startsWith("http")) return;
+        if (origin !== baseURL) watch.outside.push(request.url());
+        // Next.js adds _rsc to its own page requests, and a version to the address of the icon.
+        searchParams.delete("_rsc");
+        if (/\/icon\.svg\?icon\.\w+\.svg$/.test(request.url())) return;
+        if (
+          request.method() !== "GET" ||
+          request.postData() ||
+          searchParams.size
+        )
+          watch.sent.push(`${request.method()} ${request.url()}`);
       });
       await use(watch);
       expect(watch.errors, "console errors").toEqual([]);
       expect(watch.outside, "requests to other websites").toEqual([]);
+      expect(watch.sent, "requests that carry something").toEqual([]);
     },
     { auto: true },
   ],

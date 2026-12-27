@@ -1,14 +1,19 @@
 import type { Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { wording } from "@bill-check/core";
-import { expect, test } from "./support";
+import {
+  button,
+  expect,
+  heading,
+  openMoment,
+  test,
+  type Relationship,
+} from "./support";
 
 const { consent, moment, start } = wording;
 const { relationships, problems } = consent;
 
-const heading = (page: Page) => page.getByRole("heading", { level: 1 });
-const agree = (page: Page) =>
-  page.getByRole("button", { name: consent.agree }).click();
+const agree = (page: Page) => button(page, consent.agree).click();
 const guardian = (page: Page) =>
   page.getByRole("checkbox", { name: consent.guardian });
 const agreement = (page: Page) =>
@@ -102,15 +107,11 @@ test("S2.4 the screen with a message is accessible", async ({ page }) => {
   expect(violations).toEqual([]);
 });
 
-for (const [key, label] of Object.entries(relationships))
-  test(`S2.8 "${key}" can be completed, and opens Moment at its top`, async ({
+for (const relationship of Object.keys(relationships) as Relationship[])
+  test(`S2.8 "${relationship}" can be completed, and opens Moment at its top`, async ({
     page,
   }) => {
-    await page.getByText(label).click();
-    await agreement(page).click();
-    if (key === "minor") await guardian(page).click();
-    await agree(page);
-    await expect(heading(page)).toHaveText(moment.heading);
+    await openMoment(page, relationship);
     await expect(heading(page)).toBeFocused();
     expect(await page.evaluate(() => scrollY)).toBe(0);
   });
@@ -133,11 +134,15 @@ test("S2.8 Consent can be completed with the keyboard alone", async ({
   await expect(heading(page)).toHaveText(moment.heading);
 });
 
-test("S2.9 Moment cannot be reached without agreeing", async ({ page }) => {
+test("S2.9 Moment cannot be reached without agreeing", async ({
+  page,
+  watch,
+}) => {
   for (const address of ["/check#moment", "/check?screen=moment"]) {
     await page.goto(address);
     await expect(heading(page)).toHaveText(consent.heading);
   }
+  watch.sent.length = 0; // the address typed above
   await page.goto("/");
   await page.getByRole("link", { name: start.begin }).click();
   await expect(heading(page)).toHaveText(consent.heading);

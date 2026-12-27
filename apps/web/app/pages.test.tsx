@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { wording } from "@bill-check/core";
 import { Consent } from "@/components/check/consent";
+import { Declined } from "@/components/check/declined";
 import Failed from "./error";
 import GlobalError from "./global-error";
 import RootLayout from "./layout";
@@ -69,4 +70,12 @@ test("S2.1 S2.2 S2.3 Consent says everything, with nothing chosen or ticked", ()
   expect(html.indexOf(handling.at(-1)!)).toBeLessThan(html.indexOf(agreement));
   expect(html).not.toContain(guardian);
   expect(html).not.toContain('aria-checked="true"');
+});
+
+test("S3.3 Declined explains what the family can still do", () => {
+  const html = renderToStaticMarkup(<Declined />);
+  const { heading, stopped, ask } = wording.declined;
+  for (const sentence of [heading, stopped, ask.before, ask.after])
+    expect(html).toContain(sentence);
+  expect(html).toContain('href="/"');
 });

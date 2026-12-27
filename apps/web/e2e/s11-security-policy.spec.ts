@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 import { expect, pages, test } from "./support";
 
-const isTestBuild = (baseURL: string) => baseURL.endsWith(":3101");
+const isTestBuild = (baseURL: string) => baseURL.endsWith(":4311");
 const builtFiles = (baseURL: string) =>
   readdirSync(`${isTestBuild(baseURL) ? ".next-test" : ".next"}/static`, {
     recursive: true,
@@ -26,7 +26,7 @@ for (const path of pages) {
   }) => {
     await page.goto(path, { waitUntil: "networkidle" });
     await pageIsRunning(page);
-    expect(watch).toEqual({ errors: [], outside: [] });
+    expect(watch).toEqual({ errors: [], outside: [], sent: [] });
   });
 
   test(`S11.2 ${path} refuses scripts that are not ours`, async ({
@@ -117,7 +117,9 @@ for (const path of pages) {
       outer.close();
     }
     watch.errors.length = 0;
-    watch.outside.length = 0; // the two small websites
+    // The two small websites.
+    watch.outside.length = 0;
+    watch.sent.length = 0;
   });
 
   test(`S11.2 ${path} is sent with a policy that has no shortcuts`, async ({

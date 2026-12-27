@@ -1,21 +1,11 @@
-import Link from "next/link";
 import { wording } from "@bill-check/core";
+import { Begin } from "@/components/check/begin";
 import { Screen } from "@/components/screen";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 export default function Start() {
-  const { heading, intro, points, limitsHeading, limits, begin } =
-    wording.start;
+  const { heading, intro, points, limitsHeading, limits } = wording.start;
   return (
-    <Screen
-      heading={heading}
-      actions={
-        <Link href="/check" className={cn(buttonVariants({ size: "touch" }))}>
-          {begin}
-        </Link>
-      }
-    >
+    <Screen heading={heading} actions={<Begin />}>
       <p>{intro}</p>
       <ul className="grid list-disc gap-1.5 pl-5">
         {points.map((point) => (

@@ -1,5 +1,5 @@
 import { wording } from "@bill-check/core";
-import { expect, pages, test } from "./support";
+import { expect, heading, screens, test } from "./support";
 
 const { start, consent } = wording;
 
@@ -53,12 +53,13 @@ test('S1 "Check a bill" is in view without scrolling, on a small phone too', asy
   expect(text!.y + text!.height).toBeLessThanOrEqual(bar!.y);
 });
 
-for (const path of pages) {
-  test(`S1.4 ${path} asks for no details and links to no other website`, async ({
+for (const [name, open] of Object.entries(screens)) {
+  test(`S1.4 ${name} asks for no details and links to no other website`, async ({
     page,
     baseURL,
   }) => {
-    await page.goto(path);
+    await open(page);
+    await expect(heading(page)).toBeVisible();
     // Only choices are ever asked for: nothing to type in, on any F1 screen.
     await expect(
       page.locator(
@@ -76,8 +77,9 @@ for (const path of pages) {
       expect(new URL(address).origin).toBe(baseURL);
   });
 
-  test(`S1.5 ${path} is in English`, async ({ page }) => {
-    await page.goto(path);
+  test(`S1.5 ${name} is in English`, async ({ page }) => {
+    await open(page);
+    await expect(heading(page)).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en-IN");
     // Letters from any other script, such as Devanagari or Telugu.
     expect(await page.locator("body").innerText()).not.toMatch(

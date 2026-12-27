@@ -2,6 +2,7 @@
 export const wording = {
   appName: "Bill Check",
   appDescription: "Check a hospital bill, line by line",
+  close: "Close",
   start: {
     heading: "Understand a hospital bill, one line at a time",
     intro:
@@ -45,14 +46,33 @@ export const wording = {
     agreement:
       "I agree that the bill can be read as described above, so that it can be checked.",
     agree: "Agree and continue",
+    decline: "I do not agree",
     problems: {
       relationship: "Please choose whose bill this is.",
       guardian: "Please confirm that you are the parent or guardian.",
       agreement: 'Please tick the box to agree, or choose "I do not agree".',
     },
   },
+  declined: {
+    heading: "That is fine. Nothing was sent",
+    stopped:
+      "We cannot read a bill without your agreement, so the check stops here. Nothing was uploaded or kept.",
+    ask: {
+      before: "You can still ask the hospital for an ",
+      after: ". It lists every charge on its own line.",
+    },
+    readAgain: "Read the notice again",
+    back: "Back to start",
+  },
   moment: {
     heading: "Where are things with the bill?",
+  },
+  terms: {
+    itemisedBill: {
+      name: "Itemised bill",
+      meaning:
+        "A bill that lists every charge on its own line, with quantity and rate.",
+    },
   },
   notFound: {
     heading: "We could not find this page.",

@@ -75,10 +75,30 @@ test("S2.1 S2.2 Consent has exactly the approved sentences", () => {
     agreement:
       "I agree that the bill can be read as described above, so that it can be checked.",
     agree: "Agree and continue",
+    decline: "I do not agree",
     problems: {
       relationship: "Please choose whose bill this is.",
       guardian: "Please confirm that you are the parent or guardian.",
       agreement: 'Please tick the box to agree, or choose "I do not agree".',
     },
+  });
+});
+
+test("S3.1 S3.3 Declined has exactly the approved sentences", () => {
+  expect(wording.declined).toEqual({
+    heading: "That is fine. Nothing was sent",
+    stopped:
+      "We cannot read a bill without your agreement, so the check stops here. Nothing was uploaded or kept.",
+    ask: {
+      before: "You can still ask the hospital for an ",
+      after: ". It lists every charge on its own line.",
+    },
+    readAgain: "Read the notice again",
+    back: "Back to start",
+  });
+  expect(wording.terms.itemisedBill).toEqual({
+    name: "Itemised bill",
+    meaning:
+      "A bill that lists every charge on its own line, with quantity and rate.",
   });
 });

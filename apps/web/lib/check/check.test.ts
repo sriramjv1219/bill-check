@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { Answers } from "./answers";
+import { noAnswers, type Answers } from "./answers";
 import { createCheck } from "./check";
 
 const answered = (answers: Partial<Answers>) => {
@@ -49,4 +49,28 @@ test("the screen hears about each change until it stops listening", () => {
   stop();
   check.agree();
   expect(listener).toHaveBeenCalledTimes(1);
+});
+
+test("S3.1 S3.4 saying no forgets every answer, and the notice opens fresh", () => {
+  const check = answered({ relationship: "minor", guardian: true });
+  check.answer({ guardian: true, agreement: true });
+  check.decline();
+  expect(check.getState()).toEqual({
+    screen: "declined",
+    answers: noAnswers,
+    problem: null,
+  });
+  check.begin();
+  expect(check.getState()).toEqual({
+    screen: "consent",
+    answers: noAnswers,
+    problem: null,
+  });
+});
+
+test('"Check a bill" keeps an unfinished check as it is', () => {
+  const check = answered({ relationship: "self", agreement: true });
+  check.agree();
+  check.begin();
+  expect(check.getState().screen).toBe("moment");
 });

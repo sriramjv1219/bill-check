@@ -48,9 +48,14 @@ export function Consent() {
       heading={words.heading}
       selectOnLoad
       actions={
-        <Button size="touch" onClick={check.agree}>
-          {words.agree}
-        </Button>
+        <>
+          <Button size="touch" onClick={check.agree}>
+            {words.agree}
+          </Button>
+          <Button size="touch" variant="outline" onClick={check.decline}>
+            {words.decline}
+          </Button>
+        </>
       }
     >
       <section className="grid gap-2">

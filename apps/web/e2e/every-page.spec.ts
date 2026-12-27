@@ -1,12 +1,12 @@
 import type { Locator } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { wording } from "@bill-check/core";
-import { expect, pages, test } from "./support";
+import { expect, heading, pages, screens, test } from "./support";
 
-for (const path of pages)
-  test(`${path} fits the screen and is accessible`, async ({ page }) => {
-    await page.goto(path, { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+for (const [name, open] of Object.entries(screens))
+  test(`${name} fits the screen and is accessible`, async ({ page }) => {
+    await open(page);
+    await expect(heading(page)).toBeVisible();
 
     const sideways = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
@@ -19,12 +19,12 @@ for (const path of pages)
     expect(violations).toEqual([]);
   });
 
-for (const path of pages)
-  test(`${path} has text of at least 16 pixels and buttons of at least 44`, async ({
+for (const [name, open] of Object.entries(screens))
+  test(`${name} has text of at least 16 pixels and buttons of at least 44`, async ({
     page,
   }) => {
-    await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await open(page);
+    await expect(heading(page)).toBeVisible();
     const tooSmall = await page.evaluate(() => {
       const found: string[] = [];
       for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
@@ -42,7 +42,13 @@ for (const path of pages)
           : element.matches("a, button")
             ? element
             : null;
-        const height = target?.getBoundingClientRect().height ?? 44;
+        // A word inside a sentence is larger to tap than it looks: "after" adds to it, above and below.
+        const { top, bottom } = getComputedStyle(element, "::after");
+        const extra = element.matches("button")
+          ? Math.max(0, -parseFloat(top) || 0) +
+            Math.max(0, -parseFloat(bottom) || 0)
+          : 0;
+        const height = (target?.getBoundingClientRect().height ?? 44) + extra;
         if (height < 44) found.push(`button ${height}: ${element.innerText}`);
       }
       return found;

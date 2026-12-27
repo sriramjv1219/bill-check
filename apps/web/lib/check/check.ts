@@ -10,7 +10,7 @@ import {
 
 export type State = {
   /** "opening" shows only the app's name, until the right screen is known. */
-  screen: "opening" | "consent" | "moment";
+  screen: "opening" | "consent" | "declined" | "moment";
   answers: Answers;
   /** What stopped "Agree and continue". A new object each time, so each press moves to the field again. */
   problem: { field: Problem } | null;
@@ -22,8 +22,10 @@ export const opening: State = {
   problem: null,
 };
 
+const fresh: State = { ...opening, screen: "consent" };
+
 export function createCheck() {
-  let state: State = { ...opening, screen: "consent" };
+  let state = fresh;
   const listeners = new Set<() => void>();
 
   const set = (changes: Partial<State>) => {
@@ -39,6 +41,11 @@ export function createCheck() {
       return () => void listeners.delete(listener);
     },
 
+    /** "Check a bill", or "Read the notice again". An unfinished check stays as it is. */
+    begin() {
+      if (state.screen === "declined") set(fresh);
+    },
+
     answer(changes: Partial<Answers>) {
       const answers = change(state.answers, changes);
       const solved = firstProblem(answers) !== state.problem?.field;
@@ -48,6 +55,11 @@ export function createCheck() {
     agree() {
       const field = firstProblem(state.answers);
       set(field ? { problem: { field } } : { problem: null, screen: "moment" });
+    },
+
+    /** "I do not agree". Every answer is forgotten. */
+    decline() {
+      set({ ...fresh, screen: "declined" });
     },
   };
 }
