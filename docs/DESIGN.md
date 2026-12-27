@@ -15,7 +15,7 @@ People open this app when they are tired, worried or grieving, often at a hospit
 - WCAG 2.2 AA. Text at least 16 pixels, touch targets at least 44 pixels, everything usable by keyboard.
 - Amounts in rupees with Indian grouping: ₹1,25,000.00. Align figures in columns.
 - Dates like 24 Dec 2026.
-- Keep each page within 300 KB of JavaScript. Load pdf.js and the report builder only when needed.
+- Keep each page within 300 KB of JavaScript. Load pdf.js, the photo readers and the report builder only when needed. The photo readers are a separate download of about 19 MB.
 - Sentences for families come from fixed templates in one file, never from AI and never written inside a component.
 - Use the shadcn/ui components and the colour variables in `globals.css`. No one-off colours.
 

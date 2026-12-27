@@ -2,6 +2,8 @@
 
 A free, anonymous web app that helps families in India check a hospital bill. One builder. The repository is public.
 
+The design is version 4, in `../design-v4/` (outside this repository). Start with its `README.md`, then open only the part you need. Do not build from `low-level-design.html` or `architecture-review.html`: they are old.
+
 Read the file that fits the task before you start:
 
 - `docs/PRODUCT.md`: what the app does and never does. Read before changing behaviour or wording.
@@ -30,7 +32,7 @@ Lint enforces these borders. Fix the design, not the lint rule.
 ## Conventions
 
 - Money is whole paise and quantity is whole thousandths, never floating point. Dates are `YYYY-MM-DD`; bills are read day first.
-- AI only reads bills. Every check, comparison and sentence shown to a family is ordinary code.
+- The phone reads the bill first (pdf.js, PaddleOCR, tesseract.js). AI only reads what the phone could not. Every check, comparison and sentence shown to a family is ordinary code.
 - Each check has tests for bills with the error and for correct bills. A wrong finding on a correct bill is the worst kind of bug.
 - Add shadcn/ui components with its CLI, only when a screen needs them.
 - Ask before adding a dependency, a paid service or anything that sends data to a new place.

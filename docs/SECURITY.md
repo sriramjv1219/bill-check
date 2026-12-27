@@ -4,14 +4,14 @@
 
 1. **The bill.** Health data, often of someone who is ill or has died.
 2. **The family's trust.** One leak or one invented error ends it.
-3. **The budget.** Reading stops at ₹2,500 or 6,000 pages a month.
+3. **The budget.** AI help stops at ₹2,500 or 6,000 pages a month. Reading on the phone goes on.
 
 ## Where data may go
 
 | Data                                      | Where                                                                                        |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Original photos and PDFs                  | The family's device only, encrypted, erased on discard, at the end, or after 30 idle minutes |
-| One page at a time                        | Through our API route to the AI in India. Never stored or logged                             |
+| Pages or rows the phone cannot read       | Through our API route to the AI in India, one request at a time. Never stored or logged      |
 | Page and spending counts                  | DynamoDB. No bill data                                                                       |
 | Lines, findings and ratings without names | Supabase in Mumbai, only after consent. Deleted by day 85                                    |
 
