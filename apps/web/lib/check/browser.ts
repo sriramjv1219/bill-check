@@ -24,8 +24,9 @@ export function startCheck() {
     channel = new BroadcastChannel("bill-check");
     channel.onmessage = ({ data }: MessageEvent<Why>) => void check.heard(data);
     // The browser's Back button can bring back a page as it was left, after its check was erased. So the
-    // page is hidden when it is left, and loaded again when it comes back.
+    // page is closed and hidden when it is left, and loaded again when it comes back.
     addEventListener("pagehide", () => {
+      check.close();
       document.documentElement.hidden = true;
     });
     addEventListener("pageshow", ({ persisted }) => {

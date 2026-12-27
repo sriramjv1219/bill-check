@@ -10,7 +10,14 @@ import {
 
 // Playwright normally turns off the browser's memory of whole pages. Families have it on.
 test.use({
-  launchOptions: { ignoreDefaultArgs: ["--disable-back-forward-cache"] },
+  launchOptions: [
+    async ({ launchOptions }, use) =>
+      use({
+        ...launchOptions,
+        ignoreDefaultArgs: ["--disable-back-forward-cache"],
+      }),
+    { scope: "worker" },
+  ],
 });
 
 const { consent, ended, start, upload } = wording;

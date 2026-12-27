@@ -47,19 +47,17 @@ export async function discard(page: Page) {
     .click();
 }
 
-/** Moves the browser's clock past the 30 minutes, without waiting, and reloads the page. */
+/**
+ * Reloads as if 30 minutes had passed. Only pages that open from now on see the later time. Otherwise the
+ * page that is still open could notice first, and open the next page itself.
+ */
 export async function laterReload(page: Page) {
-  const time = await page.evaluate(() => Date.now());
-  // One second more, because the page can still notice a scroll just after this.
-  await page.clock.setFixedTime(time + (30 * 60 + 1) * 1000);
-  await reload(page);
-}
-
-/** Reloads. If the page notices first that its time is over, it opens the next page itself. */
-export const reload = (page: Page) =>
-  page.reload().catch((error: Error) => {
-    if (!/ERR_ABORTED|Not attached/.test(error.message)) throw error;
+  await page.addInitScript(() => {
+    const now = Date.now;
+    Date.now = () => now() + 30 * 60_000;
   });
+  await page.reload();
+}
 
 /** What is stored, without the time of the last use, which every tap changes. */
 export const storedWithoutTime = async (page: Page) =>

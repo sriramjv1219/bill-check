@@ -75,11 +75,6 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     return saved ? fromBytes(await unlock(await openKey(found), saved)) : null;
   };
 
-  /** Writes the new time, unless the key was forgotten while the check was being saved. */
-  const noteUse = (mine: TabNote, seen: number) => {
-    if (tab.read()?.id === mine.id) tab.write({ ...mine, seen });
-  };
-
   // Checks that could not be erased. They have no key any more, and are tried again next time.
   const left = new Set<string>();
 
@@ -108,12 +103,12 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
       }
     },
 
+    /** Saves with the time of the last use(), because a phone can sleep before this ends. */
     async save(value: unknown) {
       const mine = note();
       const locked = await lock(await openKey(mine), toBytes(value));
-      const seen = now();
-      if (!(await store.update(mine.id, { ...locked, seen }))) throw new Gone();
-      noteUse(mine, seen);
+      if (!(await store.update(mine.id, { ...locked, seen: mine.seen })))
+        throw new Gone();
     },
 
     /** When this tab's check was last used, or null if the tab has none. */

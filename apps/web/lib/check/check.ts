@@ -70,7 +70,7 @@ export function createCheck(vault: Vault, browser: Browser) {
   });
   let state = opening;
   let started = false;
-  // The check is being erased and another page will open. Nothing works on this one any more.
+  // Another page will open, or has opened. Nothing works on this one any more.
   let left = false;
   // Whether this tab has a saved check. From then on, answers are changed instead of started again.
   let begun = false;
@@ -136,9 +136,10 @@ export function createCheck(vault: Vault, browser: Browser) {
 
   /** Reads the clock. It warns or erases if it is time to. Returns whether the check can still be used. */
   const look = () => {
-    const lastUsed = begun ? vault.lastUsed() : null;
-    if (lastUsed === null) return false;
+    if (!begun) return false;
     const time = now();
+    // Without a note, such as after the family clears the browser's data, nobody can tell how long it was.
+    const lastUsed = vault.lastUsed() ?? Infinity;
     const verdict = judge(lastUsed, time);
     if (verdict === "idle" || verdict === "clock") {
       void leave(verdict);
@@ -192,6 +193,7 @@ export function createCheck(vault: Vault, browser: Browser) {
   const comeBack = async (lastUsed: number) => {
     const verdict = judge(lastUsed, now());
     if (verdict === "idle" || verdict === "clock") return leave(verdict);
+    vault.use();
     const mine = visit;
     let next: State;
     let kept = false;
@@ -199,7 +201,6 @@ export function createCheck(vault: Vault, browser: Browser) {
       const saved = readSaved(await inOrder(vault.open));
       if (!saved) throw new Gone();
       // The check is open. A phone too full to note the time is no reason to lose it.
-      vault.use();
       await inOrder(vault.touch).catch((error) => {
         if (error instanceof Gone) throw error;
       });
@@ -224,6 +225,7 @@ export function createCheck(vault: Vault, browser: Browser) {
   ) => {
     const mine = visit;
     saving = true;
+    vault.use();
     set({ problem: null });
     let changes: Partial<State>;
     let kept = begun;
@@ -234,7 +236,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       changes = { screen, answers, notice: null };
     } catch (error) {
       if (error instanceof Gone && mine === visit) {
-        kept = false;
+        begun = kept = false;
         changes = await startAgain();
       } else changes = { problem: { field } };
     }
@@ -348,6 +350,13 @@ export function createCheck(vault: Vault, browser: Browser) {
 
     /** "Discard everything", after the family has confirmed. */
     discard: () => leave("discarded"),
+
+    /** The family opened another page. If the browser kept this one, it must not touch what came after. */
+    close() {
+      left = true;
+      begun = false;
+      work.stop();
+    },
 
     /** Another tab is erasing everything. Answers that were not saved yet go only when the family discards. */
     async heard(why: Why) {

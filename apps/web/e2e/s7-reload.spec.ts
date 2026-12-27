@@ -5,9 +5,9 @@ import {
   button,
   expect,
   heading,
+  laterReload,
   openMoment,
   openUpload,
-  reload,
   stored,
   test,
 } from "./support";
@@ -54,8 +54,7 @@ test("S7.1 a reload at 30:00 does not bring the check back", async ({
   page,
 }) => {
   await openUpload(page);
-  await at(page, 30);
-  await reload(page);
+  await laterReload(page);
   await expect(heading(page)).toHaveText(ended.heading);
   await expect(page.getByText(ended.idle)).toBeVisible();
   const all = await stored(page);
@@ -118,8 +117,7 @@ test("S7.5 no other screen appears before the right one", async ({ page }) => {
 
   await button(page, moment.choices.paid).click();
   await expect(heading(page)).toHaveText(upload.heading);
-  await at(page, 30);
-  await reload(page);
+  await laterReload(page);
   await expect(heading(page)).toHaveText(ended.heading);
   expect(await seen()).toEqual([ended.heading]);
 });

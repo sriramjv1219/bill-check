@@ -864,3 +864,50 @@ test("S9.8 before agreeing, and after saying no, no warning appears", async () =
   });
   expect(go).not.toHaveBeenCalled();
 });
+
+test("S9.6 a sleep in the middle of saving or opening is not use", async () => {
+  const { check, tab, store, sleep, pass, next } = await clocked();
+  const tapped = Date.now();
+  const saved = check.choose("paid");
+  sleep(40);
+  await saved;
+  await pass(0);
+  expect(tab.read()).toBeNull();
+  expect(store.all().checks).toEqual([]);
+
+  vi.setSystemTime(tapped);
+  tab.leave(null);
+  check.begin();
+  const page = await next();
+  page.answer(complete);
+  await page.agree();
+  const opened = next();
+  sleep(40);
+  await opened;
+  await pass(0);
+  expect(store.all().checks).toEqual([]);
+});
+
+test("S9.7 when the note of the last use is gone, the check does not stay on the screen", async () => {
+  const { check, tab, pass } = await clocked();
+  tab.clear(); // such as clearing the browser's data
+  await pass(0, 10);
+  expect(check.getState()).toMatchObject({
+    screen: "opening",
+    answers: noAnswers,
+  });
+  expect(tab.leaving()).toEqual({ why: "clock", done: true });
+});
+
+test("S10.4 a page that was left does nothing when the browser wakes it", async () => {
+  const { check, store, pass, next } = await clocked();
+  check.close();
+  const page = await next();
+  await pass(24);
+  page.noticed(true);
+  await check.heard("discarded");
+  check.noticed(true);
+  await pass(24);
+  expect(store.all().checks).toHaveLength(1);
+  expect(go).not.toHaveBeenCalled();
+});
