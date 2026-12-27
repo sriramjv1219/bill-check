@@ -1,10 +1,29 @@
-import { vault } from "../check/browser";
+import { check, vault } from "../check/browser";
+import { Stopped } from "../check/work";
 
 // Tools for the browser tests. Only the test build contains them (see next.config.ts).
 
 const testTools = {
   /** The locked storage of this tab's check. F1 has no screen that adds pages. */
   vault,
+  check,
+
+  /**
+   * Stands in for reading, which comes in F2: a worker that never ends, and a request to our own site. The
+   * result is what the family's screen would have received.
+   */
+  startWork(address: string) {
+    const result = check.work.run(async (signal) => {
+      const worker = new Worker(new URL("./idle.worker.ts", import.meta.url), {
+        type: "module",
+      });
+      signal.addEventListener("abort", () => worker.terminate());
+      return (await fetch(address, { signal })).text();
+    });
+    return result.catch((error) =>
+      error instanceof Stopped ? "stopped" : String(error),
+    );
+  },
 
   /** Starts the WebAssembly worker and returns what it could and could not do. */
   runWasmWorker: (outside: string) =>

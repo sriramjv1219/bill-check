@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { Relationship } from "@/lib/check/answers";
 import type { State } from "@/lib/check/check";
+import { Notice } from "./notice";
 import { check, useCheck } from "./use-check";
 
 type Field = NonNullable<State["problem"]>["field"];
@@ -24,7 +25,7 @@ const relationships = Object.entries(words.relationships) as [
 ][];
 
 export function Consent() {
-  const { answers, problem, notice } = useCheck();
+  const { answers, problem } = useCheck();
   const id = useId();
   const fields = useRef<Partial<Record<Field, HTMLElement | null>>>({});
 
@@ -36,14 +37,6 @@ export function Consent() {
       .getElementById(`${id}-${problem.field}`)
       ?.scrollIntoView({ block: "center" });
   }, [problem, id]);
-
-  // Consent may already be open and scrolled down when its notice appears.
-  useEffect(() => {
-    if (notice)
-      document.getElementById(`${id}-notice`)?.scrollIntoView({
-        block: "center",
-      });
-  }, [notice, id]);
 
   const message = (field: Field) =>
     problem?.field === field && (
@@ -75,11 +68,7 @@ export function Consent() {
         </>
       }
     >
-      {notice && (
-        <p id={`${id}-notice`} role="alert" className="font-semibold">
-          {wording[notice]}
-        </p>
-      )}
+      <Notice />
       <section className="grid gap-2">
         <h2 className="text-lg font-semibold">{words.handlingHeading}</h2>
         <ul className="grid list-disc gap-1.5 pl-5">

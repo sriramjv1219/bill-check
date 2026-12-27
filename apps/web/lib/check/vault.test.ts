@@ -141,3 +141,24 @@ test("S7.1 every save and every use moves the last-used time", async () => {
   expect([vault.lastUsed(), saved()]).toEqual([3000, 3000]);
   expect(await vault.open()).toEqual(answers);
 });
+
+test("S8.3 S8.5 erasing everything erases the checks of every tab", async () => {
+  const { store, tab, vault } = setUp();
+  const other = createVault(store, memoryTab(), () => 1000);
+  await vault.begin(answers);
+  await other.begin(answers);
+  await other.addPage(page);
+  await vault.eraseAll();
+  expect(store.all()).toEqual({ checks: [], pages: [] });
+  expect(tab.read()).toBeNull();
+  await expect(other.save(answers)).rejects.toThrow(Gone);
+});
+
+test("a save that ends after the key was forgotten does not write the key again", async () => {
+  const { tab, vault } = setUp();
+  await vault.begin(answers);
+  const saved = vault.save(answers);
+  tab.clear();
+  await saved;
+  expect(tab.read()).toBeNull();
+});

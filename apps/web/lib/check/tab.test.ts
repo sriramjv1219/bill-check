@@ -18,6 +18,22 @@ test("the tab keeps the key until it is cleared", () => {
   expect(browserTab.read()).toBeNull();
 });
 
+test("the reason for leaving is kept for the next page", () => {
+  vi.stubGlobal("sessionStorage", sessionStorage());
+  expect(browserTab.leaving()).toBeNull();
+  browserTab.leave({ why: "ended", done: true });
+  expect(browserTab.leaving()).toEqual({ why: "ended", done: true });
+  browserTab.leave(null);
+  expect(browserTab.leaving()).toBeNull();
+  for (const text of ["{", '{"why":"other"}']) {
+    vi.stubGlobal(
+      "sessionStorage",
+      sessionStorage({ "bill-check-leaving": text }),
+    );
+    expect(browserTab.leaving()).toBeNull();
+  }
+});
+
 test("damaged notes, or a browser that refuses, count as nothing", () => {
   for (const note of [
     "{",
@@ -32,4 +48,5 @@ test("damaged notes, or a browser that refuses, count as nothing", () => {
   vi.stubGlobal("sessionStorage", undefined);
   expect(browserTab.read()).toBeNull();
   expect(() => browserTab.clear()).not.toThrow();
+  expect(() => browserTab.leave(null)).not.toThrow();
 });

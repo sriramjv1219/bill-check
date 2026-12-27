@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { noAnswers, type Answers, type Moment } from "./answers";
-import { createCheck } from "./check";
+import { createCheck, type Browser } from "./check";
 import { memoryStore, memoryTab } from "./memory";
 import { readSaved } from "./saved";
 import { createVault, type Vault } from "./vault";
@@ -9,13 +9,26 @@ const vaultInMemory = () => createVault(memoryStore(), memoryTab(), () => 0);
 const complete = { relationship: "adult", agreement: true } as const;
 
 const go = vi.fn();
-const browser = { go, now: () => 0 };
+const never = () => new Promise(() => {});
+/** The browser of one tab, on the check's page unless a test says otherwise. */
+const browser = (
+  tab = memoryTab(),
+  changes: Partial<Browser> = {},
+): Browser => ({
+  tab,
+  go,
+  path: () => "/check",
+  now: () => 0,
+  wait: never,
+  tellOthers: () => {},
+  ...changes,
+});
 
 const answered = (
   answers: Partial<Answers>,
   vault: Vault = vaultInMemory(),
 ) => {
-  const check = createCheck(vault, browser);
+  const check = createCheck(vault, browser());
   void check.start();
   check.answer(answers);
   return check;
@@ -283,35 +296,6 @@ test("S5.8 saying no after agreeing erases everything saved, and agreeing starts
   expect(check.getState().screen).toBe("moment");
 });
 
-test("S8.3 discarding erases the check and opens Start", async () => {
-  const store = memoryStore();
-  const vault = createVault(store, memoryTab(), () => 0);
-  const check = answered(complete, vault);
-  await check.agree();
-  go.mockClear();
-  await check.discard();
-  expect(go).toHaveBeenCalledExactlyOnceWith("/");
-  expect(store.all().checks).toEqual([]);
-});
-
-test("S8.6 a discard that fails does not open Start", async () => {
-  const store = memoryStore();
-  const check = answered(
-    complete,
-    createVault(store, memoryTab(), () => 0),
-  );
-  await check.agree();
-  store.erase = () => Promise.reject(new Error("busy"));
-  go.mockClear();
-  await check.discard();
-  expect(go).not.toHaveBeenCalled();
-  expect(check.getState()).toMatchObject({
-    screen: "consent",
-    answers: noAnswers,
-    problem: { field: "erase" },
-  });
-});
-
 /** Agrees, chooses a moment, then opens a new page in the same tab at the given time. */
 const reload = async (
   minutes: number,
@@ -330,7 +314,7 @@ const reload = async (
   await first.choose("paid");
   await prepare?.({ first, store, tab });
   time += minutes * 60_000;
-  const second = createCheck(vault, { go, now: () => time });
+  const second = createCheck(vault, browser(tab, { now: () => time }));
   expect(second.getState().screen).toBe("opening");
   await second.start();
   return { check: second, store, tab, vault };
@@ -357,10 +341,9 @@ test("S7.1 at 29:59 the check comes back and counts as used; at 30:00 it is eras
   expect(kept.vault.lastUsed()).toBe(1_000_000 + 1_799_000);
 
   const erased = await reload(30);
-  expect(erased.check.getState()).toMatchObject({
-    screen: "ended",
-    answers: noAnswers,
-  });
+  expect(erased.check.getState().answers).toEqual(noAnswers);
+  expect(erased.tab.leaving()).toEqual({ why: "ended", done: true });
+  expect(go).toHaveBeenLastCalledWith("/check");
   expect(erased.store.all().checks).toEqual([]);
   expect(erased.tab.read()).toBeNull();
 });
@@ -395,9 +378,222 @@ test("a saved check that is damaged or gone is erased, and the family is told", 
 });
 
 test("a page starts only once", async () => {
-  const check = createCheck(vaultInMemory(), browser);
+  const check = createCheck(vaultInMemory(), browser());
   await check.start();
   check.answer({ relationship: "self" });
   await check.start();
   expect(check.getState().answers.relationship).toBe("self");
+});
+
+/** A tab with a check on Add the bill. */
+const openTab = async (
+  store = memoryStore(),
+  changes: Partial<Browser> = {},
+) => {
+  const tab = memoryTab();
+  const vault = createVault(store, tab, () => 0);
+  const check = createCheck(vault, browser(tab, changes));
+  await check.start();
+  check.answer(complete);
+  await check.agree();
+  await check.choose("paid");
+  go.mockClear();
+  /** The page that opens next in the same tab. */
+  const next = async (path: string) => {
+    const page = createCheck(
+      vault,
+      browser(tab, { ...changes, path: () => path }),
+    );
+    await page.start();
+    return page;
+  };
+  return { check, vault, tab, store, next };
+};
+
+test("S8.3 S8.4 discarding erases all, then Start says so once", async () => {
+  const { check, tab, store, vault, next } = await openTab();
+  await vault.addPage({ name: "a", type: "", bytes: new Uint8Array([1]) });
+  const discarded = check.discard();
+  // The answers leave the screen and the key goes before anything else happens.
+  expect(check.getState()).toMatchObject({
+    screen: "opening",
+    answers: noAnswers,
+  });
+  expect(tab.read()).toBeNull();
+  await discarded;
+  expect(store.all()).toEqual({ checks: [], pages: [] });
+  expect(go).toHaveBeenCalledExactlyOnceWith("/");
+  expect((await next("/")).getState()).toMatchObject({
+    screen: "consent",
+    answers: noAnswers,
+    notice: "erased",
+  });
+  expect((await next("/")).getState().notice).toBeNull();
+  expect((await next("/check")).getState()).toMatchObject({
+    screen: "consent",
+    answers: noAnswers,
+    notice: null,
+  });
+});
+
+test("the message on Start is not repeated on Consent", async () => {
+  const { check, next } = await openTab();
+  await check.discard();
+  const start = await next("/");
+  start.begin();
+  expect(start.getState()).toMatchObject({ screen: "consent", notice: null });
+});
+
+test("S8.5 discarding erases the check of another tab, which returns to Start", async () => {
+  const store = memoryStore();
+  const other = await openTab(store);
+  const tellOthers = vi.fn();
+  const { check } = await openTab(store, { tellOthers });
+  await check.discard();
+  expect(tellOthers).toHaveBeenCalledExactlyOnceWith("discarded");
+  go.mockClear();
+  await other.check.heard("discarded");
+  expect(other.tab.read()).toBeNull();
+  expect(go).toHaveBeenCalledExactlyOnceWith("/");
+  expect((await other.next("/")).getState().notice).toBe("erased");
+});
+
+test("S8.5 a tab hears of a discard with unsaved answers too, but Start and Declined stay", async () => {
+  const check = answered({ relationship: "minor" });
+  go.mockClear();
+  await check.heard("ended");
+  expect(go).not.toHaveBeenCalled();
+  await check.decline();
+  await check.heard("discarded");
+  expect(go).not.toHaveBeenCalled();
+  check.begin();
+  await check.heard("discarded");
+  expect(go).toHaveBeenCalledExactlyOnceWith("/");
+});
+
+test.each<[string, Partial<Browser>, () => Promise<void>]>([
+  ["fails", {}, () => Promise.reject(new Error("busy"))],
+  ["never finishes", { wait: async () => {} }, () => new Promise(() => {})],
+])(
+  "S8.6 when erasing %s, Start says so, and tries again until it works",
+  async (_, changes, eraseAll) => {
+    const { check, store, tab, next } = await openTab(memoryStore(), changes);
+    const works = store.eraseAll;
+    store.eraseAll = eraseAll;
+    await check.discard();
+    expect(go).toHaveBeenCalledExactlyOnceWith("/");
+    expect(tab.leaving()).toEqual({ why: "discarded", done: false });
+    for (let i = 0; i < 2; i++)
+      expect((await next("/")).getState()).toMatchObject({
+        answers: noAnswers,
+        notice: "notErased",
+      });
+    expect(store.all().checks).toHaveLength(1);
+
+    store.eraseAll = async () => works();
+    // The time limit is only for a browser that is stuck.
+    const last = createCheck(
+      createVault(store, tab, () => 0),
+      browser(tab, { path: () => "/" }),
+    );
+    await last.start();
+    expect(last.getState().notice).toBe("erased");
+    expect(store.all().checks).toEqual([]);
+  },
+);
+
+test("S8.7 discarding stops work at once, and a late answer changes nothing", async () => {
+  const { check, vault, store } = await openTab();
+  const events: string[] = [];
+  let answer = () => {};
+  const work = check.work
+    .run((signal) => {
+      signal.addEventListener("abort", () => events.push("stopped"));
+      return new Promise<void>((done) => (answer = done));
+    })
+    .then(() => vault.addPage({ name: "", type: "", bytes: new Uint8Array() }))
+    .catch((error) => events.push(error.constructor.name));
+  go.mockImplementationOnce(() => events.push("next page"));
+  const discarded = check.discard();
+  expect(events).toEqual(["stopped"]);
+  answer();
+  await Promise.all([discarded, work]);
+  expect(events).toEqual(["stopped", "Stopped", "next page"]);
+  expect(store.all()).toEqual({ checks: [], pages: [] });
+});
+
+test("S9.3 the ended screen is shown once, and a reload after it opens Start", async () => {
+  const { tab, next } = await openTab();
+  tab.clear();
+  tab.leave({ why: "ended", done: true });
+  expect((await next("/check")).getState().screen).toBe("ended");
+  await next("/check");
+  expect(go).toHaveBeenLastCalledWith("/");
+  expect((await next("/")).getState()).toMatchObject({
+    screen: "consent",
+    notice: null,
+  });
+});
+
+test("S10.2 a session that ended on Start is told on the ended screen", async () => {
+  const { tab, next } = await openTab();
+  tab.clear();
+  tab.leave({ why: "ended", done: false });
+  await next("/");
+  expect(go).toHaveBeenLastCalledWith("/check");
+  const ended = await next("/check");
+  expect(ended.getState().screen).toBe("ended");
+  ended.begin(); // after the browser's Back button
+  expect(ended.getState().screen).toBe("consent");
+});
+
+test("a phone too full to note the time does not lose a check that opens", async () => {
+  const { check, store } = await reload(5, ({ store }) => {
+    store.update = () => Promise.reject(new Error("full"));
+  });
+  expect(check.getState()).toMatchObject({ screen: "upload", notice: null });
+  expect(store.all().checks).toHaveLength(1);
+});
+
+test("S8.6 a check that cannot be opened or erased is not called erased", async () => {
+  const { check } = await reload(5, ({ store }) => {
+    store.get = () => Promise.reject(new Error("broken"));
+    store.erase = () => Promise.reject(new Error("broken"));
+  });
+  expect(check.getState()).toMatchObject({
+    screen: "consent",
+    notice: "notErased",
+  });
+});
+
+test("a new check after an ended one stays after a reload", async () => {
+  const { tab, next } = await openTab();
+  tab.clear();
+  tab.leave({ why: "ended", done: true });
+  const page = await next("/check");
+  page.begin();
+  page.answer(complete);
+  await page.agree();
+  expect((await next("/check")).getState().screen).toBe("moment");
+});
+
+test("S8.6 no new check begins until the one before is erased", async () => {
+  const { check, store, tab, next } = await openTab();
+  const works = store.eraseAll;
+  store.eraseAll = () => Promise.reject(new Error("busy"));
+  await check.discard();
+  const page = await next("/");
+  page.begin();
+  page.answer(complete);
+  await page.agree();
+  expect(page.getState()).toMatchObject({
+    screen: "consent",
+    problem: { field: "erase" },
+  });
+  expect(tab.read()).toBeNull();
+  store.eraseAll = works;
+  await page.agree();
+  expect(page.getState().screen).toBe("moment");
+  expect(store.all().checks).toHaveLength(1);
+  expect(tab.leaving()).toBeNull();
 });

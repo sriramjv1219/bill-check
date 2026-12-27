@@ -93,4 +93,15 @@ export const indexedDbStore: Store = {
 
   erase: (id) =>
     run("readwrite", (checks, pages) => eraseCheck(id, checks, pages)),
+
+  async eraseAll() {
+    await run("readwrite", async (checks, pages) => {
+      checks.clear();
+      pages.clear();
+    });
+    const left = await run("readonly", (checks, pages) =>
+      Promise.all([result(checks.count()), result(pages.count())]),
+    );
+    if (left.some(Boolean)) throw new Error("something was not erased");
+  },
 };

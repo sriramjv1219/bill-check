@@ -1,11 +1,13 @@
 import { wording } from "@bill-check/core";
 import { Begin } from "@/components/check/begin";
+import { Notice } from "@/components/check/notice";
 import { Screen } from "@/components/screen";
 
 export default function Start() {
   const { heading, intro, points, limitsHeading, limits } = wording.start;
   return (
     <Screen heading={heading} actions={<Begin />}>
+      <Notice />
       <p>{intro}</p>
       <ul className="grid list-disc gap-1.5 pl-5">
         {points.map((point) => (

@@ -27,4 +27,6 @@ export interface Store {
   pages(check: string): Promise<LockedPage[]>;
   /** Erases one check and its pages. */
   erase(id: string): Promise<void>;
+  /** Erases everything, of every tab, and looks again to be sure. Throws if anything is left. */
+  eraseAll(): Promise<void>;
 }

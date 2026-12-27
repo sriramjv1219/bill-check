@@ -37,6 +37,16 @@ export async function openUpload(page: Page, relationship?: Relationship) {
   await expect(heading(page)).toHaveText(wording.upload.heading);
 }
 
+/** Discards everything in the 3 taps a family needs. */
+export async function discard(page: Page) {
+  await button(page, wording.menu.title).click();
+  await button(page, wording.discard.action).click();
+  await page
+    .getByRole("dialog", { name: wording.discard.question })
+    .getByRole("button", { name: wording.discard.action, exact: true })
+    .click();
+}
+
 /** Moves the browser's clock, without waiting, and reloads the page. */
 export async function laterReload(page: Page, seconds: number) {
   const time = await page.evaluate(() => Date.now());
@@ -78,6 +88,11 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
     await openMoment(page);
     await laterReload(page, 30 * 60);
     await expect(heading(page)).toHaveText(wording.ended.heading);
+  },
+  "Start after discarding": async (page) => {
+    await openUpload(page);
+    await discard(page);
+    await expect(page.getByText(wording.erased)).toBeVisible();
   },
   "the open Menu": async (page) => {
     await openMoment(page);

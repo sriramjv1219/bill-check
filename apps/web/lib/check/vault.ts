@@ -75,6 +75,11 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     return saved ? fromBytes(await unlock(await openKey(found), saved)) : null;
   };
 
+  /** Writes the new time, unless the key was forgotten while the check was being saved. */
+  const noteUse = (mine: TabNote, seen: number) => {
+    if (tab.read()?.id === mine.id) tab.write({ ...mine, seen });
+  };
+
   // Checks that could not be erased. They have no key any more, and are tried again next time.
   const left = new Set<string>();
 
@@ -108,7 +113,7 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
       const locked = await lock(await openKey(mine), toBytes(value));
       const seen = now();
       if (!(await store.update(mine.id, { ...locked, seen }))) throw new Gone();
-      tab.write({ ...mine, seen });
+      noteUse(mine, seen);
     },
 
     /** When this tab's check was last used, or null if the tab has none. */
@@ -150,6 +155,13 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
         await store.erase(id);
         left.delete(id);
       }
+    },
+
+    /** Erases the checks of every tab. This tab's key goes first. */
+    async eraseAll() {
+      tab.clear();
+      await store.eraseAll();
+      left.clear();
     },
   };
   return vault;

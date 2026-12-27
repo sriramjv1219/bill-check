@@ -85,7 +85,8 @@ test("S2.1 S2.2 Consent has exactly the approved sentences", () => {
   });
 });
 
-test("S8.6 a failure to erase is said in the approved words", () => {
+test("S8.3 S8.6 erasing, and a failure to erase, are said in the approved words", () => {
+  expect(wording.erased).toBe("Everything was erased from this phone.");
   expect(wording.notErased).toBe(
     "We could not erase everything. Please close any other Bill Check tabs, then try again.",
   );

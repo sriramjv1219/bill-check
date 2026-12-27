@@ -8,7 +8,9 @@ import {
 } from "./answers";
 import { hasExpired } from "./idle";
 import { readSaved, type Saved, type SavedScreen } from "./saved";
+import type { Leaving, Tab } from "./tab";
 import { Gone, type Vault } from "./vault";
+import { createWork } from "./work";
 
 // One check, from the notice to the end. It is kept outside React, so drawing a screen twice changes nothing.
 
@@ -22,8 +24,8 @@ export type State = {
    * A new object each time, so each press moves to the field again.
    */
   problem: { field: Problem | "lock" | "erase" | "failed" } | null;
-  /** Said once above a fresh Consent: the saved check could not be opened again. */
-  notice: "notOpened" | null;
+  /** Said once above a fresh Start or Consent: what happened to the check before. */
+  notice: "erased" | "notErased" | "notOpened" | null;
 };
 
 export const opening: State = {
@@ -35,13 +37,25 @@ export const opening: State = {
 
 const fresh: State = { ...opening, screen: "consent" };
 
+/** What a check needs from the browser. */
 export type Browser = {
+  tab: Tab;
   /** Opens an address with a full page load, so nothing of the check stays in memory or behind Back. */
   go: (address: string) => void;
+  /** The address of this page, without the website's name. */
+  path: () => string;
   now: () => number;
+  wait: (milliseconds: number) => Promise<unknown>;
+  /** Tells the other tabs that everything is being erased. */
+  tellOthers: (why: Leaving["why"]) => void;
 };
 
-export function createCheck(vault: Vault, { go, now }: Browser) {
+/** Erasing takes a moment. If it takes longer than this, it is stuck. */
+const eraseLimit = 5000;
+
+export function createCheck(vault: Vault, browser: Browser) {
+  const { tab, go, path, now, wait, tellOthers } = browser;
+  const work = createWork();
   let state = opening;
   let started = false;
   // Whether this tab has a saved check. From then on, answers are changed instead of started again.
@@ -51,8 +65,8 @@ export function createCheck(vault: Vault, { go, now }: Browser) {
   let saving = false;
   // Storage work runs one at a time and in order, so erasing always comes after an earlier save.
   let queue: Promise<unknown> = Promise.resolve();
-  const inOrder = <T>(work: () => Promise<T>) => {
-    const done = queue.then(work);
+  const inOrder = <T>(step: () => Promise<T>) => {
+    const done = queue.then(step);
     queue = done.catch(() => {});
     return done;
   };
@@ -61,6 +75,83 @@ export function createCheck(vault: Vault, { go, now }: Browser) {
   const set = (changes: Partial<State>) => {
     state = { ...state, ...changes };
     for (const listener of listeners) listener();
+  };
+
+  /** Returns whether erasing is known to have worked. */
+  const erased = (erase: () => Promise<void>) =>
+    Promise.race([
+      inOrder(erase).then(
+        () => true,
+        () => false,
+      ),
+      wait(eraseLimit).then(() => false),
+    ]);
+
+  /** For a saved check that is gone or damaged. The family has to start again, and is told why. */
+  const startAgain = async (): Promise<State> => ({
+    ...fresh,
+    notice: (await erased(vault.erase)) ? "notOpened" : "notErased",
+  });
+
+  /**
+   * Leaves the check for good. Work stops and the key is forgotten at once. Then everything is erased, for
+   * every tab, and a full page load clears the memory. The next page says what happened: see start().
+   */
+  const leave = async (why: Leaving["why"], fromOtherTab = false) => {
+    visit++;
+    begun = false;
+    work.stop();
+    tab.clear();
+    tab.leave({ why, done: false });
+    set(opening);
+    if (!fromOtherTab) tellOthers(why);
+    const done = await erased(vault.eraseAll);
+    tab.leave({ why, done });
+    go(done && why === "ended" ? "/check" : "/");
+  };
+
+  /** Finishes what leave() began on the page before, and says it. */
+  const arrive = async ({ why, done, shown }: Leaving) => {
+    const mine = visit;
+    if (!done && !(await erased(vault.eraseAll))) {
+      if (mine === visit) set({ ...fresh, notice: "notErased" });
+      return; // the note stays, so the next page tries again
+    }
+    if (mine !== visit) return;
+    if (why === "ended" && !shown) {
+      const here = path() === "/check";
+      tab.leave({ why, done: true, shown: here });
+      if (here) set({ ...fresh, screen: "ended" });
+      else go("/check");
+      return;
+    }
+    tab.leave(null);
+    if (why === "ended" && path() === "/check") go("/");
+    else set({ ...fresh, notice: why === "discarded" ? "erased" : null });
+  };
+
+  /** Brings back this tab's check, if it is not too old. */
+  const comeBack = async (lastUsed: number) => {
+    if (hasExpired(lastUsed, now())) return leave("ended");
+    const mine = visit;
+    let next: State;
+    let kept = false;
+    try {
+      const saved = readSaved(await inOrder(vault.open));
+      if (!saved) throw new Gone();
+      // The check is open. A phone too full to note the time is no reason to lose it.
+      await inOrder(vault.touch).catch((error) => {
+        if (error instanceof Gone) throw error;
+      });
+      kept = true;
+      next = { ...fresh, screen: saved.screen, answers: saved.answers };
+    } catch {
+      if (mine !== visit) return;
+      next = await startAgain();
+    }
+    if (mine !== visit) return;
+    begun = kept;
+    set(next);
   };
 
   /** Saves the answers, then opens the next screen. If saving fails, the family stays and is told. */
@@ -81,11 +172,9 @@ export function createCheck(vault: Vault, { go, now }: Browser) {
       kept = true;
       changes = { screen, answers, notice: null };
     } catch (error) {
-      if (error instanceof Gone) {
-        // Trying again cannot work: the family has to start again.
+      if (error instanceof Gone && mine === visit) {
         kept = false;
-        await inOrder(vault.erase).catch(() => {});
-        changes = { ...fresh, notice: "notOpened" };
+        changes = await startAgain();
       } else changes = { problem: { field } };
     }
     saving = false;
@@ -95,6 +184,9 @@ export function createCheck(vault: Vault, { go, now }: Browser) {
   };
 
   return {
+    /** Downloads, reading and requests. They stop when the family leaves. */
+    work,
+
     getState: () => state,
 
     subscribe(listener: () => void) {
@@ -103,37 +195,23 @@ export function createCheck(vault: Vault, { go, now }: Browser) {
     },
 
     /**
-     * Runs once when a page has loaded. It brings back this tab's unfinished check, or erases it if it is too
-     * old. Until it is done, only the app's name is shown, so no wrong screen appears for a moment.
+     * Runs once when a page has loaded. Until it is done, only the app's name is shown, so no wrong screen
+     * appears for a moment.
      */
     async start() {
       if (started) return;
       started = true;
+      const leaving = tab.leaving();
       const lastUsed = vault.lastUsed();
-      if (lastUsed === null) return set(fresh);
-      const mine = visit;
-      let next: State;
-      try {
-        if (hasExpired(lastUsed, now())) {
-          await inOrder(vault.erase);
-          next = { ...fresh, screen: "ended" };
-        } else {
-          const saved = readSaved(await inOrder(vault.open));
-          if (!saved) throw new Gone();
-          await inOrder(vault.touch);
-          begun = true;
-          next = { ...fresh, screen: saved.screen, answers: saved.answers };
-        }
-      } catch {
-        await inOrder(vault.erase).catch(() => {});
-        next = { ...fresh, notice: "notOpened" };
-      }
-      if (mine === visit) set(next);
+      if (leaving) await arrive(leaving);
+      else if (lastUsed !== null) await comeBack(lastUsed);
+      else set(fresh);
     },
 
     /** "Check a bill", or "Read the notice again". An unfinished check stays as it is. */
     begin() {
-      if (state.screen === "declined") set(fresh);
+      if (state.screen === "declined" || state.screen === "ended") set(fresh);
+      else if (state.notice !== "notOpened") set({ notice: null });
     },
 
     answer(changes: Partial<Answers>) {
@@ -149,8 +227,20 @@ export function createCheck(vault: Vault, { go, now }: Browser) {
       const { answers } = state;
       const field = firstProblem(answers);
       if (field) return set({ problem: { field } });
-      if (begun) await saveAndOpen("moment", answers, vault.save, "failed");
-      else await saveAndOpen("moment", answers, vault.begin, "lock");
+      if (begun) return saveAndOpen("moment", answers, vault.save, "failed");
+      // A note about the check before would otherwise end this new one at the next reload.
+      const leaving = tab.leaving();
+      if (leaving && !leaving.done) {
+        const mine = visit;
+        saving = true;
+        set({ problem: null });
+        const done = await erased(vault.eraseAll);
+        saving = false;
+        if (mine !== visit) return;
+        if (!done) return set({ problem: { field: "erase" } });
+      }
+      tab.leave(null);
+      await saveAndOpen("moment", answers, vault.begin, "lock");
     },
 
     /** Where things are with the bill. */
@@ -168,29 +258,26 @@ export function createCheck(vault: Vault, { go, now }: Browser) {
       await saveAndOpen(previous, answers, vault.save, "failed");
     },
 
-    /** "I do not agree". Every answer is forgotten, and erased if it was saved. */
+    /** "I do not agree". Every answer is forgotten, and this tab's check is erased if it was saved. */
     async decline() {
-      visit++;
+      const mine = ++visit;
       begun = false;
-      try {
-        await inOrder(vault.erase);
-        set({ ...fresh, screen: "declined" });
-      } catch {
-        // Declined says that nothing was kept, so it must not open.
-        set({ ...fresh, problem: { field: "erase" } });
-      }
+      work.stop();
+      // Declined says that nothing was kept, so it opens only when that is true.
+      const next: State = (await erased(vault.erase))
+        ? { ...fresh, screen: "declined" }
+        : { ...fresh, problem: { field: "erase" } };
+      if (mine === visit) set(next);
     },
 
-    /** "Discard everything", after the family has confirmed. S8 adds the other tabs and work in progress. */
-    async discard() {
-      visit++;
-      begun = false;
-      try {
-        await inOrder(vault.erase);
-        go("/");
-      } catch {
-        set({ ...fresh, problem: { field: "erase" } });
-      }
+    /** "Discard everything", after the family has confirmed. */
+    discard: () => leave("discarded"),
+
+    /** Another tab is erasing everything. Answers that were not saved yet go only when the family discards. */
+    async heard(why: Leaving["why"]) {
+      const open = begun || tab.read() !== null;
+      if (open || (why === "discarded" && state.screen === "consent"))
+        await leave(why, true);
     },
   };
 }

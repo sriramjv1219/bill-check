@@ -1,5 +1,5 @@
 import type { LockedCheck, LockedPage, Store } from "./store";
-import type { Tab, TabNote } from "./tab";
+import type { Leaving, Tab, TabNote } from "./tab";
 
 // Stand-ins for the browser's storage, for unit tests. The real store is tested in the browser tests.
 
@@ -24,6 +24,10 @@ export function memoryStore() {
       checks.delete(id);
       pages = pages.filter((page) => page.check !== id);
     },
+    async eraseAll() {
+      checks.clear();
+      pages = [];
+    },
   };
   // The same object, so a test can replace a function to make it fail.
   return Object.assign(store, {
@@ -33,9 +37,12 @@ export function memoryStore() {
 
 export function memoryTab(): Tab {
   let note: TabNote | null = null;
+  let leaving: Leaving | null = null;
   return {
     read: () => note,
     write: (next) => void (note = next),
     clear: () => void (note = null),
+    leaving: () => leaving,
+    leave: (next) => void (leaving = next),
   };
 }

@@ -59,7 +59,10 @@ test("S7.1 a reload at 30:00 does not bring the check back", async ({
   await expect(page.getByText(ended.idle)).toBeVisible();
   const all = await stored(page);
   expect(all["bill-check checks"]).toEqual([]);
-  expect(all.sessionStorage).toEqual({});
+  // Only the reason stays, until the family starts again. It holds no answers and no key.
+  expect(all.sessionStorage).toEqual({
+    "bill-check-leaving": '{"why":"ended","done":true,"shown":true}',
+  });
   await button(page, ended.again).click();
   await expect(heading(page)).toHaveText(start.heading);
 });

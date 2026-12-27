@@ -1,0 +1,129 @@
+import { wording } from "@bill-check/core";
+import {
+  button,
+  discard,
+  expect,
+  heading,
+  nothingStored,
+  openMoment,
+  openUpload,
+  screens,
+  stored,
+  test,
+} from "./support";
+
+const { consent, discard: words, menu, moment, start, upload } = wording;
+
+/** Makes erasing everything fail until allowed again, also on the pages that open next. */
+const breakErasing = () => {
+  const { clear } = IDBObjectStore.prototype;
+  IDBObjectStore.prototype.clear = function () {
+    if (localStorage.getItem("allow")) return clear.call(this);
+    throw new Error("made-up failure");
+  };
+};
+
+const boxes = [
+  "the open Menu",
+  "How this works",
+  "the question before discarding",
+];
+for (const [name, open] of Object.entries(screens))
+  if (!boxes.includes(name) && name !== "the unknown page")
+    test(`S8.1 S8.3 ${name}: discarding takes 3 taps and leaves nothing`, async ({
+      page,
+    }) => {
+      await open(page);
+      await button(page, menu.title).click();
+      await button(page, words.action).click();
+      const question = page.getByRole("dialog", { name: words.question });
+      await expect(question).toContainText(words.warning);
+      await question.getByRole("button", { name: words.action }).click();
+      await expect(page).toHaveURL("/");
+      await expect(heading(page)).toHaveText(start.heading);
+      await expect(page.getByText(wording.erased)).toBeInViewport();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect(await stored(page)).toEqual({
+        ...nothingStored,
+        "bill-check checks": [],
+        "bill-check pages": [],
+      });
+    });
+
+test("S8.2 Keep going erases nothing and stays on the screen", async ({
+  page,
+}) => {
+  await openUpload(page);
+  const before = await stored(page);
+  await button(page, menu.title).click();
+  await button(page, words.action).click();
+  await button(page, words.keep).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(heading(page)).toHaveText(upload.heading);
+  expect(await stored(page)).toEqual(before);
+});
+
+test("S8.4 after discarding, a reload and Back show no answers", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: start.begin }).click();
+  await page.getByText(consent.relationships.passed).click();
+  await page.getByText(consent.agreement).click();
+  await button(page, consent.agree).click();
+  await expect(heading(page)).toHaveText(moment.headingAfterDeath);
+  await discard(page);
+  await expect(page.getByText(wording.erased)).toBeVisible();
+
+  await page.reload();
+  await expect(heading(page)).toHaveText(start.heading);
+  await expect(page.getByText(wording.erased)).toHaveCount(0);
+  await page.goBack();
+  await expect(heading(page)).toHaveText(start.heading);
+  await page.getByRole("link", { name: start.begin }).click();
+  await expect(heading(page)).toHaveText(consent.heading);
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
+test("S8.5 a check in another tab is erased too, and that tab returns to Start", async ({
+  page,
+  context,
+}) => {
+  await openUpload(page);
+  const other = await context.newPage();
+  await openMoment(other);
+  await discard(page);
+  for (const tab of [page, other]) {
+    await expect(heading(tab)).toHaveText(start.heading);
+    await expect(tab.getByText(wording.erased)).toBeVisible();
+    expect(await stored(tab)).toMatchObject({
+      sessionStorage: {},
+      "bill-check checks": [],
+      "bill-check pages": [],
+    });
+  }
+});
+
+test("S8.6 when erasing fails, Start says so, and trying again works", async ({
+  page,
+}) => {
+  await page.addInitScript(breakErasing);
+  await openUpload(page);
+  await discard(page);
+  await expect(heading(page)).toHaveText(start.heading);
+  await expect(page.getByText(wording.notErased)).toBeInViewport();
+  await expect(page.getByText(wording.erased)).toHaveCount(0);
+  const all = await stored(page);
+  // The bill cannot be read any more, because its key went first.
+  expect(Object.keys(all.sessionStorage as object)).toEqual([
+    "bill-check-leaving",
+  ]);
+
+  await discard(page);
+  await expect(page.getByText(wording.notErased)).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("allow", "yes"));
+  await discard(page);
+  await expect(page.getByText(wording.erased)).toBeVisible();
+  expect((await stored(page))["bill-check checks"]).toEqual([]);
+});
