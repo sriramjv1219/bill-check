@@ -7,7 +7,7 @@ import {
   type Problem,
 } from "./answers";
 import type { Saved, SavedScreen } from "./saved";
-import type { Vault } from "./vault";
+import { Gone, type Vault } from "./vault";
 
 // One check, from the notice to the end. It is kept outside React, so drawing a screen twice changes nothing.
 
@@ -21,12 +21,15 @@ export type State = {
    * A new object each time, so each press moves to the field again.
    */
   problem: { field: Problem | "lock" | "erase" | "failed" } | null;
+  /** Said once above a fresh Consent: the saved check could not be opened again. */
+  notice: "notOpened" | null;
 };
 
 export const opening: State = {
   screen: "opening",
   answers: noAnswers,
   problem: null,
+  notice: null,
 };
 
 const fresh: State = { ...opening, screen: "consent" };
@@ -64,9 +67,13 @@ export function createCheck(vault: Vault) {
     try {
       const saved: Saved = { version: 1, screen, answers };
       await inOrder(() => save(saved));
-      changes = { screen, answers };
-    } catch {
-      changes = { problem: { field } };
+      changes = { screen, answers, notice: null };
+    } catch (error) {
+      if (error instanceof Gone) {
+        // Trying again cannot work: the family has to start again.
+        await inOrder(vault.erase).catch(() => {});
+        changes = { ...fresh, notice: "notOpened" };
+      } else changes = { problem: { field } };
     }
     saving = false;
     if (mine === visit) set(changes);

@@ -91,6 +91,12 @@ test("S8.6 a failure to erase is said in the approved words", () => {
   );
 });
 
+test("a check that cannot be opened is explained in the approved words", () => {
+  expect(wording.notOpened).toBe(
+    "We could not open your check, so we erased it from this phone. Please start again.",
+  );
+});
+
 test("S3.1 S3.3 Declined has exactly the approved sentences", () => {
   expect(wording.declined).toEqual({
     heading: "That is fine. Nothing was sent",

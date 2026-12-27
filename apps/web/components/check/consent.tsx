@@ -19,7 +19,7 @@ const relationships = Object.entries(words.relationships) as [
 ][];
 
 export function Consent() {
-  const { answers, problem } = useCheck();
+  const { answers, problem, notice } = useCheck();
   const id = useId();
   const fields = useRef<Partial<Record<Field, HTMLElement | null>>>({});
 
@@ -61,6 +61,11 @@ export function Consent() {
         </>
       }
     >
+      {notice && (
+        <p role="alert" className="font-semibold">
+          {wording[notice]}
+        </p>
+      )}
       <section className="grid gap-2">
         <h2 className="text-lg font-semibold">{words.handlingHeading}</h2>
         <ul className="grid list-disc gap-1.5 pl-5">

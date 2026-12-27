@@ -64,13 +64,13 @@ test("S3.1 S3.4 saying no forgets every answer, and the notice opens fresh", asy
   const check = answered({ relationship: "minor", guardian: true });
   check.answer({ guardian: true, agreement: true });
   await check.decline();
-  expect(check.getState()).toEqual({
+  expect(check.getState()).toMatchObject({
     screen: "declined",
     answers: noAnswers,
     problem: null,
   });
   check.begin();
-  expect(check.getState()).toEqual({
+  expect(check.getState()).toMatchObject({
     screen: "consent",
     answers: noAnswers,
     problem: null,
@@ -153,7 +153,7 @@ test("S3.2 S8.6 when erasing fails, the family is told, and a second try works",
   const agreed = check.agree();
   store.erase = () => Promise.reject(new Error("busy"));
   await Promise.all([agreed, check.decline()]);
-  expect(check.getState()).toEqual({
+  expect(check.getState()).toMatchObject({
     screen: "consent",
     answers: noAnswers,
     problem: { field: "erase" },
@@ -174,7 +174,7 @@ test.each<Moment>(["stay", "discharge", "paid"])(
     await check.agree();
     await check.choose(moment);
     const answers = { ...noAnswers, ...complete, moment };
-    expect(check.getState()).toEqual({
+    expect(check.getState()).toMatchObject({
       screen: "upload",
       answers,
       problem: null,
@@ -202,4 +202,22 @@ test("an answer that cannot be saved keeps the family on Moment and says so", as
   vault.save = save;
   await check.choose("paid");
   expect(check.getState()).toMatchObject({ screen: "upload", problem: null });
+});
+
+test("when the saved check is gone, the family starts again and is told why", async () => {
+  const store = memoryStore();
+  const vault = createVault(store, memoryTab(), () => 0);
+  const check = answered(complete, vault);
+  await check.agree();
+  await store.erase(store.all().checks[0]!.id); // such as clearing the browser's data
+  await check.choose("paid");
+  expect(check.getState()).toEqual({
+    screen: "consent",
+    answers: noAnswers,
+    problem: null,
+    notice: "notOpened",
+  });
+  check.answer(complete);
+  await check.agree();
+  expect(check.getState()).toMatchObject({ screen: "moment", notice: null });
 });

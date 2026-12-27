@@ -89,6 +89,8 @@ export const wording = {
         "A bill that lists every charge on its own line, with quantity and rate.",
     },
   },
+  notOpened:
+    "We could not open your check, so we erased it from this phone. Please start again.",
   notErased:
     "We could not erase everything. Please close any other Bill Check tabs, then try again.",
   notFound: {
