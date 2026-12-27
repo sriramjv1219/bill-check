@@ -134,3 +134,19 @@ for (const textSize of ["16px", "32px"])
       expect(covered, `field ${i + 1}`).toBe("");
     }
   });
+
+test("a selected button also shows in high contrast mode", async ({ page }) => {
+  // This mode removes shadows and chooses its own border colours, so only a real outline is left.
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  const button = page.getByRole("link", { name: wording.start.begin });
+  const outline = () =>
+    button.evaluate((element) => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(element);
+      return outlineStyle === "none" ? 0 : parseFloat(outlineWidth);
+    });
+  expect(await outline()).toBe(0);
+  await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await expect.poll(outline).toBeGreaterThanOrEqual(2);
+});
