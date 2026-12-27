@@ -458,7 +458,7 @@ test("S8.5 discarding erases the check of another tab, which returns to Start", 
   expect((await other.next("/")).getState().notice).toBe("erased");
 });
 
-test("S8.5 a tab hears of a discard with unsaved answers too, but Start and Declined stay", async () => {
+test("S8.5 a tab with unsaved answers hears of a discard too, but one with nothing to lose stays", async () => {
   const check = answered({ relationship: "minor" });
   go.mockClear();
   await check.heard("ended");
@@ -467,6 +467,9 @@ test("S8.5 a tab hears of a discard with unsaved answers too, but Start and Decl
   await check.heard("discarded");
   expect(go).not.toHaveBeenCalled();
   check.begin();
+  await check.heard("discarded");
+  expect(go).not.toHaveBeenCalled();
+  check.answer({ relationship: "self" });
   await check.heard("discarded");
   expect(go).toHaveBeenCalledExactlyOnceWith("/");
 });
@@ -596,4 +599,18 @@ test("S8.6 no new check begins until the one before is erased", async () => {
   expect(page.getState().screen).toBe("moment");
   expect(store.all().checks).toHaveLength(1);
   expect(tab.leaving()).toBeNull();
+});
+
+test("S8.5 trying again to erase tells the other tabs too", async () => {
+  const tellOthers = vi.fn();
+  const { check, store, next } = await openTab(memoryStore(), { tellOthers });
+  const works = store.eraseAll;
+  store.eraseAll = () => Promise.reject(new Error("busy"));
+  await check.discard();
+  const page = await next("/");
+  expect(tellOthers.mock.calls).toEqual([["discarded"], ["discarded"]]);
+  store.eraseAll = works;
+  page.answer(complete);
+  await page.agree();
+  expect(tellOthers).toHaveBeenCalledTimes(3);
 });

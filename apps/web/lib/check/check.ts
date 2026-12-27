@@ -93,6 +93,12 @@ export function createCheck(vault: Vault, browser: Browser) {
     notice: (await erased(vault.erase)) ? "notOpened" : "notErased",
   });
 
+  /** Tries again what leave() could not finish. It erases the checks of other tabs too, so they are told. */
+  const eraseAgain = (why: Leaving["why"]) => {
+    tellOthers(why);
+    return erased(vault.eraseAll);
+  };
+
   /**
    * Leaves the check for good. Work stops and the key is forgotten at once. Then everything is erased, for
    * every tab, and a full page load clears the memory. The next page says what happened: see start().
@@ -113,7 +119,7 @@ export function createCheck(vault: Vault, browser: Browser) {
   /** Finishes what leave() began on the page before, and says it. */
   const arrive = async ({ why, done, shown }: Leaving) => {
     const mine = visit;
-    if (!done && !(await erased(vault.eraseAll))) {
+    if (!done && !(await eraseAgain(why))) {
       if (mine === visit) set({ ...fresh, notice: "notErased" });
       return; // the note stays, so the next page tries again
     }
@@ -234,7 +240,7 @@ export function createCheck(vault: Vault, browser: Browser) {
         const mine = visit;
         saving = true;
         set({ problem: null });
-        const done = await erased(vault.eraseAll);
+        const done = await eraseAgain(leaving.why);
         saving = false;
         if (mine !== visit) return;
         if (!done) return set({ problem: { field: "erase" } });
@@ -276,8 +282,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     /** Another tab is erasing everything. Answers that were not saved yet go only when the family discards. */
     async heard(why: Leaving["why"]) {
       const open = begun || tab.read() !== null;
-      if (open || (why === "discarded" && state.screen === "consent"))
-        await leave(why, true);
+      const answered = state.answers !== noAnswers;
+      if (open || (why === "discarded" && answered)) await leave(why, true);
     },
   };
 }
