@@ -5,12 +5,13 @@ import { Consent } from "./consent";
 import { Declined } from "./declined";
 import { Ended } from "./ended";
 import { Moment } from "./moment";
+import { Password } from "./password";
 import { Upload } from "./upload";
 import { useCheck } from "./use-check";
 
 /** Shows the screen the check is on. */
 export function CheckScreens() {
-  const { screen } = useCheck();
+  const { screen, asking } = useCheck();
   switch (screen) {
     case "opening":
       return <Screen />;
@@ -21,7 +22,7 @@ export function CheckScreens() {
     case "moment":
       return <Moment />;
     case "upload":
-      return <Upload />;
+      return asking ? <Password asking={asking} /> : <Upload />;
     case "ended":
       return <Ended />;
   }

@@ -42,15 +42,22 @@ const isFull = (error: unknown) =>
 
 const read = async (file: Blob) => new Uint8Array(await file.arrayBuffer());
 
+/** Asks the family for the password of a PDF. Null means that they want to use another file. */
+export type Ask = (name: string, wrong: boolean) => Promise<string | null>;
+
 type Found = { about: Omit<BillFile, "place">; original: Bytes };
 
-/** Opens a file. Returns what has to be saved, or why it cannot be added. */
+/**
+ * Opens a file. Returns what has to be saved, or why it cannot be added, or null if the family does not want it
+ * any more.
+ */
 async function open(
   file: Chosen,
   opener: Opener,
   pagesLeft: number,
+  ask: Ask,
   signal: AbortSignal,
-): Promise<Found | Reason> {
+): Promise<Found | Reason | null> {
   const { name, size } = file;
   if (size > mostBytes) return "size";
   try {
@@ -58,9 +65,20 @@ async function open(
     if (!type) return "kind";
     if (pagesLeft < 1) return "pages";
     if (type === "application/pdf") {
-      const pages = await opener.countPages(await read(file), null, signal);
+      // The password stays in this function. It is asked again whenever the PDF has to be opened again.
+      let given: string | null = null;
+      let pages: number | undefined;
+      while (pages === undefined)
+        try {
+          pages = await opener.countPages(await read(file), given, signal);
+        } catch (error) {
+          if (!(error instanceof NeedsPassword)) throw error;
+          given = await ask(name, given !== null);
+          if (given === null) return null;
+        }
       if (pages > pagesLeft) return "pages";
-      const about = { name, type, pages, password: false, small: null };
+      const password = given !== null;
+      const about = { name, type, pages, password, small: null };
       return { about, original: await read(file) };
     }
     const found = await pixels(file, type);
@@ -75,10 +93,17 @@ async function open(
     // The phone also says it with a DOMException, such as for a file that is still only in the cloud.
     if (error instanceof CannotOpen || error instanceof DOMException)
       return "open";
-    if (error instanceof NeedsPassword) return "open"; // S16 comes next
     throw error;
   }
 }
+
+/** What adding needs from the check: the files it has, and how to save another or ask for a password. */
+type Check = {
+  opener: Opener;
+  files: () => Pick<BillFile, "pages">[];
+  save: (about: Omit<BillFile, "place">, original: Bytes) => Promise<void>;
+  ask: Ask;
+};
 
 /**
  * Adds files one after another, so that only one is in memory at a time. A file that cannot be added does not
@@ -86,9 +111,7 @@ async function open(
  */
 export async function addFiles(
   chosen: Chosen[],
-  opener: Opener,
-  files: () => Pick<BillFile, "pages">[],
-  save: (about: Omit<BillFile, "place">, original: Bytes) => Promise<void>,
+  { opener, files, save, ask }: Check,
   signal: AbortSignal,
   progress: () => void,
 ): Promise<Refused[]> {
@@ -104,11 +127,11 @@ export async function addFiles(
     const pages = added.reduce((sum, { pages }) => sum + pages, 0);
     const found =
       added.length < mostFiles
-        ? await open(file, opener, mostPages - pages, signal)
+        ? await open(file, opener, mostPages - pages, ask, signal)
         : "files";
     signal.throwIfAborted();
     if (typeof found === "string") refuse(found, file.name);
-    else
+    else if (found)
       try {
         await save(found.about, found.original);
       } catch (error) {

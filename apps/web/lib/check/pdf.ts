@@ -4,12 +4,8 @@ import type { Bytes } from "./vault";
 // PDFs are opened by pdf.js in a worker of its own, which ends after each file. Only its core is used: not its
 // viewer, and not the part that runs scripts.
 
-/** The PDF is protected. "wrong" is set if a password was given and did not open it. */
-export class NeedsPassword extends Error {
-  constructor(readonly wrong: boolean) {
-    super();
-  }
-}
+/** The PDF is protected, and the password was missing or wrong. This never says what was tried. */
+export class NeedsPassword extends Error {}
 
 /** A part of the app is not on our site any more, because a newer version was published since this page opened. */
 export class Updated extends Error {}
@@ -92,10 +88,7 @@ export async function countPages(
     return pdf.numPages;
   } catch (error) {
     signal.throwIfAborted();
-    if (error instanceof pdfjs.PasswordException)
-      throw new NeedsPassword(
-        error.code === pdfjs.PasswordResponses.INCORRECT_PASSWORD,
-      );
+    if (error instanceof pdfjs.PasswordException) throw new NeedsPassword();
     throw new CannotOpen();
   } finally {
     port.destroy();

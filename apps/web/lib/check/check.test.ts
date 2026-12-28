@@ -1561,3 +1561,50 @@ test("S17.8 what opens PDFs is loaded once the family has agreed, and after a re
   other.answer(complete);
   expect(unused.prepare).not.toHaveBeenCalled();
 });
+
+test("S16.1 S16.2 S16.3 S16.4 a protected PDF is asked about, and its password is nowhere", async () => {
+  const { check, store, names } = await adding();
+  const seen: string[] = [];
+  check.subscribe(() => seen.push(JSON.stringify(check.getState())));
+  const locked = madeUpPdf("locked.pdf", "2 pages password abc123");
+  const adds = check.addFiles([locked, madeUpPhoto("photo")]);
+  const asked = (asking: object) =>
+    vi.waitFor(() => expect(check.getState().asking).toEqual(asking));
+  await asked({ name: "locked.pdf", wrong: false, trying: false });
+  check.givePassword("nope123");
+  expect(check.getState().asking).toMatchObject({ trying: true });
+  check.givePassword("twice"); // while the first is still tried
+  await asked({ name: "locked.pdf", wrong: true, trying: false });
+  check.givePassword("abc123");
+  await adds;
+  expect(check.getState()).toMatchObject({ asking: null, adding: false });
+  expect(names()).toEqual(["locked.pdf", "photo"]);
+  const all = seen.join() + JSON.stringify(store.all());
+  for (const password of ["abc123", "nope123"])
+    expect(all).not.toContain(password);
+});
+
+test('S16.3 "Use another file" goes on without the protected PDF', async () => {
+  const { check, names } = await adding();
+  const locked = madeUpPdf("locked.pdf", "2 pages password abc");
+  const adds = check.addFiles([locked, madeUpPhoto("photo")]);
+  await vi.waitFor(() => expect(check.getState().asking).not.toBeNull());
+  check.givePassword(null);
+  expect(check.getState().asking).toBeNull();
+  await adds;
+  expect(names()).toEqual(["photo"]);
+  expect(check.getState().refused).toEqual([]);
+  check.givePassword("nobody asked");
+  expect(check.getState().asking).toBeNull();
+});
+
+test("S16.1 S9.3 waiting for a password does not count as using the check", async () => {
+  const { check, store, pass } = await adding();
+  void check.addFiles([madeUpPdf("locked.pdf", "2 pages password abc")]);
+  await vi.waitFor(() => expect(check.getState().asking).not.toBeNull());
+  await pass(25, 1);
+  expect(check.getState().warning).toBe(true);
+  await pass(5);
+  expect(check.getState()).toMatchObject({ asking: null, files: [] });
+  expect(store.all().checks).toEqual([]);
+});

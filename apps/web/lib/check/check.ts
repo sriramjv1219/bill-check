@@ -1,4 +1,10 @@
-import { addFiles, type Chosen, type Opener, type Refused } from "./adding";
+import {
+  addFiles,
+  type Ask,
+  type Chosen,
+  type Opener,
+  type Refused,
+} from "./adding";
 import {
   change,
   firstProblem,
@@ -36,6 +42,11 @@ export type State = {
   adding: boolean;
   /** The files that could not be added the last time, and why. */
   refused: Refused[];
+  /**
+   * The PDF that needs a password. "wrong" is true after one that did not open it, and "trying" while one is
+   * tried. The password itself is never here. A new object each time it is asked.
+   */
+  asking: { name: string; wrong: boolean; trying: boolean } | null;
   /** A part of the app is gone, because a newer version was published. Only a reload helps. */
   updated: boolean;
   /** The check will be erased in 5 minutes if nothing happens. */
@@ -52,6 +63,7 @@ export const opening: State = {
   files: [],
   adding: false,
   refused: [],
+  asking: null,
   updated: false,
   warning: false,
   ended: "idle",
@@ -109,6 +121,8 @@ export function createCheck(vault: Vault, browser: Browser) {
   const lane = createLane(wait);
   // What the phone holds now, as far as the family has been told.
   let kept: Saved | null = null;
+  // Gives the password to the job that asked for it.
+  let answerPassword: ((password: string | null) => void) | undefined;
   const listeners = new Set<() => void>();
 
   const set = (changes: Partial<State>) => {
@@ -375,6 +389,11 @@ export function createCheck(vault: Vault, browser: Browser) {
     }
   };
 
+  const askPassword: Ask = (name, wrong) => {
+    set({ asking: { name, wrong, trying: false } });
+    return new Promise((done) => (answerPassword = done));
+  };
+
   /** Locks and saves one file, then shows it. */
   const addFile = async (about: Omit<BillFile, "place">, original: Bytes) => {
     const mine = visit;
@@ -473,16 +492,22 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (saving || left || !begun || state.adding || !chosen.length) return;
       const mine = visit;
       set({ adding: true, refused: [], problem: null });
-      const changes: Partial<State> = { adding: false };
+      const changes: Partial<State> = { adding: false, asking: null };
       try {
         changes.refused = await work.run((signal, progress) =>
           addFiles(
             chosen,
-            opener,
-            () => state.files,
-            addFile,
+            {
+              opener,
+              files: () => state.files,
+              save: addFile,
+              ask: askPassword,
+            },
             signal,
-            progress,
+            () => {
+              if (state.asking) set({ asking: null });
+              progress();
+            },
           ),
         );
       } catch (error) {
@@ -492,6 +517,15 @@ export function createCheck(vault: Vault, browser: Browser) {
         else changes.problem = { field: "failed" };
       }
       if (mine === visit) set(changes);
+    },
+
+    /** The password of the PDF that is asked about, or null to go on without that file. */
+    givePassword(password: string | null) {
+      const { asking } = state;
+      if (!asking || asking.trying) return;
+      const trying = { ...asking, wrong: false, trying: true };
+      set({ asking: password === null ? null : trying });
+      answerPassword?.(password);
     },
 
     /** Opens the page again, with the newest version of the app. What is locked on the phone stays. */

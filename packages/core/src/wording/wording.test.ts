@@ -166,6 +166,17 @@ test("S4.1 S4.2 S4.3 S4.5 Moment and Add the bill have exactly the approved sent
   });
 });
 
+test("S16.1 S16.3 a protected PDF has exactly the approved sentences", () => {
+  expect(wording.password).toEqual({
+    heading: "This PDF needs a password",
+    text: "It is often in the message or email that came with the bill. We use it once to open the file, and never keep it.",
+    label: "PDF password",
+    open: "Open the PDF",
+    other: "Use another file",
+    wrong: "That password did not open the PDF. Please try again.",
+  });
+});
+
 test("S5.1 S5.2 S5.3 S5.4 S8.1 progress, the Menu and its boxes have exactly the approved sentences", () => {
   expect(wording.progress).toEqual({
     steps: 5,

@@ -130,6 +130,14 @@ export const wording = {
     remove: "Remove",
     none: "Add at least one page to continue.",
   },
+  password: {
+    heading: "This PDF needs a password",
+    text: "It is often in the message or email that came with the bill. We use it once to open the file, and never keep it.",
+    label: "PDF password",
+    open: "Open the PDF",
+    other: "Use another file",
+    wrong: "That password did not open the PDF. Please try again.",
+  },
   terms: {
     itemisedBill: {
       name: "Itemised bill",

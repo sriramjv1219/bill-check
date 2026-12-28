@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { wording } from "@bill-check/core";
-import { png, type MadeUp } from "./made-up-files";
+import { pdf, png, type MadeUp } from "./made-up-files";
 
 const { consent } = wording;
 
@@ -108,6 +108,13 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
     await addPages(page, wording.upload.choosePhotos, files);
     await expect(page.getByRole("listitem").locator("img")).toHaveCount(2);
     await expect(page.getByText(wording.upload.refused.open)).toBeVisible();
+  },
+  "the password of a PDF": async (page) => {
+    await openUpload(page);
+    await addPages(page, wording.upload.choosePdf, [
+      pdf("bill.pdf", 1, { password: "made-up" }),
+    ]);
+    await expect(heading(page)).toHaveText(wording.password.heading);
   },
   "the end of a session": async (page) => {
     await openMoment(page);

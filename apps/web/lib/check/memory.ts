@@ -1,4 +1,5 @@
 import type { Chosen, Opener } from "./adding";
+import { NeedsPassword } from "./pdf";
 import { CannotOpen } from "./picture";
 import type { LockedCheck, LockedFile, LockedOriginal, Store } from "./store";
 import type { Leaving, Tab, TabNote } from "./tab";
@@ -97,8 +98,11 @@ export const madeUpOpener: Opener = {
     return new TextEncoder().encode(`small ${text}`);
   },
   prepare: () => {},
-  async countPages(pdf) {
+  async countPages(pdf, password) {
     const text = new TextDecoder().decode(pdf);
+    // A PDF with "password abc" in it opens only with abc.
+    const right = /password (\w+)/.exec(text)?.[1];
+    if (right && right !== password) throw new NeedsPassword();
     if (text.includes("damaged")) throw new CannotOpen();
     return Number(/(\d+) pages/.exec(text)![1]);
   },

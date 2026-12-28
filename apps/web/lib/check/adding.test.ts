@@ -1,10 +1,15 @@
 import { expect, test, vi } from "vitest";
-import { addFiles, type Chosen } from "./adding";
+import { addFiles, type Ask, type Chosen } from "./adding";
 import { madeUpOpener, madeUpPdf, madeUpPhoto } from "./memory";
 import type { BillFile } from "./vault";
 
 const file = madeUpPhoto;
-const none = () => [];
+const base = {
+  opener: madeUpOpener,
+  files: () => [],
+  save: async () => {},
+  ask: async () => null,
+};
 const always = new AbortController().signal;
 
 test("S13.3 S13.4 S17.7 files are added in order, and each is saved before the next is opened", async () => {
@@ -24,7 +29,9 @@ test("S13.3 S13.4 S17.7 files are added in order, and each is saved before the n
   };
   const progress = vi.fn();
   const two = [file("one"), file("two")];
-  expect(await addFiles(two, opener, none, save, always, progress)).toEqual([]);
+  expect(
+    await addFiles(two, { ...base, opener, save }, always, progress),
+  ).toEqual([]);
   expect(steps).toEqual([
     "open one",
     "saved one: one",
@@ -40,14 +47,7 @@ test("S14.4 S15.7 files that cannot be opened are named together, and the others
   });
   const chosen = [file("a", "damaged"), file("b"), gone, file("c")];
   const save = vi.fn(async () => {});
-  const refused = await addFiles(
-    chosen,
-    madeUpOpener,
-    none,
-    save,
-    always,
-    () => {},
-  );
+  const refused = await addFiles(chosen, { ...base, save }, always, () => {});
   expect(refused).toEqual([{ reason: "open", names: ["a", "in the cloud"] }]);
   expect(save.mock.calls.map(([about]: unknown[]) => about)).toMatchObject([
     { name: "b" },
@@ -61,14 +61,7 @@ test("a mistake of our own is not blamed on the file", async () => {
     redraw: () => Promise.reject(new TypeError("ours")),
   };
   await expect(
-    addFiles(
-      [file("a")],
-      opener,
-      none,
-      async () => {},
-      always,
-      () => {},
-    ),
+    addFiles([file("a")], { ...base, opener }, always, () => {}),
   ).rejects.toThrow("ours");
 });
 
@@ -82,9 +75,7 @@ test("S8.7 nothing is saved or opened after the family left", async () => {
   await expect(
     addFiles(
       [file("a"), file("b")],
-      { ...madeUpOpener, redraw },
-      none,
-      save,
+      { ...base, opener: { ...madeUpOpener, redraw }, save },
       leaving.signal,
       () => {},
     ),
@@ -103,9 +94,7 @@ const add = async (chosen: Chosen[], files: Pick<BillFile, "pages">[] = []) => {
   };
   const refused = await addFiles(
     chosen,
-    madeUpOpener,
-    () => all,
-    save,
+    { ...base, files: () => all, save },
     always,
     () => {},
   );
@@ -181,7 +170,7 @@ test("S15.5 S15.7 the first bytes decide, whatever the name says", async () => {
 test("S14.1 S14.2 a PDF is added with its pages, between the photos", async () => {
   const save = vi.fn(async () => {});
   const chosen = [file("one"), madeUpPdf("bill.pdf", "3 pages"), file("two")];
-  await addFiles(chosen, madeUpOpener, none, save, always, () => {});
+  await addFiles(chosen, { ...base, save }, always, () => {});
   expect(save.mock.calls.map(([about]: unknown[]) => about)).toMatchObject([
     { name: "one", type: "image/jpeg", pages: 1 },
     { name: "bill.pdf", type: "application/pdf", pages: 3, small: null },
@@ -204,4 +193,29 @@ test("S14.4 S15.3 S15.7 a damaged PDF or one with too many pages does not stop t
     { reason: "open", names: ["damaged.pdf"] },
     { reason: "pages", names: ["21.pdf", "1.pdf"] },
   ]);
+});
+
+test("S16.2 S16.3 a protected PDF is asked about until it opens", async () => {
+  const save = vi.fn(async () => {});
+  const answers = ["wrong", "", "abc"];
+  const ask = vi.fn<Ask>(async () => answers.shift()!);
+  const chosen = [madeUpPdf("locked.pdf", "3 pages password abc")];
+  await addFiles(chosen, { ...base, save, ask }, always, () => {});
+  expect(ask.mock.calls).toEqual([
+    ["locked.pdf", false],
+    ["locked.pdf", true],
+    ["locked.pdf", true],
+  ]);
+  const about = (save.mock.calls as unknown[][])[0]![0];
+  expect(about).toMatchObject({ pages: 3, password: true });
+  expect(JSON.stringify(about)).not.toContain("abc");
+});
+
+test("S16.3 with another file instead, the protected one is left out without a message", async () => {
+  const { added, refused } = await add([
+    madeUpPdf("locked.pdf", "3 pages password abc"),
+    file("photo"),
+  ]);
+  expect(added).toEqual(["photo"]);
+  expect(refused).toEqual([]);
 });

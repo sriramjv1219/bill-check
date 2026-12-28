@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 
 // Made-up files for the tests. They are made here each time, so the repository holds no picture and no PDF.
@@ -138,7 +139,12 @@ export const look = (image: HTMLImageElement) => {
 export function pdf(
   name: string,
   pages = 1,
-  { more = "", others = [] as string[], page = "" } = {},
+  {
+    more = "",
+    others = [] as string[],
+    page = "",
+    password = undefined as string | undefined,
+  } = {},
 ): MadeUp {
   const first = 4 + others.length;
   const kids = Array.from({ length: pages }, (_, i) => `${first + i} 0 R`);
@@ -161,10 +167,51 @@ export function pdf(
   const table = text.length;
   text += `xref\n0 ${parts.length + 1}\n0000000000 65535 f \n`;
   text += places.map((at) => `${at} 00000 n \n`).join("");
-  text += `trailer\n<</Size ${parts.length + 1}/Root 1 0 R>>\nstartxref\n${table}\n%%EOF\n`;
+  const lock = password === undefined ? "" : protection(password);
+  text += `trailer\n<</Size ${parts.length + 1}/Root 1 0 R${lock}>>\nstartxref\n${table}\n%%EOF\n`;
   return {
     name,
     mimeType: "application/pdf",
     buffer: Buffer.from(text, "latin1"),
   };
+}
+
+/**
+ * The oldest protection of a PDF, which every reader knows. The made-up PDFs have no text, so nothing else has to be
+ * locked.
+ */
+function protection(password: string) {
+  const fill = Buffer.from(
+    "28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a",
+    "hex",
+  );
+  const full = Buffer.concat([Buffer.from(password, "latin1"), fill], 32);
+  const id = Buffer.alloc(16, 7);
+  const md5 = (...all: Buffer[]) =>
+    createHash("md5").update(Buffer.concat(all)).digest().subarray(0, 5);
+  const owner = rc4(md5(full), full);
+  const allowed = Buffer.alloc(4);
+  allowed.writeInt32LE(-4);
+  const user = rc4(md5(full, owner, allowed, id), fill);
+  const hex = (bytes: Buffer) => `<${bytes.toString("hex")}>`;
+  return `/ID[${hex(id)}${hex(id)}]/Encrypt<</Filter/Standard/V 1/R 2/O${hex(owner)}/U${hex(user)}/P -4>>`;
+}
+
+function rc4(key: Buffer, data: Buffer) {
+  const box = Array.from({ length: 256 }, (_, i) => i);
+  const swap = (a: number, b: number) =>
+    ([box[a], box[b]] = [box[b]!, box[a]!]);
+  for (let i = 0, j = 0; i < 256; i++) {
+    j = (j + box[i]! + key[i % key.length]!) & 255;
+    swap(i, j);
+  }
+  let i = 0;
+  let j = 0;
+  const locked = data.map((byte) => {
+    i = (i + 1) & 255;
+    j = (j + box[i]!) & 255;
+    swap(i, j);
+    return byte ^ box[(box[i]! + box[j]!) & 255]!;
+  });
+  return Buffer.from(locked);
 }

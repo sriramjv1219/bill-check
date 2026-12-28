@@ -98,3 +98,17 @@ test("S17.8 after an update, one button reloads the page", () => {
   expect(show({})).not.toContain(wording.updated);
   expect(show({ updated: true })).toContain(wording.updated);
 });
+
+test("S16.1 S16.3 a protected PDF is named, with a field for its password", () => {
+  const { heading, text, label, wrong } = wording.password;
+  const asking = { name: "bill.pdf", wrong: false, trying: false };
+  const html = show({ asking });
+  for (const sentence of ["bill.pdf", heading, text, label])
+    expect(html).toContain(sentence);
+  expect(html).toContain('type="password"');
+  expect(html).not.toContain(wrong);
+  expect(show({ asking: { ...asking, wrong: true } })).toContain(wrong);
+  expect(show({ asking: { ...asking, trying: true } })).toContain(
+    upload.adding,
+  );
+});

@@ -5,14 +5,9 @@ import { CannotOpen } from "./picture";
 // Stands in for pdf.js and its worker, to test what happens when they fail. The real ones are tested in the browser.
 
 const pdfjs = vi.hoisted(() => {
-  class PasswordException extends Error {
-    constructor(readonly code: number) {
-      super();
-    }
-  }
+  class PasswordException extends Error {}
   return {
     PasswordException,
-    PasswordResponses: { NEED_PASSWORD: 1, INCORRECT_PASSWORD: 2 },
     PDFWorker: { create: () => ({ destroy: () => {} }) },
     getDocument: vi.fn(),
   };
@@ -98,21 +93,12 @@ test("S14.4 a PDF that breaks the worker cannot be opened", async () => {
   await expect(result).rejects.toThrow(CannotOpen);
 });
 
-test.each([
-  [1, false],
-  [2, true],
-])(
-  "S16.1 S16.3 a protected PDF asks for a password (%i)",
-  async (code, wrong) => {
-    opens(Promise.reject(new pdfjs.PasswordException(code)));
-    const error = await count("made-up").catch((error) => error);
-    expect(error).toBeInstanceOf(NeedsPassword);
-    expect(error).toMatchObject({ wrong });
-    expect(String(error.stack) + JSON.stringify(error)).not.toContain(
-      "made-up",
-    );
-  },
-);
+test("S16.1 S16.4 a protected PDF asks for a password, and the error does not repeat it", async () => {
+  opens(Promise.reject(new pdfjs.PasswordException("made-up")));
+  const error = await count("made-up").catch((error) => error);
+  expect(error).toBeInstanceOf(NeedsPassword);
+  expect(String(error.stack) + JSON.stringify(error)).not.toContain("made-up");
+});
 
 test("S8.7 when the family leaves, the worker ends", async () => {
   const leaving = new AbortController();
