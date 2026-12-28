@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import type { Locator } from "@playwright/test";
 import { wording } from "@bill-check/core";
 import { fitsAndIsAccessible, isLargeEnough } from "./screen-checks";
@@ -20,17 +22,48 @@ for (const [name, open] of Object.entries(screens))
     await isLargeEnough(page);
   });
 
+/** A word that only this part has, also after the build has made its code short. */
+const parts = {
+  "pdf.js": "annotationEditorUIManager",
+  PaddleOCR: "PaddleOcrService",
+  "onnxruntime-web": "InferenceSession",
+  "tesseract.js": "tessedit_pageseg_mode",
+};
+
+test("S34.4 the PDF and photo readers are built apart from the pages", ({}, {
+  annotations,
+}) => {
+  const folder = ".next/static/chunks";
+  const chunks = readdirSync(folder)
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => readFileSync(`${folder}/${name}`));
+  for (const [part, word] of Object.entries(parts)) {
+    const own = chunks.filter((chunk) => chunk.includes(word));
+    expect(own.length, part).toBeGreaterThan(0);
+    const size = own.reduce((sum, chunk) => sum + gzipSync(chunk).length, 0);
+    const description = `${part}: ${Math.round(size / 1024)} KB, only when it is needed`;
+    annotations.push({ type: "size", description });
+  }
+});
+
 for (const path of pages)
-  test(`${path} downloads at most 300 KB of JavaScript`, async ({ page }) => {
+  test(`S34.4 ${path} downloads at most 300 KB of JavaScript, and no reader`, async ({
+    page,
+  }) => {
     const sizes: Promise<number>[] = [];
+    const texts: Promise<string>[] = [];
     page.on("requestfinished", (request) => {
-      if (request.resourceType() === "script")
-        sizes.push(request.sizes().then((size) => size.responseBodySize));
+      if (request.resourceType() !== "script") return;
+      sizes.push(request.sizes().then((size) => size.responseBodySize));
+      texts.push(request.response().then((response) => response!.text()));
     });
     await page.goto(path, { waitUntil: "networkidle" });
     const total = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
     expect(total).toBeGreaterThan(50_000);
     expect(total).toBeLessThan(300 * 1024);
+    const all = (await Promise.all(texts)).join("\n");
+    for (const [part, word] of Object.entries(parts))
+      expect(all.includes(word), part).toBe(false);
   });
 
 test("every page has its own title", async ({ page }) => {

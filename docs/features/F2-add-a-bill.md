@@ -693,6 +693,8 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **tesseract.js always gets the same core file and our own addresses.** Otherwise it would choose between several and ask another website.
 - **tesseract.js starts a worker inside our worker.** Chrome can do that. The browser inside the Claude desktop app cannot, so there no photo is read on the phone, and the page is listed as not read. S35 also has to try the browsers inside other apps, such as WhatsApp.
 - **"Read my bill" is a new try.** A download that failed is tried again, and a family that declined it is asked again. Otherwise a photo bill could never be read any more in the same check.
+- **A row that two halves of a long page share has to be sure.** If the bill prints no row numbers, one shared row is not enough, because the same item can be on a page twice. Then the page counts as not read.
+- **S34.4 is measured without the item list,** which comes in Stage 5. Compressed: pdf.js 150 KB for the page, and the code around the photo readers about 70 KB. Their large files are the 20.7 MB above.
 - **A made-up phone and made-up AI are used in tests.** Only the test build contains them (S25.10).
 - **The first look is simple in Stage 4:** the lines by page. Hospital, dates, total, categories and the breakdown come in Stage 5.
 
