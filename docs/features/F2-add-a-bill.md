@@ -695,11 +695,12 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **"Read my bill" is a new try.** A download that failed is tried again, and a family that declined it is asked again. Otherwise a photo bill could never be read any more in the same check.
 - **A row that two halves of a long page share has to be sure.** If the bill prints no row numbers, one shared row is not enough, because the same item can be on a page twice. Then the page counts as not read.
 - **If only one half of a long page is a bill,** the page counts as not read, because nobody can tell whether a row is missing between the halves.
-- **If AI says that a page is not a bill, but the phone read lines on it,** the lines stay on the screen. The page is listed as one that could not be read.
+- **If AI says that a page is not a bill, but the phone read lines on it,** the lines stay on the screen. The family reads "Some of page 4 could not be read".
 - **"Read my bill" also reads the pages that the family had stopped waiting for.**
 - **A signal that drops uses up no AI look.** The request may still have reached the server, so the real server (F8) has to keep its own count.
-- **A slow connection or a declined download is remembered** during one reading, until the family agrees to the download.
-- **If a part of the app does not load, no page is marked as unreadable.** The family is told that the app was updated, or that something went wrong, and can try again.
+- **A slow connection is remembered during one reading.** "Read my bill" and a reload try it again, because the family can be on Wi-Fi by then. Not if they declined the download or are being asked about it.
+- **If a part of the app does not load, no page is marked as unreadable.** The family is told that the app was updated, or that something went wrong, and can try again. A photo reader that does not start counts as an update only if a script of the page is really gone from our site. Otherwise this browser cannot run it, a reload would not help, and AI is asked.
+- **A file that the browser has lost fails alone,** after a second try. The other pages are read.
 - **The files of tesseract.js count as being on the phone only while the browser's own cache has them,** because it takes only addresses. Otherwise they are downloaded and checked again, and the family is asked first if data-saver is on.
 - **Page totals and "carried forward" lines are not charges.** They are left out of the lines.
 - **S34.4 is measured without the item list,** which comes in Stage 5. Compressed: pdf.js 150 KB for the page, and the code around the photo readers about 70 KB. Their large files are the 20.7 MB above.

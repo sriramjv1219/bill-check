@@ -2,7 +2,7 @@ import sections from "../data/sections.json" with { type: "json" };
 import totals from "../data/totals.json" with { type: "json" };
 import type { TotalName } from "../schema";
 import { alike, headingOf } from "./columns";
-import { hasPaise, toDates } from "./figures";
+import { hasPaise, monthName, toDates } from "./figures";
 
 // Knows the words that stand before a total, a subtotal or a receipt, and the names of sections.
 
@@ -98,7 +98,10 @@ export function isCarried(text: string, loose: boolean): boolean {
 
 /** A receipt number such as R0121, RCP-2291 or 004512/26. */
 const reference = /\b(?=[a-z0-9/-]*\d{3})[a-z]{0,5}[-/]?\d{3,}(?:[-/]\d+)*\b/i;
-const day = /\b\d{1,2}[-/. ](\d{1,2}|[a-z]{3})[-/. ]\d{2,4}\b/i;
+const day = new RegExp(
+  String.raw`\b\d{1,2}[-/. ](\d{1,2}|[a-z]{3}|${monthName})\.?[-/. ]\s?\d{2,4}\b`,
+  "i",
+);
 
 /** How a receipt number begins. "Dolo-650" and "Ward-302" look alike, but are charges. */
 const receiptNumber = /^(r|rc|rv|rec|rct|rcp|rcpt|adv|dep)[-/]?\d/i;
@@ -107,7 +110,9 @@ const besideReceipt = new Set(
   (
     "receipt receipts advance advances deposit deposits security payment paid received adjusted less amount total rs inr " +
     "no nos number ref dt date dated on by of via vide through for and to the in from " +
-    "cash card upi cheque chq dd neft rtgs imps online bank transfer credit debit mode"
+    "cash card upi cheque chq dd neft rtgs imps online bank transfer credit debit mode pos swipe " +
+    "phonepe gpay google pay paytm bhim hdfc sbi icici axis kotak canara pnb " +
+    "patient party self family against admission initial interim further bill"
   ).split(" "),
 );
 const isBesideReceipt = (word: string, loose: boolean) =>
@@ -128,6 +133,9 @@ export function receiptOf(text: string, loose = false): string | null {
   const word = /\b(receipt|advance|deposit)\b/i.test(text);
   const dated = day.test(text);
   const ref = reference.exec(text.replace(day, " "))?.[0] ?? null;
+  // A number that is printed like one of a receipt, beside the word for it. Who paid or how does not matter then.
+  if (word && ref && (receiptNumber.test(ref) || /\breceipt\b/i.test(text)))
+    return ref;
   const rest = simple(text.replace(day, " ").replace(ref ?? "", " "));
   const others = rest.match(/[a-z]{2,}/g) ?? [];
   if (!others.every((one) => isBesideReceipt(one, loose))) return null;

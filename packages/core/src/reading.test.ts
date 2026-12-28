@@ -121,6 +121,20 @@ describe("S26.9 two halves of a long page", () => {
       ).toEqual([full]);
   });
 
+  test("a receipt without a number is one, also if only one half shows its date", () => {
+    const full = { ref: "", date: "2026-10-07", amount: "500.00" };
+    const less = { ref: "", date: null, amount: "500.00" };
+    const receiptsOf = (a: (typeof less | typeof full)[], b: typeof a) =>
+      joinHalves(
+        page(rows(1, 3), { receipts: a }),
+        page(rows(3, 5), { receipts: b }),
+      )!.receipts;
+    expect(receiptsOf([full], [less])).toEqual([full]);
+    expect(receiptsOf([less], [full])).toEqual([full]);
+    // Two equal payments in one half are two.
+    expect(receiptsOf([less, less], [less])).toEqual([less, less]);
+  });
+
   test("without a shared row they are not joined", () => {
     expect(joinHalves(page(rows(1, 3)), page(rows(5, 8)))).toBeNull();
     expect(joinHalves(page([]), page(rows(1, 2)))).toBeNull();

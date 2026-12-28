@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { rupees, wording } from "@bill-check/core";
-import { answer, billFile } from "./bills";
+import { answer, billFile, takeSent } from "./bills";
 import { addPages, button, expect, heading, openUpload, test } from "./support";
 
 // What is on the live build. The test build has made-up AI and switches that force failures.
@@ -108,3 +108,42 @@ test("S22.1 S34.2 a photo is read on the live build by the real readers, and not
   await expect(page.getByText(rupees(first!.amount)).first()).toBeVisible();
   await expect(page.getByText(wording.firstLook.pageNotRead)).toHaveCount(0);
 });
+
+// What is missing is an error of the browser, so these tests do not use the usual watch on errors.
+for (const [what, updated] of [
+  ["the whole version is gone", true],
+  ["only this browser cannot start it", false],
+] as const)
+  test(`S17.8 S25.4 a reader that does not start: ${what}`, async ({
+    page,
+    watch,
+    baseURL,
+  }, { project }) => {
+    test.skip(project.name === "desktop", "once in a run is enough");
+    await openUpload(page);
+    await addPages(page, wording.upload.choosePhotos, [
+      billFile("bill-004-page-01.jpg"),
+    ]);
+    const own = await page.evaluate(() =>
+      [...document.scripts].map(({ src }) => src),
+    );
+    await page.route("**/_next/static/**", (route) =>
+      updated || !own.includes(route.request().url())
+        ? route.fulfill({ status: 404 })
+        : route.continue(),
+    );
+    await button(page, wording.upload.read).click();
+    if (updated)
+      await expect(button(page, wording.updated)).toBeVisible({
+        timeout: 20_000,
+      });
+    else {
+      await expect(heading(page)).toHaveText(wording.nothingRead.heading, {
+        timeout: 20_000,
+      });
+      await expect(button(page, wording.updated)).toBeHidden();
+      // AI was asked instead, and nothing of the bill was sent.
+      expect(takeSent(watch, baseURL!)).toEqual(["sessions"]);
+    }
+    watch.errors.length = 0;
+  });

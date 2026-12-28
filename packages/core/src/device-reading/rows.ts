@@ -450,6 +450,7 @@ export function toPage(
     unread: [],
   };
   let second: string | undefined;
+  let afterCredit: string | undefined;
   for (const entry of entries) {
     if (entry.is === "row") {
       const { figures, serial, section, line, more } = entry;
@@ -487,6 +488,7 @@ export function toPage(
       if (name === "discount" && percent) page.discountPercent = percent;
       const text = refund ? `-${amount.text.replace(/^-/, "")}` : amount.text;
       if (name === "gross" && page.totals.gross) second ??= text;
+      else if (name === "net" && page.totals.credited) afterCredit ??= text;
       else page.totals[name] ??= text;
     } else
       page.receipts.push({
@@ -496,6 +498,10 @@ export function toPage(
       });
   }
   // "Gross" and "Grand total" on one bill are two totals. The second is what has to be paid, if nothing else says it.
-  if (second !== undefined) page.totals.net ??= second;
+  // A "Net payable" below the advance is then what is left of it.
+  if (second !== undefined && page.totals.net === undefined) {
+    page.totals.net = second;
+    if (afterCredit !== undefined) page.totals.balance ??= afterCredit;
+  } else if (afterCredit !== undefined) page.totals.net ??= afterCredit;
   return page;
 }

@@ -555,3 +555,35 @@ test("S17.8 a reader that is gone since an update asks for a reload", async () =
   expect(state()).toMatchObject({ updated: true, screen: "reading" });
   expect(state().reading!.pages[0]!.results).toEqual({});
 });
+
+test("S23.5 a second tap on Read my bill does nothing while the first is being saved", async () => {
+  const { check, state, plan, log } = await readingCheck(
+    [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
+    { sees: () => "hang", replies: aiIsOff },
+  );
+  void check.read();
+  await vi.waitFor(() =>
+    expect(state().reading?.now).toMatchObject({ stage: "device" }),
+  );
+  await check.stopReading();
+  await check.backToPages();
+  plan.sees = () => pageWithRows(1, 3);
+  log.length = 0;
+  const views: number[] = [];
+  check.subscribe(() =>
+    views.push(
+      state().reading!.pages.filter(({ results }) => results.O1).length,
+    ),
+  );
+  const [first] = state().files;
+  await Promise.all([
+    check.read(),
+    check.read(),
+    check.removeFile(first!.place),
+  ]);
+  expect(state().screen).toBe("first_look");
+  expect(state().files).toHaveLength(2);
+  // What was read never goes back to waiting, and nothing is read twice.
+  expect(views).toEqual(views.toSorted());
+  expect(log.filter((one) => one.startsWith("paddle"))).toHaveLength(2);
+});

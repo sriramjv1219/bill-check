@@ -686,12 +686,15 @@ export function createCheck(vault: Vault, browser: Browser) {
         return;
       const mine = visit;
       let view: ReadingView;
+      saving = true; // a second tap, or a page that is removed now, would not fit what is being saved
       try {
         view = await reading.begin({ takeRest: true });
       } catch (error) {
         if (mine !== visit || left) return;
         if (error instanceof Gone) return await reportGone();
         return set({ problem: { field: "failed" } });
+      } finally {
+        saving = false;
       }
       if (mine !== visit || left) return;
       await saveAndOpen("reading", state.answers, vault.save, "failed", {
@@ -791,7 +794,7 @@ export function createCheck(vault: Vault, browser: Browser) {
 
     /** Erases one added file. */
     async removeFile(place: number) {
-      if (left) return;
+      if (saving || left) return;
       const mine = visit;
       set({ problem: null, refused: [] });
       try {

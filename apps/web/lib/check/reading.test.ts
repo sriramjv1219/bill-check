@@ -73,11 +73,12 @@ function open(names: string[], changes: Partial<Plan> = {}, kept?: Kept) {
     keep();
     if (++saves === closeAt) work.stop();
   };
+  const vault = {
+    original: async (place: number) =>
+      new TextEncoder().encode(files[place - 1]!.name),
+  };
   const reading = createReading({
-    vault: {
-      original: async (place: number) =>
-        new TextEncoder().encode(files[place - 1]!.name),
-    } as never,
+    vault: { original: (place: number) => vault.original(place) } as never,
     phone: made.phone,
     work,
     files: () => files,
@@ -110,6 +111,7 @@ function open(names: string[], changes: Partial<Plan> = {}, kept?: Kept) {
   };
   return {
     ...made,
+    vault,
     reading,
     start,
     work,
@@ -1209,4 +1211,61 @@ describe("a problem that passes leaves nothing behind", () => {
       expect(bill.results()).toEqual(["failed", "read"]);
     },
   );
+
+  test("S25.4 a file that is lost in the storage fails alone, and the others are read", async () => {
+    const bill = open(["pdf of 1", "photo"]);
+    const { original } = bill.vault;
+    let tries = 0;
+    bill.vault.original = async (place) => {
+      if (place !== 1) return original(place);
+      tries++;
+      throw new DOMException("lost", "NotReadableError");
+    };
+    expect(await bill.read()).toBe("done");
+    expect(bill.results()).toEqual(["failed", "read"]);
+    expect(tries).toBe(2);
+  });
+
+  test("a storage that fails once is asked again", async () => {
+    const bill = open(["pdf of 1"]);
+    const { original } = bill.vault;
+    let tries = 0;
+    bill.vault.original = async (place) => {
+      if (tries++ === 0) throw new DOMException("closed", "InvalidStateError");
+      return original(place);
+    };
+    await bill.read();
+    expect(bill.results()).toEqual(["read"]);
+  });
+
+  test.each(["Read my bill", "a reload"])(
+    "S21.4 a connection that was slow is tried again with %s",
+    async (how) => {
+      const bill = open(photos(2), { download: "slow_network" });
+      await bill.read();
+      expect(bill.view().bill.deviceUnfit).toBe("slow_network");
+      const next =
+        how === "a reload"
+          ? await bill.reading.comeBack(bill.store.bill!, bill.store.pages)
+          : await bill.reading.begin();
+      expect(next.bill.deviceUnfit).toBeNull();
+    },
+  );
+
+  test("S21.4 a reload does not begin a download that the family is asked about or declined", async () => {
+    const bill = open(photos(1), {
+      download: "slow_network",
+      replies: () => ({ code: "BUSY", retryAfterSeconds: 3600 }),
+    });
+    expect(await bill.read()).toBe("download");
+    const { store, reading } = bill;
+    const again = await reading.comeBack(store.bill!, store.pages);
+    expect(again.bill.deviceUnfit).toBe("slow_network");
+    const declined = { ...store.bill!, download: "declined" as const };
+    const after = await reading.comeBack(
+      { ...declined, noHelp: null },
+      store.pages,
+    );
+    expect(after.bill.deviceUnfit).toBe("slow_network");
+  });
 });

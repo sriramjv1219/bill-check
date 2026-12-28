@@ -10,6 +10,35 @@ const isSame = (a: ReadRow, b: ReadRow) =>
   (a.serial === null || b.serial === null || a.serial === b.serial) &&
   alike(simple(a.text), simple(b.text)) >= 0.8;
 
+type Receipt = ReadPage["receipts"][number];
+
+/** A receipt can be printed without a number. Then its amount names it, and its date if both halves show one. */
+function isSameReceipt(a: Receipt, b: Receipt) {
+  const [x, y] = [simple(a.ref), simple(b.ref)];
+  if (x || y) return x === y;
+  const amount = ({ amount }: Receipt) => toPaise(amount) ?? amount;
+  return amount(a) === amount(b) && (!a.date || !b.date || a.date === b.date);
+}
+
+/** Every receipt once. Two equal ones in one half are two payments, unless they have the same number. */
+function joinReceipts(upper: Receipt[], lower: Receipt[]): Receipt[] {
+  const joined: { one: Receipt; free: boolean }[] = [];
+  for (const [half, receipts] of [upper, lower].entries())
+    for (const one of receipts) {
+      const known = joined.find(
+        (other) =>
+          isSameReceipt(other.one, one) &&
+          (simple(one.ref) || (half === 1 && other.free)),
+      );
+      if (!known) joined.push({ one, free: half === 0 });
+      else {
+        known.free = false;
+        if (!known.one.date) known.one = one;
+      }
+    }
+  return joined.map(({ one }) => one);
+}
+
 /** Joins two halves, or returns null if it is not sure that they share a row. Then nobody can tell whether one is missing. */
 export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
   if (!upper.rows.length || !lower.rows.length) return null;
@@ -24,15 +53,6 @@ export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
   if (shared === 1 && (last.serial === null || first.serial === null))
     return null;
   const before = upper.rows.length - shared;
-  const receipts = new Map<string, ReadPage["receipts"][number]>();
-  for (const one of [...upper.receipts, ...lower.receipts]) {
-    // A receipt can be printed without a number. Then its date and amount name it.
-    const name =
-      simple(one.ref) ||
-      JSON.stringify([one.date, toPaise(one.amount) ?? one.amount]);
-    const known = receipts.get(name);
-    if (!known || (!known.date && one.date)) receipts.set(name, one);
-  }
   const subtotals = new Map(
     [...upper.subtotals, ...lower.subtotals].map((one) => [
       simple(one.section),
@@ -57,7 +77,7 @@ export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
     subtotals: [...subtotals.values()],
     discountPercent: upper.discountPercent ?? lower.discountPercent,
     totals: { ...upper.totals, ...lower.totals },
-    receipts: [...receipts.values()],
+    receipts: joinReceipts(upper.receipts, lower.receipts),
     unread: [
       ...upper.unread,
       ...lower.unread.map((one) => ({

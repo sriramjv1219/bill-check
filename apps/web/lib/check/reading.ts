@@ -169,6 +169,13 @@ export function createReading({
     return next;
   };
 
+  /**
+   * A connection that was slow once can be a good one now, so the readers are tried again. Not if the family said no to
+   * the download, or is being asked about it.
+   */
+  const canBeFast = ({ deviceUnfit, download, noHelp }: BillRecord) =>
+    deviceUnfit === "slow_network" && download !== "declined" && !noHelp;
+
   return {
     isRunning: () => running,
 
@@ -201,6 +208,7 @@ export function createReading({
       const known = view();
       const bill = known?.bill ?? newBill(folder);
       const { deviceUnfit, download } = bill;
+      const again = deviceUnfit === "load_failed" || canBeFast(bill);
       const pages = await change(
         pagesOf(files(), known?.pages ?? []),
         ({ leftOut }) =>
@@ -212,7 +220,7 @@ export function createReading({
         bill: {
           ...bill,
           noHelp: null,
-          deviceUnfit: deviceUnfit === "load_failed" ? null : deviceUnfit,
+          deviceUnfit: again ? null : deviceUnfit,
           download: download === "declined" ? null : download,
         },
         pages,
@@ -226,7 +234,7 @@ export function createReading({
       bill: BillRecord,
       saved: PageRecord[],
     ): Promise<ReadingView> {
-      let unfit = bill.deviceUnfit;
+      let unfit = canBeFast(bill) ? null : bill.deviceUnfit;
       // A phone too full to save this is no reason to lose the bill.
       const keepIfPossible = (page: PageRecord) =>
         keepPage(page).catch((error) => {

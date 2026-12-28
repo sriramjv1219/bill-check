@@ -1,5 +1,5 @@
 import { settings } from "@bill-check/core";
-import { siteAnswers, Updated } from "../check/updated";
+import { askSite, siteAnswers, Updated } from "../check/updated";
 import { byAddress, files, folder, totalSize, type ReaderFile } from "./files";
 import { anyOf } from "./signals";
 
@@ -53,10 +53,8 @@ async function isCached({ name }: ReaderFile) {
 
 /** Whether the version of this page is gone from our site, and not only one file. */
 async function isGone() {
-  const response = await fetch(`${folder}LICENCES.txt`, {
-    cache: "no-store",
-  }).catch(() => null);
-  return response?.status === 404 && (await siteAnswers());
+  const answer = await askSite(`${folder}LICENCES.txt`);
+  return answer?.status === 404 && (await siteAnswers());
 }
 
 async function fromPhone(file: ReaderFile): Promise<ArrayBuffer | null> {

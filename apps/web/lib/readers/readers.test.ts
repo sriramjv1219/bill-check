@@ -120,14 +120,28 @@ test("a worker answers each picture, and never tells the text of an error", asyn
   ]);
 });
 
-test.each([
-  ["our site answers", true, Updated],
-  ["there is no signal", false, ReaderFailed],
-])("S17.8 a worker that does not load while %s", async (_, answers, error) => {
-  vi.stubGlobal("fetch", async () => {
-    if (!answers) throw new TypeError();
-    return new Response("");
+/** The page has two scripts of its own. Each address gives this status, or nothing without a signal. */
+function site(status: (address: string) => number | null) {
+  vi.stubGlobal("document", {
+    querySelectorAll: () => [{ src: "/_next/a.js" }, { src: "/_next/b.js" }],
   });
+  vi.stubGlobal("fetch", async (address: string) => {
+    const found = status(address);
+    if (found === null) throw new TypeError();
+    return new Response("", { status: found });
+  });
+}
+
+test.each([
+  [
+    "a script of the page is gone",
+    (at: string) => (at.includes("b.js") ? 404 : 200),
+    Updated,
+  ],
+  ["nothing is gone, so the browser cannot run it", () => 200, ReaderFailed],
+  ["there is no signal", () => null, ReaderFailed],
+])("S17.8 S25.4 a worker that does not load: %s", async (_, status, error) => {
+  site(status);
   const { ready } = startReader("tesseract", {});
   const { last } = MadeUpWorker;
   last.onerror({ preventDefault: () => {} });

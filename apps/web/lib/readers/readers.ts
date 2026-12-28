@@ -1,4 +1,4 @@
-import { siteAnswers, Updated } from "../check/updated";
+import { isReplaced, Updated } from "../check/updated";
 import { folder } from "./files";
 import type { FromReader, Seen, ToReader } from "./messages";
 import type { Pose } from "./picture-in-worker";
@@ -60,9 +60,9 @@ export function startReader(
   worker.onerror = async (event) => {
     event.preventDefault();
     if (alive) return fail();
-    // Its own code did not load. If our site answers, there is a newer version.
+    // Its own code did not load: there is a newer version, or this browser cannot run it.
     worker.terminate();
-    end((await siteAnswers()) ? new Updated() : new ReaderFailed());
+    end((await isReplaced()) ? new Updated() : new ReaderFailed());
   };
   worker.onmessage = ({ data }: MessageEvent<FromReader>) => {
     if (data.is === "alive") {

@@ -46,11 +46,19 @@ const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 const time = String.raw`(?:,?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*[ap]\.?m\.?)?)?`;
 const dayFirst = String.raw`\d{1,2}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*(?:\d{4}|\d{2})`;
 /** Only the names of months, because "3 Way 10 cm" is not a date. */
-const monthName =
+export const monthName =
   "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
 const named = String.raw`\d{1,2}[-\s]?${monthName}\.?[-\s,]*(?:\d{4}|\d{2})`;
+/** A photo reader can take one letter of a month for another: "07-Oet-2026". Which day it was is not known then. */
+const misread = String.raw`\d{2}-(?:${months
+  .flatMap(([a, b, c]) => [
+    `${a}${b}[a-z\\d]`,
+    `${a}[a-z\\d]${c}`,
+    `[a-z\\d]${b}${c}`,
+  ])
+  .join("|")})-(?:\d{4}|\d{2})`;
 const yearFirst = String.raw`\d{4}-\d{2}-\d{2}`;
-const oneDate = `(?:${yearFirst}|${dayFirst}|${named})`;
+const oneDate = `(?:${yearFirst}|${dayFirst}|${named}|${misread})`;
 const single = new RegExp(`^(${oneDate})${time}$`, "i");
 const range = new RegExp(
   `^(${oneDate})${time}\\s*(?:to|-|–|—)\\s*(${oneDate})${time}$`,

@@ -41,6 +41,8 @@ let full: boolean;
 let gone: boolean;
 /** The browser's ordinary cache has what was downloaded. */
 let cached: boolean;
+/** Nothing answers, and nothing fails either. */
+let hangs: boolean;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -48,6 +50,7 @@ beforeEach(() => {
   byAddress.clear();
   gone = false;
   cached = true;
+  hangs = false;
   network = {};
   asked = [];
   store = new Map();
@@ -70,6 +73,10 @@ beforeEach(() => {
     async (address: string, { signal, cache }: RequestInit) => {
       if (cache === "only-if-cached")
         return new Response("", { status: cached ? 200 : 504 });
+      if (cache === "no-store" && hangs)
+        return new Promise<Response>((_, reject) =>
+          signal?.addEventListener("abort", () => reject(signal.reason)),
+        );
       if (cache === "no-store")
         return new Response("", {
           status: gone && address.endsWith("LICENCES.txt") ? 404 : 200,
@@ -248,4 +255,14 @@ test("S21.4 S21.6 a file that is used by address counts only while the browser s
   expect(asked).toEqual(["two.bin"]);
   // It was just downloaded, so it is not looked for again.
   expect(await haveTools()).toBe(true);
+});
+
+test("S21.3 a connection that hangs does not hold up the bill while an update is looked for", async () => {
+  network["one.bin"] = ["missing"];
+  hangs = true;
+  const failed = vi.fn();
+  get().catch(failed);
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(failed).toHaveBeenCalledOnce();
+  expect(failed.mock.calls[0]![0]).toBeInstanceOf(NoTools);
 });

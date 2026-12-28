@@ -40,7 +40,7 @@ export class Unfit extends Error {
 }
 
 /**
- * The PDF cannot be opened, or its password is not known. That is for good, so it is never said of a part of the app
+ * The file cannot be opened, or its password is not known. That is for good, so it is never said of a part of the app
  * that did not load, or of an app that was updated: those are thrown on, and the page stays as it is.
  */
 class NotOpened extends Error {}
@@ -109,6 +109,21 @@ export function createPageRunner({
     }
   }
 
+  /**
+   * The file as the family added it. A browser can lose what it stored, or only the connection to it. So it is asked
+   * twice, and then this file fails alone.
+   */
+  const bytesOf = (file: number) =>
+    original(file)
+      .catch((error) => {
+        if (error instanceof Gone) throw error;
+        return original(file);
+      })
+      .catch((error) => {
+        signal.throwIfAborted();
+        throw error instanceof Gone ? error : new NotOpened();
+      });
+
   async function openPdf(file: number): Promise<OpenPdf> {
     if (open?.file === file) return open.pdf;
     closePdf();
@@ -120,8 +135,9 @@ export function createPageRunner({
         signal.throwIfAborted();
         if (given === null) throw new NotOpened();
       }
+      const bytes = await bytesOf(file);
       try {
-        const pdf = await phone.openPdf(await original(file), given, signal);
+        const pdf = await phone.openPdf(bytes, given, signal);
         signal.throwIfAborted();
         open = { file, pdf };
         return pdf;

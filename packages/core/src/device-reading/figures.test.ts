@@ -96,3 +96,16 @@ test("S19.2 a second day with a misread digit, a month's name or lost marks stay
       to: null,
     });
 });
+
+test("S22 a date with one misread letter in its month is still a date, whose day is not known", () => {
+  for (const day of ["07-Oet-2026", "07-0ct-26", "12-Ju1-2026"]) {
+    expect(toDates(day), day).toEqual({ from: null, to: null });
+    expect(nameAndDates(`${day} Gloves`, null), day).toEqual({
+      name: "Gloves",
+      from: null,
+      to: null,
+    });
+  }
+  for (const name of ["3-Way-10 cm Extension", "10-Fr-2000 Catheter"])
+    expect(nameAndDates(name, null).name).toBe(name);
+});

@@ -315,6 +315,26 @@ describe("lines that look like something else", () => {
     expect(page.rows).toHaveLength(1);
   });
 
+  test("a payment is never a charge, whoever it was paid with", () => {
+    const { page } = read([
+      three,
+      charge("ECG", "300.00"),
+      { name: "Advance receipt R0121 HDFC Bank", amount: "5,000.00" },
+      { name: "Advance R0122 against admission Mr Test", amount: "400.00" },
+      { name: "Advance paid by PhonePe on 07 October 2026", amount: "600.00" },
+      { name: "Deposit received 08-Oct-2026 GPay", amount: "700.00" },
+      { name: "Receipt no 004513/26 from the family", amount: "800.00" },
+    ]);
+    expect(page.rows.map(({ text }) => text)).toEqual(["ECG"]);
+    expect(page.receipts.map(({ ref }) => ref)).toEqual([
+      "R0121",
+      "R0122",
+      "",
+      "",
+      "004513/26",
+    ]);
+  });
+
   test("the total of a page and what is carried forward are no charges", () => {
     const { why, page } = read([
       headings,
@@ -340,6 +360,25 @@ describe("lines that look like something else", () => {
     expect(
       read([...lines, { rate: "Net Payable", amount: "9,000.00" }]).page.totals,
     ).toEqual({ gross: "10,000.00", net: "9,000.00" });
+  });
+
+  test("what is left to pay after an advance is the balance, also if it is called net", () => {
+    const { page } = read([
+      headings,
+      row(1, "Bed", "1", "10,000.00", "10,000.00"),
+      { rate: "Total", amount: "10,000.00" },
+      { rate: "Discount", amount: "1,000.00" },
+      { rate: "Grand Total", amount: "9,000.00" },
+      { rate: "Advance", amount: "5,000.00" },
+      { rate: "Net Payable", amount: "4,000.00" },
+    ]);
+    expect(page.totals).toEqual({
+      gross: "10,000.00",
+      discount: "1,000.00",
+      net: "9,000.00",
+      credited: "5,000.00",
+      balance: "4,000.00",
+    });
   });
 
   test("From and To are the two ends of one stretch", () => {
