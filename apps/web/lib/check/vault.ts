@@ -82,9 +82,9 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
   const vault = {
     /**
      * Locks a new check. It is read back and compared before the family is told that it worked.
-     * If anything fails, nothing is left behind.
+     * If anything fails or it is cancelled, nothing is left behind.
      */
-    async begin(value: unknown) {
+    async begin(value: unknown, signal?: AbortSignal) {
       const mine = {
         id: crypto.randomUUID(),
         key: await newKey(),
@@ -94,23 +94,27 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
         await vault.erase(); // an earlier check in this tab
         const locked = await lock(await openKey(mine), toBytes(value));
         const times = { made: mine.seen, seen: mine.seen };
-        await store.add({ id: mine.id, ...times, ...locked });
+        await store.add({ id: mine.id, ...times, ...locked }, signal);
+        signal?.throwIfAborted(); // it may have been too late to cancel
         tab.write(mine);
         if (JSON.stringify(await open()) !== JSON.stringify(value))
           throw new Error("the saved check came back different");
+        signal?.throwIfAborted();
       } catch (error) {
-        tab.clear();
-        await store.erase(mine.id).catch(() => {});
+        // Meanwhile, the family may have begun another one.
+        if (tab.read()?.id === mine.id) tab.clear();
+        // If this fails, the next erase() tries again and says so.
+        await store.erase(mine.id).catch(() => left.add(mine.id));
         throw error;
       }
     },
 
     /** Saves with the time of the last use(), because a phone can sleep before this ends. */
-    async save(value: unknown) {
+    async save(value: unknown, signal?: AbortSignal) {
       const mine = note();
       const locked = await lock(await openKey(mine), toBytes(value));
-      if (!(await store.update(mine.id, { ...locked, seen: mine.seen })))
-        throw new Gone();
+      const changes = { ...locked, seen: mine.seen };
+      if (!(await store.update(mine.id, changes, signal))) throw new Gone();
     },
 
     /** When this tab's check was last used, or null if the tab has none. */
@@ -131,10 +135,10 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     /** What was saved, or null if there is nothing or this tab has no key. Throws if it cannot be opened. */
     open,
 
-    async addPage(page: Page) {
+    async addPage(page: Page, signal?: AbortSignal) {
       const mine = note();
       const locked = await lock(await openKey(mine), packPage(page));
-      if (!(await store.addPage({ check: mine.id, ...locked })))
+      if (!(await store.addPage({ check: mine.id, ...locked }, signal)))
         throw new Gone();
     },
 
@@ -146,6 +150,9 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
         locked.map(async (page) => unpackPage(await unlock(key, page))),
       );
     },
+
+    /** Whether the phone still has a check, such as one of another tab. */
+    anyLeft: () => store.any(),
 
     /** Forgets this tab's key at once, so what is left cannot be read. The rest still has to be erased. */
     forget() {

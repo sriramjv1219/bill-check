@@ -188,6 +188,7 @@ test("S3.2 S8.6 when erasing fails, the family is told, and a second try works",
   const check = answered(complete, vault);
   const agreed = check.agree();
   store.erase = () => Promise.reject(new Error("busy"));
+  await vi.waitFor(() => expect(store.all().checks).toHaveLength(1));
   await Promise.all([agreed, check.decline()]);
   expect(check.getState()).toMatchObject({
     screen: "consent",
@@ -658,7 +659,7 @@ test("S8.6 no new check begins until the one before is erased", async () => {
   expect(tab.leaving()).toBeNull();
 });
 
-test("S8.5 trying again to erase leaves a check begun since then alone", async () => {
+test("S8.5 S12.4 trying again to erase leaves a check begun since then alone, and does not say that everything went", async () => {
   const store = memoryStore();
   let time = 1000;
   const open = async (tellOthers = vi.fn()) => {
@@ -684,7 +685,7 @@ test("S8.5 trying again to erase leaves a check begun since then alone", async (
   repair();
 
   const page = await discarding.start();
-  expect(page.getState().notice).toBe("erased");
+  expect(page.getState().notice).toBe("checkErased");
   expect(store.all().checks.map(({ id }) => id)).toEqual([
     newer.tab.read()!.id,
   ]);
@@ -1132,7 +1133,7 @@ test("S3.2 S8.6 after a failed discard, saying no erases that check first, or sa
   expect(tab.leaving()).toBeNull();
 });
 
-test("S8.5 a tab that hears of a discard late leaves a newer check alone", async () => {
+test("S8.5 S12.4 a tab that hears of a discard late leaves a newer check alone, and does not say that everything went", async () => {
   const store = memoryStore();
   let time = 1000;
   const open = async () => {
@@ -1165,7 +1166,7 @@ test("S8.5 a tab that hears of a discard late leaves a newer check alone", async
   expect(asleep.tab.read()).toBeNull();
   store.eraseOld = eraseOld;
   const page = await asleep.start();
-  expect(page.getState().notice).toBe("erased");
+  expect(page.getState().notice).toBe("checkErased");
   expect(asleep.tellOthers).not.toHaveBeenCalled();
 
   expect(store.all().checks.map(({ id }) => id)).toEqual([
@@ -1246,4 +1247,86 @@ test("a check that does not open within 10 seconds is given up, and the family i
     answers: noAnswers,
     notice: "notErased",
   });
+});
+
+/** A phone whose storage takes a while to save, and that can still cancel it, like the browser's own. */
+const slowly = (store: ReturnType<typeof memoryStore>, seconds: number) => {
+  const { update } = store;
+  store.update = async (id, changes, signal) => {
+    signal?.throwIfAborted();
+    await Promise.race([
+      new Promise((done) => setTimeout(done, seconds * 1000)),
+      new Promise((_, reject) =>
+        signal?.addEventListener("abort", () => reject(signal.reason)),
+      ),
+    ]);
+    return update(id, changes, signal);
+  };
+  return () => void (store.update = update);
+};
+
+test("S12.1 a save that was called failed does not come back after a reload", async () => {
+  const { check, store, pass, next } = await clocked();
+  const repair = slowly(store, 20);
+  const chosen = check.choose("paid");
+  await pass(0, 5);
+  await chosen;
+  expect(check.getState()).toMatchObject({
+    screen: "moment",
+    problem: { field: "failed" },
+  });
+  await pass(0, 30);
+  repair();
+  expect((await next()).getState()).toMatchObject({
+    screen: "moment",
+    answers: { moment: null },
+  });
+});
+
+test("S12.1 a save that could not be cancelled any more is put back", async () => {
+  const { check, store, pass, next } = await clocked();
+  const { update } = store;
+  const { waiting, answer } = stall();
+  store.update = async (id, changes) => {
+    await waiting;
+    return update(id, changes);
+  };
+  const chosen = check.choose("paid");
+  await pass(0, 5);
+  await chosen;
+  answer();
+  await pass(0, 1);
+  expect((await next()).getState()).toMatchObject({
+    screen: "moment",
+    answers: { moment: null },
+  });
+});
+
+test("S12.2 a discard during a slow save erases everything, and is not called failed", async () => {
+  const { check, store, tab, pass } = await clocked();
+  slowly(store, 20);
+  void check.choose("paid");
+  await pass(0, 1);
+  await check.discard();
+  expect(store.all().checks).toEqual([]);
+  expect(tab.leaving()).toEqual({ why: "discarded", done: true });
+  await pass(0, 30);
+  expect(store.all().checks).toEqual([]);
+});
+
+test("S12.2 a check that could not be cleaned up is not forgotten", async () => {
+  const store = memoryStore();
+  const vault = createVault(store, memoryTab(), () => 0);
+  const { add, erase } = store;
+  const controller = new AbortController();
+  store.add = async (check) => {
+    await add(check);
+    controller.abort();
+  };
+  store.erase = () => Promise.reject(new Error("busy"));
+  await expect(vault.begin({}, controller.signal)).rejects.toThrow();
+  await expect(vault.erase()).rejects.toThrow("busy");
+  store.erase = erase;
+  await vault.erase();
+  expect(store.all().checks).toEqual([]);
 });

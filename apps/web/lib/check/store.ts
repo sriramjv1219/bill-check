@@ -18,15 +18,22 @@ export type LockedPage = {
   data: ArrayBuffer;
 };
 
+/** A signal cancels a write: either it happened completely before that, or nothing of it is stored. */
 export interface Store {
-  add(check: LockedCheck): Promise<void>;
+  add(check: LockedCheck, signal?: AbortSignal): Promise<void>;
   get(id: string): Promise<LockedCheck | undefined>;
   /** Changes a check that is still there. Returns false, and writes nothing, if it was erased. */
-  update(id: string, changes: Partial<LockedCheck>): Promise<boolean>;
+  update(
+    id: string,
+    changes: Partial<LockedCheck>,
+    signal?: AbortSignal,
+  ): Promise<boolean>;
   /** Adds a page to a check that is still there. Returns false, and writes nothing, if it was erased. */
-  addPage(page: LockedPage): Promise<boolean>;
+  addPage(page: LockedPage, signal?: AbortSignal): Promise<boolean>;
   /** The pages of a check, in the order they were added. */
   pages(check: string): Promise<LockedPage[]>;
+  /** Whether any check is stored, of this tab or another. */
+  any(): Promise<boolean>;
   /** Erases one check and its pages. */
   erase(id: string): Promise<void>;
   /** Erases each check, with its pages, that the caller calls too old. */

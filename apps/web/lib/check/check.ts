@@ -7,6 +7,7 @@ import {
   type Problem,
 } from "./answers";
 import { eraseAfter, judge, warnAfter } from "./idle";
+import { createLane } from "./lane";
 import { readSaved, type Saved, type SavedScreen } from "./saved";
 import type { Leaving, Tab, Why } from "./tab";
 import { Gone, type Vault } from "./vault";
@@ -25,7 +26,7 @@ export type State = {
    */
   problem: { field: Problem | "lock" | "erase" | "failed" } | null;
   /** Said once above a fresh Start or Consent: what happened to the check before. */
-  notice: "erased" | "notErased" | "notOpened" | null;
+  notice: "erased" | "checkErased" | "notErased" | "notOpened" | null;
   /** The check will be erased in 5 minutes if nothing happens. */
   warning: boolean;
   /** Why the session ended, for the ended screen. */
@@ -66,9 +67,6 @@ const lookEvery = 10_000;
 /** While the family scrolls or types, the saved check is told at most this often. */
 const touchEvery = 1000;
 
-/** The storage did not answer in time. */
-class Late extends Error {}
-
 export function createCheck(vault: Vault, browser: Browser) {
   const { tab, go, path, now, wait, tellOthers } = browser;
   const work = createWork(() => {
@@ -85,13 +83,9 @@ export function createCheck(vault: Vault, browser: Browser) {
   let saving = false;
   let timing = false;
   let touched = 0;
-  // Storage work runs one at a time and in order, so erasing always comes after an earlier save.
-  let queue: Promise<unknown> = Promise.resolve();
-  const inOrder = <T>(step: () => Promise<T>) => {
-    const done = queue.then(step);
-    queue = done.catch(() => {});
-    return done;
-  };
+  const lane = createLane(wait);
+  // What the phone holds now, as far as the family has been told.
+  let kept: Saved | null = null;
   const listeners = new Set<() => void>();
 
   const set = (changes: Partial<State>) => {
@@ -99,24 +93,34 @@ export function createCheck(vault: Vault, browser: Browser) {
     for (const listener of listeners) listener();
   };
 
-  /** Storage work that may be stuck. After the limit it fails here, but it can still end later. */
-  const inTime = <T>(step: () => Promise<T>, limit: number) =>
-    Promise.race([
-      inOrder(step),
-      wait(limit).then((): never => {
-        throw new Late();
-      }),
-    ]);
+  /** Saves a check. If that takes too long it is cancelled, and what was saved before stays. */
+  const keep = (saved: Saved, save: Vault["save"] = vault.save) =>
+    lane.run(
+      async (signal) => {
+        await save(saved, signal);
+        if (!signal.aborted) kept = saved;
+      },
+      saveLimit,
+      {
+        // It could not be cancelled any more, although the family was told that it failed.
+        undo: () => {
+          if (kept) void keep(kept).catch(() => {});
+        },
+      },
+    );
 
   /** Returns whether erasing is known to have worked. */
   const erased = (erase: () => Promise<void>) =>
-    Promise.race([
-      inOrder(erase).then(
-        () => true,
-        () => false,
-      ),
-      wait(eraseLimit).then(() => false),
-    ]);
+    lane.run(erase, eraseLimit, { keepGoing: true }).then(
+      () => true,
+      () => false,
+    );
+
+  /** Another tab may have begun a newer check since. Then only this one was erased. */
+  const sayErased = async () => {
+    const more = lane.run(vault.anyLeft, saveLimit).catch(() => true);
+    return (await more) ? "checkErased" : "erased";
+  };
 
   /** For a saved check that is damaged. The family has to start again, and is told why. */
   const startAgain = async (): Promise<State> => ({
@@ -134,7 +138,11 @@ export function createCheck(vault: Vault, browser: Browser) {
     const done = await erased(vault.erase);
     if (mine !== visit) return;
     if (!done) return set({ ...fresh, notice: "notErased" });
-    if (path() === "/") return set({ ...fresh, notice: "erased" });
+    if (path() === "/") {
+      const notice = await sayErased();
+      if (mine === visit) set({ ...fresh, notice });
+      return;
+    }
     left = true;
     tab.leave({ why: "discarded", done: true });
     go("/");
@@ -165,6 +173,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     visit++;
     begun = false;
     work.stop();
+    lane.cancel();
     const unfinished = {
       why,
       done: false as const,
@@ -210,7 +219,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     if (now() - touched >= touchEvery) {
       touched = now();
       // If this fails, the note in this tab is still right.
-      void inOrder(vault.touch).catch(() => {});
+      void lane.run(vault.touch, saveLimit).catch(() => {});
     }
     if (state.warning) look();
   };
@@ -232,8 +241,13 @@ export function createCheck(vault: Vault, browser: Browser) {
       return;
     }
     tab.leave(null);
-    if (why !== "discarded" && path() === "/check") go("/");
-    else set({ ...fresh, notice: why === "discarded" ? "erased" : null });
+    if (why !== "discarded") {
+      if (path() === "/check") go("/");
+      else set(fresh);
+      return;
+    }
+    const notice = await sayErased();
+    if (mine === visit) set({ ...fresh, notice });
   };
 
   /** Brings back this tab's check, if it is not too old. */
@@ -243,18 +257,19 @@ export function createCheck(vault: Vault, browser: Browser) {
     vault.use();
     const mine = visit;
     let next: State;
-    let kept = false;
+    let open = false;
     try {
-      const found = await inTime(vault.open, openLimit);
+      const found = await lane.run(vault.open, openLimit);
       if (mine !== visit) return;
       if (found === null) return await foundErased();
       const saved = readSaved(found);
       if (!saved) throw new Error("the saved check is damaged");
       // The check is open. A phone too full to note the time is no reason to lose it.
-      await inTime(vault.touch, saveLimit).catch((error) => {
+      await lane.run(vault.touch, saveLimit).catch((error) => {
         if (error instanceof Gone) throw error;
       });
-      kept = true;
+      open = true;
+      kept = saved;
       next = { ...fresh, screen: saved.screen, answers: saved.answers };
     } catch (error) {
       if (mine !== visit) return;
@@ -262,7 +277,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       next = await startAgain();
     }
     if (mine !== visit) return;
-    begun = kept;
+    begun = open;
     set(next);
     look();
   };
@@ -279,24 +294,20 @@ export function createCheck(vault: Vault, browser: Browser) {
     vault.use();
     set({ problem: null });
     let changes: Partial<State> = {};
-    let kept = begun;
+    let open = begun;
     try {
-      const saved: Saved = { version: 1, screen, answers };
-      await inTime(() => save(saved), saveLimit);
-      kept = true;
+      await keep({ version: 1, screen, answers }, save);
+      open = true;
       changes = { screen, answers, notice: null };
     } catch (error) {
       if (error instanceof Gone && mine === visit) {
-        begun = kept = false;
+        begun = open = false;
         await foundErased(); // it says what happened by itself
       } else changes = { problem: { field } };
-      // The family is told that nothing began, so a check that is saved after all has to go.
-      if (error instanceof Late && !kept)
-        void inOrder(vault.erase).catch(() => {});
     }
     saving = false;
     if (mine !== visit) return; // the family left this check meanwhile
-    begun = kept;
+    begun = open;
     set(changes);
     look();
   };
@@ -304,9 +315,8 @@ export function createCheck(vault: Vault, browser: Browser) {
   /** Saves a change on Consent, once there is a check. Otherwise a reload would bring the old answer back. */
   const saveChange = async (answers: Answers) => {
     const mine = visit;
-    const saved: Saved = { version: 1, screen: "consent", answers };
     try {
-      await inTime(() => vault.save(saved), saveLimit);
+      await keep({ version: 1, screen: "consent", answers });
     } catch (error) {
       // Not if the family has left, changed something again, or gone on. That is saved and checked by itself.
       if (mine !== visit || saving || state.answers !== answers) return;
@@ -338,7 +348,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (started) return;
       started = true;
       // What is left here has no key any more. If this fails, the next page tries again.
-      void inOrder(vault.eraseOld).catch(() => {});
+      void erased(vault.eraseOld);
       const leaving = tab.leaving();
       const lastUsed = vault.lastUsed();
       if (leaving) await arrive(leaving);
@@ -403,6 +413,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       const mine = ++visit;
       begun = false;
       work.stop();
+      lane.cancel();
       // Declined says that nothing was kept, so it opens only when that is true, also for a check that was
       // discarded before but could not be erased.
       const leaving = tab.leaving();

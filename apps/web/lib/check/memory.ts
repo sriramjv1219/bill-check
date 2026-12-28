@@ -7,19 +7,25 @@ export function memoryStore() {
   const checks = new Map<string, LockedCheck>();
   let pages: LockedPage[] = [];
   const store: Store = {
-    add: async (check) => void checks.set(check.id, check),
+    async add(check, signal) {
+      signal?.throwIfAborted();
+      checks.set(check.id, check);
+    },
     get: async (id) => checks.get(id),
-    async update(id, changes) {
+    async update(id, changes, signal) {
+      signal?.throwIfAborted();
       const check = checks.get(id);
       if (check) checks.set(id, { ...check, ...changes });
       return !!check;
     },
-    async addPage(page) {
+    async addPage(page, signal) {
+      signal?.throwIfAborted();
       if (!checks.has(page.check)) return false;
       pages.push(page);
       return true;
     },
     pages: async (check) => pages.filter((page) => page.check === check),
+    any: async () => checks.size > 0,
     async erase(id) {
       checks.delete(id);
       pages = pages.filter((page) => page.check !== id);

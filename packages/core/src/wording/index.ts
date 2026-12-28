@@ -122,6 +122,7 @@ export const wording = {
     again: "Start again",
   },
   erased: "Everything was erased from this phone.",
+  checkErased: "This check was erased from this phone.",
   notOpened:
     "We could not open your check, so we erased it from this phone. Please start again.",
   notErased:

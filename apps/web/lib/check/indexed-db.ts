@@ -11,7 +11,9 @@ const result = <T>(request: IDBRequest<T>) =>
 const finished = (transaction: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error);
+    // There is no error if we cancelled it ourselves.
+    transaction.onabort = () =>
+      reject(transaction.error ?? new DOMException("cancelled", "AbortError"));
   });
 
 const databaseName = "bill-check";
@@ -42,11 +44,22 @@ function open() {
 async function run<T>(
   mode: IDBTransactionMode,
   work: (checks: IDBObjectStore, pages: IDBObjectStore) => Promise<T>,
+  signal?: AbortSignal,
 ) {
   const db = await open();
+  signal?.throwIfAborted();
+  let cancel: (() => void) | undefined;
   try {
     const transaction = db.transaction(["checks", "pages"], mode);
     const done = finished(transaction);
+    cancel = () => {
+      try {
+        transaction.abort();
+      } catch {
+        // It is already being written, so it cannot be cancelled. Then it ends as it would have.
+      }
+    };
+    signal?.addEventListener("abort", cancel);
     const [value] = await Promise.all([
       work(transaction.objectStore("checks"), transaction.objectStore("pages")),
       done,
@@ -58,6 +71,8 @@ async function run<T>(
     opened = undefined;
     db.close();
     throw error;
+  } finally {
+    if (cancel) signal?.removeEventListener("abort", cancel);
   }
 }
 
@@ -81,33 +96,50 @@ async function eraseCheck(
 }
 
 export const indexedDbStore: Store = {
-  add: (check) =>
-    run("readwrite", async (checks) => void (await result(checks.add(check)))),
+  add: (check, signal) =>
+    run(
+      "readwrite",
+      async (checks) => void (await result(checks.add(check))),
+      signal,
+    ),
 
   get: (id) =>
     run("readonly", (checks) =>
       result<LockedCheck | undefined>(checks.get(id)),
     ),
 
-  update: (id, changes) =>
-    run("readwrite", async (checks) => {
-      const check = await result<LockedCheck | undefined>(checks.get(id));
-      if (!check) return false;
-      checks.put({ ...check, ...changes });
-      return true;
-    }),
+  update: (id, changes, signal) =>
+    run(
+      "readwrite",
+      async (checks) => {
+        const check = await result<LockedCheck | undefined>(checks.get(id));
+        if (!check) return false;
+        checks.put({ ...check, ...changes });
+        return true;
+      },
+      signal,
+    ),
 
-  addPage: (page) =>
-    run("readwrite", async (checks, pages) => {
-      if (!(await result(checks.getKey(page.check)))) return false;
-      pages.add(page);
-      return true;
-    }),
+  addPage: (page, signal) =>
+    run(
+      "readwrite",
+      async (checks, pages) => {
+        if (!(await result(checks.getKey(page.check)))) return false;
+        pages.add(page);
+        return true;
+      },
+      signal,
+    ),
 
   pages: (check) =>
     run("readonly", (_, pages) =>
       result<LockedPage[]>(pages.index("check").getAll(check)),
     ),
+
+  async any() {
+    if (!(await mayExist())) return false;
+    return (await run("readonly", (checks) => result(checks.count()))) > 0;
+  },
 
   erase: (id) =>
     run("readwrite", (checks, pages) => eraseCheck(id, checks, pages)),
