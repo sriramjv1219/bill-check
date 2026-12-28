@@ -44,3 +44,5 @@ export function createWork(onProgress: () => void) {
     },
   };
 }
+
+export type Work = ReturnType<typeof createWork>;

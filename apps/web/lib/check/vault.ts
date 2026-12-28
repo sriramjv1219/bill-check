@@ -18,6 +18,8 @@ export type BillFile = {
   password: boolean;
   /** A small picture of it as a JPEG, or null for a PDF. */
   small: Bytes | null;
+  /** The page that this photo replaces, because it could not be read: its file, and its number in that file. */
+  instead?: { file: number; at: number };
 };
 
 /** The saved check is no longer there, or this tab has no key for it. */
@@ -189,6 +191,25 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
       const locked = await store.original(place);
       if (!locked || locked.check !== mine.id) throw new Gone();
       return unlock(key, locked);
+    },
+
+    /** Locks what was read on one page. The value names its file and its number in it. */
+    async savePage(value: { file: number; at: number }, signal?: AbortSignal) {
+      const mine = note();
+      const { file, at } = value;
+      const locked = await lock(await openKey(mine), toBytes(value));
+      const reading = { ...locked, id: `${file}/${at}`, check: mine.id, file };
+      if (!(await store.saveReading(reading, signal))) throw new Gone();
+    },
+
+    /** What was read so far, one value for each page. */
+    async readPages(): Promise<unknown[]> {
+      const mine = note();
+      const key = await openKey(mine);
+      const locked = await store.readings(mine.id);
+      return Promise.all(
+        locked.map(async (one) => fromBytes(await unlock(key, one))),
+      );
     },
 
     /** Erases one file of this check. */

@@ -1,20 +1,50 @@
+import type { BillRecord, PageRecord } from "@bill-check/core";
 import { firstProblem, type Answers } from "./answers";
 
-// What is kept for a check, and how to recognise it when it comes back.
+// What is kept for a check, and how to recognise it when it comes back. The pages are kept apart, one by one.
 
 /** The screens a family can return to. Nothing is kept before they agree. */
-export type SavedScreen = "consent" | "moment" | "upload";
+export type SavedScreen =
+  | "consent"
+  | "moment"
+  | "upload"
+  | "reading"
+  | "unreadable"
+  | "nothing_read"
+  | "first_look";
 
-export type Saved = { version: 1; screen: SavedScreen; answers: Answers };
+/** Goes up when an older app could not understand what this one saves, or the other way round. */
+const version = 2;
 
-const screens: SavedScreen[] = ["consent", "moment", "upload"];
+export type Saved = {
+  version: typeof version;
+  screen: SavedScreen;
+  answers: Answers;
+  /** From "Read my bill" on. */
+  bill: BillRecord | null;
+};
+
+export const toSave = (rest: Omit<Saved, "version">): Saved => ({
+  version,
+  ...rest,
+});
+
+const withoutBill: SavedScreen[] = ["consent", "moment", "upload"];
+const withBill: SavedScreen[] = [
+  "reading",
+  "unreadable",
+  "nothing_read",
+  "first_look",
+];
 const relationships = ["self", "minor", "adult", "passed"];
 const moments = [null, "stay", "discharge", "paid"];
 
 /** Returns the saved check, or null if it is damaged or from another version of the app. */
 export function readSaved(value: unknown): Saved | null {
-  const { version, screen, answers } = (value ?? {}) as Partial<Saved>;
-  if (version !== 1 || !screens.includes(screen!) || !answers) return null;
+  const found = (value ?? {}) as Partial<Saved>;
+  const { screen, answers, bill = null } = found;
+  if (found.version !== version || !answers) return null;
+  if (![...withoutBill, ...withBill].includes(screen!)) return null;
   const { relationship, guardian, agreement, moment } = answers;
   if (
     !relationships.includes(relationship!) ||
@@ -23,12 +53,38 @@ export function readSaved(value: unknown): Saved | null {
     // On Consent the family may be changing them. Only "Agree and continue" leads on from there.
     (screen !== "consent" && firstProblem(answers)) ||
     !moments.includes(moment) ||
-    (screen === "upload" && !moment)
+    (screen !== "consent" && screen !== "moment" && !moment) ||
+    (bill ? !isBill(bill) : withBill.includes(screen!))
   )
     return null;
   return {
     version,
     screen: screen!,
     answers: { relationship, guardian, agreement, moment },
+    bill,
   };
+}
+
+const isBill = (bill: BillRecord) =>
+  typeof bill.readers === "string" &&
+  [
+    bill.deviceMs,
+    bill.photoPages,
+    bill.timeouts,
+    bill.pagesReserved,
+    bill.extraLooks,
+    bill.looksUsed,
+  ].every((count) => Number.isFinite(count) && count >= 0);
+
+/** The pages that were read, or null if one is damaged. They were written by the same version as the check. */
+export function readPages(values: unknown[]): PageRecord[] | null {
+  const pages = values as Partial<PageRecord>[];
+  const isPage = (page: Partial<PageRecord> | null) =>
+    !!page &&
+    Number.isInteger(page.file) &&
+    Number.isInteger(page.at) &&
+    (page.handledAs === "pdf" || page.handledAs === "photo") &&
+    typeof page.results === "object" &&
+    Number.isInteger(page.interruptions);
+  return pages.every(isPage) ? (pages as PageRecord[]) : null;
 }

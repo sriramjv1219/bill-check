@@ -1,12 +1,16 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
 // The made-up bills in test-bills/, for tests. The pictures and PDFs are not in Git, so they have to be made first.
 
-const folder = fileURLToPath(
-  new URL("../../../../test-bills/", import.meta.url),
-);
+/** The top of the repository. Found from where the tests run, because Playwright cannot say where this file is. */
+export const repository = (() => {
+  let folder = process.cwd();
+  while (!existsSync(join(folder, "test-bills", "generate.py")))
+    folder = dirname(folder);
+  return folder;
+})();
+const folder = join(repository, "test-bills");
 
 export type AnswerLine = {
   no: number;

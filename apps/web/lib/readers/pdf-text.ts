@@ -23,6 +23,8 @@ export type PdfText = PageText & {
   real: boolean;
   /** Text that lies across the page, such as a stamp, holds an amount. So the page is not complete without it. */
   slanted: boolean;
+  /** A picture on the page is too large to open, so nobody can say what it shows. */
+  tooLarge?: boolean;
 };
 
 type Ops = typeof import("pdfjs-dist").OPS;

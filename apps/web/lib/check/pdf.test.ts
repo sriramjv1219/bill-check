@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { countPages, NeedsPassword, preparePdf, Updated } from "./pdf";
+import { countPages, NeedsPassword, openPdf, preparePdf, Updated } from "./pdf";
+import { pictureTooLarge } from "./pdf-messages";
 import { CannotOpen } from "./picture";
 
 // Stands in for pdf.js and its worker, to test what happens when they fail. The real ones are tested in the browser.
@@ -10,6 +11,7 @@ const pdfjs = vi.hoisted(() => {
     PasswordException,
     PDFWorker: { create: () => ({ destroy: () => {} }) },
     getDocument: vi.fn(),
+    OPS: {},
   };
 });
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => pdfjs);
@@ -38,6 +40,7 @@ beforeEach(() => {
   site.mockResolvedValue({ ok: true });
   vi.stubGlobal("Worker", MadeUpWorker);
   vi.stubGlobal("fetch", site);
+  vi.stubGlobal("location", { origin: "http://localhost" });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -141,4 +144,87 @@ test("what a PDF needs is loaded ahead, and a failure waits until it is needed",
   says = "error";
   await preparePdf();
   expect(workers).toHaveLength(2);
+});
+
+/** A page with one word of real text, and a picture that is too large if asked. */
+const pageWith = (tooLarge: boolean) => {
+  const seen = () => {
+    if (tooLarge)
+      workers
+        .at(-1)!
+        .dispatchEvent(new MessageEvent("message", { data: pictureTooLarge }));
+  };
+  return {
+    cleanup: vi.fn(),
+    view: [0, 0, 595, 842],
+    getViewport: ({ scale }: { scale: number }) => ({
+      width: 595 * scale,
+      height: 842 * scale,
+      transform: [scale, 0, 0, -scale, 0, 842 * scale],
+    }),
+    async getOperatorList() {
+      seen();
+      return { fnArray: [], argsArray: [] };
+    },
+    getTextContent: async () => ({
+      items: [
+        {
+          str: "Gauze",
+          transform: [10, 0, 0, 10, 50, 700],
+          width: 30,
+          height: 10,
+          fontName: "f",
+          dir: "ltr",
+        },
+      ],
+      styles: { f: { ascent: 0.8, descent: -0.2, fontFamily: "Arial" } },
+    }),
+    commonObjs: { get: () => null, has: () => false },
+    render: vi.fn(() => {
+      seen();
+      return { promise: Promise.resolve() };
+    }),
+  };
+};
+const openWith = async (page: ReturnType<typeof pageWith>) => {
+  opens(Promise.resolve({ numPages: 1, getPage: async () => page }));
+  return openPdf(new Uint8Array(1), null, new AbortController().signal);
+};
+const canvas = { width: 0, height: 0, toBlob: vi.fn() };
+
+test("S14.5 a page with a picture that is too large is never complete, and cannot be drawn", async () => {
+  vi.stubGlobal("document", { createElement: () => ({ ...canvas }) });
+  const page = pageWith(true);
+  const pdf = await openWith(page);
+  expect(await pdf.text(1)).toMatchObject({ real: false, tooLarge: true });
+  await expect(pdf.draw(1)).rejects.toThrow(CannotOpen);
+  expect(page.cleanup).toHaveBeenCalledTimes(2);
+  pdf.close();
+  pdf.close();
+});
+
+test("S20.3 a page is drawn large enough to be read, and the canvas is emptied", async () => {
+  const drawn = new Blob(["a"]);
+  const sizes: number[][] = [];
+  const mine = {
+    ...canvas,
+    toBlob(done: (blob: Blob) => void) {
+      sizes.push([mine.width, mine.height]);
+      done(drawn);
+    },
+  };
+  vi.stubGlobal("document", { createElement: () => mine });
+  const pdf = await openWith(pageWith(false));
+  expect(await pdf.draw(1)).toBe(drawn);
+  expect(sizes).toEqual([[1696, 2400]]);
+  expect([mine.width, mine.height]).toEqual([0, 0]);
+  pdf.close();
+});
+
+test("S28.1 stopping ends a PDF that is open", async () => {
+  opens(Promise.resolve({ ...pdf, getPage: async () => pageWith(false) }));
+  const stop = new AbortController();
+  await openPdf(new Uint8Array(1), null, stop.signal);
+  stop.abort();
+  expect(workers.at(-1)!.running).toBe(false);
 });

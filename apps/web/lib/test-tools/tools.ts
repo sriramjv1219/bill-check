@@ -4,6 +4,7 @@ import { Stopped } from "../check/work";
 import { getTools } from "../readers/download";
 import type { Seen } from "../readers/messages";
 import { startReader, type Reader, type ReaderName } from "../readers/readers";
+import "./forced";
 
 // Tools for the browser tests. Only the test build contains them (see next.config.ts).
 

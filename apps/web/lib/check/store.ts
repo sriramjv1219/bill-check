@@ -23,6 +23,14 @@ export type LockedFile = Locked & {
   place: number;
 };
 
+/** What was read on one page of a file. It goes when the file goes. */
+export type LockedReading = Locked & {
+  /** The file and the page in it, which name it. */
+  id: string;
+  check: string;
+  file: number;
+};
+
 /** The file as the family added it. It has the place of its description. */
 export type LockedOriginal = LockedFile;
 
@@ -46,7 +54,10 @@ export interface Store {
   /** The descriptions of a check's files, in the order they were added. */
   files(check: string): Promise<LockedFile[]>;
   original(place: number): Promise<LockedOriginal | undefined>;
-  /** Erases one file and its description. */
+  /** Saves what was read on a page, instead of what was there. Returns false, and writes nothing, if the check is gone. */
+  saveReading(reading: LockedReading, signal?: AbortSignal): Promise<boolean>;
+  readings(check: string): Promise<LockedReading[]>;
+  /** Erases one file, its description and what was read of it. */
   removeFile(place: number): Promise<void>;
   /** Whether any check is stored, of this tab or another. */
   any(): Promise<boolean>;

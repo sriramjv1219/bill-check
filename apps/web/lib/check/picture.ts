@@ -13,6 +13,8 @@ export async function redraw(
   picture: Blob,
   maxHeight: number,
   maxWidth = Infinity,
+  /** Only this part of it, from the top, as shares of its height. */
+  part = { from: 0, to: 1 },
 ): Promise<Bytes> {
   const address = URL.createObjectURL(picture);
   const image = new Image();
@@ -25,13 +27,16 @@ export async function redraw(
       image.onerror = () => failed(new CannotOpen());
       image.src = address;
     });
-    const { naturalWidth: width, naturalHeight: height } = image;
+    const { naturalWidth: width, naturalHeight: whole } = image;
+    const top = whole * part.from;
+    const height = whole * (part.to - part.from);
     const scale = Math.min(1, maxHeight / height, maxWidth / width);
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
     const context = canvas.getContext("2d");
     if (!context) throw new CannotOpen();
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const { width: w, height: h } = canvas;
+    context.drawImage(image, 0, top, width, height, 0, 0, w, h);
     // The start of a damaged picture can be fine, and then the browser draws nothing without saying so.
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     if (!data.some((value) => value)) throw new CannotOpen();

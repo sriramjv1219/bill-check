@@ -1,0 +1,395 @@
+import { expect, test, vi } from "vitest";
+import { madeUpPhone, pageWithRows } from "../readers/made-up-phone";
+import { createCheck } from "./check";
+import { madeUpOpener, madeUpPdf, memoryStore, memoryTab } from "./memory";
+import { createVault } from "./vault";
+
+// The whole check, from "Read my bill" to the first look. How each page is read is tested in reading.test.ts.
+
+/** A check on the upload screen, with these files, on a made-up phone. */
+async function readingCheck(
+  files: Parameters<ReturnType<typeof createCheck>["addFiles"]>[0],
+  plan: Parameters<typeof madeUpPhone>[0] = {},
+) {
+  const store = memoryStore();
+  const tab = memoryTab();
+  const made = madeUpPhone(plan);
+  const openTab = () => {
+    const check = createCheck(
+      createVault(store, tab, () => 0),
+      {
+        tab,
+        phone: made.phone,
+        opener: madeUpOpener,
+        go: () => {},
+        path: () => "/check",
+        now: () => 0,
+        wait: () => new Promise(() => {}),
+        trail: { read: () => null, write: () => {} },
+        tellOthers: () => {},
+      },
+    );
+    return { check, state: () => check.getState() };
+  };
+  const { check, state } = openTab();
+  void check.start();
+  check.answer({ relationship: "adult", agreement: true });
+  await check.agree();
+  await check.choose("discharge");
+  await check.addFiles(files);
+  return { ...made, check, state, store, openTab };
+}
+/** A photo whose picture has an end, so that it does not count as cut off. */
+const wholePhoto = (name: string) =>
+  Object.assign(
+    new Blob([
+      new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 1, 0, 1]),
+      " ".repeat(8),
+      new Uint8Array([0xff, 0xda, 0, 2]),
+      name,
+      new Uint8Array([0xff, 0xd9]),
+    ]),
+    { name },
+  );
+const aiIsOff = () => ({ code: "BUSY" as const, retryAfterSeconds: 3600 });
+const noText = () => ({ words: [], shape: 0.7 });
+const openAgain = async ({
+  openTab,
+}: Awaited<ReturnType<typeof readingCheck>>) => {
+  const next = openTab();
+  await next.check.start();
+  return next;
+};
+
+test("S24 a PDF and a photo are read, and the first look opens", async () => {
+  const { check, state, sent } = await readingCheck([
+    madeUpPdf("a.pdf", "2 pages"),
+    wholePhoto("b.jpg"),
+  ]);
+  const seen: string[] = [];
+  check.subscribe(() => seen.push(state().screen));
+  await check.read();
+  expect([...new Set(seen)]).toEqual(["upload", "reading", "first_look"]);
+  expect(state().reading!.pages).toHaveLength(3);
+  expect(state().reading!.now).toBeNull();
+  expect(sent).toEqual([]);
+});
+
+test("S16.5 the password is asked once, and not again when the bill is read", async () => {
+  const opened = await readingCheck([], {});
+  const { check, state } = opened;
+  const adding = check.addFiles([madeUpPdf("a.pdf", "1 pages password abc")]);
+  await vi.waitFor(() => expect(state().asking).not.toBeNull());
+  check.givePassword("abc");
+  await adding;
+  await check.read();
+  expect(state().screen).toBe("first_look");
+  // It is not saved, so a page that is still to be read needs it again after a reload.
+  expect(JSON.stringify(opened.store.all())).not.toContain("abc");
+});
+
+test("S29.1 a page that is hard to read: the family goes on without it", async () => {
+  const { check, state } = await readingCheck(
+    [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
+    {
+      sees: (_, picture) =>
+        /b.jpg/.test(picture) ? noText() : pageWithRows(1, 3),
+      replies: ({ route }) =>
+        route === "read" ? "UNREADABLE" : { token: "t", extraLooks: 2 },
+    },
+  );
+  await check.read();
+  expect(state().screen).toBe("unreadable");
+  await check.continueWithout(2);
+  expect(state().screen).toBe("first_look");
+});
+
+test("S29.1 S29.3 or takes a clearer photo, which is read alone and takes its place", async () => {
+  const { check, state, log, plan } = await readingCheck(
+    [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
+    {
+      sees: (_, picture) =>
+        /b.jpg/.test(picture) ? noText() : pageWithRows(1, 3),
+      replies: ({ route }) =>
+        route === "read" ? "UNREADABLE" : { token: "t", extraLooks: 2 },
+    },
+  );
+  await check.read();
+  const before = log.length;
+  await check.retake(2, [wholePhoto("better.jpg")]);
+  expect(state().screen).toBe("first_look");
+  expect(log.slice(before).join()).not.toContain("a.jpg");
+  expect(state().reading!.pages).toHaveLength(2);
+  expect(state().files.map(({ name }) => name)).toEqual([
+    "a.jpg",
+    "b.jpg",
+    "better.jpg",
+  ]);
+  // One more photo of the same page: the one before it goes.
+  plan.sees = () => pageWithRows(4, 6);
+  await check.retake(2, [wholePhoto("best.jpg")]);
+  expect(state().screen).toBe("first_look");
+  expect(state().files.map(({ name }) => name)).toEqual([
+    "a.jpg",
+    "b.jpg",
+    "best.jpg",
+  ]);
+  // Without the page itself, its photo is not needed either.
+  await check.removeFile(state().files[1]!.place);
+  expect(state().files.map(({ name }) => name)).toEqual(["a.jpg"]);
+});
+
+test("S29.3 a clearer photo that does not open changes nothing", async () => {
+  const { check, state } = await readingCheck([wholePhoto("a.jpg")]);
+  await check.read();
+  await check.retake(1, [madeUpPdf("no-photo.pdf", "1 pages")]);
+  expect(state().refused).toHaveLength(1);
+  expect(state().files).toHaveLength(1);
+  expect(state().screen).toBe("first_look");
+});
+
+test("S29.4 nothing could be read: the family can go back to its pages", async () => {
+  const { check, state } = await readingCheck([wholePhoto("a.jpg")], {
+    sees: noText,
+    replies: aiIsOff,
+  });
+  await check.read();
+  expect(state().screen).toBe("nothing_read");
+  await check.backToPages();
+  expect(state().screen).toBe("upload");
+  await check.addFiles([wholePhoto("b.jpg")]);
+  await check.read();
+  expect(state().screen).toBe("nothing_read");
+  expect(state().reading!.pages).toHaveLength(2);
+});
+
+test("S26.2 Try again: only what is missing is asked for", async () => {
+  const { check, state, plan, sent } = await readingCheck(
+    [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
+    {
+      sees: (_, picture) =>
+        /b.jpg/.test(picture) ? noText() : pageWithRows(1, 3),
+      replies: aiIsOff,
+    },
+  );
+  await check.read();
+  expect(state()).toMatchObject({
+    screen: "first_look",
+    reading: { bill: { noHelp: { code: "BUSY" } } },
+  });
+  plan.replies = madeUpPhone().plan.replies;
+  await check.tryAgain();
+  expect(state()).toMatchObject({
+    screen: "first_look",
+    reading: { bill: { noHelp: null } },
+  });
+  expect(sent.filter(({ route }) => route === "read")).toHaveLength(1);
+});
+
+test("S26.4 the signal is back, and reading goes on by itself", async () => {
+  const { check, state, plan } = await readingCheck([wholePhoto("a.jpg")], {
+    sees: noText,
+    online: false,
+  });
+  await check.read();
+  expect(state()).toMatchObject({
+    screen: "reading",
+    reading: { now: { stage: "signal", pages: [1] } },
+  });
+  check.online();
+  await vi.waitFor(() => expect(state().reading!.now?.stage).toBe("signal"));
+  plan.online = true;
+  check.online();
+  await vi.waitFor(() => expect(state().screen).toBe("first_look"));
+});
+
+test('S26.4 "Continue without it" shows what the phone could read', async () => {
+  const { check, state } = await readingCheck(
+    [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
+    {
+      sees: (_, picture) =>
+        /b.jpg/.test(picture) ? noText() : pageWithRows(1, 3),
+      online: false,
+    },
+  );
+  await check.read();
+  await check.skipSignal();
+  expect(state().screen).toBe("first_look");
+});
+
+test.each([true, false])(
+  "S21.5 the download question, answered with %s",
+  async (agreed) => {
+    const { check, state, log } = await readingCheck(
+      [wholePhoto("a.jpg"), madeUpPdf("b.pdf", "1 pages")],
+      { download: "works", saves: "data_saver", replies: aiIsOff },
+    );
+    await check.read();
+    expect(state()).toMatchObject({
+      screen: "reading",
+      reading: { now: { stage: "download" } },
+    });
+    await check.chooseDownload(agreed);
+    expect(state().screen).toBe("first_look");
+    expect(log.includes("download")).toBe(agreed);
+  },
+);
+
+test("S21.5 two taps at almost the same time: the first one counts", async () => {
+  const { check, state } = await readingCheck([wholePhoto("a.jpg")], {
+    download: "works",
+    saves: "data_saver",
+    replies: aiIsOff,
+  });
+  await check.read();
+  await Promise.all([check.chooseDownload(true), check.chooseDownload(false)]);
+  expect(state()).toMatchObject({
+    screen: "first_look",
+    reading: { bill: { download: "agreed" } },
+  });
+});
+
+test("S29.4 a download that failed is tried again with the next Read my bill", async () => {
+  const { check, state, plan } = await readingCheck([wholePhoto("a.jpg")], {
+    download: "load_failed",
+    replies: aiIsOff,
+  });
+  await check.read();
+  expect(state().screen).toBe("nothing_read");
+  plan.download = "works";
+  await check.backToPages();
+  await check.read();
+  expect(state().screen).toBe("first_look");
+});
+
+test("S21.5 S29.4 who declined the download is asked again with the next Read my bill", async () => {
+  const { check, state } = await readingCheck([wholePhoto("a.jpg")], {
+    download: "works",
+    saves: "data_saver",
+    replies: aiIsOff,
+  });
+  await check.read();
+  await check.chooseDownload(false);
+  expect(state().screen).toBe("nothing_read");
+  await check.backToPages();
+  await check.read();
+  expect(state().reading!.now).toEqual({ stage: "download" });
+  await check.chooseDownload(true);
+  expect(state().screen).toBe("first_look");
+});
+
+test("S23.4 S23.5 stop, see what there is, and read the rest later", async () => {
+  const { check, state, plan, running } = await readingCheck(
+    [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
+    {
+      sees: (_, picture) =>
+        /b.jpg/.test(picture) ? "hang" : pageWithRows(1, 3),
+    },
+  );
+  void check.read();
+  await vi.waitFor(() =>
+    expect(state().reading?.now).toMatchObject({ stage: "device", page: 2 }),
+  );
+  await check.stopReading();
+  expect(running()).toEqual([]);
+  expect(state()).toMatchObject({
+    screen: "first_look",
+    reading: { pages: [{ leftOut: null }, { leftOut: "stopped" }] },
+  });
+  plan.sees = () => pageWithRows(1, 3);
+  await check.readRest();
+  expect(state()).toMatchObject({
+    screen: "first_look",
+    reading: { pages: [{ leftOut: null }, { leftOut: null }] },
+  });
+});
+
+test("S27.1 a reload while reading: it goes on by itself, from the page where it was", async () => {
+  const opened = await readingCheck(
+    [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
+    {
+      sees: (_, picture) =>
+        /b.jpg/.test(picture) ? "hang" : pageWithRows(1, 3),
+    },
+  );
+  void opened.check.read();
+  await vi.waitFor(() =>
+    expect(opened.state().reading?.pages[1]?.running).toBe("O1"),
+  );
+  opened.check.close();
+  opened.plan.sees = () => pageWithRows(1, 3);
+  const before = opened.log.length;
+  const { state } = await openAgain(opened);
+  expect(state().reading?.carriedOn).toBe(2);
+  await vi.waitFor(() => expect(state().screen).toBe("first_look"));
+  expect(opened.log.slice(before).join()).not.toContain("a.jpg");
+});
+
+test("S27.1 a reload on the first look brings it back, and reads nothing", async () => {
+  const opened = await readingCheck([wholePhoto("a.jpg")]);
+  await opened.check.read();
+  const before = opened.log.length;
+  const { state } = await openAgain(opened);
+  expect(state().screen).toBe("first_look");
+  expect(state().reading!.pages).toHaveLength(1);
+  expect(opened.log).toHaveLength(before);
+});
+
+test("S27.7 a saved page that is damaged ends the check, and the family is told", async () => {
+  const opened = await readingCheck([wholePhoto("a.jpg")]);
+  await opened.check.read();
+  for (const reading of opened.store.all().readings)
+    new Uint8Array(reading.data)[3]! ^= 1;
+  const { state } = await openAgain(opened);
+  expect(state()).toMatchObject({ screen: "consent", notice: "notOpened" });
+  expect(opened.store.all().checks).toEqual([]);
+});
+
+test("S28.1 discarding while the phone reads: all of it stops, and nothing is left", async () => {
+  const { check, running, store } = await readingCheck([wholePhoto("a.jpg")], {
+    sees: () => "hang",
+  });
+  void check.read();
+  await vi.waitFor(() => expect(running()).toContain("paddle"));
+  await check.discard();
+  expect(running()).toEqual([]);
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
+});
+
+test("a page that cannot be saved is said, and the family can try again", async () => {
+  const { check, state, store } = await readingCheck([wholePhoto("a.jpg")]);
+  const { saveReading } = store;
+  store.saveReading = () => Promise.reject(new Error("full"));
+  await check.read();
+  expect(state()).toMatchObject({
+    screen: "reading",
+    problem: { field: "failed" },
+    reading: { now: null },
+  });
+  store.saveReading = saveReading;
+  await check.tryAgain();
+  expect(state().screen).toBe("first_look");
+});
+
+test("S25.5 a result that cannot be saved does not send the page to AI", async () => {
+  const { check, state, store, sent } = await readingCheck([
+    wholePhoto("a.jpg"),
+  ]);
+  const { saveReading } = store;
+  let saves = 0;
+  store.saveReading = async (...what) => {
+    // The second one is what the first reader saw.
+    if (++saves === 2) throw new Error("busy");
+    return saveReading(...what);
+  };
+  await check.read();
+  expect(state().problem).toEqual({ field: "failed" });
+  await check.tryAgain();
+  expect(state().screen).toBe("first_look");
+  expect(sent).toEqual([]);
+});

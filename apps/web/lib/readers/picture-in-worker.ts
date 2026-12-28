@@ -48,9 +48,18 @@ export function drawGrey({ data, width, height }: Grey, scale = 1) {
   return large.canvas;
 }
 
-/** Opens a picture at the size for reading, or at half of it if there is not enough memory. */
+/** Opens a picture. If there is not enough memory for that, it is opened at half the size for reading. */
+const openWhole = (picture: Blob) =>
+  createImageBitmap(picture).catch(() =>
+    createImageBitmap(picture, {
+      resizeHeight: workingSize / 2,
+      resizeQuality: "high",
+    }),
+  );
+
+/** Opens a picture at the size for reading. */
 async function open(picture: Blob) {
-  const whole = await createImageBitmap(picture);
+  const whole = await openWhole(picture);
   const scale = Math.min(1, workingSize / Math.max(whole.width, whole.height));
   const width = Math.round(whole.width * scale);
   const height = Math.round(whole.height * scale);

@@ -1,14 +1,13 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { Ink, PageText } from "@bill-check/core";
+import { repository } from "./bills.ts";
 
 // What the real readers saw on the made-up photos, saved so that the rules can be tested on all of them in a second.
 // They are made again with: npm run read-photos
 
-const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 const saved = join(repository, "test-bills", "readings.json.gz");
 
 export type SavedPage = {

@@ -79,7 +79,8 @@ const readers = join(app, "public", "readers");
 const target = join(readers, version);
 mkdirSync(target, { recursive: true });
 for (const old of readdirSync(readers))
-  if (old !== version) rmSync(join(readers, old), { recursive: true });
+  if (old !== version && !old.startsWith("pdf-"))
+    rmSync(join(readers, old), { recursive: true });
 for (const entry of list.files)
   copyFileSync(sourceOf(entry), join(target, entry.name));
 writeFileSync(
@@ -94,6 +95,27 @@ writeFileSync(
     )
     .join(`\n\n${"-".repeat(80)}\n\n`),
 );
+
+// pdf.js asks for these only when a PDF needs them. Left out: its small JavaScript engine, because no script in a PDF
+// may run, and the versions for browsers without WebAssembly.
+const pdf = JSON.parse(readFileSync(join(app, "readers", "pdf.json"), "utf8"));
+const pdfPackage = packageFolder("pdfjs-dist");
+const installed = JSON.parse(
+  readFileSync(join(pdfPackage, "package.json"), "utf8"),
+);
+if (installed.version !== pdf.version)
+  throw new Error(
+    `readers/pdf.json is for version ${pdf.version}, but ${installed.version} is installed.`,
+  );
+const pdfTarget = join(readers, `pdf-${pdf.version}`);
+for (const [from, to] of Object.entries(pdf.folders)) {
+  mkdirSync(join(pdfTarget, to), { recursive: true });
+  for (const name of readdirSync(join(pdfPackage, from)))
+    if (!/quickjs|nowasm/i.test(name))
+      copyFileSync(join(pdfPackage, from, name), join(pdfTarget, to, name));
+}
+copyFileSync(join(pdfPackage, "LICENSE"), join(pdfTarget, "LICENSE"));
+
 const total = list.files.reduce((sum, { size }) => sum + size, 0);
 console.log(
   `Photo readers: ${list.files.length} files, ${(total / 1e6).toFixed(1)} MB, version ${version}.`,

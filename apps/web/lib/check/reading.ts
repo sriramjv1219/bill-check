@@ -1,0 +1,302 @@
+import {
+  isFinished,
+  newBill,
+  newPage,
+  statusOf,
+  type BillRecord,
+  type PageRecord,
+} from "@bill-check/core";
+import { folder } from "../readers/files";
+import type { Phone } from "../readers/phone";
+import {
+  runBill,
+  type Book,
+  type Now,
+  type Outcome,
+} from "../readers/run-bill";
+import type { Ask } from "./adding";
+import type { BillFile, Vault } from "./vault";
+import { Stopped, type Work } from "./work";
+
+// The reading of one bill, as the check sees it: which pages there are, what is saved of them, and how it goes on after
+// a reload or a tap. What happens with a page is decided in packages/core and done in lib/readers.
+
+export type ReadingView = {
+  bill: BillRecord;
+  /** In the order of the bill. */
+  pages: PageRecord[];
+  /** What is going on, or null if nothing is. */
+  now: Now | null;
+  /** After a reload: the page that reading went on from. */
+  carriedOn: number | null;
+};
+
+const isPdf = ({ type }: BillFile) => type === "application/pdf";
+
+/** The files the family added, without the photos that replace a page. */
+export const billFiles = (files: BillFile[]) =>
+  files.filter(({ instead }) => !instead);
+
+/** The file and number behind each page of the bill. A clearer photo of a page takes its place. */
+export const placesOf = (files: BillFile[]) =>
+  billFiles(files).flatMap((file) =>
+    Array.from({ length: file.pages }, (_, i) => {
+      const at = i + 1;
+      const better = files.findLast(
+        ({ instead }) => instead?.file === file.place && instead.at === at,
+      );
+      return better ? { file: better, at: 1 } : { file, at };
+    }),
+  );
+
+/** Which page of which file this page of the bill was at first, also if a photo replaced it since. */
+export function originalOf(files: BillFile[], page: number) {
+  const all = billFiles(files).flatMap(({ place, pages }) =>
+    Array.from({ length: pages }, (_, i) => ({ file: place, at: i + 1 })),
+  );
+  return all[page - 1]!;
+}
+
+/** Every page of the bill, with what is known of it. */
+export const pagesOf = (files: BillFile[], known: PageRecord[]): PageRecord[] =>
+  placesOf(files).map(
+    ({ file, at }) =>
+      known.find((page) => page.file === file.place && page.at === at) ??
+      newPage(file.place, at, isPdf(file) ? "pdf" : "photo"),
+  );
+
+/** The pages, from 1, that the family can be asked about: AI said that they cannot be read. */
+export const hardPages = ({ bill, pages }: ReadingView) =>
+  pages.flatMap((page, i) =>
+    page.results.O3?.error === "UNREADABLE" &&
+    !page.leftOut &&
+    isFinished(bill, page, i + 1)
+      ? [i + 1]
+      : [],
+  );
+
+/** Whether anything on the bill was read. */
+export const isAnyRead = ({ bill, pages }: ReadingView) =>
+  pages.some((page, i) =>
+    ["read", "partly"].includes(statusOf(bill, page, i + 1) ?? ""),
+  );
+
+type Host = {
+  vault: Vault;
+  phone: Phone;
+  work: Work;
+  files: () => BillFile[];
+  view: () => ReadingView | null;
+  show: (changes: Partial<ReadingView>) => void;
+  /** Both save on the phone, and end only when that is done. */
+  keepPage: (page: PageRecord) => Promise<void>;
+  keepBill: (bill: BillRecord) => Promise<void>;
+  ask: Ask;
+  /** The password was right, so it need not be asked about any more. */
+  opened: () => void;
+};
+
+export function createReading({
+  vault,
+  phone,
+  work,
+  files,
+  view,
+  show,
+  keepPage,
+  keepBill,
+  ask,
+  opened,
+}: Host) {
+  /** Passwords live only here, so they are gone after a reload. */
+  const passwords = new Map<number, string>();
+  let running = false;
+  let preparing = false;
+
+  const bookFor = (signal: AbortSignal): Book => {
+    const now = () => {
+      signal.throwIfAborted();
+      return view()!;
+    };
+    return {
+      bill: () => now().bill,
+      pages: () => now().pages,
+      // A result counts only once it is saved, so it is shown after that.
+      async saveBill(changes) {
+        const bill = { ...now().bill, ...changes };
+        await keepBill(bill);
+        if (now()) show({ bill });
+      },
+      async savePage(index, changes) {
+        const page = { ...now().pages[index]!, ...changes };
+        await keepPage(page);
+        show({ pages: now().pages.with(index, page) });
+      },
+      show(next) {
+        if (now()) show({ now: next });
+      },
+    };
+  };
+
+  const about = (place: number) =>
+    files().find((file) => file.place === place)!;
+
+  async function password(place: number, wrong: boolean) {
+    if (wrong) passwords.delete(place);
+    const known = passwords.get(place);
+    if (known !== undefined) return known;
+    const given = await ask(about(place).name, wrong);
+    if (given !== null) passwords.set(place, given);
+    return given;
+  }
+
+  const change = async (
+    pages: PageRecord[],
+    changes: (page: PageRecord, index: number) => Partial<PageRecord> | null,
+  ) => {
+    const next = [...pages];
+    for (const [i, page] of pages.entries()) {
+      const found = changes(page, i);
+      if (!found) continue;
+      next[i] = { ...page, ...found };
+      await keepPage(next[i]);
+    }
+    return next;
+  };
+
+  return {
+    isRunning: () => running,
+
+    /** Notes the password that opened a PDF when it was added, so that it is asked only once. */
+    notePassword: (place: number, given: string) =>
+      void passwords.set(place, given),
+
+    /** Gets the readers in the background as soon as there is a photo, so that the family waits less later. */
+    async prepare() {
+      if (preparing || phone.lacks() || phone.saves()) return;
+      if (files().every(isPdf)) return;
+      preparing = true;
+      try {
+        await work.run(async (signal, progress) => {
+          if (await phone.haveTools()) return;
+          await phone.getTools(progress, signal, false);
+        });
+      } catch {
+        // It is tried again when the bill is read.
+      } finally {
+        preparing = false;
+      }
+    },
+
+    /** What is known of each page, for a bill that begins or goes on with other pages. */
+    async begin() {
+      const known = view();
+      const bill = known?.bill ?? newBill(folder);
+      const { deviceUnfit, download } = bill;
+      return {
+        // A new try: AI may be able to help again, a download that failed can work, and one that was declined is
+        // asked about again. What this phone lacks does not change.
+        bill: {
+          ...bill,
+          noHelp: null,
+          deviceUnfit: deviceUnfit === "load_failed" ? null : deviceUnfit,
+          download: download === "declined" ? null : download,
+        },
+        pages: pagesOf(files(), known?.pages ?? []),
+        now: null,
+        carriedOn: null,
+      } satisfies ReadingView;
+    },
+
+    /** Puts the pages back after a reload. A step that was running was interrupted. */
+    async comeBack(
+      bill: BillRecord,
+      saved: PageRecord[],
+    ): Promise<ReadingView> {
+      let unfit = bill.deviceUnfit;
+      const pages = await change(pagesOf(files(), saved), (page) => {
+        if (!page.running) return null;
+        const interruptions = page.interruptions + 1;
+        if (interruptions < 2) return { running: null, interruptions };
+        // Twice on the same page: the phone probably has too little memory. Trying again would close the tab again.
+        unfit = "interrupted";
+        const failed = { ok: false, why: null };
+        return {
+          running: null,
+          interruptions,
+          handledAs: "photo",
+          results: {
+            ...(page.pdf || page.hasPieces ? { P1: failed } : {}),
+            ...page.results,
+            O1: { ok: false, why: "reader_failed" },
+          },
+        };
+      });
+      const now = { ...bill, deviceUnfit: unfit };
+      const done = pages.map((page, i) => isFinished(now, page, i + 1));
+      const from = done.indexOf(false) + 1;
+      return {
+        bill: now,
+        pages,
+        now: null,
+        carriedOn: from > 1 ? from : null,
+      };
+    },
+
+    /** Reads until nothing more can be done, or until the family is needed. Null if it was stopped. */
+    async run(): Promise<Outcome | null> {
+      if (running) return null;
+      running = true;
+      try {
+        return await work.run((signal, progress) =>
+          runBill(bookFor(signal), {
+            phone,
+            original: vault.original,
+            about,
+            password,
+            signal,
+            progress() {
+              opened();
+              progress();
+            },
+          }),
+        );
+      } catch (error) {
+        if (error instanceof Stopped) return null;
+        throw error;
+      } finally {
+        running = false;
+      }
+    },
+
+    /** The family does not want to wait for what is not read yet. */
+    async leaveRest() {
+      const { bill, pages } = view()!;
+      show({
+        now: null,
+        pages: await change(pages, (page, i) =>
+          isFinished(bill, page, i + 1)
+            ? null
+            : { leftOut: "stopped", running: null },
+        ),
+      });
+    },
+
+    /** And later they do. */
+    async takeRest() {
+      show({
+        pages: await change(view()!.pages, ({ leftOut }) =>
+          leftOut === "stopped" ? { leftOut: null } : null,
+        ),
+      });
+    },
+
+    async leaveOut(number: number) {
+      show({
+        pages: await change(view()!.pages, (_, i) =>
+          i === number - 1 ? { leftOut: "family" } : null,
+        ),
+      });
+    },
+  };
+}

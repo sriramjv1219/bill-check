@@ -55,7 +55,12 @@ type Found = { about: Omit<BillFile, "place">; original: Bytes };
 async function open(
   file: Chosen,
   pagesLeft: number,
-  { opener, ask, wait }: Pick<Check, "opener" | "ask" | "wait">,
+  {
+    opener,
+    ask,
+    wait,
+    photosOnly,
+  }: Pick<Check, "opener" | "ask" | "wait" | "photosOnly">,
   signal: AbortSignal,
 ): Promise<Found | Reason | null> {
   const { name, size } = file;
@@ -74,6 +79,7 @@ async function open(
     if (!type) return "kind";
     if (pagesLeft < 1) return "pages";
     if (type === "application/pdf") {
+      if (photosOnly) return "kind";
       // The password stays in this function. It is asked again whenever the PDF has to be opened again.
       let given: string | null = null;
       let pages: number | undefined;
@@ -113,6 +119,8 @@ type Check = {
   files: () => Pick<BillFile, "pages">[];
   save: (about: Omit<BillFile, "place">, original: Bytes) => Promise<void>;
   ask: Ask;
+  /** A PDF is refused, because a photo of one page is asked for. */
+  photosOnly?: boolean;
 };
 
 /**

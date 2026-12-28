@@ -107,21 +107,38 @@ let tried: Record<string, true> = {};
  * All files, by name. Progress is told as a share from 0 to 1, from what has really arrived. Files that are finished
  * stay on the phone, so a download that was stopped goes on where it was.
  */
-export async function getTools(
+async function getAll(
   progress: (share: number) => void,
   outer: AbortSignal,
+  agreed: boolean,
 ): Promise<Got> {
   const slow = new AbortController();
   const signal = AbortSignal.any([outer, slow.signal]);
   let here = 0;
   let loaded = 0;
   const tell = () => progress(Math.min(1, (here + loaded) / totalSize));
-  // Judged once, after a first impression. The size is that of the files, so compression only makes it faster.
-  const judge = setTimeout(() => {
-    const rest = totalSize - here - loaded;
-    const needed = loaded > 0 ? (rest / loaded) * 10 : Infinity;
-    if (rest > 0 && needed > settings.downloadLimitSeconds) slow.abort();
-  }, 10_000);
+  let judge: ReturnType<typeof setTimeout> | undefined;
+  let judged = false;
+  let lastPiece = 0;
+  /**
+   * Looks at the first 10 seconds, to see whether the rest would take too long. The size is that of the files, so
+   * compression only makes it faster. A download that stands still is not slow but stuck: then it is judged again
+   * once it goes on.
+   */
+  const startJudging = () => {
+    clearTimeout(judge);
+    const before = loaded;
+    lastPiece = Date.now();
+    judge = setTimeout(() => {
+      judge = undefined;
+      if (Date.now() - lastPiece > 5000) return;
+      judged = true;
+      if (agreed) return;
+      const rest = totalSize - here - loaded;
+      if ((rest / (loaded - before)) * 10 > settings.downloadLimitSeconds)
+        slow.abort();
+    }, 10_000);
+  };
   tried = {};
   try {
     const got: Got = {};
@@ -136,14 +153,19 @@ export async function getTools(
       } else missing.push(file);
     }
     const store = await cache();
+    startJudging();
     for (const file of missing) {
       const arrived = (bytes: number) => {
         loaded += bytes;
+        if (!judge && !judged) startJudging();
+        lastPiece = Date.now();
         tell();
       };
-      const bytes =
-        (await fetchFile(file, arrived, signal)) ??
-        (await fetchFile(file, arrived, signal));
+      let bytes = await fetchFile(file, arrived, signal);
+      if (!bytes) {
+        if (!judged) startJudging();
+        bytes = await fetchFile(file, arrived, signal);
+      }
       if (!bytes) throw new NoTools("load_failed");
       got[file.name] = bytes;
       const saved = await store
@@ -162,6 +184,49 @@ export async function getTools(
     throw error instanceof NoTools ? error : new NoTools("load_failed");
   } finally {
     clearTimeout(judge);
+  }
+}
+
+/** The download that is going on, and who wants to know how far it is. */
+let current: {
+  got: Promise<Got>;
+  tell: Set<(share: number) => void>;
+  /** Of the one who began it. */
+  signal: AbortSignal;
+} | null = null;
+
+/**
+ * The readers can be on their way already, since the first photo was added. Then this waits for the same download. The
+ * files are handed over to a reader, so only one caller can use what it gets.
+ */
+export async function getTools(
+  progress: (share: number) => void,
+  signal: AbortSignal,
+  /** The family agreed to wait, so a slow connection is no reason to stop. */
+  agreed = false,
+): Promise<Got> {
+  // One that was stopped can take a moment to end. Nobody joins it any more.
+  if (!current || current.signal.aborted) {
+    const tell = new Set<(share: number) => void>();
+    const got = getAll(
+      (share) => tell.forEach((one) => one(share)),
+      signal,
+      agreed,
+    ).finally(() => {
+      if (current?.got === got) current = null;
+    });
+    current = { got, tell, signal };
+  }
+  const { got, tell } = current;
+  tell.add(progress);
+  const stopped = new Promise<never>((_, reject) =>
+    signal.addEventListener("abort", () => reject(signal.reason)),
+  );
+  stopped.catch(() => {});
+  try {
+    return await Promise.race([got, stopped]);
+  } finally {
+    tell.delete(progress);
   }
 }
 

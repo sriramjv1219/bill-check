@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { readSaved, type Saved } from "./saved";
+import { newBill, newPage } from "@bill-check/core";
+import { readPages, readSaved, type Saved } from "./saved";
 
 const good: Saved = {
-  version: 1,
+  version: 2,
   screen: "moment",
   answers: {
     relationship: "minor",
@@ -10,6 +11,7 @@ const good: Saved = {
     agreement: true,
     moment: null,
   },
+  bill: null,
 };
 
 test("S6.4 a saved check is recognised, and nothing else in it is kept", () => {
@@ -34,7 +36,8 @@ test("S7.6 on Consent the answers may be incomplete, because the family is chang
 test.each<[string, unknown]>([
   ["nothing", null],
   ["text", "moment"],
-  ["another version", { ...good, version: 2 }],
+  ["an older version", { ...good, version: 1 }],
+  ["a newer version", { ...good, version: 3 }],
   ["an unknown screen", { ...good, screen: "report" }],
   ["no answers", { ...good, answers: undefined }],
   [
@@ -49,6 +52,31 @@ test.each<[string, unknown]>([
   ["no agreement", { ...good, answers: { ...good.answers, agreement: false } }],
   ["an unknown moment", { ...good, answers: { ...good.answers, moment: "" } }],
   ["Add the bill without a moment", { ...good, screen: "upload" }],
-])("S2.9 %s is refused", (_, value) => {
+  [
+    "a reading without its record",
+    {
+      ...good,
+      screen: "reading",
+      answers: { ...good.answers, moment: "paid" },
+    },
+  ],
+])("S2.9 S27.7 %s is refused", (_, value) => {
   expect(readSaved(value)).toBeNull();
+});
+
+test("S27.1 a bill that was being read is recognised, with its pages", () => {
+  const saved = {
+    ...good,
+    screen: "reading",
+    answers: { ...good.answers, moment: "paid" },
+    bill: newBill("made-up"),
+  };
+  expect(readSaved(saved)).toEqual(saved);
+  expect(
+    readSaved({ ...saved, bill: { ...saved.bill, deviceMs: "long" } }),
+  ).toBeNull();
+  const pages = [newPage(1, 1, "photo"), newPage(2, 3, "pdf")];
+  expect(readPages(pages)).toEqual(pages);
+  for (const wrong of [null, {}, { ...pages[0], results: "none" }])
+    expect(readPages([pages[1], wrong])).toBeNull();
 });

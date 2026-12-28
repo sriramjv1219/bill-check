@@ -109,7 +109,12 @@ test.each<[string, (s: ReturnType<typeof setUp>) => void]>([
   const parts = setUp();
   breakIt(parts);
   await expect(parts.vault.begin(answers)).rejects.not.toBeInstanceOf(Gone);
-  expect(parts.store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(parts.store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
   expect(parts.tab.read()).toBeNull();
 });
 
@@ -125,7 +130,12 @@ test("a late write cannot bring back an erased check", async () => {
   tab.write(note);
   await expect(vault.save(answers)).rejects.toThrow(Gone);
   await expect(vault.addFile(page, bytes)).rejects.toThrow(Gone);
-  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
 });
 
 test("the key is forgotten even when erasing the rest fails", async () => {
@@ -171,7 +181,12 @@ test("S8.3 S8.5 erasing everything erases the checks of every tab", async () => 
   await other.begin(answers);
   await other.addFile(page, bytes);
   await vault.eraseAll();
-  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
   expect(tab.read()).toBeNull();
   await expect(other.save(answers)).rejects.toThrow(Gone);
 });

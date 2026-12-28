@@ -1,7 +1,13 @@
 import type { Chosen, Opener } from "./adding";
 import { NeedsPassword } from "./pdf";
 import { CannotOpen } from "./picture";
-import type { LockedCheck, LockedFile, LockedOriginal, Store } from "./store";
+import type {
+  LockedCheck,
+  LockedFile,
+  LockedOriginal,
+  LockedReading,
+  Store,
+} from "./store";
 import type { Leaving, Tab, TabNote } from "./tab";
 import type { BillFile } from "./vault";
 
@@ -11,6 +17,7 @@ export function memoryStore() {
   const checks = new Map<string, LockedCheck>();
   let files: LockedFile[] = [];
   let pages: LockedOriginal[] = [];
+  let readings: LockedReading[] = [];
   let last = 0;
   const store: Store = {
     async add(check, signal) {
@@ -37,12 +44,21 @@ export function memoryStore() {
     async removeFile(place) {
       files = files.filter((file) => file.place !== place);
       pages = pages.filter((page) => page.place !== place);
+      readings = readings.filter(({ file }) => file !== place);
     },
+    async saveReading(reading, signal) {
+      signal?.throwIfAborted();
+      if (!checks.has(reading.check)) return false;
+      readings = [...readings.filter(({ id }) => id !== reading.id), reading];
+      return true;
+    },
+    readings: async (check) => readings.filter((one) => one.check === check),
     any: async () => checks.size > 0,
     async erase(id) {
       checks.delete(id);
       files = files.filter((file) => file.check !== id);
       pages = pages.filter((page) => page.check !== id);
+      readings = readings.filter((one) => one.check !== id);
     },
     async eraseOld(tooOld) {
       for (const check of [...checks.values()])
@@ -52,11 +68,12 @@ export function memoryStore() {
       checks.clear();
       files = [];
       pages = [];
+      readings = [];
     },
   };
   // The same object, so a test can replace a function to make it fail.
   return Object.assign(store, {
-    all: () => ({ checks: [...checks.values()], files, pages }),
+    all: () => ({ checks: [...checks.values()], files, pages, readings }),
   });
 }
 

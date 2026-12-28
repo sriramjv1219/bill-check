@@ -1,0 +1,301 @@
+import {
+  readPdfPage,
+  readPhotoPage,
+  settings,
+  type BillRecord,
+  type Carry,
+  type DeviceUnfit,
+  type PageRecord,
+} from "@bill-check/core";
+import { NeedsPassword } from "../check/pdf";
+import { Gone, type Bytes } from "../check/vault";
+import { stopwatch, TooLate, within } from "./awake";
+import { NoTools } from "./download";
+import type { OpenPdf, Phone } from "./phone";
+import { isCutOff } from "./cut-off";
+import type { Reader, ReaderName } from "./readers";
+
+// Does one step with one page on the phone. This is the only code that starts or stops a reader. Which step comes next
+// is never decided here: that is nextReading in packages/core.
+
+export type Desk = {
+  phone: Phone;
+  /** One file of the bill. It can be 25 MB, so it is asked for when it is needed and let go afterwards. */
+  original: (file: number) => Promise<Bytes>;
+  about: (file: number) => { type: string; password: boolean };
+  /** The password of a protected PDF, or null if the family does not want to open it. */
+  password: (file: number, wrong: boolean) => Promise<string | null>;
+  signal: AbortSignal;
+  /** Something was finished, so the time does not count as idle. */
+  progress: () => void;
+};
+
+/** The phone cannot read photos. The bill goes on without its readers. */
+export class Unfit extends Error {
+  constructor(readonly why: DeviceUnfit) {
+    super(why);
+  }
+}
+
+/** The PDF cannot be opened, or its password is not known. */
+class NotOpened extends Error {}
+
+type Save = (changes: Partial<PageRecord>) => Promise<void>;
+
+const seconds = (count: number) => count * 1000;
+const names = ["paddle", "tesseract"] as const;
+
+export function createPageRunner({
+  phone,
+  original,
+  about,
+  password,
+  signal,
+  progress,
+}: Desk) {
+  const isPdf = (file: number) => about(file).type === "application/pdf";
+  let readers: Record<ReaderName, Reader> | null = null;
+  let pagesRead = 0;
+  let open: { file: number; pdf: OpenPdf } | null = null;
+
+  const stopReaders = () => {
+    for (const name of names) readers?.[name].stop();
+    readers = null;
+    pagesRead = 0;
+  };
+  const closePdf = () => {
+    open?.pdf.close();
+    open = null;
+  };
+  const stop = () => {
+    stopReaders();
+    closePdf();
+  };
+  signal.addEventListener("abort", stop, { once: true });
+
+  /** Starts both readers. They have their own time limit, which is not part of a page's. */
+  async function startReaders(bill: BillRecord, share: (n: number) => void) {
+    if (readers && pagesRead < settings.restartAfterPages) return readers;
+    stopReaders();
+    const started: Reader[] = [];
+    try {
+      const agreed = bill.download === "agreed";
+      const tools = await phone.getTools(share, signal, agreed);
+      signal.throwIfAborted();
+      const both = names.map((name) => {
+        const { reader, ready } = phone.startReader(name, tools);
+        started.push(reader);
+        return { reader, ready };
+      });
+      await within(
+        phone,
+        seconds(settings.startLimitSeconds),
+        Promise.all(both.map(({ ready }) => ready)),
+      );
+      signal.throwIfAborted();
+      readers = { paddle: both[0]!.reader, tesseract: both[1]!.reader };
+      return readers;
+    } catch (error) {
+      for (const reader of started) reader.stop();
+      signal.throwIfAborted();
+      throw new Unfit(error instanceof NoTools ? error.why : "load_failed");
+    }
+  }
+
+  async function openPdf(file: number): Promise<OpenPdf> {
+    if (open?.file === file) return open.pdf;
+    closePdf();
+    let given: string | null = null;
+    let isLocked = about(file).password;
+    for (;;) {
+      if (isLocked) {
+        given = await password(file, given !== null);
+        signal.throwIfAborted();
+        if (given === null) throw new NotOpened();
+      }
+      try {
+        const pdf = await phone.openPdf(await original(file), given, signal);
+        signal.throwIfAborted();
+        open = { file, pdf };
+        return pdf;
+      } catch (error) {
+        signal.throwIfAborted();
+        if (!(error instanceof NeedsPassword)) throw new NotOpened();
+        isLocked = true;
+      }
+    }
+  }
+
+  /** The text of a PDF page, or null if pdf.js gives no answer. */
+  async function textOf({ file, at }: PageRecord) {
+    try {
+      const pdf = await openPdf(file);
+      return await within(
+        phone,
+        seconds(settings.pdfLimitSeconds),
+        pdf.text(at),
+      );
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof Gone) throw error;
+      if (error instanceof NotOpened) throw error;
+      closePdf(); // it may be stuck
+      return null;
+    }
+  }
+
+  /** A page as a picture. Null if it cannot be drawn. */
+  async function pictureOf({ file, at }: PageRecord): Promise<{
+    picture: Blob;
+    cutOff: boolean;
+  } | null> {
+    if (!isPdf(file)) {
+      const bytes = await original(file);
+      const { type } = about(file);
+      return {
+        picture: new Blob([bytes], { type }),
+        cutOff: isCutOff(bytes, type),
+      };
+    }
+    try {
+      const document = await openPdf(file);
+      const picture = await within(
+        phone,
+        seconds(settings.pdfLimitSeconds),
+        document.draw(at),
+      );
+      return { picture, cutOff: false };
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof Gone) throw error;
+      closePdf();
+      return null;
+    }
+  }
+
+  /** P1: the text of a PDF page, read with rules. */
+  async function readText(page: PageRecord, carry: Carry, save: Save) {
+    let text;
+    try {
+      text = await textOf(page);
+    } catch (error) {
+      if (!(error instanceof NotOpened)) throw error;
+      const results = { ...page.results, P1: { ok: false, why: null } };
+      return save({ results, hasPieces: false, canDraw: false });
+    }
+    // Hidden text behind a scan is a guess of the scanner, so the page is read as a photo.
+    if (!text?.real) {
+      const results = { ...page.results, P1: { ok: false, why: null } };
+      const canDraw = !text?.tooLarge;
+      return save({ results, hasPieces: false, canDraw });
+    }
+    try {
+      const pdf = readPdfPage(text, carry);
+      const why = pdf.why ?? (text.slanted ? "incomplete_text" : null);
+      await save({
+        pdf,
+        results: { ...page.results, P1: { ok: why === null, why } },
+      });
+    } catch (error) {
+      if (error instanceof Gone || signal.aborted) throw error;
+      const P1 = { ok: false, why: "pdf_failed" as const };
+      await save({ results: { ...page.results, P1 } });
+    }
+  }
+
+  /** O1: a photo, read by both readers one after the other, and compared. */
+  async function readPhoto(
+    page: PageRecord,
+    carry: Carry,
+    bill: BillRecord,
+    save: Save,
+    share: (share: number) => void,
+  ): Promise<Partial<BillRecord>> {
+    const now = await startReaders(bill, share);
+    progress();
+    const found = await pictureOf(page);
+    if (!found) {
+      // Then nothing is left to try. A page that was drawn before can be back here after a reload, without its password.
+      await save({ canDraw: false, handledAs: "pdf" });
+      return {};
+    }
+    if (page.handledAs === "pdf") await save({ handledAs: "photo" });
+    const { picture, cutOff } = found;
+    const watch = stopwatch(phone);
+    let { paddle, tesseract, ink, pose } = page;
+    let late = false;
+    let notSaved: unknown;
+    const keep: Save = (changes) =>
+      save(changes).catch((error) => {
+        notSaved = error;
+        throw error;
+      });
+    try {
+      await watch.within(
+        seconds(settings.pageLimitSeconds),
+        (async () => {
+          if (!paddle) {
+            ({ pose, ...paddle } = await now.paddle.read(picture));
+            await keep({ paddle, pose, cutOff });
+            progress();
+          }
+          if (!tesseract) {
+            const seen = await now.tesseract.read(picture, pose ?? undefined);
+            tesseract = { words: seen.words, shape: seen.shape };
+            ink = seen.ink ?? null;
+            await keep({ tesseract, ink });
+            progress();
+          }
+        })(),
+      );
+      pagesRead++;
+    } catch (error) {
+      signal.throwIfAborted();
+      stopReaders(); // also after an error, so that the memory is given back
+      // That is no failure of a reader, so it must not send the page to AI.
+      if (notSaved) throw notSaved;
+      if (error instanceof Gone) throw error;
+      late = error instanceof TooLate;
+    }
+    const photo = readPhotoPage({ paddle, tesseract }, ink, carry);
+    await save({
+      photo,
+      results: {
+        ...page.results,
+        O1: { ok: photo.why === null, why: photo.why },
+      },
+    });
+    return {
+      deviceMs: bill.deviceMs + watch.spent(),
+      photoPages: bill.photoPages + 1,
+      timeouts: bill.timeouts + (late ? 1 : 0),
+    };
+  }
+
+  return {
+    /** Runs the step and saves what it gave. Returns what changed for the whole bill. Throws Unfit if no photo can be read. */
+    async run(
+      step: "P1" | "O1",
+      page: PageRecord,
+      carry: Carry,
+      bill: BillRecord,
+      save: Save,
+      share: (share: number) => void,
+    ): Promise<Partial<BillRecord>> {
+      if (step === "P1") {
+        await readText(page, carry, save);
+        return {};
+      }
+      return readPhoto(page, carry, bill, save, share);
+    },
+
+    textOf,
+    /** For AI help. Null if the page cannot be drawn. */
+    pictureOf: async (page: PageRecord) =>
+      (await pictureOf(page))?.picture ?? null,
+    stopReaders,
+    stop,
+  };
+}
+
+export type PageRunner = ReturnType<typeof createPageRunner>;

@@ -9,6 +9,7 @@ import {
   memoryStore,
   memoryTab,
 } from "./memory";
+import { madeUpPhone } from "../readers/made-up-phone";
 import { Updated } from "./pdf";
 import { readSaved } from "./saved";
 import { createVault, type Vault } from "./vault";
@@ -37,6 +38,7 @@ const browser = (
 ): Browser => ({
   tab,
   opener: madeUpOpener,
+  phone: madeUpPhone().phone,
   go,
   path: () => "/check",
   now: () => 0,
@@ -140,7 +142,8 @@ test("S6.4 the answers are saved once the family agrees, and Moment waits for it
   expect(check.getState().screen).toBe("consent");
   await agreed;
   expect(await vault.open()).toEqual({
-    version: 1,
+    version: 2,
+    bill: null,
     screen: "moment",
     answers: {
       relationship: "adult",
@@ -227,7 +230,8 @@ test.each<Moment>(["stay", "discharge", "paid"])(
       problem: null,
     });
     expect(readSaved(await vault.open())).toEqual({
-      version: 1,
+      version: 2,
+      bill: null,
       screen: "upload",
       answers,
     });
@@ -316,7 +320,12 @@ test("S5.8 saying no after agreeing erases everything saved, and agreeing starts
     screen: "declined",
     answers: noAnswers,
   });
-  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
 
   check.begin();
   check.answer(complete);
@@ -483,7 +492,12 @@ test("S8.3 S8.4 discarding erases all, then Start says so once", async () => {
   });
   expect(tab.read()).toBeNull();
   await discarded;
-  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
   expect(go).toHaveBeenCalledExactlyOnceWith("/");
   expect((await next("/")).getState()).toMatchObject({
     screen: "consent",
@@ -590,7 +604,12 @@ test("S8.7 discarding stops work at once, and a late answer changes nothing", as
   answer();
   await Promise.all([discarded, work]);
   expect(events).toEqual(["stopped", "Stopped", "next page"]);
-  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
 });
 
 test("S9.3 the ended screen is shown once, and a reload after it opens Start", async () => {
@@ -814,7 +833,12 @@ test("S9.3 nothing is erased at 29:59, and everything at 30:00", async () => {
   expect(store.all().pages).toHaveLength(1);
   expect(tab.read()).not.toBeNull();
   await pass(0, 1);
-  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
   expect(tab.read()).toBeNull();
   expect(check.getState()).toMatchObject({
     screen: "opening",
@@ -1299,15 +1323,19 @@ test("S12.1 a save that could not be cancelled any more is put back", async () =
   const { check, store, pass, next } = await clocked();
   const { update } = store;
   const { waiting, answer } = stall();
+  let written = 0;
   store.update = async (id, changes) => {
     await waiting;
-    return update(id, changes);
+    const found = await update(id, changes);
+    written++;
+    return found;
   };
   const chosen = check.choose("paid");
   await pass(0, 5);
   await chosen;
   answer();
-  await pass(0, 1);
+  // The late one, and the one that puts back. Locking them takes real time.
+  await vi.waitFor(() => expect(written).toBe(2));
   expect((await next()).getState()).toMatchObject({
     screen: "moment",
     answers: { moment: null },
@@ -1427,7 +1455,7 @@ test.each([
       notice,
     });
     expect(store.all().checks).toHaveLength(1);
-    expect(store.all()).toMatchObject({ files: [], pages: [] });
+    expect(store.all()).toMatchObject({ files: [], pages: [], readings: [] });
     expect((await open()).notice).toBeNull();
   },
 );
@@ -1539,7 +1567,12 @@ test("S8.7 discarding while pages are added leaves nothing behind", async () => 
   };
   await check.addFiles([madeUpPhoto("one"), madeUpPhoto("two")]);
   await discarded;
-  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
   expect(check.getState().files).toEqual([]);
 });
 
@@ -1671,6 +1704,11 @@ test("S17.6 the family is also told when they come back after more than 30 minut
   await page.start();
   expect(page.getState().notice).toBe("closed");
   await vi.waitFor(() =>
-    expect(store.all()).toEqual({ checks: [], files: [], pages: [] }),
+    expect(store.all()).toEqual({
+      checks: [],
+      files: [],
+      pages: [],
+      readings: [],
+    }),
   );
 });

@@ -1,4 +1,10 @@
-import type { LockedCheck, LockedFile, LockedOriginal, Store } from "./store";
+import type {
+  LockedCheck,
+  LockedFile,
+  LockedOriginal,
+  LockedReading,
+  Store,
+} from "./store";
 
 // The store in the browser's IndexedDB. Each function is one transaction: it happens completely or not at all.
 
@@ -21,17 +27,22 @@ let opened: Promise<IDBDatabase> | undefined;
 
 function open() {
   opened ??= (async () => {
-    const request = indexedDB.open(databaseName, 2);
+    const request = indexedDB.open(databaseName, 3);
     request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result;
       if (oldVersion < 1) db.createObjectStore("checks", { keyPath: "id" });
-      // The first version had a place for pages, but no screen that added any.
-      else db.deleteObjectStore("pages");
-      db.createObjectStore("files", {
-        keyPath: "place",
-        autoIncrement: true,
-      }).createIndex("check", "check");
-      db.createObjectStore("pages", { keyPath: "place" });
+      if (oldVersion < 2) {
+        // The first version had a place for pages, but no screen that added any.
+        if (oldVersion === 1) db.deleteObjectStore("pages");
+        db.createObjectStore("files", {
+          keyPath: "place",
+          autoIncrement: true,
+        }).createIndex("check", "check");
+        db.createObjectStore("pages", { keyPath: "place" });
+      }
+      const readings = db.createObjectStore("readings", { keyPath: "id" });
+      readings.createIndex("check", "check");
+      readings.createIndex("file", "file");
     };
     const db = await result(request);
     // The browser can close it, such as when a family clears the site's data. Then open it again next time.
@@ -46,7 +57,7 @@ function open() {
   return opened;
 }
 
-const names = ["checks", "files", "pages"] as const;
+const names = ["checks", "files", "pages", "readings"] as const;
 type Stores = Record<(typeof names)[number], IDBObjectStore>;
 
 async function run<T>(
@@ -73,6 +84,7 @@ async function run<T>(
         checks: transaction.objectStore("checks"),
         files: transaction.objectStore("files"),
         pages: transaction.objectStore("pages"),
+        readings: transaction.objectStore("readings"),
       }),
       done,
     ]);
@@ -97,8 +109,17 @@ async function mayExist() {
   return !all || all.some(({ name }) => name === databaseName);
 }
 
-async function eraseCheck(id: string, { checks, files, pages }: Stores) {
+async function eraseReadings(index: IDBIndex, key: IDBValidKey) {
+  const { objectStore } = index;
+  for (const id of await result(index.getAllKeys(key))) objectStore.delete(id);
+}
+
+async function eraseCheck(
+  id: string,
+  { checks, files, pages, readings }: Stores,
+) {
   checks.delete(id);
+  await eraseReadings(readings.index("check"), id);
   for (const place of await result(files.index("check").getAllKeys(id))) {
     files.delete(place);
     pages.delete(place);
@@ -153,10 +174,27 @@ export const indexedDbStore: Store = {
     ),
 
   removeFile: (place) =>
-    run("readwrite", async ({ files, pages }) => {
+    run("readwrite", async ({ files, pages, readings }) => {
       files.delete(place);
       pages.delete(place);
+      await eraseReadings(readings.index("file"), place);
     }),
+
+  saveReading: (reading, signal) =>
+    run(
+      "readwrite",
+      async ({ checks, readings }) => {
+        if (!(await result(checks.getKey(reading.check)))) return false;
+        readings.put(reading);
+        return true;
+      },
+      signal,
+    ),
+
+  readings: (check) =>
+    run("readonly", ({ readings }) =>
+      result<LockedReading[]>(readings.index("check").getAll(check)),
+    ),
 
   async any() {
     if (!(await mayExist())) return false;
