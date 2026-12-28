@@ -1,3 +1,4 @@
+import { addFiles, type Chosen, type Opener, type Refused } from "./adding";
 import {
   change,
   firstProblem,
@@ -10,7 +11,7 @@ import { eraseAfter, judge, warnAfter } from "./idle";
 import { createLane } from "./lane";
 import { readSaved, type Saved, type SavedScreen } from "./saved";
 import type { Leaving, Tab, Why } from "./tab";
-import { Gone, type BillFile, type Vault } from "./vault";
+import { Gone, type BillFile, type Bytes, type Vault } from "./vault";
 import { createWork } from "./work";
 
 // One check, from the notice to the end. It is kept outside React, so drawing a screen twice changes nothing.
@@ -30,6 +31,10 @@ export type State = {
     "erased" | "checkErased" | "notErased" | "notOpened" | "closed" | null;
   /** The photos and PDFs added so far, in order. */
   files: BillFile[];
+  /** Files are being opened, locked and saved. No more can be chosen until that is done. */
+  adding: boolean;
+  /** The files that could not be added the last time, and why. */
+  refused: Refused[];
   /** The check will be erased in 5 minutes if nothing happens. */
   warning: boolean;
   /** Why the session ended, for the ended screen. */
@@ -42,6 +47,8 @@ export const opening: State = {
   problem: null,
   notice: null,
   files: [],
+  adding: false,
+  refused: [],
   warning: false,
   ended: "idle",
 };
@@ -51,6 +58,7 @@ const fresh: State = { ...opening, screen: "consent" };
 /** What a check needs from the browser. */
 export type Browser = {
   tab: Tab;
+  opener: Opener;
   /** Opens an address with a full page load, so nothing of the check stays in memory or behind Back. */
   go: (address: string) => void;
   /** The address of this page, without the website's name. */
@@ -71,13 +79,15 @@ const eraseLimit = 5000;
 /** The same for saving. Opening may take longer, because giving up loses the check. */
 const saveLimit = 5000;
 const openLimit = 10_000;
+/** A file can be 25 MB, and a cheap phone is slow to write that. */
+const fileLimit = 30_000;
 /** A phone that slept does not run its timers in time, so the clock is read again at least this often. */
 const lookEvery = 10_000;
 /** While the family scrolls or types, the saved check is told at most this often. */
 const touchEvery = 1000;
 
 export function createCheck(vault: Vault, browser: Browser) {
-  const { tab, go, path, now, wait, trail, tellOthers } = browser;
+  const { tab, opener, go, path, now, wait, trail, tellOthers } = browser;
   const work = createWork(() => {
     if (look()) used();
   });
@@ -337,6 +347,14 @@ export function createCheck(vault: Vault, browser: Browser) {
     look();
   };
 
+  /** The saved check turned out to be gone. Nothing else is saved while the family is told. */
+  const reportGone = async () => {
+    begun = false;
+    saving = true;
+    await foundErased();
+    saving = false;
+  };
+
   /** Saves a change on Consent, once there is a check. Otherwise a reload would bring the old answer back. */
   const saveChange = async (answers: Answers) => {
     const mine = visit;
@@ -347,11 +365,26 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (mine !== visit || saving || state.answers !== answers) return;
       if (!(error instanceof Gone))
         return set({ problem: { field: "failed" } });
-      begun = false;
-      saving = true;
-      await foundErased();
-      saving = false;
+      await reportGone();
     }
+  };
+
+  /** Locks and saves one file, then shows it. */
+  const addFile = async (about: Omit<BillFile, "place">, original: Bytes) => {
+    const mine = visit;
+    let place: number | undefined;
+    const added = await lane.run(
+      async (signal) => (place = await vault.addFile(about, original, signal)),
+      fileLimit,
+      {
+        // The family was told that it failed.
+        undo: () => {
+          if (place !== undefined) void vault.removeFile(place).catch(() => {});
+        },
+      },
+    );
+    if (mine === visit)
+      set({ files: [...state.files, { ...about, place: added }] });
   };
 
   return {
@@ -429,11 +462,29 @@ export function createCheck(vault: Vault, browser: Browser) {
       await saveAndOpen("upload", answers, vault.save, "failed");
     },
 
+    /** Adds photos and PDFs, in this order. What was added stays, whatever happens to the next one. */
+    async addFiles(chosen: Chosen[]) {
+      if (saving || left || !begun || state.adding || !chosen.length) return;
+      const mine = visit;
+      set({ adding: true, refused: [], problem: null });
+      const changes: Partial<State> = { adding: false };
+      try {
+        changes.refused = await work.run((signal, progress) =>
+          addFiles(chosen, opener, addFile, signal, progress),
+        );
+      } catch (error) {
+        if (mine !== visit || left) return;
+        if (error instanceof Gone) return await reportGone();
+        changes.problem = { field: "failed" };
+      }
+      if (mine === visit) set(changes);
+    },
+
     /** Erases one added file. */
     async removeFile(place: number) {
       if (left) return;
       const mine = visit;
-      set({ problem: null });
+      set({ problem: null, refused: [] });
       let changes: Partial<State> = {};
       try {
         await lane.run(() => vault.removeFile(place), saveLimit);

@@ -4,7 +4,7 @@ import type { Tab, TabNote } from "./tab";
 
 // Locks a check with AES-GCM before it is stored, and opens it again with the key this tab holds.
 
-type Bytes = Uint8Array<ArrayBuffer>;
+export type Bytes = Uint8Array<ArrayBuffer>;
 
 /** A photo or PDF the family added, without the file itself. */
 export type BillFile = {

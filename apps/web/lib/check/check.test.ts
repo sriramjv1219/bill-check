@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { noAnswers, type Answers, type Moment } from "./answers";
 import { createCheck, type Browser } from "./check";
-import { madeUpFile, memoryStore, memoryTab } from "./memory";
+import { madeUpFile, madeUpOpener, memoryStore, memoryTab } from "./memory";
 import { readSaved } from "./saved";
 import { createVault, type Vault } from "./vault";
 
@@ -28,6 +28,7 @@ const browser = (
   changes: Partial<Browser> = {},
 ): Browser => ({
   tab,
+  opener: madeUpOpener,
   go,
   path: () => "/check",
   now: () => 0,
@@ -1413,4 +1414,93 @@ test("S17.2 a removed file leaves the screen only once it is erased", async () =
     problem: null,
   });
   expect(store.all().pages).toHaveLength(1);
+});
+
+const chosen = (name: string, text = name) =>
+  Object.assign(new Blob([text], { type: "image/jpeg" }), { name });
+
+/** A check with "Add the bill" open. */
+const adding = async (store = memoryStore()) => {
+  const all = await clocked(store);
+  await all.check.choose("stay");
+  const names = () => all.check.getState().files.map(({ name }) => name);
+  return { ...all, names };
+};
+
+test("S13.3 S13.4 added photos are saved, and no more can be added until that is done", async () => {
+  const { check, names, next } = await adding();
+  const first = check.addFiles([chosen("one"), chosen("two")]);
+  expect(check.getState().adding).toBe(true);
+  await check.addFiles([chosen("too early")]);
+  await first;
+  expect(check.getState()).toMatchObject({ adding: false, refused: [] });
+  await check.addFiles([chosen("three")]);
+  expect(names()).toEqual(["one", "two", "three"]);
+  const page = await next();
+  expect(page.getState().files).toEqual(check.getState().files);
+});
+
+test("S15.7 a refused file is named until the next try or removal", async () => {
+  const { check, names } = await adding();
+  const bad = chosen("bad", "damaged");
+  const refused = [{ reason: "open", names: ["bad"] }];
+  await check.addFiles([bad, chosen("good")]);
+  expect(names()).toEqual(["good"]);
+  expect(check.getState().refused).toEqual(refused);
+  await check.removeFile(check.getState().files[0]!.place);
+  expect(check.getState().refused).toEqual([]);
+  await check.addFiles([bad]);
+  await check.addFiles([chosen("fine")]);
+  expect(check.getState().refused).toEqual([]);
+});
+
+test("S13.4 when a page cannot be saved the family is told, and nothing of it appears later", async () => {
+  const { check, store, names, pass } = await adding();
+  await check.addFiles([chosen("one")]);
+  const { addFile } = store;
+  let late: (() => Promise<unknown>) | undefined;
+  store.addFile = (...all) =>
+    new Promise((done) => {
+      // A save that could not be cancelled any more.
+      late = async () =>
+        done(await addFile(...(all.slice(0, 3) as typeof all)));
+    });
+  const slow = check.addFiles([chosen("two")]);
+  await pass(0, 31);
+  await slow;
+  expect(check.getState()).toMatchObject({
+    adding: false,
+    problem: { field: "failed" },
+  });
+  await late!();
+  await pass(0, 1);
+  expect(names()).toEqual(["one"]);
+  expect(store.all().pages).toHaveLength(1);
+});
+
+test("S8.7 discarding while pages are added leaves nothing behind", async () => {
+  const { check, store } = await adding();
+  const { addFile } = store;
+  let discarded: Promise<unknown> | undefined;
+  store.addFile = (...all) => {
+    discarded ??= check.discard();
+    return addFile(...all);
+  };
+  await check.addFiles([chosen("one"), chosen("two")]);
+  await discarded;
+  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
+  expect(check.getState().files).toEqual([]);
+});
+
+test("S4.4 adding to a check that is gone says that it was erased", async () => {
+  const { check, store } = await adding();
+  await store.eraseAll();
+  await check.addFiles([chosen("one")]);
+  expect(go).toHaveBeenCalledWith("/");
+});
+
+test("pages can be added only while there is a check", async () => {
+  const check = answered({});
+  await check.addFiles([chosen("one")]);
+  expect(check.getState()).toMatchObject({ files: [], adding: false });
 });

@@ -1,3 +1,5 @@
+import type { Opener } from "./adding";
+import { CannotOpen } from "./picture";
 import type { LockedCheck, LockedFile, LockedOriginal, Store } from "./store";
 import type { Leaving, Tab, TabNote } from "./tab";
 import type { BillFile } from "./vault";
@@ -77,3 +79,12 @@ export const madeUpFile = (name = "a"): Omit<BillFile, "place"> => ({
   password: false,
   small: null,
 });
+
+/** Opens made-up files by what is written in them, because unit tests have no browser to draw with. */
+export const madeUpOpener: Opener = {
+  async redraw(picture) {
+    const text = await picture.text();
+    if (text.includes("damaged")) throw new CannotOpen();
+    return new TextEncoder().encode(`small ${text}`);
+  },
+};

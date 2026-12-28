@@ -1,5 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { wording } from "@bill-check/core";
+import { png, type MadeUp } from "./made-up-files";
 
 const { consent } = wording;
 
@@ -35,6 +36,13 @@ export async function openUpload(page: Page, relationship?: Relationship) {
   await openMoment(page, relationship);
   await button(page, wording.moment.choices.discharge).click();
   await expect(heading(page)).toHaveText(wording.upload.heading);
+}
+
+/** Adds files with one of the buttons, as if the family chose them on the phone. */
+export async function addPages(page: Page, label: string, files: MadeUp[]) {
+  const opened = page.waitForEvent("filechooser");
+  await button(page, label).click();
+  await (await opened).setFiles(files);
 }
 
 /** Discards everything in the 3 taps a family needs. */
@@ -92,6 +100,15 @@ export const screens: Record<string, (page: Page) => Promise<unknown>> = {
   Moment: (page) => openMoment(page),
   "Moment after a death": (page) => openMoment(page, "passed"),
   "Add the bill": (page) => openUpload(page),
+  "Add the bill with pages and a refused file": async (page) => {
+    await openUpload(page);
+    const damaged = png("a-long-file-name-without-any-space-in-it-0001.png");
+    damaged.buffer.fill(0, 20);
+    const files = [png("one.png"), damaged, png("two.png")];
+    await addPages(page, wording.upload.choosePhotos, files);
+    await expect(page.getByRole("listitem").locator("img")).toHaveCount(2);
+    await expect(page.getByText(wording.upload.refused.open)).toBeVisible();
+  },
   "the end of a session": async (page) => {
     await openMoment(page);
     await laterReload(page);

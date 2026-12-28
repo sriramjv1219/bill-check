@@ -1,0 +1,129 @@
+import type { Page } from "@playwright/test";
+import { crc32, deflateSync } from "node:zlib";
+
+// Made-up files for the tests. They are made here each time, so the repository holds no picture and no PDF.
+
+export type MadeUp = { name: string; mimeType: string; buffer: Buffer };
+
+type Color = [red: number, green: number, blue: number];
+export const red: Color = [200, 0, 0];
+export const green: Color = [0, 140, 0];
+export const blue: Color = [0, 0, 200];
+
+const part = (type: string, data: Buffer) => {
+  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const all = Buffer.alloc(body.length + 8);
+  all.writeUInt32BE(data.length);
+  body.copy(all, 4);
+  all.writeUInt32BE(crc32(body), body.length + 4);
+  return all;
+};
+
+/** A picture of one colour, in the size asked for. A large one stays a small file. */
+export function png(
+  name: string,
+  color: Color = red,
+  width = 60,
+  height = 80,
+): MadeUp {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2], 8); // 8 bits for each of red, green and blue
+  const row = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x++) row.set(color, 1 + x * 3);
+  const rows = Buffer.concat(Array<Buffer>(height).fill(row));
+  const buffer = Buffer.concat([
+    Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
+    part("IHDR", header),
+    part("IDAT", deflateSync(rows)),
+    part("IEND", Buffer.alloc(0)),
+  ]);
+  return { name, mimeType: "image/png", buffer };
+}
+
+/** What a phone hides in a photo taken sideways: which way is up, the make of the phone and the location. */
+function hidden() {
+  const tiff = Buffer.alloc(140);
+  let at = 0;
+  const two = (...values: number[]) => {
+    for (const value of values) at = tiff.writeUInt16BE(value, at);
+  };
+  const four = (...values: number[]) => {
+    for (const value of values) at = tiff.writeUInt32BE(value, at);
+  };
+  two(0x4d4d, 42);
+  four(8);
+  two(3);
+  two(0x010f, 2); // the make
+  four(12, 110);
+  two(0x0112, 3); // turn it to the right to see it upright
+  four(1);
+  two(6, 0);
+  two(0x8825, 4); // where the location is
+  four(1, 50);
+  four(0);
+  at = 50;
+  two(2);
+  two(1, 2); // north
+  four(2, 0x4e000000);
+  two(2, 5); // 19 degrees, 4 minutes, 33 seconds
+  four(3, 80);
+  four(0);
+  at = 80;
+  four(19, 1, 4, 1, 33, 1);
+  tiff.write("MadeUpPhone\0", 110, "latin1");
+  const body = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), tiff]);
+  const start = Buffer.alloc(4);
+  start.writeUInt16BE(0xffe1);
+  start.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([start, body]);
+}
+
+/**
+ * A photo taken sideways, with a location in it. As stored, it is wide, with red on the left and blue on the
+ * right. The right way up, it is high, with red at the top.
+ */
+export async function sidewaysPhoto(
+  page: Page,
+  width = 80,
+  height = 60,
+): Promise<MadeUp> {
+  const plain = await page.evaluate(
+    async ([width, height]) => {
+      const canvas = document.createElement("canvas");
+      Object.assign(canvas, { width, height });
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "rgb(200, 0, 0)";
+      context.fillRect(0, 0, width!, height!);
+      context.fillStyle = "rgb(0, 0, 200)";
+      context.fillRect(width! / 2, 0, width! / 2, height!);
+      const blob = await new Promise<Blob | null>((done) =>
+        canvas.toBlob(done, "image/jpeg"),
+      );
+      return [...new Uint8Array(await blob!.arrayBuffer())];
+    },
+    [width, height],
+  );
+  const buffer = Buffer.concat([
+    Buffer.from(plain.slice(0, 2)),
+    hidden(),
+    Buffer.from(plain.slice(2)),
+  ]);
+  return { name: "sideways.jpg", mimeType: "image/jpeg", buffer };
+}
+
+/** The colour of a picture at two places, from 0 to 1 of its height, and its size. */
+export const look = (image: HTMLImageElement) => {
+  const canvas = document.createElement("canvas");
+  const { naturalWidth: width, naturalHeight: height } = image;
+  Object.assign(canvas, { width, height });
+  const context = canvas.getContext("2d")!;
+  context.drawImage(image, 0, 0);
+  const at = (part: number) => {
+    const y = Math.floor(height * part);
+    const [r, g, b] = context.getImageData(width >> 1, y, 1, 1).data;
+    return r! > 120 ? "red" : g! > 90 ? "green" : b! > 120 ? "blue" : "other";
+  };
+  return { top: at(0.2), bottom: at(0.8), width, height };
+};

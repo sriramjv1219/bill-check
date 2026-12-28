@@ -1,12 +1,15 @@
 import { check, vault } from "../check/browser";
+import { redraw } from "../check/picture";
 import { Stopped } from "../check/work";
 
 // Tools for the browser tests. Only the test build contains them (see next.config.ts).
 
 const testTools = {
-  /** The locked storage of this tab's check. F1 has no screen that adds pages. */
+  /** The locked storage of this tab's check. */
   vault,
   check,
+  /** Makes a picture ready to be sent (S13.6). */
+  redraw,
 
   /**
    * Stands in for reading, which comes in F2: a worker that never ends, and a request to our own site. The
