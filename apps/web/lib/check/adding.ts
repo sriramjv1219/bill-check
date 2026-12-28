@@ -8,7 +8,7 @@ export type Chosen = Blob & { name: string };
 
 /** Why a file was not added. Each has a sentence in the wording. */
 export type Reason =
-  "open" | "files" | "size" | "pages" | "pixels" | "kind" | "space";
+  "open" | "files" | "size" | "pages" | "pixels" | "kind" | "space" | "failed";
 export type Refused = { reason: Reason; names: string[] };
 
 /** What opens files. Only a browser can. */
@@ -118,37 +118,44 @@ type Check = {
 /**
  * Adds files one after another, so that only one is in memory at a time. A file that cannot be added does not
  * stop the others. Returns the ones that were refused.
+ *
+ * Any other error stops adding and is thrown. By then "refused" also names the files that were not added.
  */
 export async function addFiles(
   chosen: Chosen[],
   { files, save, ...tools }: Check,
   signal: AbortSignal,
   progress: () => void,
+  refused: Refused[] = [],
 ): Promise<Refused[]> {
-  const refused: Refused[] = [];
   const refuse = (reason: Reason, name: string) => {
     const same = refused.find((other) => other.reason === reason);
     if (same) same.names.push(name);
     else refused.push({ reason, names: [name] });
   };
 
-  for (const file of chosen) {
-    const added = files();
-    const pages = added.reduce((sum, { pages }) => sum + pages, 0);
-    const found =
-      added.length < mostFiles
-        ? await open(file, mostPages - pages, tools, signal)
-        : "files";
-    signal.throwIfAborted();
-    if (typeof found === "string") refuse(found, file.name);
-    else if (found)
-      try {
-        await save(found.about, found.original);
-      } catch (error) {
-        if (!isFull(error)) throw error;
-        refuse("space", file.name);
-      }
-    signal.throwIfAborted();
+  for (const [at, file] of chosen.entries()) {
+    try {
+      const added = files();
+      const pages = added.reduce((sum, { pages }) => sum + pages, 0);
+      const found =
+        added.length < mostFiles
+          ? await open(file, mostPages - pages, tools, signal)
+          : "files";
+      signal.throwIfAborted();
+      if (typeof found === "string") refuse(found, file.name);
+      else if (found)
+        try {
+          await save(found.about, found.original);
+        } catch (error) {
+          if (!isFull(error)) throw error;
+          refuse("space", file.name);
+        }
+      signal.throwIfAborted();
+    } catch (error) {
+      for (const { name } of chosen.slice(at)) refuse("failed", name);
+      throw error;
+    }
     progress();
   }
   return refused;

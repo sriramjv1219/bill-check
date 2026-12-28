@@ -662,6 +662,8 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **Large photos are not decoded at full size for the list.** Measured in desktop Chrome with a photo of 50 million pixels: 31 MB more memory, instead of 118 to 142 MB with `decode()`. Phones are not measured. That is part of S35.
 - S1.4 of F1 says that no name, phone number or address is asked. Its test now allows the three file buttons of S13 and the PDF password of S16. It still refuses every other kind of field.
 
+- **If adding stops with an error,** the files that were not added are named, with "Something went wrong. Please try again."
+- **A TIFF with more than one picture is not opened,** because only its first page would be added.
 - **S14.5 is finished in Stage 4.** pdf.js meets the pictures of a PDF only when a page is read or drawn, and that starts there. Adding a PDF counts its pages and opens the first one.
 - **S16.5 is finished in Stage 4,** because no page is read yet. Until then, a protected PDF is marked as such in the locked storage, and its password is forgotten as soon as the PDF is added.
 - **`pdfjs-dist` brings `@napi-rs/canvas`,** a native picture program, to the computer that builds the site. It is optional, MIT licensed, and not used. S34.6 proves that it does not reach a family.

@@ -65,6 +65,28 @@ const files: [string, Kind, Blob][] = [
     file("RIFF", zeros(4), "WEBPVP8X", zeros(8), [0xff, 3, 0, 0xff, 2, 0]),
   ],
   ["a HEIC with tiles", "image/heic", heic],
+  [
+    "a TIFF",
+    "image/tiff",
+    file(
+      "II*\0",
+      [8, 0, 0, 0, 2, 0],
+      [0, 1, 3, 0, 1, 0, 0, 0, 0, 4, 0, 0],
+      [1, 1, 4, 0, 1, 0, 0, 0, 0, 3, 0, 0],
+      zeros(4),
+    ),
+  ],
+  [
+    "a TIFF, the other way",
+    "image/tiff",
+    file(
+      "MM\0*",
+      [0, 0, 0, 8, 0, 2],
+      [1, 0, 0, 3, 0, 0, 0, 1, 4, 0, 0, 0],
+      [1, 1, 0, 4, 0, 0, 0, 1, 0, 0, 3, 0],
+      zeros(4),
+    ),
+  ],
 ];
 
 test.each(files)(
@@ -108,6 +130,17 @@ test.each([
     file("RIFF", zeros(4), "WEBPABCD", zeros(20)),
   ],
   ["a TIFF", "image/tiff", file("II*\0", zeros(100))],
+  [
+    "a TIFF of more than one page",
+    "image/tiff",
+    file(
+      "II*\0",
+      [8, 0, 0, 0, 2, 0],
+      [0, 1, 3, 0, 1, 0, 0, 0, 0, 4, 0, 0],
+      [1, 1, 3, 0, 1, 0, 0, 0, 0, 3, 0, 0],
+      [8, 0, 0, 0],
+    ),
+  ],
 ] as [string, Kind, Blob][])(
   "S15.4 %s has no size, so it is not opened",
   async (_, kind, blob) => {

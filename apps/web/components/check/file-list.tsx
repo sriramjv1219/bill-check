@@ -51,8 +51,13 @@ export function FileList({
                 size="touch"
                 variant="ghost"
                 onClick={async () => {
-                  // The button goes with its file, so the place to go on from is the new number of pages.
-                  heading.current?.focus();
+                  // The button goes with its file, so the place to go on from is the new number of pages. After the
+                  // last file that is gone too, and the screen's heading is next.
+                  const next =
+                    files.length > 1
+                      ? heading.current
+                      : document.querySelector("h1");
+                  next?.focus();
                   await onRemove(place);
                 }}
               >

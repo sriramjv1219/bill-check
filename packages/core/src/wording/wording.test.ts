@@ -160,6 +160,7 @@ test("S4.1 S4.2 S4.3 S4.5 Moment and Add the bill have exactly the approved sent
         "This photo is too large to open. Please add a smaller one, or a screenshot.",
       kind: "We can read only photos and PDFs. Please add one of those.",
       space: "There is not enough space on your phone to add this page.",
+      failed: "Something went wrong. Please try again.",
     },
     remove: "Remove",
     none: "Add at least one page to continue.",

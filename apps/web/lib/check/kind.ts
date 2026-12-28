@@ -44,6 +44,7 @@ export async function pixels(file: Blob, kind: Kind): Promise<number | null> {
     if (kind === "image/jpeg") return await jpegPixels(file);
     if (kind === "image/heic") return await heicPixels(file);
     const start = await view(file, 0, 64);
+    if (kind === "image/tiff") return await tiffPixels(file, start);
     if (kind === "image/png") return start.getUint32(16) * start.getUint32(20);
     if (kind === "image/gif")
       return start.getUint16(6, true) * start.getUint16(8, true);
@@ -92,6 +93,33 @@ async function heicPixels(file: Blob) {
       start.getUint32(at + 8) * start.getUint32(at + 12),
     );
   return most;
+}
+
+/**
+ * A TIFF keeps its size in a list of notes, which can be anywhere in the file. A second list is another picture,
+ * often another page. Only the first one would be drawn, so such a file is not opened.
+ */
+async function tiffPixels(file: Blob, start: DataView) {
+  const little = start.getUint8(0) === 0x49; // "I"
+  const at = start.getUint32(4, little);
+  if (at < 8) return null;
+  const count = (await view(file, at, at + 2)).getUint16(0, little);
+  const notes = await view(file, at + 2, at + 2 + count * 12 + 4);
+  if (notes.getUint32(count * 12, little) !== 0) return null;
+  let width = 0;
+  let height = 0;
+  for (let note = 0; note < count * 12; note += 12) {
+    const tag = notes.getUint16(note, little);
+    if (tag !== 256 && tag !== 257) continue;
+    // A short number (type 3) or a long one.
+    const value =
+      notes.getUint16(note + 2, little) === 3
+        ? notes.getUint16(note + 8, little)
+        : notes.getUint32(note + 8, little);
+    if (tag === 256) width = value;
+    else height = value;
+  }
+  return width * height || null;
 }
 
 function bmpPixels(start: DataView) {

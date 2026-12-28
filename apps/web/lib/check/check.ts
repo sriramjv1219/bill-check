@@ -130,6 +130,17 @@ export function createCheck(vault: Vault, browser: Browser) {
     for (const listener of listeners) listener();
   };
 
+  /**
+   * Saves what was saved last once more, after a save that was given up. It is read only when its turn comes, so a
+   * newer save that was waiting meanwhile is not replaced by an older one.
+   */
+  const putBack = () =>
+    void lane
+      .run(async (signal) => {
+        if (kept) await vault.save(kept, signal);
+      }, saveLimit)
+      .catch(() => {});
+
   /** Saves a check. If that takes too long it is cancelled, and what was saved before stays. */
   const keep = (saved: Saved, save: Vault["save"] = vault.save) =>
     lane.run(
@@ -140,9 +151,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       saveLimit,
       {
         // It could not be cancelled any more, although the family was told that it failed.
-        undo: () => {
-          if (kept) void keep(kept).catch(() => {});
-        },
+        undo: putBack,
       },
     );
 
@@ -496,8 +505,11 @@ export function createCheck(vault: Vault, browser: Browser) {
       const mine = visit;
       set({ adding: true, refused: [], problem: null });
       const changes: Partial<State> = { adding: false, asking: null };
+      // Filled while files are added, so it is complete also when adding stops with an error.
+      const refused: Refused[] = [];
+      changes.refused = refused;
       try {
-        changes.refused = await work.run((signal, progress) =>
+        await work.run((signal, progress) =>
           addFiles(
             chosen,
             {
@@ -512,13 +524,14 @@ export function createCheck(vault: Vault, browser: Browser) {
               if (state.asking) set({ asking: null });
               progress();
             },
+            refused,
           ),
         );
       } catch (error) {
         if (mine !== visit || left) return;
         if (error instanceof Gone) return await reportGone();
+        // The files that were not added are named in "refused", with what happened.
         if (error instanceof Updated) changes.updated = true;
-        else changes.problem = { field: "failed" };
       }
       if (mine === visit) set(changes);
     },

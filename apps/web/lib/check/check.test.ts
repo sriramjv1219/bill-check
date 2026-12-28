@@ -1314,6 +1314,48 @@ test("S12.1 a save that could not be cancelled any more is put back", async () =
   });
 });
 
+test("S12.1 putting back a late save keeps a newer one that was waiting", async () => {
+  const { check, store, pass, next } = await clocked();
+  const { update } = store;
+  const { waiting, answer } = stall();
+  let saves = 0;
+  let written = 0;
+  store.update = async (id, changes) => {
+    if (++saves === 1) await waiting;
+    const found = await update(id, changes);
+    written++;
+    return found;
+  };
+  const first = check.choose("paid");
+  await pass(0, 5);
+  await first;
+  const second = check.choose("stay");
+  answer();
+  await second;
+  // The late one, the newer one, and the one that puts back.
+  await vi.waitFor(() => expect(written).toBe(3));
+  expect((await next()).getState()).toMatchObject({
+    screen: "upload",
+    answers: { moment: "stay" },
+  });
+});
+
+test("S15.7 when adding stops with an error, every file that was not added is named", async () => {
+  const { check, opener, names } = await adding();
+  opener.countPages = () => Promise.reject(new Error("broken"));
+  await check.addFiles([
+    madeUpPhoto("bad", "damaged"),
+    madeUpPhoto("good"),
+    madeUpPdf("bill", "1 pages"),
+    madeUpPhoto("after"),
+  ]);
+  expect(names()).toEqual(["good"]);
+  expect(check.getState().refused).toEqual([
+    { reason: "open", names: ["bad"] },
+    { reason: "failed", names: ["bill", "after"] },
+  ]);
+});
+
 test("S12.2 a discard during a slow save erases everything, and is not called failed", async () => {
   const { check, store, tab, pass } = await clocked();
   slowly(store, 20);
@@ -1478,7 +1520,8 @@ test("S13.4 when a page cannot be saved the family is told, and nothing of it ap
   await slow;
   expect(check.getState()).toMatchObject({
     adding: false,
-    problem: { field: "failed" },
+    refused: [{ reason: "failed", names: ["two"] }],
+    problem: null,
   });
   await late!();
   await pass(0, 1);

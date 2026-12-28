@@ -22,7 +22,7 @@ export function AddFiles() {
         <Choose label={words.choosePhotos} accept="image/*" />
         <Choose label={words.choosePdf} accept="application/pdf,.pdf" />
       </div>
-      <p role="status" className="font-semibold empty:hidden">
+      <p role="status" className="font-semibold empty:sr-only">
         {adding && words.adding}
       </p>
       {refused.length > 0 && (

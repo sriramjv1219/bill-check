@@ -12,6 +12,8 @@ import { useCheck } from "./use-check";
 /** Shows the screen the check is on. */
 export function CheckScreens() {
   const { screen, asking } = useCheck();
+  // Also after "← Back" while files were being added: adding waits for the answer.
+  if (asking) return <Password asking={asking} />;
   switch (screen) {
     case "opening":
       return <Screen />;
@@ -22,7 +24,7 @@ export function CheckScreens() {
     case "moment":
       return <Moment />;
     case "upload":
-      return asking ? <Password asking={asking} /> : <Upload />;
+      return <Upload />;
     case "ended":
       return <Ended />;
   }

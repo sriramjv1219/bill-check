@@ -94,6 +94,13 @@ test("S15.1 S15.7 each refusal is said once, with its files, except for the extr
   expect(html).not.toContain("21.jpg");
 });
 
+test("S16.1 the password is asked also after Back, on the screen the family went to", () => {
+  const asking = { name: "bill.pdf", wrong: false, trying: false };
+  expect(show({ screen: "moment", asking })).toContain(
+    wording.password.heading,
+  );
+});
+
 test("S17.8 after an update, one button reloads the page", () => {
   expect(show({})).not.toContain(wording.updated);
   expect(show({ updated: true })).toContain(wording.updated);

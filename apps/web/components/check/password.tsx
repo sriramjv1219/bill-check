@@ -83,7 +83,7 @@ export function Password({ asking }: { asking: NonNullable<State["asking"]> }) {
             {words.wrong}
           </p>
         )}
-        <p role="status" className="font-semibold empty:hidden">
+        <p role="status" className="font-semibold empty:sr-only">
           {trying && wording.upload.adding}
         </p>
       </div>

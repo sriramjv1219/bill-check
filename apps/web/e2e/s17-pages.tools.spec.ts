@@ -53,6 +53,7 @@ test("S17.1 S17.2 S17.4 pages can be seen and removed, and the rest stays after 
   for (const name of ["one.pdf", "three.pdf"])
     await button(page, `${upload.remove} ${name}`).click();
   await expect(page.getByText(upload.none)).toBeVisible();
+  await expect(heading(page)).toBeFocused();
 });
 
 test("S17.5 nothing about an added file can be read in the storage", async ({
