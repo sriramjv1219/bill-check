@@ -1,0 +1,23 @@
+{
+  "serial": ["#", "no", "s no", "sl no", "sr no", "sr", "sl"],
+  "date": ["date", "dt", "service date", "from", "to"],
+  "text": [
+    "particulars",
+    "description",
+    "description of service",
+    "item",
+    "item name",
+    "item description",
+    "service",
+    "service name"
+  ],
+  "qty": ["qty", "quantity", "units", "nos", "days", "no of days"],
+  "rate": ["rate", "unit price", "price", "unit rate"],
+  "mrp": ["mrp"],
+  "discount": ["disc", "discount"],
+  "tax": ["gst", "tax", "tax amt"],
+  "amount": ["amount", "amt", "net amt", "net amount", "total", "value"],
+  "batch": ["batch", "batch no"],
+  "expiry": ["exp", "expiry"],
+  "taxCode": ["hsn", "sac", "hsn code", "code"]
+}

@@ -1,0 +1,464 @@
+import type { PageText, ReadPage, TotalName } from "../schema";
+import {
+  columnsBySums,
+  columnsByTotal,
+  headingLine,
+  type Column,
+  type Columns,
+} from "./columns";
+import {
+  hasPaise,
+  leadingDates,
+  toDates,
+  toPaise,
+  toQuantity,
+} from "./figures";
+import { hospitalOf, readHeader } from "./header";
+import { isSection, receiptOf, simple, subtotalOf, totalOf } from "./labels";
+import { isNumber, toLines, type Line, type Piece } from "./lines";
+
+// Names each printed line of a page: a row, a subtotal, a total, a receipt, or something else.
+
+/** The columns whose figures count. Every number in them has to be used. */
+export const figureNames = [
+  "qty",
+  "rate",
+  "mrp",
+  "discount",
+  "tax",
+  "amount",
+] as const;
+export type FigureName = (typeof figureNames)[number];
+const isFigure = (name: string): name is FigureName =>
+  (figureNames as readonly string[]).includes(name);
+
+/** What a line was read as. The pieces stay with it, so a test can see that no number was lost or moved. */
+export type Entry = { line: Line } & (
+  | {
+      is: "row";
+      section: string | null;
+      serial: number | null;
+      figures: Partial<Record<FigureName, Piece>>;
+      text: Piece[];
+      dates: Piece | null;
+      /** The lines that a long name goes on in. */
+      more: Line[];
+    }
+  | { is: "subtotal"; section: string; amount: Piece }
+  | {
+      is: "total";
+      name: TotalName;
+      amount: Piece;
+      percent: string | null;
+      refund: boolean;
+    }
+  | { is: "receipt"; ref: string; date: string | null; amount: Piece }
+);
+
+/** What goes on from one page to the next. */
+export type Carry = {
+  columns: Columns | null;
+  section: string | null;
+  serial: number | null;
+  sections: string[];
+  /** What the first page prints above its table. Later pages often print it again. */
+  above: string[] | null;
+};
+
+export const firstPage: Carry = {
+  columns: null,
+  section: null,
+  serial: null,
+  sections: [],
+  above: null,
+};
+
+export type Layout = {
+  lines: Line[];
+  height: number;
+  /** The columns that are valid from this line on, by its number. The heading itself is one or two lines above it. */
+  tables: { from: number; heading: number; columns: Column[] }[];
+  by: Columns["by"] | null;
+  /** Lines that are no part of the bill's content: page numbers, and the top of the first page printed again. */
+  aside: Set<Line>;
+};
+
+const textOf = (pieces: Piece[]) => pieces.map(({ text }) => text).join(" ");
+
+/** Everything on a line that is not a number. */
+const labelOf = (line: Line) =>
+  textOf(line.pieces.filter(({ text }) => !isNumber(text)));
+
+/** The only money figure of a line, if everything else on it is text. */
+function onlyAmount(line: Line): Piece | null {
+  const numbers = line.pieces.filter(({ text }) => isNumber(text));
+  const [last] = numbers;
+  return numbers.length === 1 && last === line.pieces.at(-1) ? last! : null;
+}
+
+/** "Page 2 of 6" at the top or bottom of a page, also with a note beside it, or a small number alone at its edge. */
+const isPageNumber = ({ pieces, top, bottom }: Line) =>
+  ((top < 12 || bottom > 88) &&
+    /\bpage\s*(no\.?)?\s*:?\s*\d{1,3}(\s*(of|\/)\s*\d{1,3})?$/i.test(
+      textOf(pieces),
+    )) ||
+  ((top < 4 || bottom > 94) &&
+    pieces.length === 1 &&
+    /^\d{1,3}$/.test(pieces[0]!.text));
+
+/** Finds the columns of a page. Null if there are none, by words, sums or total. */
+export function layOut(
+  text: PageText,
+  carry: Carry,
+  { loose = false, same = 0.5 } = {},
+): Layout {
+  const { lines, height } = toLines(text, same);
+  const above = new Set(carry.above);
+  const aside = new Set(
+    lines.filter(
+      (line) =>
+        isPageNumber(line) ||
+        (above.has(simple(textOf(line.pieces))) &&
+          !line.pieces.some(({ text }) => hasPaise(text))),
+    ),
+  );
+  const tables: Layout["tables"] = [];
+  for (let at = 0; at < lines.length; at++) {
+    const found = headingLine(lines[at]!, lines[at + 1], height, loose);
+    if (!found) continue;
+    tables.push({
+      from: at + found.lines,
+      heading: found.lines,
+      columns: found.columns,
+    });
+    at += found.lines - 1;
+  }
+  if (tables.length) {
+    // Above the first heading, the table of the page before can still go on.
+    if (carry.columns)
+      tables.unshift({
+        from: 0,
+        heading: 0,
+        columns: carry.columns.columns,
+      });
+    return { lines, height, tables, by: "words", aside };
+  }
+  const table = lines.filter((line) => {
+    if (aside.has(line)) return false;
+    const amount = onlyAmount(line);
+    const label = labelOf(line);
+    return !(
+      amount &&
+      (totalOf(label, loose) ||
+        subtotalOf(label, carry.sections, loose) !== null ||
+        receiptOf(label) !== null)
+    );
+  });
+  const totals = lines.flatMap((line) => {
+    const amount = onlyAmount(line);
+    return amount && totalOf(labelOf(line), loose) ? toPaise(amount.text)! : [];
+  });
+  // Columns known by their headings go on. A guess is made again, because this page can have a column more.
+  const found =
+    (carry.columns?.by === "words" ? carry.columns : null) ??
+    columnsBySums(table, height) ??
+    carry.columns ??
+    columnsByTotal(table, height, totals);
+  if (found) tables.push({ from: 0, heading: 0, columns: found.columns });
+  return { lines, height, tables, by: found?.by ?? null, aside };
+}
+
+export const columnsAt = ({ tables }: Layout, line: number): Column[] =>
+  tables.findLast(({ from }) => from <= line)?.columns ?? [];
+
+/** Whether a line has nothing to read: a heading, a page number or a repeated page top. */
+export const isAside = ({ tables, lines, aside }: Layout, line: number) =>
+  aside.has(lines[line]!) ||
+  tables.some(({ from, heading }) => line < from && line >= from - heading);
+
+/**
+ * The column of a number or a text: the one with the nearest right or left edge. "two" means that it could be in
+ * either of two, and null that it is under none.
+ */
+export function columnOf(
+  piece: Piece,
+  columns: Column[],
+  height: number,
+): Column | "two" | null {
+  const away = columns
+    .map((column) => ({
+      column,
+      by: Math.min(
+        Math.abs(column.right - piece.right),
+        Math.abs(column.left - piece.left),
+      ),
+    }))
+    .sort((a, b) => a.by - b.by);
+  const [first, second] = away;
+  if (!first) return null;
+  const over =
+    piece.left < first.column.right && piece.right > first.column.left;
+  if (first.by > 3 * height && !over) return null;
+  if (second && second.by - first.by < 0.05 * height) return "two";
+  return first.column;
+}
+
+/** A name can stand under any heading that is not for numbers. */
+const textColumns = ["text", "batch", "expiry", "taxCode", "unknown"];
+
+function readRow(
+  line: Line,
+  columns: Column[],
+  height: number,
+  section: string | null,
+): Extract<Entry, { is: "row" }> | null {
+  const row: Extract<Entry, { is: "row" }> = {
+    is: "row",
+    line,
+    section,
+    serial: null,
+    figures: {},
+    text: [],
+    dates: null,
+    more: [],
+  };
+  const forText = columns.filter(({ name }) => textColumns.includes(name));
+  let name: Piece | null = null;
+  for (const piece of line.pieces) {
+    // A name goes on for as long as the gaps are those between words. "Syringe 5 ml" has a number in it.
+    const goesOn = name && piece.left - name.right < 1.2 * height;
+    if (goesOn && !toDates(piece.text) && !hasPaise(piece.text)) {
+      const column = columnOf(piece, columns, height);
+      const lands =
+        column &&
+        column !== "two" &&
+        !textColumns.includes(column.name) &&
+        Math.min(
+          Math.abs(column.right - piece.right),
+          Math.abs(column.left - piece.left),
+        ) <
+          height / 2;
+      if (!lands) {
+        row.text.push(piece);
+        name = piece;
+        continue;
+      }
+    }
+    if (toDates(piece.text)) {
+      if (!row.dates && columns.some(({ name }) => name === "date"))
+        row.dates = piece;
+      continue;
+    }
+    const percent = /^\d{1,2}(\.\d{1,2})?\s*%$/.test(piece.text);
+    const amount = isNumber(piece.text);
+    const counted = toQuantity(piece.text);
+    if (amount || percent || counted) {
+      const column = columnOf(piece, columns, height);
+      if (column && column !== "two") {
+        const { name } = column;
+        if (
+          name === "serial" &&
+          row.serial === null &&
+          /^\d+$/.test(piece.text)
+        )
+          row.serial = Number(piece.text);
+        else if (
+          isFigure(name) &&
+          !row.figures[name] &&
+          (amount || (name === "qty" ? counted : percent))
+        )
+          row.figures[name] = piece;
+        else if (name === "text") row.text.push(piece);
+      }
+      if (
+        amount ||
+        percent ||
+        (column && column !== "two" && column.name === "qty")
+      )
+        continue;
+    }
+    const column = columnOf(piece, forText, height);
+    // A bill can have names without a heading above them.
+    if (
+      !forText.length ||
+      (column && column !== "two" && column.name === "text")
+    ) {
+      row.text.push(piece);
+      name = piece;
+    }
+  }
+  const { figures } = row;
+  return figures.amount && (row.text.length || figures.qty) ? row : null;
+}
+
+/** Whether a text stands where the names of the rows stand. */
+const underNames = (
+  line: Line,
+  row: Extract<Entry, { is: "row" }>,
+  h: number,
+) =>
+  row.text[0] !== undefined &&
+  Math.abs(line.pieces[0]!.left - row.text[0].left) < h;
+
+/** Names every line of a page. Lines that mean nothing to us are left out, but their numbers are counted later. */
+export function readEntries(
+  layout: Layout,
+  carry: Carry,
+  { loose = false } = {},
+): { entries: Entry[]; section: string | null; sections: string[] } {
+  const { lines, height } = layout;
+  const entries: Entry[] = [];
+  const sections = [...carry.sections];
+  let section = carry.section;
+  const hospital = hospitalOf(layout);
+
+  for (const [at, line] of lines.entries()) {
+    if (isAside(layout, at)) continue;
+    const columns = columnsAt(layout, at);
+    const amount = onlyAmount(line);
+    const label = labelOf(line);
+    if (amount && label) {
+      const named = subtotalOf(label, sections, loose);
+      if (named !== null) {
+        entries.push({
+          is: "subtotal",
+          line,
+          section: named || (section ?? ""),
+          amount,
+        });
+        continue;
+      }
+      const total = totalOf(label, loose);
+      if (total) {
+        entries.push({ is: "total", line, amount, ...total });
+        continue;
+      }
+      const ref = receiptOf(label);
+      if (ref !== null) {
+        const date = line.pieces
+          .flatMap(({ text }) => text.split(/\s{1,}/))
+          .map((word) => toDates(word)?.from)
+          .find(Boolean);
+        entries.push({ is: "receipt", line, ref, date: date ?? null, amount });
+        continue;
+      }
+      // The summary at the end of a bill names each section again.
+      if (isSection(label, sections, loose)) {
+        entries.push({ is: "subtotal", line, section: label, amount });
+        continue;
+      }
+    }
+    if (!columns.length) continue;
+    const row = readRow(line, columns, height, section);
+    if (row) {
+      entries.push(row);
+      continue;
+    }
+    if (line.pieces.some(({ text }) => isNumber(text))) continue;
+    const last = entries.at(-1);
+    if (
+      last?.is === "row" &&
+      underNames(line, last, height) &&
+      !isSection(label, sections, loose) &&
+      line.top - (last.more.at(-1) ?? last.line).bottom < 1.5 * height &&
+      (last.line.pieces[0]!.bold || !line.pieces.every(({ bold }) => bold))
+    ) {
+      last.more.push(line);
+      last.text.push(...line.pieces);
+      continue;
+    }
+    const all = line.pieces;
+    if (label === hospital) continue;
+    if (
+      isSection(label, sections, loose) ||
+      (all.every(({ bold }) => bold) && all.length === 1 && simple(label)) ||
+      (label === label.toUpperCase() &&
+        /[A-Z]{4}/.test(label) &&
+        all.length === 1)
+    ) {
+      if (
+        /^(page|bill summary|advance receipts?|receipts?|summary)\b/i.test(
+          label,
+        )
+      )
+        continue;
+      section = label;
+      if (!sections.some((name) => simple(name) === simple(label)))
+        sections.push(label);
+    }
+  }
+  return { entries, section, sections };
+}
+
+/** The numbers that a reading used, each one as often as it used it. */
+export const piecesOf = (entry: Entry): Piece[] =>
+  entry.is === "row" ? Object.values(entry.figures) : [entry.amount];
+
+/** Turns the lines of a page into the form that every reader gives. */
+export function toPage(
+  layout: Layout,
+  entries: Entry[],
+  { pdfCheck }: Pick<ReadPage, "pdfCheck">,
+): ReadPage {
+  const page: ReadPage = {
+    ...readHeader(layout),
+    isBill: layout.lines.some(({ pieces }) =>
+      pieces.some(({ text }) => hasPaise(text)),
+    ),
+    pdfCheck,
+    rows: [],
+    subtotals: [],
+    discountPercent: null,
+    totals: {},
+    receipts: [],
+    unread: [],
+  };
+  for (const entry of entries) {
+    if (entry.is === "row") {
+      const { figures, serial, section, line, more } = entry;
+      // Two values can touch, so a name can begin with the dates.
+      const words = textOf(entry.text);
+      const before = entry.dates ? "" : leadingDates(words);
+      const dates = toDates(entry.dates?.text ?? before.trim());
+      const qty = figures.qty && toQuantity(figures.qty.text);
+      const figure = (name: FigureName) => figures[name]?.text ?? null;
+      page.rows.push({
+        section,
+        serial,
+        text: words.slice(before.length).trim(),
+        from: dates?.from ?? null,
+        to: dates?.to ?? null,
+        qty: qty
+          ? figures.qty!.text.replace(/\s*[a-z.]+$/i, "")
+          : figure("qty"),
+        unit: qty?.unit ?? null,
+        rate: figure("rate"),
+        mrp: figure("mrp"),
+        amount: figure("amount"),
+        discount: figure("discount"),
+        tax: figure("tax"),
+        top: line.top,
+        bottom: more.at(-1)?.bottom ?? line.bottom,
+      });
+    } else if (entry.is === "subtotal")
+      page.subtotals.push({
+        section: entry.section,
+        amount: entry.amount.text,
+      });
+    else if (entry.is === "total") {
+      const { name, percent, refund, amount } = entry;
+      if (name === "discount" && percent) page.discountPercent = percent;
+      // "Gross" and "Grand total" on one bill are two totals. The second is what has to be paid.
+      const place = name === "gross" && page.totals.gross ? "net" : name;
+      page.totals[place] ??= refund
+        ? `-${amount.text.replace(/^-/, "")}`
+        : amount.text;
+    } else
+      page.receipts.push({
+        ref: entry.ref,
+        date: entry.date,
+        amount: entry.amount.text,
+      });
+  }
+  return page;
+}

@@ -1,0 +1,86 @@
+import sections from "../data/sections.json" with { type: "json" };
+import totals from "../data/totals.json" with { type: "json" };
+import type { TotalName } from "../schema";
+import { alike } from "./columns";
+
+// Knows the words that stand before a total, a subtotal or a receipt, and the names of sections.
+
+/** Lower case, with single spaces and without punctuation. */
+export const simple = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9%]+/g, " ")
+    .trim();
+
+/** On a photo, a word may have a wrong letter. */
+const same = (a: string, b: string, loose: boolean) => {
+  const [x, y] = [a.replaceAll(" ", ""), b.replaceAll(" ", "")];
+  return x === y || (loose && y.length > 4 && alike(x, y) >= 0.8);
+};
+
+const names = new Set(sections.sections);
+
+/** Whether a text is the name of a section: one from our list, or one that this bill has used before. */
+export function isSection(text: string, used: string[], loose: boolean) {
+  const found = simple(text);
+  return (
+    names.has(found) ||
+    used.some((name) => same(found, simple(name), loose)) ||
+    (loose && [...names].some((name) => same(found, name, true)))
+  );
+}
+
+const labels = Object.entries(totals).flatMap(([name, texts]) =>
+  texts.map((text) => ({ name: name as TotalName, text })),
+);
+
+/** The total that a label names, such as "Less: Discount (5%)". A refund is a balance below zero. */
+export function totalOf(
+  text: string,
+  loose: boolean,
+): { name: TotalName; percent: string | null; refund: boolean } | null {
+  const percent = /(\d{1,2}(?:\.\d{1,2})?)\s*%/.exec(text)?.[1] ?? null;
+  const found = simple(text.replace(/\(?\s*\d{1,2}(\.\d{1,2})?\s*%\s*\)?/, " "))
+    .replace(/^(less|add|plus|minus) /, "")
+    .replace(/ (rs|inr)$/, "");
+  if (!found) return null;
+  const refund = /refund/.test(found);
+  if (same(found, "grand total", loose))
+    return { name: "gross", percent, refund };
+  const hit =
+    labels.find((label) => same(found, label.text, false)) ??
+    labels.find((label) => same(found, label.text, loose));
+  return hit ? { name: hit.name, percent, refund } : null;
+}
+
+/**
+ * The section of a subtotal, "" if the line does not name one, or null if it is not a subtotal. "Total" alone is not:
+ * it needs the name of a section after it.
+ */
+export function subtotalOf(
+  text: string,
+  used: string[],
+  loose: boolean,
+): string | null {
+  const start =
+    /^\s*(sub\s*-?\s*total|section\s*total|total)\b[\s:.\-–]*/i.exec(text);
+  if (!start) return null;
+  const rest = text.slice(start[0].length).trim();
+  if (/^total$/i.test(start[1]!.trim()))
+    return rest && isSection(rest, used, loose) ? rest : null;
+  return rest;
+}
+
+/** A receipt number such as R0121, RCP-2291 or 004512/26. */
+const reference = /\b(?=[a-z0-9/-]*\d{3})[a-z]{0,5}[-/]?\d{3,}(?:[-/]\d+)*\b/i;
+const day = /\b\d{1,2}[-/. ](\d{1,2}|[a-z]{3})[-/. ]\d{2,4}\b/i;
+
+/** The number of a receipt, or null if the text is not about one. It needs two signs, not only a number. */
+export function receiptOf(text: string): string | null {
+  const word = /\b(receipt|advance|deposit)\b/i.test(text);
+  const dated = day.test(text);
+  const ref = reference.exec(text.replace(day, " "))?.[0] ?? null;
+  if (ref && /[a-z]/i.test(ref) && (dated || word)) return ref;
+  return word && (ref || dated) ? (ref ?? "") : null;
+}

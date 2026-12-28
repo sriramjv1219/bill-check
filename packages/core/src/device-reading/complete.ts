@@ -1,0 +1,110 @@
+import reading from "../data/reading.json" with { type: "json" };
+import { hasPaise, toPaise, toQuantity } from "./figures";
+import { isNumber } from "./lines";
+import {
+  columnOf,
+  columnsAt,
+  figureNames,
+  isAside,
+  piecesOf,
+  type Carry,
+  type Entry,
+  type Layout,
+} from "./rows";
+
+// Is anything on the page lost, moved or used twice? It does not ask who read the page: our own rules, or AI that
+// pointed at the pieces. A sum that is wrong is normally not a mistake of the reading. The family may be here for it.
+
+const ignored = ["serial", "date", "batch", "expiry", "taxCode"];
+
+export type Row = Extract<Entry, { is: "row" }>;
+
+export const rowsOf = (entries: Entry[]) =>
+  entries.filter((entry): entry is Row => entry.is === "row");
+
+/** Why a reading of a page cannot be used, or null if it is complete. */
+export function whyIncomplete(
+  layout: Layout,
+  entries: Entry[],
+  carry: Carry,
+): "no_columns" | "incomplete_text" | null {
+  const used = new Map<unknown, number>();
+  for (const entry of entries)
+    for (const piece of piecesOf(entry)) {
+      used.set(piece, (used.get(piece) ?? 0) + 1);
+      // The figures of a row stand on its own line.
+      if (!entry.line.pieces.includes(piece)) return "incomplete_text";
+    }
+  if ([...used.values()].some((times) => times > 1)) return "incomplete_text";
+
+  const rows = rowsOf(entries);
+  const names = new Map(rows.map(({ line, text }) => [line, text]));
+  for (const [at, line] of layout.lines.entries()) {
+    if (isAside(layout, at)) continue;
+    const columns = columnsAt(layout, at);
+    const inName = names.get(line);
+    for (const piece of line.pieces) {
+      if (inName?.includes(piece) && !hasPaise(piece.text)) continue;
+      if (used.has(piece) || !isNumber(piece.text)) continue;
+      const column = columnOf(piece, columns, layout.height);
+      const money = hasPaise(piece.text);
+      const name = column === "two" || !column ? null : column.name;
+      if (name && ignored.includes(name)) continue;
+      if (name === "text" && !money) continue;
+      const figure = (figureNames as readonly (string | null)[]).includes(name);
+      if (money || figure || column === "two")
+        return rows.length ? "incomplete_text" : "no_columns";
+    }
+  }
+  let before = carry.serial;
+  for (const { serial } of rows) {
+    if (serial === null) continue;
+    // A new section may count from 1 again.
+    if (before !== null && serial !== before + 1 && serial !== 1)
+      return "incomplete_text";
+    before = serial;
+  }
+  return isMisColumned(entries) ? "incomplete_text" : null;
+}
+
+/** Quantity x rate against the amount of a row. Null if one of them is not printed. */
+export function rowSum({ figures }: Row) {
+  const milli = toQuantity(figures.qty?.text ?? null)?.milli;
+  const rate = toPaise(figures.rate?.text ?? null);
+  const amount = toPaise(figures.amount?.text ?? null);
+  if (milli === undefined || rate === null || amount === null) return null;
+  return { due: Math.round((milli * rate) / 1000), amount };
+}
+
+/**
+ * Figures that stand under the wrong heading give wrong sums on many rows, in a section that does not add up either. A
+ * few wrong rows, or wrong rows in a section that adds up, are what the hospital printed.
+ */
+function isMisColumned(entries: Entry[]): boolean {
+  const rows = rowsOf(entries);
+  const sums = rows.map((row) => ({ row, sum: rowSum(row) }));
+  const wrong = sums.filter(
+    ({ sum }) =>
+      // A return can be printed as 2 x 62.00 = -124.00.
+      sum && Math.abs(Math.abs(sum.due) - Math.abs(sum.amount)) > 100,
+  );
+  if (wrong.length <= reading.misColumned * rows.length) return false;
+  let total = 0;
+  let broken = false;
+  let whole = false;
+  let badRows = 0;
+  for (const entry of entries)
+    if (entry.is === "row") {
+      total += toPaise(entry.figures.amount!.text)!;
+      if (wrong.some(({ row }) => row === entry)) badRows++;
+      whole = true;
+    } else if (entry.is === "subtotal" && whole) {
+      if (badRows && Math.abs(total - toPaise(entry.amount.text)!) > 100)
+        broken = true;
+      total = 0;
+      badRows = 0;
+      whole = false;
+    }
+  // Rows that no subtotal on this page proves are as doubtful as rows that do not add up to theirs.
+  return broken || badRows > 0;
+}
