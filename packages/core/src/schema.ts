@@ -73,3 +73,44 @@ export type ReadPage = {
   /** Rows that are there, but could not be read. */
   unread: { afterRow: number; reason: "language" | "blurred" | "cut_off" }[];
 };
+
+/** Who gave a reading. ai_1 is the first AI reading of a figure, ai_2 the next. */
+export type Reader =
+  "pdf_text" | "paddle" | "tesseract" | "ai_1" | "ai_2" | "ai_3";
+
+/** What one reader saw. Null: it saw the row, but not the figure. */
+export type Vote<T> = { reader: Reader; value: T | null };
+
+export type FigureField =
+  "qty" | "rate" | "mrp" | "discount" | "tax" | "amount";
+export type LineField = "text" | "from" | "to" | FigureField;
+
+/** One row of a photo, with what each reader saw. Money is paise, quantity is thousandths, a percentage is text. */
+export type VotedRow = {
+  section: string | null;
+  serial: number | null;
+  /** The row number as each reader saw it. Only used to notice that a row is missing. */
+  serials: number[];
+  /** In % of the height of the straightened page. */
+  top: number;
+  bottom: number;
+  numbers: Partial<Record<FigureField, Vote<number | string>[]>>;
+  unit: string | null;
+  dates: { from: Vote<IsoDate>[]; to: Vote<IsoDate>[] };
+  text: Vote<string>[];
+  /** A reader saw one more figure with paise in this row, and could not put it under a column. */
+  leftOver: boolean;
+  /** Both readers saw the same. One reader alone never makes a figure clear. */
+  clear: LineField[];
+};
+
+export type VotedTotal = {
+  name: TotalName | "subtotal" | "receipt";
+  /** The section of a subtotal, or the number of a receipt. */
+  of: string | null;
+  date: IsoDate | null;
+  top: number;
+  bottom: number;
+  votes: Vote<number>[];
+  clear: boolean;
+};

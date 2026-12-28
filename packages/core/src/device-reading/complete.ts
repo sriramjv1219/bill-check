@@ -10,14 +10,13 @@ import {
   type Carry,
   type Entry,
   type Layout,
+  type Row,
 } from "./rows";
 
 // Is anything on the page lost, moved or used twice? It does not ask who read the page: our own rules, or AI that
 // pointed at the pieces. A sum that is wrong is normally not a mistake of the reading. The family may be here for it.
 
 const ignored = ["serial", "date", "batch", "expiry", "taxCode"];
-
-export type Row = Extract<Entry, { is: "row" }>;
 
 export const rowsOf = (entries: Entry[]) =>
   entries.filter((entry): entry is Row => entry.is === "row");

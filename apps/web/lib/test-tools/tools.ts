@@ -1,8 +1,13 @@
 import { check, vault } from "../check/browser";
 import { redraw } from "../check/picture";
 import { Stopped } from "../check/work";
+import { getTools } from "../readers/download";
+import type { Seen } from "../readers/messages";
+import { startReader, type Reader, type ReaderName } from "../readers/readers";
 
 // Tools for the browser tests. Only the test build contains them (see next.config.ts).
+
+const running: Partial<Record<ReaderName, Reader>> = {};
 
 const testTools = {
   /** The locked storage of this tab's check. */
@@ -26,6 +31,28 @@ const testTools = {
     return result.catch((error) =>
       error instanceof Stopped ? "stopped" : String(error),
     );
+  },
+
+  /** Reads a picture with one of the real readers, or with both, and says how long each took. */
+  async readPhoto(address: string, names: ReaderName[], restart = false) {
+    const picture = await (await fetch(address)).blob();
+    const found: Record<string, unknown> = {};
+    let pose: Seen["pose"] | undefined;
+    for (const name of names) {
+      if (restart || !running[name]) {
+        running[name]?.stop();
+        const files = await getTools(() => {}, new AbortController().signal);
+        const { reader, ready } = startReader(name, files);
+        await ready;
+        running[name] = reader;
+      }
+      const start = performance.now();
+      const seen = await running[name]!.read(picture, pose);
+      ({ pose } = seen);
+      found[name] = seen;
+      found[`${name}Ms`] = performance.now() - start;
+    }
+    return found;
   },
 
   /** Starts the WebAssembly worker and returns what it could and could not do. */

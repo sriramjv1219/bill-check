@@ -12,4 +12,15 @@ export {
   type Carry,
   type Entry,
 } from "./device-reading/rows";
+export { looksRead } from "./device-reading/labels";
 export { say, wording } from "./wording";
+import settings from "./data/reading.json" with { type: "json" };
+/** The numbers that are tuned on real photos and phones. */
+export { settings };
+export { shown, shownName } from "./device-reading/compare";
+export {
+  readPhotoPage,
+  type Ink,
+  type PhotoReading,
+} from "./device-reading/read-photo";
+export * from "./device-reading/ladder";

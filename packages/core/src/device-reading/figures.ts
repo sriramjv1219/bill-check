@@ -73,7 +73,14 @@ export function toDate(text: string): IsoDate | null {
   else [day, month, year] = parts as [number, number, number];
   if (year < 100) year += 2000;
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  if (month < 1 || month > 12 || day < 1 || day > last || year < 1990)
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > last ||
+    year < 1990 ||
+    year > 2099
+  )
     return null;
   const two = (n: number) => String(n).padStart(2, "0");
   return `${year}-${two(month)}-${two(day)}`;
@@ -88,6 +95,29 @@ export function toDates(
   if (!single.test(text.trim())) return null;
   const day = toDate(text);
   return { from: day, to: day };
+}
+
+/**
+ * Two values can touch, so the name of an item can begin with the dates of its row. If the second date of a stretch
+ * cannot be read, it is empty: the stretch did not end on its first day.
+ */
+export function nameAndDates(
+  words: string,
+  before: string | null,
+): { name: string; from: IsoDate | null; to: IsoDate | null } {
+  if (before?.endsWith(" to ?"))
+    return {
+      name: words.trim(),
+      from: toDates(before.slice(0, -5))?.from ?? null,
+      to: null,
+    };
+  const start = before === null ? leadingDates(words) : "";
+  const found = toDates(before ?? start.trim()) ?? { from: null, to: null };
+  const name = words.slice(start.length).trim();
+  const cut = /^(t[o0cq]?|[-–—])\s*\d[\d\W]*/i.exec(name)?.[0];
+  return cut && found.from
+    ? { name: name.slice(cut.length).trim(), from: found.from, to: null }
+    : { name, ...found };
 }
 
 /** The date or dates that a text begins with, or "". */

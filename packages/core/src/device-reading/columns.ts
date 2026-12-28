@@ -21,13 +21,11 @@ export type Columns = {
 
 /** Lower case, and without spaces, punctuation or a currency: "Amount (Rs.)" becomes "amount". */
 const tidy = (text: string) =>
-  text.trim() === "#"
-    ? "#"
-    : text
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, " ")
-        .replace(/\b(rs|inr)\b/g, "")
-        .replaceAll(" ", "");
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9#]+/g, " ")
+    .replace(/\b(rs|inr)\b/g, "")
+    .replaceAll(" ", "");
 
 const known = new Map<string, ColumnName>();
 for (const [name, texts] of Object.entries(headings))
@@ -67,12 +65,14 @@ export function headingOf(text: string, loose: boolean): ColumnName | null {
 
 /** Two headings that stand so close that they came as one text, such as "Sl No Date". */
 function apart(piece: Piece, loose: boolean): Piece[] {
-  if (headingOf(piece.text, loose)) return [piece];
+  if (headingOf(piece.text, false)) return [piece];
+  const isOne = headingOf(piece.text, loose);
   const words = piece.text.split(/\s+/);
   for (let at = 1; at < words.length; at++) {
     const first = words.slice(0, at).join(" ");
     const second = words.slice(at).join(" ");
-    if (!headingOf(first, loose) || !headingOf(second, loose)) continue;
+    const exact = !!isOne || !loose;
+    if (!headingOf(first, !exact) || !headingOf(second, !exact)) continue;
     const letter = (piece.right - piece.left) / piece.text.length;
     return [
       { ...piece, text: first, right: piece.left + first.length * letter },
@@ -95,7 +95,9 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
         .slice(at, end + 1)
         .map((piece) => piece.text)
         .join(" ");
-      const longer = headingOf(text, loose);
+      // "#" and "Date" are two headings, although "# Date" is much like "Date".
+      const isOwn = name && headingOf(pieces[end]!.text, false);
+      const longer = headingOf(text, loose && !isOwn);
       if (longer) [name, taken] = [longer, end - at + 1];
     }
     found.push({
@@ -271,12 +273,44 @@ export function columnsBySums(lines: Line[], height: number): Columns | null {
 }
 
 /** Numbers that go up by one from row to row. */
-function isSerial(group: Group, rows: Line[]) {
+function isSerial({ cells }: Pick<Group, "cells">, rows: Line[]) {
   const numbers = rows
     .toSorted((a, b) => a.top - b.top)
-    .map((line) => Number(group.cells.get(line)!.text));
+    .map((line) => Number(cells.get(line)!.text));
   const steps = numbers.slice(1).filter((n, i) => n === numbers[i]! + 1);
   return steps.length >= (numbers.length - 1) * 0.6;
+}
+
+/**
+ * A photo reader often misses the short heading of the row numbers. They are known by going up by one, at the left of
+ * most rows. Without them, nobody would notice a row that is missing.
+ */
+export function withSerials(columns: Column[], lines: Line[]): Column[] {
+  if (columns.some(({ name }) => name === "serial")) return columns;
+  // A total has only one number.
+  const rows = lines.filter(
+    ({ pieces }) => pieces.filter(({ text }) => isNumber(text)).length > 1,
+  );
+  const cells = new Map(
+    rows.flatMap((line) => {
+      const first = line.pieces[0]!;
+      return /^\d{1,3}$/.test(first.text) ? [[line, first] as const] : [];
+    }),
+  );
+  if (cells.size < 4 || cells.size * 2 < rows.length) return columns;
+  if (!isSerial({ cells }, [...cells.keys()])) return columns;
+  const pieces = [...cells.values()];
+  const serial: Column = {
+    name: "serial",
+    left: Math.min(...pieces.map(({ left }) => left)),
+    right: Math.max(...pieces.map(({ right }) => right)),
+  };
+  // What was read there instead of the heading has no meaning.
+  const others = columns.filter(
+    ({ name, left, right }) =>
+      name !== "unknown" || left > serial.right || right < serial.left,
+  );
+  return [serial, ...others];
 }
 
 /** The dates and the item names of rows without headings. */

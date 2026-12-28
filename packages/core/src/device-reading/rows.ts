@@ -8,7 +8,7 @@ import {
 } from "./columns";
 import {
   hasPaise,
-  leadingDates,
+  nameAndDates,
   toDates,
   toPaise,
   toQuantity,
@@ -55,11 +55,15 @@ export type Entry = { line: Line } & (
   | { is: "receipt"; ref: string; date: string | null; amount: Piece }
 );
 
+export type Row = Extract<Entry, { is: "row" }>;
+
 /** What goes on from one page to the next. */
 export type Carry = {
   columns: Columns | null;
   section: string | null;
   serial: number | null;
+  /** Rows after that number whose own number nobody could read. */
+  after: number;
   sections: string[];
   /** What the first page prints above its table. Later pages often print it again. */
   above: string[] | null;
@@ -69,6 +73,7 @@ export const firstPage: Carry = {
   columns: null,
   section: null,
   serial: null,
+  after: 0,
   sections: [],
   above: null,
 };
@@ -110,9 +115,9 @@ const isPageNumber = ({ pieces, top, bottom }: Line) =>
 export function layOut(
   text: PageText,
   carry: Carry,
-  { loose = false, same = 0.5 } = {},
+  { loose = false, same = 0.5, gap = 1 / 3 } = {},
 ): Layout {
-  const { lines, height } = toLines(text, same);
+  const { lines, height } = toLines(text, same, gap);
   const above = new Set(carry.above);
   const aside = new Set(
     lines.filter(
@@ -151,7 +156,7 @@ export function layOut(
       amount &&
       (totalOf(label, loose) ||
         subtotalOf(label, carry.sections, loose) !== null ||
-        receiptOf(label) !== null)
+        receiptOf(label, loose) !== null)
     );
   });
   const totals = lines.flatMap((line) => {
@@ -211,8 +216,9 @@ function readRow(
   columns: Column[],
   height: number,
   section: string | null,
-): Extract<Entry, { is: "row" }> | null {
-  const row: Extract<Entry, { is: "row" }> = {
+  loose: boolean,
+): Row | null {
+  const row: Row = {
     is: "row",
     line,
     section,
@@ -245,8 +251,10 @@ function readRow(
       }
     }
     if (toDates(piece.text)) {
-      if (!row.dates && columns.some(({ name }) => name === "date"))
-        row.dates = piece;
+      if (row.dates)
+        // A second day that was not joined to the first. The row did not end on its first day.
+        row.dates = { ...row.dates, text: `${row.dates.text} to ?` };
+      else if (columns.some(({ name }) => name === "date")) row.dates = piece;
       continue;
     }
     const percent = /^\d{1,2}(\.\d{1,2})?\s*%$/.test(piece.text);
@@ -288,15 +296,18 @@ function readRow(
     }
   }
   const { figures } = row;
-  return figures.amount && (row.text.length || figures.qty) ? row : null;
+  const named = row.text.length > 0 || !!figures.qty;
+  // A photo reader can miss the amount of a row, or anything else in it. The row is still there.
+  const seen =
+    !!figures.amount ||
+    (loose &&
+      row.text.length > 0 &&
+      (!!figures.rate || (row.serial !== null && !!row.dates)));
+  return seen && named ? row : null;
 }
 
 /** Whether a text stands where the names of the rows stand. */
-const underNames = (
-  line: Line,
-  row: Extract<Entry, { is: "row" }>,
-  h: number,
-) =>
+const underNames = (line: Line, row: Row, h: number) =>
   row.text[0] !== undefined &&
   Math.abs(line.pieces[0]!.left - row.text[0].left) < h;
 
@@ -313,7 +324,7 @@ export function readEntries(
   const hospital = hospitalOf(layout);
 
   for (const [at, line] of lines.entries()) {
-    if (isAside(layout, at)) continue;
+    if (isAside(layout, at) || !line.pieces.length) continue;
     const columns = columnsAt(layout, at);
     const amount = onlyAmount(line);
     const label = labelOf(line);
@@ -333,7 +344,7 @@ export function readEntries(
         entries.push({ is: "total", line, amount, ...total });
         continue;
       }
-      const ref = receiptOf(label);
+      const ref = receiptOf(label, loose);
       if (ref !== null) {
         const date = line.pieces
           .flatMap(({ text }) => text.split(/\s{1,}/))
@@ -349,7 +360,7 @@ export function readEntries(
       }
     }
     if (!columns.length) continue;
-    const row = readRow(line, columns, height, section);
+    const row = readRow(line, columns, height, section, loose);
     if (row) {
       entries.push(row);
       continue;
@@ -416,18 +427,18 @@ export function toPage(
   for (const entry of entries) {
     if (entry.is === "row") {
       const { figures, serial, section, line, more } = entry;
-      // Two values can touch, so a name can begin with the dates.
-      const words = textOf(entry.text);
-      const before = entry.dates ? "" : leadingDates(words);
-      const dates = toDates(entry.dates?.text ?? before.trim());
+      const { name, from, to } = nameAndDates(
+        textOf(entry.text),
+        entry.dates?.text ?? null,
+      );
       const qty = figures.qty && toQuantity(figures.qty.text);
       const figure = (name: FigureName) => figures[name]?.text ?? null;
       page.rows.push({
         section,
         serial,
-        text: words.slice(before.length).trim(),
-        from: dates?.from ?? null,
-        to: dates?.to ?? null,
+        text: name,
+        from,
+        to,
         qty: qty
           ? figures.qty!.text.replace(/\s*[a-z.]+$/i, "")
           : figure("qty"),

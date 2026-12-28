@@ -60,6 +60,7 @@ export function finishPdfPage(
       columns: last
         ? { columns: last.columns, by: layout.by ?? "words" }
         : carry.columns,
+      after: 0,
       serial:
         rowsOf(entries).findLast(({ serial }) => serial !== null)?.serial ??
         carry.serial,

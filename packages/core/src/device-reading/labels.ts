@@ -1,7 +1,8 @@
 import sections from "../data/sections.json" with { type: "json" };
 import totals from "../data/totals.json" with { type: "json" };
 import type { TotalName } from "../schema";
-import { alike } from "./columns";
+import { alike, headingOf } from "./columns";
+import { hasPaise, toDates } from "./figures";
 
 // Knows the words that stand before a total, a subtotal or a receipt, and the names of sections.
 
@@ -77,10 +78,24 @@ const reference = /\b(?=[a-z0-9/-]*\d{3})[a-z]{0,5}[-/]?\d{3,}(?:[-/]\d+)*\b/i;
 const day = /\b\d{1,2}[-/. ](\d{1,2}|[a-z]{3})[-/. ]\d{2,4}\b/i;
 
 /** The number of a receipt, or null if the text is not about one. It needs two signs, not only a number. */
-export function receiptOf(text: string): string | null {
+export function receiptOf(text: string, loose = false): string | null {
+  if (loose)
+    // "RO121" is R0121.
+    text = text.replace(
+      /\b([a-z]{1,4})([0-9OQ]{3,})\b/gi,
+      (all, letters, rest) =>
+        /\d/.test(rest) ? letters + rest.replace(/[OQ]/gi, "0") : all,
+    );
   const word = /\b(receipt|advance|deposit)\b/i.test(text);
   const dated = day.test(text);
   const ref = reference.exec(text.replace(day, " "))?.[0] ?? null;
   if (ref && /[a-z]/i.test(ref) && (dated || word)) return ref;
   return word && (ref || dated) ? (ref ?? "") : null;
 }
+
+/** Whether a text is something that only a page the right way up gives: money, a date, a heading or a total. */
+export const looksRead = (text: string) =>
+  hasPaise(text) ||
+  toDates(text) !== null ||
+  (text.length > 2 && headingOf(text, false) !== null) ||
+  totalOf(text, false) !== null;

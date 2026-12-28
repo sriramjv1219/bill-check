@@ -4,6 +4,14 @@ import { securityHeaders } from "./lib/security-policy.mts";
 // The test build adds the tools in lib/test-tools. It has its own folder and is never published.
 const testBuild = process.env.BILL_CHECK_TEST_BUILD === "1";
 
+// Next.js asks again for a file in public/ on every visit. The address of these changes with their contents.
+const readerFiles = {
+  source: "/readers/:path*",
+  headers: [
+    { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+  ],
+};
+
 const nextConfig: NextConfig = {
   distDir: testBuild ? ".next-test" : ".next",
   env: { TEST_TOOLS: testBuild ? "on" : "off" },
@@ -15,6 +23,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
+    // The full version can also use the graphics card. It is twice as large, and we only use the processor.
+    resolveAlias: { "onnxruntime-web": "onnxruntime-web/wasm" },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
@@ -24,7 +34,9 @@ const nextConfig: NextConfig = {
   },
   // Not in development: its tools need inline scripts and eval. The policy is tested on the built site.
   headers: async () =>
-    process.env.NODE_ENV === "production" ? securityHeaders : [],
+    process.env.NODE_ENV === "production"
+      ? [...securityHeaders, readerFiles]
+      : [],
 };
 
 export default nextConfig;

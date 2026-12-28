@@ -40,9 +40,13 @@ const isComplete = (text: string) => isNumber(text) || toDates(text) !== null;
 
 /**
  * Pieces are on one line if their middles are close. "Same" is how close, in text heights. A line of a photo can still
- * slope a little, so each piece is compared with the one to its left.
+ * slope a little, so each piece is compared with the one to its left. "Gap" is how far apart the words of one text are.
  */
-export function toLines({ words, shape }: PageText, same: number): Lines {
+export function toLines(
+  { words, shape }: PageText,
+  same: number,
+  gap = 1 / 3,
+): Lines {
   const pieces = words
     .filter(({ text }) => text.trim())
     .map(({ text, left, right, top, bottom, bold = false }): Piece => ({
@@ -70,7 +74,7 @@ export function toLines({ words, shape }: PageText, same: number): Lines {
   }
   const lines = rows
     .map((row): Line => {
-      const joined = joinRanges(join(row, height), height);
+      const joined = joinRanges(join(row, height, gap * height), height);
       return {
         pieces: joined,
         top: Math.min(...joined.map(({ top }) => top)),
@@ -103,7 +107,7 @@ function joinRanges(row: Piece[], height: number): Piece[] {
     if (
       from &&
       to &&
-      /^(to|[-–—])$/i.test(to.text) &&
+      /^(t[o0cq]|[-–—])$/i.test(to.text) &&
       toDates(from.text) &&
       toDates(piece.text) &&
       to.left - from.right < 1.5 * height &&
@@ -122,21 +126,21 @@ function joinRanges(row: Piece[], height: number): Piece[] {
 }
 
 /** Whether two neighbours are parts of one text or one number, and not two values that stand close together. */
-function belong(a: Piece, b: Piece, height: number) {
+function belong(a: Piece, b: Piece, height: number, most: number) {
   const gap = b.left - a.right;
-  if (gap >= height / 3) return false;
+  if (gap >= most) return false;
   // One number that was printed in two parts, such as "1," and "250.00".
   if (/[\d][.,]$/.test(a.text) || /^[.,]\d/.test(b.text))
-    return gap > -height / 3 && toPaise(a.text + b.text) !== null;
+    return Math.abs(gap) < height / 3 && toPaise(a.text + b.text) !== null;
   return !isComplete(a.text) && !hasPaise(b.text) && toDates(b.text) === null;
 }
 
-/** Joins pieces that are less than a third of a text height apart, unless one of them is complete by itself. */
-function join(row: Piece[], height: number): Piece[] {
+/** Joins pieces that are closer than this, unless one of them is complete by itself. */
+function join(row: Piece[], height: number, most: number): Piece[] {
   const joined: Piece[] = [];
   for (const piece of row) {
     const last = joined.at(-1);
-    if (last && belong(last, piece, height)) {
+    if (last && belong(last, piece, height, most)) {
       const gap = piece.left - last.right > height / 12 ? " " : "";
       joined[joined.length - 1] = {
         text: last.text + gap + piece.text,
