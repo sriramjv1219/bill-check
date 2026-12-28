@@ -3,7 +3,7 @@ import { newBill, newPage } from "@bill-check/core";
 import { readPages, readSaved, type Saved } from "./saved";
 
 const good: Saved = {
-  version: 2,
+  version: 3,
   screen: "moment",
   answers: {
     relationship: "minor",
@@ -36,8 +36,8 @@ test("S7.6 on Consent the answers may be incomplete, because the family is chang
 test.each<[string, unknown]>([
   ["nothing", null],
   ["text", "moment"],
-  ["an older version", { ...good, version: 1 }],
-  ["a newer version", { ...good, version: 3 }],
+  ["an older version", { ...good, version: 2 }],
+  ["a newer version", { ...good, version: 4 }],
   ["an unknown screen", { ...good, screen: "report" }],
   ["no answers", { ...good, answers: undefined }],
   [

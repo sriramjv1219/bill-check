@@ -1,3 +1,4 @@
+import { items } from "@bill-check/core/items";
 import { afterEach, expect, test, vi } from "vitest";
 import { noAnswers, type Answers, type Moment } from "./answers";
 import { createCheck, type Browser } from "./check";
@@ -38,6 +39,7 @@ const browser = (
 ): Browser => ({
   tab,
   opener: madeUpOpener,
+  loadItems: async () => items,
   phone: madeUpPhone().phone,
   go,
   path: () => "/check",
@@ -142,7 +144,7 @@ test("S6.4 the answers are saved once the family agrees, and Moment waits for it
   expect(check.getState().screen).toBe("consent");
   await agreed;
   expect(await vault.open()).toEqual({
-    version: 2,
+    version: 3,
     bill: null,
     screen: "moment",
     answers: {
@@ -230,7 +232,7 @@ test.each<Moment>(["stay", "discharge", "paid"])(
       problem: null,
     });
     expect(readSaved(await vault.open())).toEqual({
-      version: 2,
+      version: 3,
       bill: null,
       screen: "upload",
       answers,

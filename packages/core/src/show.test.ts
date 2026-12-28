@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { quantity, rupees } from "./show";
+import { day, quantity, rupees } from "./show";
 
 test.each([
   [0, "₹0.00"],
@@ -21,4 +21,10 @@ test("a quantity has no more figures than it needs", () => {
     "0.125",
     "0",
   ]);
+});
+
+test("S30.5 dates and amounts are shown as Indian families write them", () => {
+  expect(day("2026-12-24")).toBe("24 Dec 2026");
+  expect(day("2027-01-05")).toBe("5 Jan 2027");
+  expect(rupees(12_500_000)).toBe("₹1,25,000.00");
 });

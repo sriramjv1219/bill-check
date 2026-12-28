@@ -1,0 +1,362 @@
+import { categoryOfSection, type Category } from "./categories";
+import { alike } from "./device-reading/columns";
+import { isForeign, shown, shownName } from "./device-reading/compare";
+import { toDate, toPaise, toQuantity } from "./device-reading/figures";
+import { saysHospital } from "./device-reading/header";
+import { settle, type Totals } from "./device-reading/settle";
+import type { Items } from "./items";
+import {
+  pageOf,
+  statusOf,
+  type BillRecord,
+  type PageRecord,
+  type PageStatus,
+  type Stay,
+} from "./reading";
+import type { IsoDate, ReadRow, TotalName, VotedRow } from "./schema";
+
+// Joins the pages into one bill, as the family sees it. Nothing here chooses a figure to make a sum fit.
+
+/** A value, and whether the two readers of a photo saw the same. */
+export type Shown<T> = { value: T; clear: boolean };
+
+/** The figures of a line that a family sees. */
+export type LineFigure = "qty" | "rate" | "amount";
+
+export type Line = {
+  page: number;
+  /** The printed number of the row. */
+  serial: number | null;
+  /** The printed heading it stands under. */
+  section: string | null;
+  category: Category;
+  /** The number of the item in our list, or null if it is not in it. */
+  itemId: string | null;
+  /** As it is printed. */
+  text: string;
+  qtyMilli: number | null;
+  unit: string | null;
+  ratePaise: number | null;
+  /** Null: the row was seen, but not its amount. */
+  amountPaise: number | null;
+  /** The two readers of a photo differ on these. */
+  notClear: LineFigure[];
+};
+
+/** Something on a page that nobody could read. It is in no sum. */
+export type Unread = {
+  /** How many lines of the page stand above it. */
+  after: number;
+  reason: "language" | "other";
+};
+
+export type BillPage = {
+  number: number;
+  status: PageStatus | null;
+  lines: Line[];
+  unread: Unread[];
+  hasTotals: boolean;
+};
+
+export type Bill = {
+  hospital: Shown<string> | null;
+  admitted: Shown<IsoDate> | null;
+  discharged: Shown<IsoDate> | null;
+  /** Null if a date is missing, or if the dates cannot be right. */
+  nights: number | null;
+  pages: BillPage[];
+  /** The full amount, before any discount or advance. Null if it was not read. */
+  total: Shown<number> | null;
+  totals: Totals<Shown<number>>;
+};
+
+/** Letters that are not Latin, and no word that is. The readers know only English. */
+const isRegional = (text: string) =>
+  /(?:(?=\p{L})\P{Script=Latin}.*){2}/u.test(text) &&
+  !/\p{Script=Latin}{3}/u.test(text);
+
+const plain = (value: string) =>
+  value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+type Rows = {
+  lines: Omit<Line, "page">[];
+  unread: Unread[];
+};
+
+const orNull = (value: number | string | null) =>
+  typeof value === "number" ? value : null;
+
+const fromRow = (row: ReadRow, section: string | null, items: Items) => ({
+  serial: row.serial,
+  ...itemOf([row.text], section, items),
+  section,
+  text: row.text,
+  qtyMilli: toQuantity(row.qty)?.milli ?? null,
+  unit: row.unit,
+  ratePaise: toPaise(row.rate),
+  amountPaise: toPaise(row.amount),
+  notClear: [],
+});
+
+const lineFigures = ["qty", "rate", "amount"] as const;
+
+function fromVotes(row: VotedRow, items: Items) {
+  const { numbers, clear } = row;
+  const names = row.text.flatMap(({ value }) => value ?? []);
+  const item = itemOf(names, row.section, items);
+  // The readers can differ in a space or a letter. The one that is written as in our list has it right.
+  // One that has less on it than the other is cut short.
+  const name = shownName(row);
+  const spelled = names.find(
+    (one) =>
+      item.itemId &&
+      items.isSpelled(one) &&
+      alike(plain(one), plain(name)) >= 0.8,
+  );
+  return {
+    serial: row.serial,
+    ...item,
+    section: row.section,
+    text: spelled ?? name,
+    qtyMilli: orNull(shown(numbers.qty)),
+    unit: row.unit,
+    ratePaise: orNull(shown(numbers.rate)),
+    amountPaise: orNull(shown(numbers.amount)),
+    notClear: lineFigures.filter(
+      (name) => numbers[name] && !clear.includes(name),
+    ),
+  };
+}
+
+/** The item that the readers' names stand for. If they name two items, nobody knows which one it is. */
+function itemOf(names: string[], section: string | null, items: Items) {
+  const found = new Set(names.flatMap((name) => items.find(name) ?? []));
+  const [item] = found;
+  const groups = new Set([...found].map(({ category }) => category));
+  return {
+    itemId: item && found.size === 1 ? item.id : null,
+    category:
+      item && groups.size === 1 ? item.category : categoryOfSection(section),
+  };
+}
+
+/**
+ * The lines of one page, and the places where something could not be read. A section goes on over the end of a page, so
+ * it can have begun before.
+ */
+export function linesOf(
+  page: PageRecord,
+  items: Items,
+  before: string | null = null,
+): Rows {
+  const read = pageOf(page);
+  let section = before;
+  const lines: Rows["lines"] = [];
+  const unread: Unread[] = [];
+  const add = (reason: Unread["reason"]) =>
+    unread.push({ after: lines.length, reason });
+  if (read) {
+    const gaps = (row: number) => {
+      for (const { afterRow, reason } of read.unread)
+        if (afterRow === row) add(reason === "language" ? "language" : "other");
+    };
+    gaps(0);
+    for (const [i, row] of read.rows.entries()) {
+      section = row.section ?? section;
+      if (isRegional(row.text)) add("language");
+      else lines.push(fromRow(row, section, items));
+      gaps(i + 1);
+    }
+    return { lines, unread };
+  }
+  const { rows = [], gaps = [] } = page.photo ?? {};
+  for (const [i, row] of rows.entries()) {
+    if (gaps.includes(i)) add("other");
+    // A name in our list is English, also if one reader missed it.
+    const known = row.text.some(({ value }) => value && items.find(value));
+    if (isForeign(row) && !known) add("language");
+    else lines.push(fromVotes(row, items));
+  }
+  if (rows.length && (page.cutOff || gaps.includes(rows.length))) add("other");
+  return { lines, unread };
+}
+
+const totalNames: readonly string[] = [
+  "gross",
+  "discount",
+  "tax",
+  "roundOff",
+  "net",
+  "credited",
+  "balance",
+] satisfies TotalName[];
+
+function totalsOnPage(page: PageRecord): Totals<Shown<number>> {
+  const read = pageOf(page);
+  if (read)
+    return Object.fromEntries(
+      Object.entries(read.totals).flatMap(([name, text]) => {
+        const value = toPaise(text);
+        return value === null ? [] : [[name, { value, clear: true }]];
+      }),
+    );
+  return settle(
+    (page.photo?.totals ?? []).flatMap(({ name, votes, clear }) => {
+      const value = shown(votes);
+      return totalNames.includes(name) && value !== null
+        ? [{ name: name as TotalName, value: { value, clear } }]
+        : [];
+    }),
+  );
+}
+
+/**
+ * The totals of the bill stand after its last row, sometimes over two pages. If there are none, such as on a bill with
+ * lists added behind it, they are those of the last page that has a total.
+ */
+function totalsOfBill(
+  pages: { lines: unknown[]; totals: Totals<Shown<number>> }[],
+): Totals<Shown<number>> {
+  const from = Math.max(
+    0,
+    pages.findLastIndex(({ lines }) => lines.length > 0),
+  );
+  const last = pages.slice(from).map(({ totals }) => totals);
+  const found = settle(
+    last.flatMap((totals) =>
+      Object.entries(totals).map(([name, value]) => ({
+        name: name as TotalName,
+        value,
+      })),
+    ),
+  );
+  if (found.gross) return found;
+  const earlier = pages.findLast(({ totals }) => totals.gross)?.totals;
+  return { ...earlier, ...found };
+}
+
+/**
+ * The full amount of the bill. A bill can print only what has to be paid. That is the full amount if it says nothing of
+ * a discount or tax, and if it is not what is left after an advance.
+ */
+function fullAmount(totals: Totals<Shown<number>>): Shown<number> | null {
+  const { gross, discount, tax, roundOff, net, credited, balance } = totals;
+  if (gross) return gross;
+  if (!net || discount || tax || roundOff) return null;
+  const isBeforeAdvance =
+    !credited || net.value - Math.abs(credited.value) === balance?.value;
+  return isBeforeAdvance ? net : null;
+}
+
+/** One field of the page tops: what is sure on any page, otherwise what was seen first. */
+function fromHeaders(
+  pages: PageRecord[],
+  field: "hospital" | "admitted" | "discharged",
+): Shown<string> | null {
+  const seen = pages.flatMap((page): Shown<string>[] => {
+    const read = pageOf(page);
+    if (read) {
+      const value = read.header?.[field];
+      return value ? [{ value, clear: true }] : [];
+    }
+    const [first, second] = (["paddle", "tesseract"] as const).map(
+      (reader) =>
+        page.photo?.headers.find((one) => one.reader === reader)?.page.header?.[
+          field
+        ] ?? null,
+    );
+    if (!first && !second) return [];
+    const same = !!first && !!second && plain(first) === plain(second);
+    // One reader alone can take any large text for the hospital.
+    if (field === "hospital" && !same) {
+      const named = [first, second].find((name) => name && saysHospital(name));
+      return named ? [{ value: named, clear: false }] : [];
+    }
+    // The second reader separates words better.
+    return [{ value: (same ? second : (first ?? second))!, clear: same }];
+  });
+  return seen.find(({ clear }) => clear) ?? seen[0] ?? null;
+}
+
+/** The nights between two days, or null if the second is before the first. */
+export function nightsBetween(admitted: IsoDate, discharged: IsoDate) {
+  const nights = (Date.parse(discharged) - Date.parse(admitted)) / 86_400_000;
+  return nights >= 0 ? nights : null;
+}
+
+/** What has to be changed before a correction can be kept, or null. A date can be left empty. */
+export function stayProblem({
+  hospital,
+  admitted,
+  discharged,
+}: Stay): keyof Stay | null {
+  if (!hospital?.trim()) return "hospital";
+  if (admitted && toDate(admitted) !== admitted) return "admitted";
+  if (discharged && toDate(discharged) !== discharged) return "discharged";
+  return admitted && discharged && nightsBetween(admitted, discharged) === null
+    ? "discharged"
+    : null;
+}
+
+/**
+ * A row number that nobody could read is known all the same if the numbers around it go on exactly. It only says where
+ * the row is, also over the end of a page.
+ */
+function numberRows(lines: Line[]): Line[] {
+  const numbered = [...lines];
+  let before = -1;
+  for (const [i, { serial }] of lines.entries()) {
+    if (serial === null) continue;
+    const last = before < 0 ? 0 : lines[before]!.serial!;
+    if (serial - last === i - before)
+      for (let at = before + 1; at < i; at++)
+        numbered[at] = { ...lines[at]!, serial: serial - (i - at) };
+    before = i;
+  }
+  return numbered;
+}
+
+/** Everything that is known of the bill. What the family corrected counts before what was read. */
+export function toBill(
+  record: BillRecord,
+  records: PageRecord[],
+  items: Items,
+): Bill {
+  let section: string | null = null;
+  const pages = records.map((page, i) => {
+    const { lines, unread } = linesOf(page, items, section);
+    section = lines.at(-1)?.section ?? section;
+    return {
+      number: i + 1,
+      status: statusOf(record, page, i + 1),
+      lines: lines.map((line) => ({ ...line, page: i + 1 })),
+      unread,
+      totals: totalsOnPage(page),
+    };
+  });
+  const numbered = numberRows(pages.flatMap(({ lines }) => lines));
+  const { corrected } = record;
+  const stay = (field: keyof Stay): Shown<string> | null => {
+    if (!corrected) return fromHeaders(records, field);
+    const value = corrected[field];
+    return value ? { value, clear: true } : null;
+  };
+  const [admitted, discharged] = [stay("admitted"), stay("discharged")];
+  const totals = totalsOfBill(pages);
+  return {
+    hospital: stay("hospital"),
+    admitted,
+    discharged,
+    nights:
+      admitted && discharged
+        ? nightsBetween(admitted.value, discharged.value)
+        : null,
+    pages: pages.map(({ totals, ...page }) => ({
+      ...page,
+      lines: numbered.filter((line) => line.page === page.number),
+      hasTotals: Object.keys(totals).length > 0,
+    })),
+    total: fullAmount(totals),
+    totals,
+  };
+}

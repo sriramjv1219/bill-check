@@ -1,4 +1,6 @@
-// How figures are shown to a family. The same on every phone, whatever its language.
+import type { IsoDate } from "./schema";
+
+// How figures and dates are shown to a family. The same on every phone, whatever its language.
 
 /** 12500000 paise are ₹1,25,000.00. */
 export function rupees(paise: number): string {
@@ -13,3 +15,11 @@ export function rupees(paise: number): string {
 
 /** 1500 thousandths are 1.5. */
 export const quantity = (milli: number): string => String(milli / 1000);
+
+const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+/** 2026-12-24 is 24 Dec 2026. */
+export function day(date: IsoDate): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return `${day} ${months[month! - 1]} ${year}`;
+}

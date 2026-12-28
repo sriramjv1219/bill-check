@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
-  linesOf,
+  linesOf as readLines,
   newBill,
   statusOf,
   type BillRecord,
   type PageRecord,
 } from "@bill-check/core";
+import { items } from "@bill-check/core/items";
 import { pageOf } from "@bill-check/core/made-up-page";
 import {
   aiPage,
@@ -29,6 +30,8 @@ import { createWork } from "./work";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
+
+const linesOf = (page: PageRecord) => readLines(page, items).lines;
 
 const seconds = (count: number) => count * 1000;
 const minutes = (count: number) => seconds(count * 60);
@@ -172,7 +175,7 @@ describe("the phone reads what it can by itself", () => {
       qtyMilli: 2000,
       ratePaise: 100,
       amountPaise: 200,
-      clear: true,
+      notClear: [],
     });
   });
 

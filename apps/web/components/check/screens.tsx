@@ -16,7 +16,7 @@ import { useCheck } from "./use-check";
 
 /** Shows the screen the check is on. */
 export function CheckScreens() {
-  const { screen, asking, reading } = useCheck();
+  const { screen, asking, reading, items } = useCheck();
   // Also after "← Back" while files were being added: adding waits for the answer.
   if (asking) return <Password asking={asking} />;
   switch (screen) {
@@ -41,7 +41,7 @@ export function CheckScreens() {
     case "nothing_read":
       return <NothingRead />;
     case "first_look":
-      return <FirstLook reading={reading!} />;
+      return <FirstLook reading={reading!} items={items} />;
     case "ended":
       return <Ended />;
   }

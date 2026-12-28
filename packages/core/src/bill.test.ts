@@ -1,0 +1,510 @@
+import { describe, expect, test } from "vitest";
+import { stayProblem, toBill } from "./bill";
+import { toBreakdown } from "./breakdown";
+import { pageOf, type Cells } from "./device-reading/made-up-page";
+import { readPdfPage } from "./device-reading/read-pdf";
+import { readPhotoPage } from "./device-reading/read-photo";
+import { firstPage, type Carry } from "./device-reading/rows";
+import { items } from "./items";
+import { newBill, newPage, type PageRecord } from "./reading";
+import type { PageText, ReadPage, ReadRow } from "./schema";
+
+// S30, S31 and S33 on small made-up pages. All made-up bills are in whole-bills.test.ts in apps/web.
+
+const headings: Cells = {
+  no: "#",
+  date: "Date",
+  name: "Particulars",
+  qty: "Qty",
+  rate: "Rate",
+  amount: "Amount",
+};
+const row = (no: number, name: string, amount: string): Cells => ({
+  no: String(no),
+  date: "07-10-26",
+  name,
+  qty: "1",
+  rate: amount,
+  amount,
+});
+const total = (name: string, amount: string): Cells => ({ name, amount });
+const top = ["Lantern Hill Hospital", { no: "Admitted: 10-12-2026" }];
+const plain = [
+  headings,
+  "PHARMACY",
+  row(1, "Paracetamol 650mg Tab", "100.00"),
+  row(2, "Urine Bag", "300.00"),
+];
+
+/** A PDF of these pages, with what goes on from one to the next. */
+function pdf(...pages: (Cells | string)[][]): PageRecord[] {
+  let carry: Carry = firstPage;
+  return pages.map((lines, i) => {
+    const reading = readPdfPage(pageOf(lines), carry);
+    ({ carry } = reading);
+    return {
+      ...newPage(1, i + 1, "pdf"),
+      pdf: reading,
+      results: { P1: { ok: true, why: null } },
+    };
+  });
+}
+
+const photo = (
+  paddle: PageText,
+  tesseract: PageText = paddle,
+  changes: Partial<PageRecord> = {},
+): PageRecord => ({
+  ...newPage(1, 1, "photo"),
+  photo: readPhotoPage({ paddle, tesseract }, null, firstPage),
+  results: { O1: { ok: true, why: null } },
+  ...changes,
+});
+const swap = (text: PageText, from: string, to: string): PageText => ({
+  ...text,
+  words: text.words.map((word) =>
+    word.text === from ? { ...word, text: to } : word,
+  ),
+});
+
+const lost: PageRecord = {
+  ...newPage(1, 9, "photo"),
+  results: {
+    O1: { ok: false, why: "no_columns" },
+    O3: { ok: false, why: null, error: "BAD_READING" },
+  },
+};
+const bill = (pages: PageRecord[], corrected = newBill("r").corrected) =>
+  toBill({ ...newBill("r"), corrected }, pages, items);
+const money = (pages: PageRecord[]) => toBreakdown(bill(pages));
+
+const aiRow = (text: string, changes: Partial<ReadRow> = {}): ReadRow => ({
+  section: null,
+  serial: null,
+  text,
+  from: null,
+  to: null,
+  qty: "1",
+  unit: null,
+  rate: null,
+  mrp: null,
+  amount: "10.00",
+  discount: null,
+  tax: null,
+  top: null,
+  bottom: null,
+  ...changes,
+});
+const byAi = (
+  rows: ReadRow[],
+  changes: Partial<ReadPage> = {},
+): PageRecord => ({
+  ...newPage(1, 1, "photo"),
+  results: { O3: { ok: true, why: null } },
+  ai: {
+    isBill: true,
+    printedPage: null,
+    printedPages: null,
+    header: null,
+    billNumber: null,
+    pdfCheck: null,
+    rows,
+    subtotals: [],
+    discountPercent: null,
+    totals: {},
+    receipts: [],
+    unread: [],
+    ...changes,
+  },
+});
+
+describe("S30 the hospital and the dates", () => {
+  test("S30.1 what was not read is empty, and then no nights are counted", () => {
+    expect(bill(pdf(plain))).toMatchObject({
+      hospital: null,
+      admitted: null,
+      discharged: null,
+      nights: null,
+      total: null,
+    });
+    expect(bill(pdf([...top, ...plain]))).toMatchObject({
+      hospital: { value: "Lantern Hill Hospital", clear: true },
+      admitted: { value: "2026-12-10", clear: true },
+      discharged: null,
+      nights: null,
+    });
+  });
+
+  test("S30.1 what the two readers of a photo see differently is not clear", () => {
+    const seen = pageOf([...top, ...plain]);
+    const other = swap(
+      swap(seen, "Lantern Hill Hospital", "Lantem Hill Hospital"),
+      "Admitted: 10-12-2026",
+      "Admitted: 16-12-2026",
+    );
+    expect(bill([photo(seen, other)])).toMatchObject({
+      hospital: { value: "Lantern Hill Hospital", clear: false },
+      admitted: { value: "2026-12-10", clear: false },
+    });
+  });
+
+  test("S30.1 a large text that only one reader takes for a name is not shown", () => {
+    const seen = pageOf(plain);
+    const large = {
+      ...seen,
+      words: [
+        { ...seen.words[0]!, text: "SAMPLE COPYX", top: 2, bottom: 6 },
+        ...seen.words,
+      ],
+    };
+    expect(bill([photo(seen, large)]).hospital).toBeNull();
+  });
+
+  test("S30.4 the title of a bill or a patient is never taken for the hospital", () => {
+    for (const title of ["FINAL BILL", "Mrs. Test Patient", "Tax Invoice"]) {
+      const seen = pageOf(plain);
+      const words = [
+        { ...seen.words[0]!, text: title, top: 2, bottom: 6 },
+        ...seen.words,
+      ];
+      const [page] = pdf(plain);
+      const pdfPage = readPdfPage({ ...seen, words }, firstPage);
+      expect(bill([{ ...page!, pdf: pdfPage }]).hospital, title).toBeNull();
+    }
+  });
+
+  test.each([
+    "Dr. Mehta Hospital",
+    "Shri Ram Hospital",
+    "Baby Memorial Hospital",
+    "Smt. Test Nursing Home",
+  ])("S30.1 %s is a hospital, though it begins like a person", (name) => {
+    const [page] = pdf([name, ...plain]);
+    expect(bill([page!]).hospital?.value).toBe(name);
+  });
+
+  test("S30.2 what the family typed counts before what was read, also if it is empty", () => {
+    const corrected = {
+      hospital: "Neem Grove",
+      admitted: "2026-12-10",
+      discharged: "2026-12-14",
+    };
+    const pages = pdf([...top, ...plain]);
+    expect(bill(pages, corrected)).toMatchObject({
+      hospital: { value: "Neem Grove", clear: true },
+      nights: 4,
+    });
+    expect(bill(pages, { ...corrected, admitted: null })).toMatchObject({
+      admitted: null,
+      nights: null,
+    });
+  });
+
+  test("S30.3 what has to be put right before it can be kept", () => {
+    const stay = {
+      hospital: "Neem Grove",
+      admitted: "2026-12-10",
+      discharged: "2026-12-10",
+    };
+    expect(stayProblem(stay)).toBeNull();
+    expect(stayProblem({ ...stay, admitted: null })).toBeNull();
+    expect(stayProblem({ ...stay, hospital: " " })).toBe("hospital");
+    expect(stayProblem({ ...stay, hospital: null })).toBe("hospital");
+    expect(stayProblem({ ...stay, admitted: "2026-12-11" })).toBe("discharged");
+    expect(stayProblem({ ...stay, admitted: "0026-12-11" })).toBe("admitted");
+    expect(stayProblem({ ...stay, discharged: "2026-02-30" })).toBe(
+      "discharged",
+    );
+  });
+});
+
+describe("S31 the lines", () => {
+  test("S31.2 a figure that the readers see differently is marked, and the first reader's is shown", () => {
+    const seen = pageOf(plain);
+    const other = {
+      ...seen,
+      words: seen.words.map((word, i, all) =>
+        word.text === "300.00" &&
+        all.findLastIndex((w) => w.text === "300.00") === i
+          ? { ...word, text: "800.00" }
+          : word,
+      ),
+    };
+    const [first, second] = bill([photo(seen, other)]).pages[0]!.lines;
+    expect(first!.notClear).toEqual([]);
+    expect(second).toMatchObject({ amountPaise: 30_000, notClear: ["amount"] });
+  });
+
+  test("S31.2 what AI read is shown before what the phone read", () => {
+    const page = photo(pageOf(plain));
+    page.photo!.rows[0]!.numbers.amount!.push(
+      { reader: "ai_1", value: 1 },
+      { reader: "ai_2", value: 2 },
+      { reader: "ai_3", value: null },
+    );
+    expect(bill([page]).pages[0]!.lines[0]!.amountPaise).toBe(2);
+  });
+
+  test("S31.3 a line in another language is no line, and the English ones around it stay", () => {
+    const [page] = bill(
+      pdf([
+        ...plain,
+        row(3, "ड्रेसिंग शुल्क", "50.00"),
+        row(4, "மருந்து கட்டணம்", "60.00"),
+        row(5, "Urine Bag शुल्क", "70.00"),
+      ]),
+    ).pages;
+    expect(page!.lines.map(({ serial }) => serial)).toEqual([1, 2, 5]);
+    expect(page!.unread).toEqual([
+      { after: 2, reason: "language" },
+      { after: 2, reason: "language" },
+    ]);
+  });
+
+  test("S31.3 an English line that the first reader has no name for stays a line", () => {
+    const seen = pageOf(plain);
+    const nameless = {
+      ...seen,
+      words: seen.words.filter(({ text }) => text !== "Urine Bag"),
+    };
+    const [page] = bill([photo(nameless, seen)]).pages;
+    expect(page!.lines.map(({ text }) => text)).toEqual([
+      "Paracetamol 650mg Tab",
+      "Urine Bag",
+    ]);
+    const nonsense = swap(seen, "Urine Bag", "staf Afefd");
+    expect(bill([photo(nameless, nonsense)]).pages[0]).toMatchObject({
+      lines: [{ serial: 1 }],
+      unread: [{ after: 1, reason: "language" }],
+    });
+  });
+
+  test("S31.1 a row number that was misread is known if the others go on, also on the next page", () => {
+    const numbersOf = (pages: PageRecord[]) =>
+      bill(pages).pages.flatMap(({ lines }) =>
+        lines.map(({ serial }) => serial),
+      );
+    const seen = pageOf(plain);
+    const misread = photo(swap(seen, "2", "Z"), swap(seen, "2", "7"));
+    expect(numbersOf([misread])).toEqual([1, null]);
+    const next = byAi([aiRow("ECG", { serial: 3 })]);
+    expect(numbersOf([misread, next])).toEqual([1, 2, 3]);
+    const later = byAi([aiRow("ECG", { serial: 9 })]);
+    expect(numbersOf([misread, later])).toEqual([1, null, 9]);
+    // A bill without row numbers has none.
+    expect(numbersOf([byAi([aiRow("ECG"), aiRow("ECG")])])).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  test("S31.4 the place of a row that nobody read is known", () => {
+    const seen = pageOf([
+      ...plain,
+      row(4, "Urine Bag", "50.00"),
+      row(5, "Urine Bag", "60.00"),
+    ]);
+    expect(bill([photo(seen)]).pages[0]!.unread).toEqual([
+      { after: 2, reason: "other" },
+    ]);
+    // A photo that ends too early.
+    const cutOff = photo(pageOf(plain), undefined, { cutOff: true });
+    expect(bill([cutOff]).pages[0]!.unread).toEqual([
+      { after: 2, reason: "other" },
+    ]);
+  });
+
+  test("S31.4 so are the rows that AI could not read", () => {
+    const page = byAi([aiRow("Urine Bag"), aiRow("दवा"), aiRow("ECG")], {
+      unread: [
+        { afterRow: 0, reason: "blurred" },
+        { afterRow: 2, reason: "language" },
+        { afterRow: 3, reason: "cut_off" },
+      ],
+    });
+    expect(bill([page]).pages[0]!.unread).toEqual([
+      { after: 0, reason: "other" },
+      { after: 1, reason: "language" },
+      { after: 1, reason: "language" },
+      { after: 2, reason: "other" },
+    ]);
+  });
+
+  test("S32.1 a section goes on over the end of a page, also on one that AI read", () => {
+    const [page] = pdf(plain);
+    const lines = bill([page!, byAi([aiRow("Something new")])]).pages[1]!.lines;
+    expect(lines).toMatchObject([
+      { section: "PHARMACY", category: "medicines", itemId: null },
+    ]);
+  });
+
+  test("S31.1 a name is never cut short to fit the item list", () => {
+    const whole = "Consultant Visit - Dr Test One";
+    const seen = pageOf([headings, row(1, whole, "900.00")]);
+    const shown = (text: string) =>
+      bill([photo(seen, swap(seen, whole, text))]).pages[0]!.lines[0]!.text;
+    expect(shown("Consultant Visit")).toBe(whole);
+    // A letter that one reader has wrong is another matter.
+    const list = pageOf([headings, row(1, "Syringe 5m1", "9.00")]);
+    const other = swap(list, "Syringe 5m1", "Syringe 5ml");
+    expect(bill([photo(list, other)]).pages[0]!.lines[0]!.text).toBe(
+      "Syringe 5ml",
+    );
+  });
+
+  test("S32.4 if the readers' names are two items, it is neither", () => {
+    const seen = pageOf([headings, "PHARMACY", row(1, "Syringe 5ml", "9.00")]);
+    const other = swap(seen, "Syringe 5ml", "Syringe 10ml");
+    expect(bill([photo(seen, other)]).pages[0]!.lines[0]).toMatchObject({
+      text: "Syringe 5ml",
+      itemId: null,
+      category: "consumables",
+    });
+  });
+});
+
+describe("S33 the breakdown", () => {
+  test("S33.2 less than the total: the rest is not itemised", () => {
+    expect(
+      money(pdf([...plain, total("Gross Total", "450.50")])),
+    ).toMatchObject({
+      groups: [
+        { category: "consumables", paise: 30_000, percent: 67 },
+        { category: "medicines", paise: 10_000, percent: 22 },
+      ],
+      linesPaise: 40_000,
+      gapPaise: 5050,
+    });
+  });
+
+  test("S33.2 more than the total: the difference is known, and no bar is too long", () => {
+    const { groups, gapPaise } = money(
+      pdf([...plain, total("Gross Total", "250.00")]),
+    );
+    expect(gapPaise).toBe(-15_000);
+    expect(groups.map(({ percent }) => percent)).toEqual([100, 40]);
+  });
+
+  test("S33.3 everything printed below the total, on this page or the next", () => {
+    const below = [
+      total("Discount (5%)", "20.00"),
+      total("GST", "10.00"),
+      total("Round off", "-0.40"),
+      total("Net Amount", "389.60"),
+      total("Advance Paid", "400.00"),
+      total("Refund Due", "10.40"),
+    ];
+    const gross = total("Gross Total", "400.00");
+    for (const pages of [
+      pdf([...plain, gross, ...below]),
+      pdf([...plain, gross], below),
+      pdf(plain, [gross, ...below]),
+    ])
+      expect(money(pages)).toMatchObject({
+        total: { value: 40_000 },
+        after: {
+          discount: { value: 2000 },
+          tax: { value: 1000 },
+          roundOff: { value: -40 },
+          net: { value: 38_960 },
+          credited: { value: 40_000 },
+          balance: { value: -1040 },
+        },
+      });
+  });
+
+  test("S33.3 the totals of a photo mean the same as those of a PDF", () => {
+    const lines = [
+      ...plain,
+      total("Gross", "400.00"),
+      total("Discount", "20.00"),
+      total("Grand Total", "380.00"),
+      total("Advance", "100.00"),
+      total("Net Payable", "280.00"),
+    ];
+    const wanted = {
+      total: { value: 40_000, clear: true },
+      after: {
+        net: { value: 38_000, clear: true },
+        credited: { value: 10_000, clear: true },
+        balance: { value: 28_000, clear: true },
+      },
+    };
+    expect(money(pdf(lines))).toMatchObject(wanted);
+    expect(money([photo(pageOf(lines))])).toMatchObject(wanted);
+  });
+
+  test("S33.3 a bill that prints only what is to be paid", () => {
+    const only = (...below: Cells[]) => bill(pdf([...plain, ...below])).total;
+    const net = total("Net Amount", "400.00");
+    expect(only(net)?.value).toBe(40_000);
+    expect(
+      only(net, total("Advance", "100.00"), total("Balance", "300.00"))?.value,
+    ).toBe(40_000);
+    // What is left after an advance, or after a discount, is not the full amount.
+    expect(only(total("Advance", "100.00"), net)).toBeNull();
+    expect(only(total("Discount", "50.00"), net)).toBeNull();
+  });
+
+  test("S33.4 without the page with the total, there is no advance and no balance", () => {
+    expect(money([...pdf(plain), lost])).toMatchObject({
+      total: null,
+      gapPaise: null,
+      linesPaise: 40_000,
+      after: {},
+    });
+    const below = [total("Advance", "100.00"), total("Balance", "300.00")];
+    expect(money(pdf(plain, below)).after).toEqual({});
+  });
+
+  test("a list added behind the totals does not hide them", () => {
+    const pages = pdf([...plain, total("Gross Total", "400.00")], plain);
+    expect(bill(pages).total?.value).toBe(40_000);
+  });
+
+  test("a line without an amount is in no sum", () => {
+    const { groups, linesPaise } = money([
+      byAi([aiRow("Urine Bag", { amount: null }), aiRow("ECG")]),
+    ]);
+    expect(groups).toEqual([
+      { category: "procedures", paise: 1000, percent: 100 },
+    ]);
+    expect(linesPaise).toBe(1000);
+  });
+
+  test("a group of returns is below zero, and its bar is empty", () => {
+    const { groups } = money([
+      byAi([aiRow("Urine Bag", { amount: "-5.00" }), aiRow("ECG")]),
+    ]);
+    expect(groups.at(-1)).toEqual({
+      category: "consumables",
+      paise: -500,
+      percent: 0,
+    });
+    expect(money([byAi([])]).groups).toEqual([]);
+  });
+});
+
+test("a stamp beside a list of receipts does not make a charge of one", () => {
+  const seen = pageOf([
+    ...plain,
+    { name: "ADVANCE RECEIPTS" },
+    { no: "TEST STAMP", name: "R0121 02-10-2026", amount: "250.00" },
+  ]);
+  const page = photo(seen);
+  expect(page.photo!.rows).toHaveLength(2);
+  expect(page.photo!.totals).toMatchObject([{ name: "receipt", of: "R0121" }]);
+});
+
+test("a row that the readers put at two heights counts once", () => {
+  const seen = pageOf(plain);
+  const lower = {
+    ...seen,
+    words: seen.words.map((word) => ({
+      ...word,
+      top: word.top + 0.9,
+      bottom: word.bottom + 0.9,
+    })),
+  };
+  expect(photo(seen, lower).photo!.rows).toHaveLength(2);
+});

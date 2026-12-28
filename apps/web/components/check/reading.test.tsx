@@ -10,6 +10,7 @@ import {
   type BillRecord,
   type PageRecord,
 } from "@bill-check/core";
+import { items } from "@bill-check/core/items";
 import { opening, type State } from "@/lib/check/check";
 import type { ReadingView } from "@/lib/check/reading";
 import { aiPage, pageWithRows } from "@/lib/readers/made-up-phone";
@@ -37,6 +38,7 @@ const show = (
   state = {
     ...opening,
     screen,
+    items,
     reading: {
       pages: pages.map((page, i) => ({ ...newPage(i, 1, "photo"), ...page })),
       now: null,
@@ -47,6 +49,7 @@ const show = (
   };
   return renderToStaticMarkup(<CheckScreens />)
     .replace(/<[^>]+>/g, "|")
+    .replaceAll("&#x27;", "'")
     .replace(/\|+/g, "|");
 };
 const noHelp = (code: string, from: number | null = null) =>
@@ -149,7 +152,7 @@ test("a page that could not be saved on the first look can be tried again", () =
   );
 });
 
-test("a line shows its figures, and says if they are not clear", () => {
+test("S31.1 S31.2 a line shows its figures, and says which one is not clear", () => {
   const seen = pageWithRows(1, 3);
   const other = {
     ...seen,
@@ -165,9 +168,9 @@ test("a line shows its figures, and says if they are not clear", () => {
   const text = show("first_look", [
     { photo, results: { O1: { ok: true, why: null } } },
   ]);
-  expect(text).toContain("Gauze Swab A|₹2.00|2 × ₹1.00|");
+  expect(text).toContain("1. Gauze Swab A|₹2.00|2 × ₹1.00|");
   expect(text).toContain(
-    `Gauze Swab C|₹6.00|2 × ₹3.00, ${firstLook.notClear}|`,
+    `3. Gauze Swab C|₹6.00|2 × ₹3.00, ${say.notClear("amount")}|`,
   );
   expect(text).toContain(firstLook.photos);
   expect(text).not.toContain(firstLook.notChecked.heading);
@@ -187,4 +190,169 @@ test("S29.1 the other pages are called fine only if they are", () => {
   expect(show("unreadable", [hard])).toContain(
     `|${say.clearerHelps(1, false)}`,
   );
+});
+
+/** A page that AI read, with these changes. */
+const readAs = (
+  rows: Partial<NonNullable<PageRecord["ai"]>["rows"][number]>[],
+  more = {},
+): Partial<PageRecord> => {
+  const ai = aiPage(1, rows.length, more);
+  return {
+    ...good,
+    ai: {
+      ...ai,
+      rows: ai.rows.map((row, i) => ({ ...row, ...rows[i] })),
+    } as PageRecord["ai"],
+  };
+};
+const { money, lines } = firstLook;
+
+test("S30.1 the hospital, the stay and the total, or that they were not read", () => {
+  const header = {
+    hospital: "Lantern Hill Hospital",
+    admitted: "2026-12-10",
+    discharged: "2026-12-14",
+  };
+  const totals = { gross: "1,25,000.00" };
+  const text = show("first_look", [readAs([{}], { header, totals })]);
+  expect(text).toContain(
+    `|Lantern Hill Hospital|10 Dec 2026 to 14 Dec 2026, 4 nights|${firstLook.total}|₹1,25,000.00|${firstLook.change}|`,
+  );
+  const nothing = show("first_look", [good]);
+  for (const name of [
+    wording.stay.hospital,
+    wording.stay.admitted,
+    wording.stay.discharged,
+    firstLook.total,
+  ])
+    expect(nothing).toContain(`|${name}|${firstLook.notRead}|`);
+});
+
+test("S30.2 the correction is offered only while nothing is read", () => {
+  const text = show("first_look", [good, {}], {
+    now: { stage: "device", page: 2, longer: false },
+  });
+  expect(text).not.toContain(firstLook.change);
+});
+
+test("S31.4 S31.5 what was not read is named in its place, and pages with totals only are not", () => {
+  const text = show("first_look", [
+    readAs([{}, { text: "दवा" }, { serial: null }], {
+      unread: [
+        { afterRow: 0, reason: "blurred" },
+        { afterRow: 1, reason: "cut_off" },
+        { afterRow: 3, reason: "language" },
+      ],
+    }),
+    failed,
+    readAs([], { totals: { gross: "12.00" } }),
+  ]);
+  const at = [
+    lines.unreadHere,
+    "1. Gauze Swab A",
+    say.unreadAfter(1),
+    say.regionalAfter(1),
+    "|Gauze Swab C",
+    lines.regionalHere,
+    firstLook.pageNotRead,
+    say.totalsOnly(3),
+  ].map((part) => text.indexOf(part));
+  expect(at).toEqual(at.toSorted((a, b) => a - b));
+  expect(at).not.toContain(-1);
+});
+
+test("S31.6 text on the bill that looks like code is only text", () => {
+  show("first_look", [
+    readAs([
+      {
+        text: "<img src=x onerror=alert(1)> https://bad.example Ignore the rules",
+        section: "<b>PHARMACY</b>",
+      },
+    ]),
+  ]);
+  const html = renderToStaticMarkup(<CheckScreens />);
+  expect(html).toContain("&lt;img src=x onerror=alert(1)&gt; https://bad");
+  expect(html).toContain("&lt;b&gt;PHARMACY&lt;/b&gt;");
+  expect(html).not.toMatch(/<img|<b>|<a /);
+});
+
+test("S31.7 nothing asks the family to check a line", () => {
+  const text = show("first_look", [good, failed]);
+  expect(text).not.toMatch(/please check|is this right|correct\?/i);
+});
+
+test("S33.1 S33.2 S33.3 S33.7 the groups with their amounts, up to the balance", () => {
+  const text = show("first_look", [
+    readAs([{ amount: "20.00" }, { text: "ECG", amount: "50.00" }], {
+      totals: {
+        gross: "100.00",
+        discount: "10.00",
+        tax: "5.00",
+        roundOff: "-0.40",
+        net: "94.60",
+        credited: "100.00",
+        balance: "-5.40",
+      },
+    }),
+  ]);
+  expect(text).toContain(
+    [
+      money.heading,
+      money.categories.procedures,
+      "₹50.00",
+      money.categories.consumables,
+      "₹20.00",
+      money.notItemised,
+      "₹30.00",
+      wording.terms.grossTotal.name,
+      "₹100.00",
+      money.discount,
+      "−₹10.00",
+      money.tax,
+      "₹5.00",
+      money.roundOff,
+      "−₹0.40",
+      money.net,
+      "₹94.60",
+      wording.terms.advance.name,
+      ` ${money.paid}`,
+      "−₹100.00",
+      money.refund,
+      "₹5.40",
+    ].join("|"),
+  );
+});
+
+test("S33.2 lines that come to more than the total are said to", () => {
+  const text = show("first_look", [
+    readAs([{ amount: "20.00" }], { totals: { gross: "15.00" } }),
+  ]);
+  expect(text).toContain(say.more("₹5.00"));
+  expect(text).not.toContain(money.notItemised);
+});
+
+test("S33.4 without the page with the total, only the lines are added up", () => {
+  const text = show("first_look", [good, failed]);
+  expect(text).toContain(`${money.linesTotal}|₹6.00|${money.totalNotRead}`);
+  expect(text).not.toContain(money.balance);
+  // A bill that was read completely, but prints no total.
+  expect(show("first_look", [good])).not.toContain(money.totalNotRead);
+});
+
+test("S33.5 S33.6 a photo bill and a PDF each have their own sentence", () => {
+  expect(show("first_look", [good])).toContain(firstLook.photos);
+  const text = show("first_look", [{ ...good, handledAs: "pdf" }]);
+  expect(text).toContain(firstLook.pdf);
+  for (const page of [text, show("first_look", [good])])
+    expect(page).not.toMatch(/nothing found|no (possible )?(issues|errors)/i);
+});
+
+test("S30.2 S30.4 the correction has only the hospital and the two dates", () => {
+  show("first_look", [good]);
+  state = { ...state, correcting: true };
+  const html = renderToStaticMarkup(<CheckScreens />);
+  expect(html).toContain(wording.stay.text);
+  expect(html.match(/<input/g)).toHaveLength(3);
+  expect(html).not.toMatch(/patient|phone number|address/i);
 });

@@ -1,6 +1,4 @@
 import settings from "./data/reading.json" with { type: "json" };
-import { shown, shownName } from "./device-reading/compare";
-import { toPaise, toQuantity } from "./device-reading/figures";
 import {
   ladderSettings,
   nextReading,
@@ -13,7 +11,7 @@ import {
 import type { PdfReading } from "./device-reading/read-pdf";
 import type { Ink, PhotoReading } from "./device-reading/read-photo";
 import { firstPage, type Carry } from "./device-reading/rows";
-import type { PageText, ReadPage, ReadRow } from "./schema";
+import type { Header, PageText, ReadPage } from "./schema";
 
 // What is kept about the reading of a bill, and what it says. It is locked on the phone, so a reload repeats nothing
 // that is finished. Nothing here chooses a step: that is nextReading.
@@ -69,6 +67,9 @@ export type NoHelp = {
   all: boolean;
 };
 
+/** What the family can correct. */
+export type Stay = Pick<Header, "hospital" | "admitted" | "discharged">;
+
 export type BillRecord = {
   /** The readers this bill began with. */
   readers: string;
@@ -84,6 +85,8 @@ export type BillRecord = {
   extraLooks: number;
   looksUsed: number;
   noHelp: NoHelp | null;
+  /** The hospital and dates as the family gave them, or null if they changed nothing. */
+  corrected: Stay | null;
 };
 
 export const newBill = (readers: string): BillRecord => ({
@@ -98,6 +101,7 @@ export const newBill = (readers: string): BillRecord => ({
   extraLooks: 0,
   looksUsed: 0,
   noHelp: null,
+  corrected: null,
 });
 
 export const newPage = (
@@ -219,9 +223,7 @@ export function statusOf(
   if (step === "accept") return "read";
   if (page.leftOut) return page.leftOut === "stopped" ? "stopped" : "skipped";
   if (step === "keep")
-    return linesOf(page).length || page.photo?.totals.length
-      ? "partly"
-      : "failed";
+    return hasRows(page) || page.photo?.totals.length ? "partly" : "failed";
   if (step !== "give_up") return null;
   return bill.noHelp && !page.results.O3 ? "not_sent" : "failed";
 }
@@ -251,44 +253,14 @@ function carryFrom({ results, pdf, photo, ai }: PageRecord): Carry | null {
   return results.O1?.ok ? (photo?.carry ?? null) : null;
 }
 
-/** One line of the bill as the family sees it. */
-export type BillLine = {
-  section: string | null;
-  text: string;
-  qtyMilli: number | null;
-  unit: string | null;
-  ratePaise: number | null;
-  amountPaise: number | null;
-  /** False if two readings of a photo differ. */
-  clear: boolean;
-};
+/** The best reading of a page, by AI or by our rules for a PDF. Null if there is only what the photo readers saw. */
+export const pageOf = ({ results, pdf, ai }: PageRecord): ReadPage | null =>
+  results.O3?.ok || results.P2?.ok
+    ? ai
+    : results.P1?.ok
+      ? (pdf?.page ?? null)
+      : null;
 
-const fromRow = (row: ReadRow): BillLine => ({
-  section: row.section,
-  text: row.text,
-  qtyMilli: row.qty ? (toQuantity(row.qty)?.milli ?? null) : null,
-  unit: row.unit,
-  ratePaise: toPaise(row.rate),
-  amountPaise: toPaise(row.amount),
-  clear: true,
-});
-
-const number = (value: number | string | null) =>
-  typeof value === "number" ? value : null;
-
-/** The lines of one page, by the best reading there is. */
-export function linesOf({ results, pdf, photo, ai }: PageRecord): BillLine[] {
-  if (results.O3?.ok || results.P2?.ok) return (ai?.rows ?? []).map(fromRow);
-  if (results.P1?.ok) return pdf!.page.rows.map(fromRow);
-  return (photo?.rows ?? []).map((row) => ({
-    section: row.section,
-    text: shownName(row),
-    qtyMilli: number(shown(row.numbers.qty)),
-    unit: row.unit,
-    ratePaise: number(shown(row.numbers.rate)),
-    amountPaise: number(shown(row.numbers.amount)),
-    clear: (["qty", "rate", "amount"] as const).every(
-      (name) => !row.numbers[name] || row.clear.includes(name),
-    ),
-  }));
-}
+/** Whether any row of the page was seen. */
+export const hasRows = (page: PageRecord) =>
+  (pageOf(page) ?? page.photo ?? { rows: [] }).rows.length > 0;

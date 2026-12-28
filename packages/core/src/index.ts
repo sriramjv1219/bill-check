@@ -25,7 +25,11 @@ export {
 } from "./device-reading/read-photo";
 export * from "./device-reading/ladder";
 export * from "./reading";
-export { quantity, rupees } from "./show";
+export * from "./bill";
+export * from "./breakdown";
+export { categories, type Category } from "./categories";
+export type { CatalogueItem, Items } from "./items";
+export { day, quantity, rupees } from "./show";
 export { joinHalves } from "./halves";
 export * from "./api";
 export { toReadPage } from "./read-page-shape";

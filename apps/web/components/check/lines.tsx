@@ -1,0 +1,98 @@
+"use client";
+
+import { Fragment } from "react";
+import {
+  quantity,
+  rupees,
+  say,
+  wording,
+  type BillPage,
+  type Line,
+  type LineFigure,
+  type Unread,
+} from "@bill-check/core";
+import { Row } from "./overview";
+
+const { lines: words, notRead, pageNotRead } = wording.firstLook;
+
+const figures: Record<LineFigure, string> = {
+  qty: words.quantity,
+  rate: words.rate,
+  amount: words.amount,
+};
+
+/** Every line, page by page, as it is printed. What could not be read is named in its place. */
+export function Lines({ pages }: { pages: BillPage[] }) {
+  return (
+    <section className="grid gap-4">
+      <h2 className="text-xl font-bold">{words.heading}</h2>
+      {pages.map((page) => (
+        <section key={page.number} className="grid gap-2">
+          <h3 className="text-lg font-bold">{say.page(page.number)}</h3>
+          <Page page={page} />
+        </section>
+      ))}
+    </section>
+  );
+}
+
+function Page({ page }: { page: BillPage }) {
+  const { number, status, lines, unread, hasTotals } = page;
+  if (!lines.length && !unread.length) {
+    if (hasTotals) return <p>{say.totalsOnly(number)}</p>;
+    return status === "read" ? null : <p>{pageNotRead}</p>;
+  }
+  const missing = (after: number) =>
+    unread
+      .filter((one) => one.after === after)
+      .map((one, i) => (
+        <li key={`missing ${i}`} className="rounded-lg border bg-muted p-3">
+          {sayMissing(one, lines[after - 1])}
+        </li>
+      ));
+  return (
+    <ul className="grid gap-3">
+      {missing(0)}
+      {lines.map((line, i) => (
+        <Fragment key={i}>
+          {line.section && line.section !== lines[i - 1]?.section && (
+            <li className="pt-1 font-semibold wrap-anywhere">{line.section}</li>
+          )}
+          <li className="border-b pb-3">
+            <Row label={nameOf(line)}>
+              {line.amountPaise === null ? notRead : rupees(line.amountPaise)}
+            </Row>
+            <Details line={line} />
+          </li>
+          {missing(i + 1)}
+        </Fragment>
+      ))}
+    </ul>
+  );
+}
+
+/** 19. Syringe 10 ml. Without a printed number, only the name. */
+const nameOf = ({ serial, text }: Line) =>
+  serial === null ? text : `${serial}. ${text}`;
+
+function sayMissing({ reason }: Unread, above?: Line) {
+  const row = above?.serial ?? null;
+  if (reason === "language")
+    return row === null ? words.regionalHere : say.regionalAfter(row);
+  return row === null ? words.unreadHere : say.unreadAfter(row);
+}
+
+/** 2 × ₹12.00, amount not clear */
+function Details({ line: { qtyMilli, ratePaise, notClear } }: { line: Line }) {
+  const sum = [
+    qtyMilli !== null && quantity(qtyMilli),
+    ratePaise !== null && rupees(ratePaise),
+  ].filter(Boolean);
+  const text = [
+    sum.join(" × "),
+    ...notClear.map((name) => say.notClear(figures[name])),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return text && <p className="text-muted-foreground tabular-nums">{text}</p>;
+}

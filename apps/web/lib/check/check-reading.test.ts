@@ -1,4 +1,5 @@
-import { expect, test, vi } from "vitest";
+import { items } from "@bill-check/core/items";
+import { describe, expect, test, vi } from "vitest";
 import { madeUpPhone, pageWithRows } from "../readers/made-up-phone";
 import { createCheck } from "./check";
 import { madeUpOpener, madeUpPdf, memoryStore, memoryTab } from "./memory";
@@ -11,6 +12,7 @@ import { createVault } from "./vault";
 async function readingCheck(
   files: Parameters<ReturnType<typeof createCheck>["addFiles"]>[0],
   plan: Parameters<typeof madeUpPhone>[0] = {},
+  loadItems = async () => items,
 ) {
   const store = memoryStore();
   const tab = memoryTab();
@@ -23,6 +25,7 @@ async function readingCheck(
       tab,
       phone: made.phone,
       opener: madeUpOpener,
+      loadItems,
       go: () => {},
       path: () => "/check",
       now,
@@ -586,4 +589,82 @@ test("S23.5 a second tap on Read my bill does nothing while the first is being s
   // What was read never goes back to waiting, and nothing is read twice.
   expect(views).toEqual(views.toSorted());
   expect(log.filter((one) => one.startsWith("paddle"))).toHaveLength(2);
+});
+
+describe("S30.2 the family changes the hospital or the dates", () => {
+  const stay = {
+    hospital: "Neem Grove",
+    admitted: "2026-12-10",
+    discharged: "2026-12-14",
+  };
+  const onFirstLook = async () => {
+    const one = await readingCheck([madeUpPdf("a.pdf", "2 pages")]);
+    await one.check.read();
+    expect(one.state()).toMatchObject({ screen: "first_look", items });
+    return one;
+  };
+
+  test("the correction is kept after a reload, and nothing is sent", async () => {
+    const one = await onFirstLook();
+    one.check.beginCorrection();
+    expect(one.state().correcting).toBe(true);
+    await one.check.correct(stay);
+    expect(one.state()).toMatchObject({
+      correcting: false,
+      reading: { bill: { corrected: stay } },
+    });
+    const again = await openAgain(one);
+    await vi.waitFor(() => expect(again.state().items).toBe(items));
+    expect(again.state().reading!.bill.corrected).toEqual(stay);
+    expect(one.sent).toEqual([]);
+  });
+
+  test("S30.3 one that cannot be right changes nothing", async () => {
+    const { check, state } = await onFirstLook();
+    check.beginCorrection();
+    await check.correct({ ...stay, hospital: "" });
+    await check.correct({ ...stay, discharged: "2026-12-09" });
+    expect(state()).toMatchObject({
+      correcting: true,
+      reading: { bill: { corrected: null } },
+    });
+    check.endCorrection();
+    expect(state().correcting).toBe(false);
+  });
+
+  test("if it cannot be saved, the family stays and is told", async () => {
+    const { check, state, store } = await onFirstLook();
+    check.beginCorrection();
+    const { update } = store;
+    store.update = () => Promise.reject(new Error("full"));
+    await check.correct(stay);
+    expect(state()).toMatchObject({
+      correcting: true,
+      problem: { field: "failed" },
+      reading: { bill: { corrected: null } },
+    });
+    store.update = update;
+    await check.correct(stay);
+    expect(state()).toMatchObject({ correcting: false, problem: null });
+  });
+});
+
+test("S32.1 if the item list does not load, the result waits for it, and it can be tried again", async () => {
+  let loads = 0;
+  const { check, state } = await readingCheck(
+    [madeUpPdf("a.pdf", "1 pages")],
+    {},
+    async () => {
+      if (++loads <= 2) throw new Error("no signal");
+      return items;
+    },
+  );
+  await check.read();
+  expect(state()).toMatchObject({
+    screen: "reading",
+    items: null,
+    problem: { field: "failed" },
+  });
+  await check.tryAgain();
+  expect(state()).toMatchObject({ screen: "first_look", items });
 });

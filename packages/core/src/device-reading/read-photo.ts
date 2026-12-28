@@ -10,6 +10,7 @@ import {
 } from "./compare";
 import { hasPaise } from "./figures";
 import { readHeader } from "./header";
+import { isNamed, isSection } from "./labels";
 import { median } from "./lines";
 import { layOutPhoto, readPhotoText, withColumnsOf } from "./photo-text";
 import type { Carry, Row } from "./rows";
@@ -19,6 +20,8 @@ export type PhotoReading = {
   why: "no_columns" | "reader_failed" | null;
   /** Something on the page is a row, and nobody read it. */
   missingRows: boolean;
+  /** Where: the number of rows that stand above it. A row in another language is not here, because it was seen. */
+  gaps: number[];
   noMoney: boolean;
   rows: VotedRow[];
   totals: VotedTotal[];
@@ -50,7 +53,9 @@ export function readPhotoPage(
   const tesseract = readPhotoText(second, withColumnsOf(b, a), carry);
   const readings: Readings = { paddle, tesseract };
 
-  const rows = compareRows(readings);
+  const compared = compareRows(readings);
+  const serials = serialCheck(compared, carry);
+  const rows = compared.map((row, i) => ({ ...row, serial: serials.sure[i]! }));
   const totals = compareTotals(readings);
   const texts = [paddle, tesseract];
   const money = texts.some(({ layout }) =>
@@ -66,15 +71,17 @@ export function readPhotoPage(
     !noMoney &&
     (letters < 50 || unexplained(readings).length > 0);
   const best = paddle.columns ? paddle : tesseract;
-  const serials = serialCheck(rows, carry);
+  const gaps = rows.length
+    ? [
+        ...serials.jumps,
+        ...blankGaps(rows, readings),
+        ...(ink ? unreadInk(rows, readings, ink) : []),
+      ]
+    : [];
   return {
     why: alone ? "reader_failed" : lost ? "no_columns" : null,
-    missingRows:
-      rows.length > 0 &&
-      (serials.jump ||
-        rows.some(isForeign) ||
-        hasBlankGap(rows, readings) ||
-        (ink !== null && hasUnreadInk(readings, ink))),
+    missingRows: gaps.length > 0 || rows.some(isForeign),
+    gaps: [...new Set(gaps)].sort((a, b) => a - b),
     noMoney,
     rows,
     totals,
@@ -96,12 +103,38 @@ export function readPhotoPage(
       ...carry,
       // The headings of the page before go on only if this page has none.
       columns: best.columns ?? carry.columns,
-      section: tesseract.section ?? paddle.section,
-      sections: [...new Set([...tesseract.sections, ...paddle.sections])],
+      section: sectionAtEnd(tesseract.section, paddle.section, carry.section),
+      sections: [
+        ...new Set([
+          ...tesseract.sections.filter(
+            (name) =>
+              isSection(name, carry.sections, true) ||
+              isNamed(name, paddle.sections, true),
+          ),
+          ...paddle.sections,
+        ]),
+      ],
       serial: serials.last,
       after: serials.after,
     },
   };
+}
+
+/**
+ * The section that goes on over the end of the page. If the readers differ, one of them missed a heading, or took dirt
+ * on the paper for one. A new heading counts if we know it, or if the first reader saw it.
+ */
+function sectionAtEnd(
+  tesseract: string | null,
+  paddle: string | null,
+  before: string | null,
+): string | null {
+  if (tesseract && paddle && isNamed(tesseract, [paddle], true))
+    return tesseract;
+  const known = [tesseract, paddle].find(
+    (name) => name && name !== before && isSection(name, [], true),
+  );
+  return known ?? paddle;
 }
 
 /**
@@ -111,13 +144,22 @@ export function readPhotoPage(
 function serialCheck(
   rows: VotedRow[],
   before: Carry,
-): { jump: boolean; last: number | null; after: number } {
+): {
+  jumps: number[];
+  last: number | null;
+  after: number;
+  /** The number of each row, or null if nobody can be sure of it. */
+  sure: (number | null)[];
+} {
   let last = before.serial;
   // On the first page, the numbers begin at 1. If the first one is higher, a page can be missing instead.
-  let jump =
+  const jumps =
     last === null &&
     rows[0]?.serials.every((n) => n === 2) === true &&
-    rows[0].serials.length > 0;
+    rows[0].serials.length > 0
+      ? [0]
+      : [];
+  const sure: (number | null)[] = [];
   /** Rows since the last number that is sure. They can have a number that nobody could read, or none at all. */
   let between = before.after;
   for (const [i, { serials }] of rows.entries()) {
@@ -138,25 +180,27 @@ function serialCheck(
     );
     if (near !== undefined) last = near;
     else if (other !== undefined) {
-      if (from !== null && other !== 1) jump = true;
+      if (from !== null && other !== 1) jumps.push(i);
       last = other;
     } else {
       between++;
+      sure.push(null);
       continue;
     }
+    sure.push(last);
     between = 0;
   }
-  return { jump, last, after: between };
+  return { jumps, last, after: between, sure };
 }
 
 /** Two rows of one section stand twice as far apart as usual, with nothing between them, and no numbers that go on. */
-function hasBlankGap(rows: VotedRow[], { paddle, tesseract }: Readings) {
+function blankGaps(rows: VotedRow[], { paddle, tesseract }: Readings) {
   const middle = ({ top, bottom }: { top: number; bottom: number }) =>
     (top + bottom) / 2;
   const lines = [paddle, tesseract].flatMap(({ layout }) => layout.lines);
   const gaps = rows.slice(1).map((row, i) => middle(row) - middle(rows[i]!));
   const usual = median(gaps);
-  return gaps.some((gap, i) => {
+  const isBlank = (gap: number, i: number) => {
     const [above, below] = [rows[i]!, rows[i + 1]!];
     const goesOn = below.serials.some((n) => above.serials.includes(n - 1));
     if (gap < 1.8 * usual || goesOn || above.section !== below.section)
@@ -167,11 +211,12 @@ function hasBlankGap(rows: VotedRow[], { paddle, tesseract }: Readings) {
         at > middle(above) + 0.4 * usual && at < middle(below) - 0.4 * usual
       );
     });
-  });
+  };
+  return gaps.flatMap((gap, i) => (isBlank(gap, i) ? [i + 1] : []));
 }
 
 /** A wide gap between two rows of one section, with ink under the amounts that neither reader returned. */
-function hasUnreadInk(readings: Readings, ink: Ink): boolean {
+function unreadInk(all: VotedRow[], readings: Readings, ink: Ink): number[] {
   const { paddle, tesseract } = readings;
   const lines = [paddle, tesseract].flatMap(({ layout }) => layout.lines);
   const entries = [...paddle.entries, ...tesseract.entries].sort(
@@ -179,7 +224,7 @@ function hasUnreadInk(readings: Readings, ink: Ink): boolean {
   );
   const rows = entries.filter((entry): entry is Row => entry.is === "row");
   const amounts = rows.flatMap(({ figures }) => figures.amount ?? []);
-  if (!amounts.length) return false;
+  if (!amounts.length) return [];
   const reader = paddle.columns ? paddle : tesseract;
   const usual = spacingOf(
     reader.entries.filter((entry): entry is Row => entry.is === "row"),
@@ -188,6 +233,7 @@ function hasUnreadInk(readings: Readings, ink: Ink): boolean {
   const wide = 100 * Math.max(0.1, shapeOf(readings));
   const from = Math.min(...amounts.map(({ left }) => left)) / wide;
   const to = Math.max(...amounts.map(({ right }) => right)) / wide;
+  const found: number[] = [];
   for (const [i, entry] of entries.slice(1).entries()) {
     const above = entries[i]!;
     if (above.is !== "row" || entry.line.top - above.line.bottom <= 0) continue;
@@ -200,12 +246,15 @@ function hasUnreadInk(readings: Readings, ink: Ink): boolean {
     if (gap <= 1.8 * usual) continue;
     const start = above.line.bottom + 0.2 * usual;
     const end = entry.line.top - 0.2 * usual;
-    if (
-      bands(ink, from, to, start, end, usual).some((at) => !isRead(lines, at))
-    )
-      return true;
+    const at = bands(ink, from, to, start, end, usual).find(
+      (at) => !isRead(lines, at),
+    );
+    if (at !== undefined)
+      found.push(
+        all.filter(({ top, bottom }) => (top + bottom) / 2 < at).length,
+      );
   }
-  return false;
+  return found;
 }
 
 const shapeOf = ({ paddle, tesseract }: Readings) =>

@@ -1,3 +1,4 @@
+import { stayProblem, type Items, type Stay } from "@bill-check/core";
 import {
   addFiles,
   type Ask,
@@ -56,6 +57,10 @@ export type State = {
   files: BillFile[];
   /** What was read so far, from "Read my bill" on. */
   reading: ReadingView | null;
+  /** The list that names the items of a bill. It is loaded only when a bill is read. */
+  items: Items | null;
+  /** The family is changing the hospital or the dates. */
+  correcting: boolean;
   /** Files are being opened, locked and saved. No more can be chosen until that is done. */
   adding: boolean;
   /** The files that could not be added the last time, and why. */
@@ -80,6 +85,8 @@ export const opening: State = {
   notice: null,
   files: [],
   reading: null,
+  items: null,
+  correcting: false,
   adding: false,
   refused: [],
   asking: null,
@@ -95,6 +102,7 @@ export type Browser = {
   tab: Tab;
   opener: Opener;
   phone: Phone;
+  loadItems: () => Promise<Items>;
   /** Opens an address with a full page load, so nothing of the check stays in memory or behind Back. */
   go: (address: string) => void;
   /** The address of this page, without the website's name. */
@@ -117,14 +125,26 @@ const saveLimit = 5000;
 const openLimit = 10_000;
 /** A file can be 25 MB, and a cheap phone is slow to write that. */
 const fileLimit = 30_000;
+/** The item list is small, and is usually there long before. */
+const itemsLimit = 15_000;
 /** A phone that slept does not run its timers in time, so the clock is read again at least this often. */
 const lookEvery = 10_000;
 /** While the family scrolls or types, the saved check is told at most this often. */
 const touchEvery = 1000;
 
 export function createCheck(vault: Vault, browser: Browser) {
-  const { tab, opener, phone, go, path, now, wait, trail, tellOthers } =
-    browser;
+  const {
+    tab,
+    opener,
+    phone,
+    loadItems,
+    go,
+    path,
+    now,
+    wait,
+    trail,
+    tellOthers,
+  } = browser;
   const work = createWork(() => {
     if (look()) used();
   });
@@ -473,17 +493,30 @@ export function createCheck(vault: Vault, browser: Browser) {
     await saveAndOpen(screen, state.answers, vault.save, "failed");
   };
 
+  /** Without its item list, the result would put some lines in other groups. So it is waited for. */
+  const getItems = async () => {
+    if (state.items) return;
+    const late = wait(itemsLimit).then(() => null);
+    const items = await Promise.race([loadItems(), late]);
+    if (!items) throw new Error("the item list did not load");
+    set({ items });
+  };
+
   /** Reads what is left of the bill, then shows the result. */
   const read = async (byItself = false) => {
     if (reading.isRunning() || !state.reading) return;
     const mine = visit;
     set({ problem: null });
+    // A result that is open already can be shown while the rest is read. If this fails, it is tried again below.
+    getItems().catch(() => {});
     try {
       const outcome = await reading.run({ byItself });
       if (mine !== visit || left || outcome === null) return;
       set({ asking: null });
       // Otherwise the family is asked something, on the same screen.
       if (outcome !== "done") return;
+      await getItems();
+      if (mine !== visit || left) return;
       set({ reading: { ...state.reading!, now: null } });
       await showResult();
     } catch (error) {
@@ -778,6 +811,36 @@ export function createCheck(vault: Vault, browser: Browser) {
         if (state.screen !== "first_look")
           await saveAndOpen("reading", state.answers, vault.save, "failed");
       });
+    },
+
+    /** "Change the hospital or dates". Not while the bill is read, because that saves the bill too. */
+    beginCorrection() {
+      const { screen, reading: view } = state;
+      if (saving || changing || left || screen !== "first_look" || view?.now)
+        return;
+      set({ correcting: true, problem: null });
+    },
+
+    endCorrection() {
+      if (!saving) set({ correcting: false, problem: null });
+    },
+
+    /** Keeps what the family typed. It stays on this phone, and counts before what was read. */
+    async correct(corrected: Stay) {
+      if (saving || left || !state.correcting || stayProblem(corrected)) return;
+      const mine = visit;
+      saving = true;
+      let changes: Partial<State> = { correcting: false, problem: null };
+      try {
+        await changeBill({ corrected });
+      } catch (error) {
+        if (mine !== visit || left) return;
+        if (error instanceof Gone) return await reportGone();
+        changes = { problem: { field: "failed" } };
+      } finally {
+        saving = false;
+      }
+      if (mine === visit) set(changes);
     },
 
     /** The password of the PDF that is asked about, or null to go on without that file. */

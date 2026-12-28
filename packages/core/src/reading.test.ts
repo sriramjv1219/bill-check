@@ -1,15 +1,10 @@
+import { linesOf } from "./bill";
+import { items } from "./items";
 import { describe, expect, test } from "vitest";
 import { isRightWhy } from "./api";
 import { joinHalves } from "./halves";
 import { toReadPage } from "./read-page-shape";
-import {
-  carryTo,
-  isTooSlow,
-  linesOf,
-  newBill,
-  newPage,
-  statusOf,
-} from "./reading";
+import { carryTo, isTooSlow, newBill, newPage, statusOf } from "./reading";
 import type { ReadPage, ReadRow } from "./schema";
 
 const row = (no: number, changes: Partial<ReadRow> = {}): ReadRow => ({
@@ -218,15 +213,18 @@ test("a line is shown in paise and thousandths, and an unreadable figure stays e
     ai: page([row(1, { rate: "l0.OO?" })]),
     results: { O3: { ok: true, why: null } },
   };
-  expect(linesOf(read)).toEqual([
+  expect(linesOf(read, items).lines).toEqual([
     {
+      serial: 1,
       section: "PHARMACY",
+      category: "medicines",
+      itemId: null,
       text: "Tablet bbbb",
       qtyMilli: 1500,
       unit: "strip",
       ratePaise: null,
       amountPaise: 1500,
-      clear: true,
+      notClear: [],
     },
   ]);
   expect(statusOf(newBill("r"), read, 1)).toBe("read");

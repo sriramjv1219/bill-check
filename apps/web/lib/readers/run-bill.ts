@@ -3,7 +3,7 @@ import {
   isFinished,
   isTooSlow,
   joinHalves,
-  linesOf,
+  hasRows,
   mostPages,
   mostPicture,
   nextFor,
@@ -377,8 +377,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
         case "NOT_A_BILL": {
           // What the phone read of the page is not thrown away. It is shown, and the page counts as not checked.
           const { photo } = pages()[index]!;
-          const hasRead =
-            linesOf(pages()[index]!).length > 0 || !!photo?.totals.length;
+          const hasRead = hasRows(pages()[index]!) || !!photo?.totals.length;
           const isKept = step === "P2" || hasRead;
           return save(isKept ? failed(undefined) : worked, null);
         }

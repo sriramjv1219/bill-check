@@ -28,9 +28,10 @@ const parts = {
   PaddleOCR: "PaddleOcrService",
   "onnxruntime-web": "InferenceSession",
   "tesseract.js": "tessedit_pageseg_mode",
+  "the item list": "pantoprazole-40mg-inj",
 };
 
-test("S34.4 the PDF and photo readers are built apart from the pages", ({}, {
+test("S34.4 the PDF and photo readers and the item list are built apart from the pages", ({}, {
   annotations,
 }) => {
   const folder = ".next/static/chunks";
@@ -47,7 +48,7 @@ test("S34.4 the PDF and photo readers are built apart from the pages", ({}, {
 });
 
 for (const path of pages)
-  test(`S34.4 ${path} downloads at most 300 KB of JavaScript, and no reader`, async ({
+  test(`S34.4 ${path} downloads at most 300 KB of JavaScript, no reader and no item list`, async ({
     page,
   }) => {
     const sizes: Promise<number>[] = [];

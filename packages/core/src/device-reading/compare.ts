@@ -71,6 +71,29 @@ export function pair<T extends Entry>(
   return pairs.sort((x, y) => at(x) - at(y));
 }
 
+/**
+ * On a page that slopes, the two readers can put one row at heights that are too far apart to be a pair. Two rows next
+ * to each other that only one reader saw each, and that are closer than rows are on paper, are that one row. Otherwise
+ * its amount would count twice.
+ */
+function joinNeighbours(pairs: [Row | null, Row | null][], most: number) {
+  const joined: [Row | null, Row | null][] = [];
+  for (const [a, b] of pairs) {
+    const [above, below] = joined.at(-1) ?? [null, null];
+    const other = a ? below : above;
+    const alone = (a ?? b)!;
+    if (
+      !(a && b) &&
+      !(above && below) &&
+      other &&
+      Math.abs(middle(other) - middle(alone)) < most
+    )
+      joined[joined.length - 1] = a ? [a, other] : [other, b];
+    else joined.push([a, b]);
+  }
+  return joined;
+}
+
 const letters = (text: string) => simple(text).replaceAll(" ", "");
 
 /** What a printed figure says: paise, thousandths or a percentage. */
@@ -124,7 +147,10 @@ export function compareRows(readings: Readings): VotedRow[] {
   const more = paddle!.length >= tesseract!.length ? paddle! : tesseract!;
   const onPage = printed(readings);
   const spacing = spacingOf(more);
-  const pairs = pair(paddle!, tesseract!, spacing / 3);
+  const pairs = joinNeighbours(
+    pair(paddle!, tesseract!, spacing / 3),
+    0.6 * spacing,
+  );
   const whole = pairs.filter(([a, b]) => a && b);
   // A reader can return one printed line twice. Rows are never this close together on paper.
   const isAgain = (row: Row | null) =>
@@ -216,9 +242,12 @@ export const isForeign = ({ text, numbers }: VotedRow) =>
   text.some(({ reader, value }) => reader === "paddle" && !value) &&
   !!shown(numbers.amount);
 
-/** The one value to show for a figure: what both saw, otherwise the first reader's, otherwise the second's. */
-export const shown = <T>(votes: Vote<T>[] | undefined): T | null =>
-  votes?.find(({ value }) => value !== null)?.value ?? null;
+/** The one value to show for a figure: the newest of AI, otherwise the first reader's, otherwise the second's. */
+export function shown<T>(votes: Vote<T>[] = []): T | null {
+  const seen = votes.filter(({ value }) => value !== null);
+  const ai = seen.findLast(({ reader }) => reader.startsWith("ai"));
+  return (ai ?? seen[0])?.value ?? null;
+}
 
 /** The name to show. If only the spaces differ, the second reader's, which separates words better. */
 export function shownName({ text, clear }: VotedRow): string {

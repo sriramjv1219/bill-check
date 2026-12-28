@@ -1,6 +1,7 @@
 import { browserPhone } from "../readers/browser-phone";
 import { createCheck } from "./check";
 import { indexedDbStore } from "./indexed-db";
+import { loadItems } from "./load-items";
 import { countPages, preparePdf } from "./pdf";
 import { redraw } from "./picture";
 import { browserTab, type Why } from "./tab";
@@ -16,7 +17,15 @@ export const vault = createVault(indexedDbStore, browserTab, now);
 export const check = createCheck(vault, {
   tab: browserTab,
   phone: browserPhone,
-  opener: { redraw, countPages, prepare: () => void preparePdf() },
+  opener: {
+    redraw,
+    countPages,
+    prepare() {
+      void preparePdf();
+      loadItems().catch(() => {}); // it is tried again when the bill is read
+    },
+  },
+  loadItems,
   go: (address) => location.replace(address),
   path: () => location.pathname,
   now,

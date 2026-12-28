@@ -61,7 +61,7 @@ test("S6.4 S7.2 answers and page open again after a reload in the same tab, byte
   }, page1.text);
   expect(result).toEqual({
     answers: {
-      version: 2,
+      version: 3,
       bill: null,
       screen: "moment",
       answers: {

@@ -1,14 +1,13 @@
 "use client";
 
-import { Fragment } from "react";
+import { useMemo } from "react";
 import {
-  linesOf,
-  quantity,
-  rupees,
+  hasRows,
   say,
   statusOf,
+  toBill,
   wording,
-  type BillLine,
+  type Items,
   type NoHelp,
   type PageStatus,
 } from "@bill-check/core";
@@ -16,7 +15,11 @@ import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import type { ReadingView } from "@/lib/check/reading";
 import { Choose } from "./choose";
+import { Correct } from "./correct";
 import { Info } from "./info";
+import { Lines } from "./lines";
+import { Money } from "./money";
+import { Overview } from "./overview";
 import { Problems } from "./problems";
 import { readingActions, ReadingNow } from "./reading-now";
 import { Refusals } from "./refusals";
@@ -25,14 +28,21 @@ import { check, useCheck } from "./use-check";
 const words = wording.firstLook;
 
 /** Everything that was read. It stays while a page is read again. */
-export function FirstLook({ reading }: { reading: ReadingView }) {
-  const { bill, pages, now } = reading;
-  const { problem } = useCheck();
-  const all = pages.map((page, i) => ({
-    number: i + 1,
-    status: statusOf(bill, page, i + 1),
-    lines: linesOf(page),
-  }));
+export function FirstLook({
+  reading,
+  items,
+}: {
+  reading: ReadingView;
+  /** Null for a moment after a reload. Then what depends on it is not shown yet. */
+  items: Items | null;
+}) {
+  const { bill: record, pages, now } = reading;
+  const { problem, correcting } = useCheck();
+  const bill = useMemo(
+    () => items && toBill(record, pages, items),
+    [record, pages, items],
+  );
+  if (bill && correcting) return <Correct bill={bill} />;
   const photos = pages.some(({ handledAs }) => handledAs === "photo");
   return (
     <Screen
@@ -57,13 +67,13 @@ export function FirstLook({ reading }: { reading: ReadingView }) {
         <NotChecked reading={reading} />
       )}
       <p>{photos ? words.photos : words.pdf}</p>
-      {all.map(({ number, status, lines }) => (
-        <section key={number} className="grid gap-2">
-          <h2 className="text-xl font-bold">{say.page(number)}</h2>
-          {status !== "read" && !lines.length && <p>{words.pageNotRead}</p>}
-          <Lines lines={lines} />
-        </section>
-      ))}
+      {bill && (
+        <>
+          <Overview bill={bill} still={!!now} />
+          <Money bill={bill} />
+          <Lines pages={bill.pages} />
+        </>
+      )}
     </Screen>
   );
 }
@@ -76,7 +86,7 @@ function NotChecked({ reading: { bill, pages } }: { reading: ReadingView }) {
   const stopped = numbers("stopped");
   const lost = numbers("failed", "partly", "not_sent", "skipped");
   if (!stopped.length && !lost.length) return null;
-  const hasLines = (page: number) => linesOf(pages[page - 1]!).length > 0;
+  const hasLines = (page: number) => hasRows(pages[page - 1]!);
   const partly = lost.filter(hasLines);
   const unread = lost.filter((page) => !hasLines(page));
   const { noHelp } = bill;
@@ -133,38 +143,3 @@ function reasonOf({ code, from }: NoHelp) {
 /** A limit ends at a known time. Before that, trying again gives the same answer. */
 const canTryAgain = ({ code, from }: NoHelp) =>
   code === "BUSY" || (from !== null && Date.now() >= from);
-
-function Lines({ lines }: { lines: BillLine[] }) {
-  return (
-    <ul className="grid gap-3">
-      {lines.map((line, i) => (
-        <Fragment key={i}>
-          {line.section && line.section !== lines[i - 1]?.section && (
-            <li className="pt-1 font-semibold wrap-anywhere">{line.section}</li>
-          )}
-          <li className="border-b pb-3">
-            <div className="flex justify-between gap-4">
-              <span className="min-w-0 wrap-anywhere">{line.text}</span>
-              {line.amountPaise !== null && (
-                <span className="tabular-nums">{rupees(line.amountPaise)}</span>
-              )}
-            </div>
-            <Details line={line} />
-          </li>
-        </Fragment>
-      ))}
-    </ul>
-  );
-}
-
-/** 2 × ₹12.00, not clear */
-function Details({ line: { qtyMilli, ratePaise, clear } }: { line: BillLine }) {
-  const parts = [
-    qtyMilli !== null && quantity(qtyMilli),
-    ratePaise !== null && rupees(ratePaise),
-  ].filter(Boolean);
-  const text = [parts.join(" × "), clear ? "" : words.notClear]
-    .filter(Boolean)
-    .join(", ");
-  return text && <p className="text-muted-foreground tabular-nums">{text}</p>;
-}

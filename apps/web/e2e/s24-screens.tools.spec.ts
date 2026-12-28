@@ -13,7 +13,7 @@ import {
   takeSent,
 } from "./bills";
 import { fitsAndIsAccessible, isLargeEnough } from "./screen-checks";
-import { expect, heading, test } from "./support";
+import { button, expect, heading, test } from "./support";
 
 // The new screens of F2, each in the states a family can meet, with the checks that every F1 screen passes.
 
@@ -101,6 +101,18 @@ const screens: Record<string, (page: Page) => Promise<unknown>> = {
   "First look: a PDF bill": async (page) => {
     await readBill(page, [billFile("bill-011.pdf")]);
     await atFirstLook(page);
+  },
+  "First look: lines in Hindi": async (page) => {
+    await readBill(page, [billFile("hindi-rows.pdf")]);
+    await atFirstLook(page);
+  },
+  "Change the hospital or dates": async (page) => {
+    await readBill(page, [billFile("hindi-rows.pdf")]);
+    await atFirstLook(page);
+    await button(page, firstLook.change).click();
+    await page.getByLabel(wording.stay.hospital).fill("");
+    await button(page, wording.stay.save).click();
+    await expect(page.getByText(wording.stay.problem)).toBeVisible();
   },
 };
 

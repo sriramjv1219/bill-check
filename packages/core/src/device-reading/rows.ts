@@ -23,6 +23,7 @@ import {
   totalOf,
 } from "./labels";
 import { isNumber, toLines, type Line, type Piece } from "./lines";
+import { settle } from "./settle";
 
 // Names each printed line of a page: a row, a subtotal, a total, a receipt, or something else.
 
@@ -336,6 +337,9 @@ const underNames = (line: Line, row: Row, h: number) =>
   row.text[0] !== undefined &&
   Math.abs(line.pieces[0]!.left - row.text[0].left) < h;
 
+const isReceiptsHeading = (text: string) =>
+  /^(?:advance |deposit |payment )?receipts?(?: details)?$/.test(simple(text));
+
 /** Names every line of a page. Lines that mean nothing to us are left out, but their numbers are counted later. */
 export function readEntries(
   layout: Layout,
@@ -346,6 +350,7 @@ export function readEntries(
   const entries: Entry[] = [];
   const sections = [...carry.sections];
   let section = carry.section;
+  let inReceipts = false;
   const hospital = hospitalOf(layout);
 
   for (const [at, line] of lines.entries()) {
@@ -369,7 +374,16 @@ export function readEntries(
         entries.push({ is: "total", line, amount, ...total });
         continue;
       }
-      const ref = receiptOf(label, loose);
+      // A stamp can stand to the left of a list of receipts.
+      const texts = line.pieces.slice(0, -1);
+      const ref =
+        receiptOf(label, loose) ??
+        (inReceipts
+          ? texts
+              .map((_, i) => receiptOf(textOf(texts.slice(i)), loose))
+              .find((found) => found !== null)
+          : null) ??
+        null;
       if (ref !== null) {
         const date = line.pieces
           .flatMap(({ text }) => text.split(/\s{1,}/))
@@ -384,6 +398,8 @@ export function readEntries(
         continue;
       }
     }
+    if (line.pieces.some(({ text }) => isReceiptsHeading(text)))
+      inReceipts = true;
     if (!columns.length) continue;
     const row = readRow(line, columns, height, section, loose);
     if (row) {
@@ -419,6 +435,7 @@ export function readEntries(
       )
         continue;
       section = label;
+      inReceipts = false;
       if (!sections.some((name) => simple(name) === simple(label)))
         sections.push(label);
     }
@@ -449,8 +466,7 @@ export function toPage(
     receipts: [],
     unread: [],
   };
-  let second: string | undefined;
-  let afterCredit: string | undefined;
+  const totals: { name: TotalName; value: string }[] = [];
   for (const entry of entries) {
     if (entry.is === "row") {
       const { figures, serial, section, line, more } = entry;
@@ -487,9 +503,7 @@ export function toPage(
       const { name, percent, refund, amount } = entry;
       if (name === "discount" && percent) page.discountPercent = percent;
       const text = refund ? `-${amount.text.replace(/^-/, "")}` : amount.text;
-      if (name === "gross" && page.totals.gross) second ??= text;
-      else if (name === "net" && page.totals.credited) afterCredit ??= text;
-      else page.totals[name] ??= text;
+      totals.push({ name, value: text });
     } else
       page.receipts.push({
         ref: entry.ref,
@@ -497,11 +511,6 @@ export function toPage(
         amount: entry.amount.text,
       });
   }
-  // "Gross" and "Grand total" on one bill are two totals. The second is what has to be paid, if nothing else says it.
-  // A "Net payable" below the advance is then what is left of it.
-  if (second !== undefined && page.totals.net === undefined) {
-    page.totals.net = second;
-    if (afterCredit !== undefined) page.totals.balance ??= afterCredit;
-  } else if (afterCredit !== undefined) page.totals.net ??= afterCredit;
+  page.totals = settle(totals);
   return page;
 }

@@ -17,7 +17,11 @@ test("no sentence contains a blocked word or an exclamation mark", () => {
   ]);
   const all = [...sentences(wording), ...numbered];
   expect(all.length).toBeGreaterThan(0);
-  expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
+  // A label for what the hospital printed itself. It promises nothing.
+  const printed: string = wording.firstLook.money.refund;
+  expect(
+    all.filter((sentence) => blocked.test(sentence) && sentence !== printed),
+  ).toEqual([]);
 });
 
 test("the guard catches the words it is for", () => {
@@ -267,8 +271,109 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
     photos: "Findings from photos are not checked yet.",
     pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
     pageNotRead: "This page was not read.",
+    notRead: "Not read",
     notClear: "not clear",
+    total: "Total on the bill",
+    change: "Change the hospital or dates",
+    money: {
+      heading: "Where the money went",
+      categories: {
+        room: "Room",
+        icu: "ICU",
+        nursing: "Nursing",
+        diet: "Diet",
+        doctor_visits: "Doctor visits",
+        surgeon: "Surgeon",
+        anaesthesia: "Anaesthesia",
+        operation_theatre: "Operation theatre",
+        procedures: "Procedures",
+        laboratory: "Laboratory",
+        imaging: "Imaging",
+        medicines: "Medicines",
+        consumables: "Consumables",
+        implants: "Implants",
+        blood: "Blood",
+        oxygen_ventilator: "Oxygen and ventilator",
+        equipment: "Equipment",
+        physiotherapy: "Physiotherapy",
+        emergency_ambulance: "Emergency and ambulance",
+        package: "Package",
+        admin_other: "Administration or other",
+      },
+      notItemised: "Not itemised or not read",
+      discount: "Discount",
+      tax: "Tax",
+      roundOff: "Round-off",
+      net: "Net total",
+      paid: "paid",
+      balance: "Balance on the bill",
+      refund: "Refund on the bill",
+      linesTotal: "Total of the lines read",
+      totalNotRead: "The page with the bill's own total was not read.",
+    },
+    lines: {
+      heading: "Every line of the bill",
+      quantity: "quantity",
+      rate: "rate",
+      amount: "amount",
+      regionalHere:
+        "One line here is in a regional language. We listed it as not read and left it out.",
+      unreadHere:
+        "Something here could not be read. We listed it as not read and left it out.",
+    },
   });
+});
+
+test("S30.2 S30.3 the correction of the hospital and dates has exactly the approved sentences", () => {
+  expect(wording.stay).toEqual({
+    heading: "Change the hospital or dates",
+    text: "A hospital name you type is never saved by us.",
+    hospital: "Hospital",
+    admitted: "Admitted",
+    discharged: "Discharged",
+    problem:
+      "Please enter a hospital, and a discharge date on or after the admission date.",
+    save: "Save",
+    cancel: "Cancel",
+  });
+});
+
+test("S30.1 S31.2 S31.3 S31.4 S33.2 the numbers of the result are in the approved sentences", () => {
+  expect([
+    say.stay("10 Dec 2026", "14 Dec 2026", 4),
+    say.stay("10 Dec 2026", "11 Dec 2026", 1),
+    say.stay("10 Dec 2026", "9 Dec 2026", null),
+    say.more("₹12.00"),
+    say.notClear("quantity"),
+    say.regionalAfter(19),
+    say.unreadAfter(19),
+    say.totalsOnly(6),
+  ]).toEqual([
+    "10 Dec 2026 to 14 Dec 2026, 4 nights",
+    "10 Dec 2026 to 11 Dec 2026, 1 night",
+    "10 Dec 2026 to 9 Dec 2026",
+    "Lines come to ₹12.00 more than the total.",
+    "quantity not clear",
+    "One line after row 19 is in a regional language. We listed it as not read and left it out.",
+    "Something after row 19 could not be read. We listed it as not read and left it out.",
+    "Page 6 has the totals only.",
+  ]);
+  const { consumables, advance, grossTotal } = wording.terms;
+  expect([consumables, advance, grossTotal]).toEqual([
+    {
+      name: "Consumables",
+      meaning:
+        "Items used once during care, such as gloves, syringes and dressings.",
+    },
+    {
+      name: "Advance",
+      meaning: "Money paid to the hospital before the final bill.",
+    },
+    {
+      name: "Gross total",
+      meaning: "The full amount before any discount or advance is taken off.",
+    },
+  ]);
 });
 
 test("S16.1 S16.3 a protected PDF has exactly the approved sentences", () => {

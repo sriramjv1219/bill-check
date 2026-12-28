@@ -14,7 +14,7 @@ export type SavedScreen =
   | "first_look";
 
 /** Goes up when an older app could not understand what this one saves, or the other way round. */
-const version = 2;
+const version = 3;
 
 export type Saved = {
   version: typeof version;
@@ -68,7 +68,15 @@ export function readSaved(value: unknown): Saved | null {
   };
 }
 
+const isText = (value: unknown) => value === null || typeof value === "string";
+
 const isBill = (bill: BillRecord) =>
+  (bill.corrected === null ||
+    [
+      bill.corrected?.hospital,
+      bill.corrected?.admitted,
+      bill.corrected?.discharged,
+    ].every(isText)) &&
   typeof bill.readers === "string" &&
   [
     bill.deviceMs,

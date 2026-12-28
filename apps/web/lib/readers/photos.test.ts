@@ -316,15 +316,15 @@ test("S18 the accuracy of the photo rules", () => {
   expect(table).toMatchInlineSnapshot(`
     {
       "good": {
-        "everythingAgreed": "97.1",
-        "figuresAgreed": "98.7",
+        "everythingAgreed": "97.2",
+        "figuresAgreed": "98.8",
         "names": "85.6",
         "paddle": "99.6",
-        "tesseract": "98.4",
+        "tesseract": "98.5",
       },
       "poor": {
-        "everythingAgreed": "76.7",
-        "figuresAgreed": "88.6",
+        "everythingAgreed": "76.8",
+        "figuresAgreed": "88.7",
         "names": "83.2",
         "paddle": "99.2",
         "tesseract": "82.3",

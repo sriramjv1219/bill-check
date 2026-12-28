@@ -1,6 +1,6 @@
 import type { Header, ReadPage } from "../schema";
 import { toDate } from "./figures";
-import type { Line, Piece } from "./lines";
+import { median, type Line, type Piece } from "./lines";
 import type { Layout } from "./rows";
 
 // Reads the stay dates, the bill's number and type, the page number and the hospital. Nothing here knows a field for
@@ -41,24 +41,60 @@ function valueOf(rest: string, line: Line, at: number, below?: Line) {
 const justDate = (text: string) =>
   toDate(text) ?? toDate(text.split(/\s+(?=\d{1,2}:)|,/)[0]!);
 
-/** The largest text above the table, if it has no number and is no label. */
-export function hospitalOf({ lines, tables }: Layout): string | null {
-  const first = tables.find(({ from }) => from > 0)?.from ?? lines.length;
-  let best: Piece | undefined;
-  for (const { pieces } of lines.slice(0, Math.min(first, 8)))
-    for (const piece of pieces)
-      if (
-        piece.top < 25 &&
-        /^[^\d:]*[a-z]{3}[^\d:]*$/i.test(piece.text) &&
-        piece.bottom - piece.top >
-          1.15 * ((best && best.bottom - best.top) ?? 0)
-      )
-        best = piece;
-  const tall = (piece: Piece) => piece.bottom - piece.top;
-  const usual = lines.flatMap(({ pieces }) => pieces.map(tall));
-  const middle = usual.sort((a, b) => a - b)[Math.floor(usual.length / 2)] ?? 0;
-  return best && tall(best) > 1.2 * middle ? best.text : null;
+/** What a hospital calls itself. */
+const isHospital =
+  /\b(?:hospitals?|clinic|nursing home|medical (?:centre|center|college|institute)|health ?care|medicity)\b/i;
+/** Texts with these words are about a bill, also if they are printed large. */
+const isAboutBill =
+  /\b(?:bill|invoice|receipt|estimate|statement|summary|charges?|no|number|copy)\b|^(?:patient|name)\b/i;
+/** How the name of a person begins. A hospital can be named after one: "Dr. Mehta Hospital". */
+const isPerson = /^(?:mr|mrs|ms|miss|master|baby|smt|shri|dr)\b/i;
+
+const tall = ({ top, bottom }: Piece) => bottom - top;
+
+/** Large letters have wide spaces, so the words of a name can still be apart. */
+function joinWords(pieces: Piece[]): Piece[] {
+  const joined: Piece[] = [];
+  for (const piece of pieces) {
+    const last = joined.at(-1);
+    if (last && piece.left - last.right < 1.2 * tall(last))
+      joined[joined.length - 1] = {
+        ...last,
+        text: `${last.text} ${piece.text}`,
+        right: piece.right,
+      };
+    else joined.push(piece);
+  }
+  return joined;
 }
+
+/**
+ * The name of the hospital: the first text above the table that says it is one. Otherwise the largest text there. The
+ * height of a text on a photo is not exact, so there this second way is only trusted if both readers find the same.
+ */
+export function hospitalOf({ lines, tables }: Layout): string | null {
+  const table = tables.find(({ from }) => from > 0);
+  const end = table ? table.from - table.heading : lines.length;
+  const top = lines
+    .slice(0, Math.min(end, 8))
+    .flatMap(({ pieces }) => joinWords(pieces))
+    .filter(
+      ({ top, text }) =>
+        top < 25 &&
+        /^[^\d:]*[a-z]{3}[^\d:]*$/i.test(text) &&
+        !isAboutBill.test(text),
+    );
+  const named = top.find(({ text }) => isHospital.test(text));
+  if (named) return named.text;
+  let best: Piece | undefined;
+  for (const piece of top.filter(({ text }) => !isPerson.test(text)))
+    if (tall(piece) > 1.15 * (best ? tall(best) : 0)) best = piece;
+  const usual = median(lines.flatMap(({ pieces }) => pieces.map(tall)));
+  return best && tall(best) > 1.2 * usual ? best.text : null;
+}
+
+/** Whether a name says by itself that it is a hospital. */
+export const saysHospital = (name: string) => isHospital.test(name);
 
 /** "Page 2 of 6", "Page 2" or "2/6", at the top or bottom edge. */
 function pageNumber(lines: Line[]) {

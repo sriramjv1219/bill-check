@@ -676,8 +676,8 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
   | Photos | PaddleOCR | tesseract.js | Both agree on every figure, and are right |
   | ------ | --------- | ------------ | ----------------------------------------- |
-  | Good   | 99.6%     | 98.4%        | 97.1%                                     |
-  | Poor   | 99.2%     | 82.3%        | 76.7%                                     |
+  | Good   | 99.6%     | 98.5%        | 97.2%                                     |
+  | Poor   | 99.2%     | 82.3%        | 76.8%                                     |
 
   Wrong figures on which both agree: 0. Rows painted out on purpose: 100 of 100 noticed. These are computer-made photos on a computer. Real photos are part of S35.
 
@@ -703,9 +703,26 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **A file that the browser has lost fails alone,** after a second try. The other pages are read.
 - **The files of tesseract.js count as being on the phone only while the browser's own cache has them,** because it takes only addresses. Otherwise they are downloaded and checked again, and the family is asked first if data-saver is on.
 - **Page totals and "carried forward" lines are not charges.** They are left out of the lines.
-- **S34.4 is measured without the item list,** which comes in Stage 5. Compressed: pdf.js 150 KB for the page, and the code around the photo readers about 70 KB. Their large files are the 20.7 MB above.
+- **S34.4, compressed:** pdf.js 150 KB for the page, and the code around the photo readers about 70 KB. Their large files are the 20.7 MB above.
 - **A made-up phone and made-up AI are used in tests.** Only the test build contains them (S25.10).
 - **The first look is simple in Stage 4:** the lines by page. Hospital, dates, total, categories and the breakdown come in Stage 5.
+
+**Stage 5**
+
+- **All 60 made-up bills, and the 17 harder ones that the test can read whole, are compared with their answer keys** from the page to the breakdown. Every line is there, in its group, and every sum is exact to the paisa. A figure on a photo that was not read as printed is always marked "not clear".
+- **Four mistakes of Stage 4 with photos were found this way, and corrected:** an advance receipt beside a stamp counted as a charge, a row that the two readers put at slightly different heights counted twice, the name of the hospital was cut short, and dirt on the paper could become a section heading.
+- **The item list has 326 items, version 1.** It is 9 KB compressed, a file of its own, and is loaded after the family agrees. If it does not load, the result waits for it and the family can try again, because without it some lines would be in another group.
+- **The item list is written from general knowledge.** Your billing expert should look at it, and at the category of each of the 75 section headings. Three choices are not obvious: "Investigations" is Laboratory, "Professional fees" is Doctor visits, and ECG is Procedures. They count only where the item itself is not known, except for ECG.
+- **Brand names of medicines are not in the list.** Such a line gets the category of its section, usually Medicines.
+- **The strength of a medicine is compared as an amount:** 1g is 1000mg. If a bill leaves the strength or the form out, the medicine is not matched.
+- **The name of a doctor behind a visit is ignored,** so "Consultant Visit - Dr A" is the item "Consultant Visit". The name on the bill is still shown.
+- **If the two readers differ in a letter of a name,** the one that is written as in the item list is shown. If they name two items, the line is neither.
+- **The hospital is the first text above the table that says it is one,** such as Hospital, Clinic or Medical Centre. Otherwise it is the largest text there, on a photo only if both readers found the same.
+- **A date or name that the two readers see differently is shown with "not clear",** like a figure.
+- **A bill that prints only what has to be paid:** that is the total, if the bill names no discount or tax, and if it is not what is left after an advance.
+- **Receipts of advances are read, but not shown yet.** "Advance paid" is the total that the bill prints itself. Comparing the two is a check of F5.
+- **The hospital and dates can be changed when nothing is being read.** A date can be left empty, because a family may not know it. The hospital cannot (S30.3).
+- **A check from before Stage 5 cannot be opened,** because more is saved now. The family is asked to start again. Nothing is live yet, so this concerns only our own tests.
 
 ## Where each requirement is covered
 
@@ -763,12 +780,12 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage                      | State                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                                 |
-| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)                                                        |
-| 2. This document           | Approved on 28 December 2026                                                                                                   |
-| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                      |
-| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Waiting for the founder's OK |
-| 5. Lines understood        | Not started                                                                                                                    |
-| 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet                                                 |
+| Stage                      | State                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                            |
+| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)                                                   |
+| 2. This document           | Approved on 28 December 2026                                                                                              |
+| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                 |
+| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Accepted by the founder |
+| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Waiting for the founder's OK                           |
+| 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet                                            |

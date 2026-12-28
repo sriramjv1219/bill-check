@@ -1,3 +1,5 @@
+import type { Category } from "../categories";
+
 // Every sentence a family can read. Approved wording only: ask before adding or changing one.
 export const wording = {
   appName: "Bill Check",
@@ -181,7 +183,68 @@ export const wording = {
     photos: "Findings from photos are not checked yet.",
     pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
     pageNotRead: "This page was not read.",
+    notRead: "Not read",
     notClear: "not clear",
+    total: "Total on the bill",
+    change: "Change the hospital or dates",
+    money: {
+      heading: "Where the money went",
+      categories: {
+        room: "Room",
+        icu: "ICU",
+        nursing: "Nursing",
+        diet: "Diet",
+        doctor_visits: "Doctor visits",
+        surgeon: "Surgeon",
+        anaesthesia: "Anaesthesia",
+        operation_theatre: "Operation theatre",
+        procedures: "Procedures",
+        laboratory: "Laboratory",
+        imaging: "Imaging",
+        medicines: "Medicines",
+        consumables: "Consumables",
+        implants: "Implants",
+        blood: "Blood",
+        oxygen_ventilator: "Oxygen and ventilator",
+        equipment: "Equipment",
+        physiotherapy: "Physiotherapy",
+        emergency_ambulance: "Emergency and ambulance",
+        package: "Package",
+        admin_other: "Administration or other",
+      } satisfies Record<Category, string>,
+      notItemised: "Not itemised or not read",
+      discount: "Discount",
+      tax: "Tax",
+      roundOff: "Round-off",
+      net: "Net total",
+      /** After the word "Advance", which is explained. */
+      paid: "paid",
+      balance: "Balance on the bill",
+      refund: "Refund on the bill",
+      linesTotal: "Total of the lines read",
+      totalNotRead: "The page with the bill's own total was not read.",
+    },
+    lines: {
+      heading: "Every line of the bill",
+      quantity: "quantity",
+      rate: "rate",
+      amount: "amount",
+      regionalHere:
+        "One line here is in a regional language. We listed it as not read and left it out.",
+      unreadHere:
+        "Something here could not be read. We listed it as not read and left it out.",
+    },
+  },
+  stay: {
+    heading: "Change the hospital or dates",
+    text: "A hospital name you type is never saved by us.",
+    hospital: "Hospital",
+    admitted: "Admitted",
+    discharged: "Discharged",
+    problem:
+      "Please enter a hospital, and a discharge date on or after the admission date.",
+    save: "Save",
+    cancel: "Cancel",
   },
   password: {
     heading: "This PDF needs a password",
@@ -196,6 +259,19 @@ export const wording = {
       name: "Itemised bill",
       meaning:
         "A bill that lists every charge on its own line, with quantity and rate.",
+    },
+    consumables: {
+      name: "Consumables",
+      meaning:
+        "Items used once during care, such as gloves, syringes and dressings.",
+    },
+    advance: {
+      name: "Advance",
+      meaning: "Money paid to the hospital before the final bill.",
+    },
+    grossTotal: {
+      name: "Gross total",
+      meaning: "The full amount before any discount or advance is taken off.",
     },
   },
   idle: {
@@ -274,6 +350,16 @@ export const say = {
   /** The family stopped waiting for them. */
   notRead: (...numbers: number[]) =>
     `${capital(pages(numbers))} ${numbers.length === 1 ? "was" : "were"} not read, so some checks are not complete.`,
+  /** 10 Dec 2026 to 14 Dec 2026, 4 nights */
+  stay: (from: string, to: string, nights: number | null) =>
+    `${from} to ${to}${nights === null ? "" : `, ${count(nights, "night")}`}`,
+  more: (amount: string) => `Lines come to ${amount} more than the total.`,
+  notClear: (figure: string) => `${figure} not clear`,
+  regionalAfter: (row: number) =>
+    `One line after row ${row} is in a regional language. We listed it as not read and left it out.`,
+  unreadAfter: (row: number) =>
+    `Something after row ${row} could not be read. We listed it as not read and left it out.`,
+  totalsOnly: (page: number) => `Page ${page} has the totals only.`,
   clearerPhoto: (page: number) => `Add a clearer photo of page ${page}`,
   /** The day comes from the server, such as "1 January". */
   monthLimit: (day: string) =>
