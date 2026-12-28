@@ -21,6 +21,6 @@ Written on 28 December 2026, while the founder was away. Nothing here stopped th
 | The protection rules on Vercel                              | The rules are added after the build. They work with `next start` on this computer. Whether Vercel sends them the same way can be seen only on Vercel |
 | Someone new says what the app does after reading Start once | The founder's own check under S1                                                                                                                     |
 
-## A design document to correct
+## A design document, corrected
 
-`design-v4/low-level-design/07-security.md` says `form-action 'none'`. F1 uses `form-action 'self'`, as accepted on 27 December. The document is outside this repository, so it was not changed.
+`design-v4/low-level-design/07-security.md` said `form-action 'none'`. On 28 December 2026 the founder decided to keep `form-action 'self'`, and the document was corrected. With `'none'`, the "Reload" button on the crash page of Next.js stops working, because it is a form.
