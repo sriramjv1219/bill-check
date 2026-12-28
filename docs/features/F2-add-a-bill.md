@@ -724,12 +724,12 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage                      | State                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------ |
-| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                 |
-| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)        |
-| 2. This document           | Approved on 28 December 2026                                                   |
-| 3. Files accepted          | Built and committed, S12 to S17. Next: code review, then the founder's OK      |
-| 4. Pages read on the phone | Not started                                                                    |
-| 5. Lines understood        | Not started                                                                    |
-| 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet |
+| Stage                      | State                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                       |
+| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)                              |
+| 2. This document           | Approved on 28 December 2026                                                                         |
+| 3. Files accepted          | Built, tested and reviewed, S12 to S17. S14.5 and S16.5 end in Stage 4. Waiting for the founder's OK |
+| 4. Pages read on the phone | Not started                                                                                          |
+| 5. Lines understood        | Not started                                                                                          |
+| 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet                       |
