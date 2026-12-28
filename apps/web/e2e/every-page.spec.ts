@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { wording } from "@bill-check/core";
+import { fitsAndIsAccessible, isLargeEnough } from "./screen-checks";
 import { expect, heading, pages, screens, test } from "./support";
 
 for (const [name, open] of Object.entries(screens))
@@ -8,15 +8,7 @@ for (const [name, open] of Object.entries(screens))
     await open(page);
     await expect(heading(page)).toBeVisible();
 
-    const sideways = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(sideways, "page scrolls sideways").toBe(false);
-
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze();
-    expect(violations).toEqual([]);
+    await fitsAndIsAccessible(page);
   });
 
 for (const [name, open] of Object.entries(screens))
@@ -25,35 +17,7 @@ for (const [name, open] of Object.entries(screens))
   }) => {
     await open(page);
     await expect(heading(page)).toBeVisible();
-    const tooSmall = await page.evaluate(() => {
-      const found: string[] = [];
-      for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
-        const box = element.getBoundingClientRect();
-        if (!box.width || element.matches("script, style")) continue;
-        const ownText = [...element.childNodes].some(
-          (node) => node.nodeType === Node.TEXT_NODE && node.nodeValue?.trim(),
-        );
-        const size = parseFloat(getComputedStyle(element).fontSize);
-        if (ownText && size < 16)
-          found.push(`text ${size}: ${element.innerText}`);
-        // A radio button or tick box is tapped by its whole row.
-        const target = element.matches("[role=radio], [role=checkbox]")
-          ? element.closest("label")
-          : element.matches("a, button")
-            ? element
-            : null;
-        // A word inside a sentence is larger to tap than it looks: "after" adds to it, above and below.
-        const { top, bottom } = getComputedStyle(element, "::after");
-        const extra = element.matches("button")
-          ? Math.max(0, -parseFloat(top) || 0) +
-            Math.max(0, -parseFloat(bottom) || 0)
-          : 0;
-        const height = (target?.getBoundingClientRect().height ?? 44) + extra;
-        if (height < 44) found.push(`button ${height}: ${element.innerText}`);
-      }
-      return found;
-    });
-    expect(tooSmall).toEqual([]);
+    await isLargeEnough(page);
   });
 
 for (const path of pages)

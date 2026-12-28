@@ -36,6 +36,7 @@ test("S6.2 S6.6 saved answers cannot be read, and nothing identifies the family 
     "bill-check checks",
     "bill-check files",
     "bill-check pages",
+    "bill-check readings",
   ]);
   const text = JSON.stringify(all);
   for (const word of ["minor", "relationship", "guardian", "agreement"])
@@ -72,6 +73,7 @@ test("S6.2 S6.6 saved answers cannot be read, and nothing identifies the family 
     "bill-check checks": 0,
     "bill-check files": 0,
     "bill-check pages": 0,
+    "bill-check readings": [],
   });
   expect(watch.sent).toEqual([]);
 });

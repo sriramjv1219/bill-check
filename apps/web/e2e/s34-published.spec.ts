@@ -1,0 +1,110 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { rupees, wording } from "@bill-check/core";
+import { answer, billFile } from "./bills";
+import { addPages, button, expect, heading, openUpload, test } from "./support";
+
+// What is on the live build. The test build has made-up AI and switches that force failures.
+
+const { version, files } = JSON.parse(
+  readFileSync("readers/files.json", "utf8"),
+) as { version: string; files: { name: string; size: number }[] };
+const folder = `/readers/${version}`;
+
+test("S21.8 S34.7 the reading tools come from our own address, may be kept for a year, and have their licences beside them", async ({
+  request,
+}) => {
+  for (const { name } of files) {
+    const response = await request.head(`${folder}/${name}`);
+    expect(response.status(), name).toBe(200);
+    const headers = response.headers();
+    expect(headers["cache-control"], name).toBe(
+      "public, max-age=31536000, immutable",
+    );
+    expect(headers["content-security-policy"], name).toContain(
+      "default-src 'none'",
+    );
+  }
+  const licences = await (await request.get(`${folder}/LICENCES.txt`)).text();
+  for (const name of ["tesseract.js", "onnxruntime-web", "ppu-paddle-ocr"])
+    expect(licences).toContain(name);
+  expect((await request.get("/readers/pdf-6.5.438/LICENSE")).status()).toBe(
+    200,
+  );
+});
+
+test("S21 the download is about 19 MB, as Consent says", async ({ page }, {
+  project,
+}) => {
+  test.skip(project.name === "desktop", "once in a run is enough");
+  await page.goto("/");
+  let total = 0;
+  for (const { name } of files) {
+    const finished = page.waitForEvent("requestfinished", (request) =>
+      request.url().endsWith(name),
+    );
+    await page.evaluate(
+      async (address) => void (await (await fetch(address)).arrayBuffer()),
+      `${folder}/${name}`,
+    );
+    total += (await (await finished).sizes()).responseBodySize;
+  }
+  // Measured here: 20.7 MB. A host that compresses better sends about 1 MB less.
+  expect(total / 1e6).toBeGreaterThan(18);
+  expect(total / 1e6).toBeLessThan(21);
+});
+
+test("S25.10 the live build has no made-up AI, no page label and no switches", async ({
+  request,
+  baseURL,
+}) => {
+  const all = [".next/static", ".next/server"].flatMap((folder) =>
+    readdirSync(folder, { recursive: true, encoding: "utf8" })
+      .filter((name) => name.endsWith(".js"))
+      .map((name) => readFileSync(`${folder}/${name}`, "utf8")),
+  );
+  expect(all.length).toBeGreaterThan(10);
+  // The routes are there, which shows that this looks in the right place.
+  expect(all.some((text) => text.includes("PAGE_TOO_LARGE"))).toBe(true);
+  for (const word of ["x-made-up", "made-up, for tests", "window.forced"])
+    expect(all.filter((text) => text.includes(word)).length, word).toBe(0);
+
+  for (const route of ["sessions", "allowance", "read"]) {
+    const response = await request.post(`/api/v1/${route}`, {
+      headers: { Origin: baseURL!, "Sec-Fetch-Site": "same-origin" },
+      data: {},
+    });
+    expect(response.status(), route).toBe(503);
+    expect((await response.json()).error.code).toBe("BUSY");
+    expect(response.headers()["cache-control"]).toBe("no-store");
+    expect((await request.get(`/api/v1/${route}`)).status()).toBe(405);
+  }
+});
+
+test("S19.5 S34.2 a PDF bill is read on the live build, and nothing is sent", async ({
+  page,
+}) => {
+  await openUpload(page);
+  await addPages(page, wording.upload.choosePdf, [billFile("bill-001.pdf")]);
+  await button(page, wording.upload.read).click();
+  await expect(heading(page)).toHaveText(wording.firstLook.heading);
+  await expect(page.getByText(wording.firstLook.pdf)).toBeVisible();
+});
+
+test("S22.1 S34.2 a photo is read on the live build by the real readers, and nothing is sent", async ({
+  page,
+}, { project }) => {
+  test.skip(project.name === "phone", "once in a run is enough");
+  test.setTimeout(90_000);
+  const photo = billFile("bill-004-page-01.jpg");
+  await openUpload(page);
+  await addPages(page, wording.upload.choosePhotos, [photo]);
+  await button(page, wording.upload.read).click();
+  await expect(heading(page)).toHaveText(wording.firstLook.heading, {
+    timeout: 80_000,
+  });
+  await expect(page.getByText(wording.firstLook.photos)).toBeVisible();
+  // The first line of the bill, by its answer key.
+  const [first] = answer("bill-004").lines;
+  await expect(page.getByText(rupees(first!.amount)).first()).toBeVisible();
+  await expect(page.getByText(wording.firstLook.pageNotRead)).toHaveCount(0);
+});

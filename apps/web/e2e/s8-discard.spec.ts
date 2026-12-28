@@ -64,12 +64,18 @@ for (const [name, open] of Object.entries(screens))
       await expect(heading(page)).toHaveText(start.heading);
       await expect(page.getByText(wording.erased)).toBeInViewport();
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      expect(await stored(page)).toEqual({
+      const { caches, ...left } = await stored(page);
+      // The reading tools stay for the next visit, because they hold nothing about the bill (S21.6). Only a photo
+      // brings them.
+      const tools = name.includes("with pages") ? ["bill-check-readers"] : [];
+      expect(caches).toEqual(tools);
+      expect({ ...left, caches: [] }).toEqual({
         ...nothingStored,
         ...(!beforeAgreeing.includes(name) && {
           "bill-check checks": [],
           "bill-check files": [],
           "bill-check pages": [],
+          "bill-check readings": [],
         }),
       });
     });

@@ -670,6 +670,32 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **The older ("legacy") build of `pdfjs-dist` is used,** from the same package and version. The other one needs a browser from the last few months.
 - **"We could not open this file" is a message on "Add every page of the bill",** as `05-screens-phone-failures.md` describes. The mockup has it as a screen of its own. All three buttons stay in view, so nothing is one tap further away.
 
+**Stage 4**
+
+- **How well the photos are read, measured on all 233 made-up photos with the real readers.** Lines whose quantity, rate and amount are right:
+
+  | Photos | PaddleOCR | tesseract.js | Both agree on every figure, and are right |
+  | ------ | --------- | ------------ | ----------------------------------------- |
+  | Good   | 99.6%     | 98.4%        | 97.1%                                     |
+  | Poor   | 99.2%     | 82.3%        | 76.7%                                     |
+
+  Wrong figures on which both agree: 0. Rows painted out on purpose: 100 of 100 noticed. These are computer-made photos on a computer. Real photos are part of S35.
+
+- **The download is 20.7 MB from our own test server.** Consent says "about 19 MB". A host that compresses better, as Vercel does, should send about 19.7 MB. To be measured on the preview.
+- **The answers of AI are checked by our own code,** not by the package Zod that the design names, because no new package was approved.
+- **On the live site the AI routes answer that AI is not available,** with an hour to wait, so the phone does not try again and again. Real AI comes with F8.
+- **A clearer photo of a page is taken directly from the result,** not by going back to "Add every page of the bill". Only that page is read. The photo it replaces stays on the phone, locked, until the end.
+- **"The other pages are fine" is left out** if another page could not be read either, or if there is no other page.
+- **"See the request letter" is not on "We could not read this bill today" yet.** The letter comes with F6.
+- **A page that was read only in part** has no sentence of its own yet. It says "Page 4 could not be read, so some checks are not complete", and the lines that were read are shown below. The founder is asked for a better one.
+- **The very last row of a page cannot be noticed as missing by its row number,** because no number comes after it. If the row is printed, its ink on the photo shows it. If it is covered, nothing on that page does. The proof that all lines add up to the total comes with F5.
+- **pdf.js needs files of its own for old fonts, scans and colours.** They come from our site, under `/readers/pdf-VERSION/`, only when a PDF needs them. Its script engine is left out.
+- **tesseract.js always gets the same core file and our own addresses.** Otherwise it would choose between several and ask another website.
+- **tesseract.js starts a worker inside our worker.** Chrome can do that. The browser inside the Claude desktop app cannot, so there no photo is read on the phone, and the page is listed as not read. S35 also has to try the browsers inside other apps, such as WhatsApp.
+- **"Read my bill" is a new try.** A download that failed is tried again, and a family that declined it is asked again. Otherwise a photo bill could never be read any more in the same check.
+- **A made-up phone and made-up AI are used in tests.** Only the test build contains them (S25.10).
+- **The first look is simple in Stage 4:** the lines by page. Hospital, dates, total, categories and the breakdown come in Stage 5.
+
 ## Where each requirement is covered
 
 | Requirement                                              | Story              |
@@ -726,12 +752,12 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage                      | State                                                                                                |
-| -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                       |
-| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)                              |
-| 2. This document           | Approved on 28 December 2026                                                                         |
-| 3. Files accepted          | Built, tested and reviewed, S12 to S17. S14.5 and S16.5 end in Stage 4. Waiting for the founder's OK |
-| 4. Pages read on the phone | Not started                                                                                          |
-| 5. Lines understood        | Not started                                                                                          |
-| 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet                       |
+| Stage                      | State                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                                 |
+| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)                                                        |
+| 2. This document           | Approved on 28 December 2026                                                                                                   |
+| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                      |
+| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Waiting for the founder's OK |
+| 5. Lines understood        | Not started                                                                                                                    |
+| 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet                                                 |

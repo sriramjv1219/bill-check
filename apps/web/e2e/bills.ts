@@ -1,0 +1,112 @@
+import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import { wording } from "@bill-check/core";
+import { answer, billPath } from "../lib/test-tools/bills";
+import type { Forced, MadeUpReading } from "../lib/test-tools/forced";
+import { loadReadings } from "../lib/test-tools/readings";
+import type { MadeUp } from "./made-up-files";
+import { addPages, button, expect, heading, openUpload } from "./support";
+
+// The made-up bills of test-bills/, for the tests that read them.
+
+export { answer };
+
+export const billFile = (name: string): MadeUp => ({
+  name,
+  mimeType: name.endsWith(".pdf") ? "application/pdf" : "image/jpeg",
+  buffer: readFileSync(billPath(name)),
+});
+
+/** A bill whose photos the made-up readers know: 6 pages, read without a doubt. */
+export const goodPhotos = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    billFile(`bill-004-page-${String(i + 1).padStart(2, "0")}.jpg`),
+  );
+
+let saved: ReturnType<typeof loadReadings>["pages"] | undefined;
+const readingOf = (name: string): MadeUpReading => {
+  saved ??= loadReadings().pages;
+  const { paddle, tesseract, ink } = saved.get(name)!;
+  return { paddle, tesseract, ink };
+};
+
+/** What the real readers saw on these photos, for the made-up ones. */
+export const readingsOf = (files: MadeUp[]) =>
+  Object.fromEntries(
+    files.map(({ name, buffer }) => [buffer.length, readingOf(name)]),
+  );
+/** The same for a page that is drawn from a PDF, whose size nobody knows before. */
+export const anyPage = (name: string) => ({ "?": readingOf(name) });
+
+/** Sets what fails, for this page and for every reload. Everything that is asked of the phone is noted. */
+export async function force(page: Page, forced: Forced) {
+  await page.addInitScript(
+    (forced) => void (window.forced = { log: [], ...forced }),
+    forced,
+  );
+}
+export const change = (page: Page, forced: Forced) =>
+  page.evaluate((forced) => void Object.assign(window.forced!, forced), forced);
+export const logOf = (page: Page) =>
+  page.evaluate(() => window.forced!.log ?? []);
+
+/** Adds the files of one kind, and starts reading. */
+export async function readBill(page: Page, files: MadeUp[]) {
+  await openUpload(page);
+  const photos = files.filter(({ mimeType }) => mimeType.startsWith("image"));
+  const pdfs = files.filter((file) => !photos.includes(file));
+  if (photos.length) await addPages(page, wording.upload.choosePhotos, photos);
+  if (pdfs.length) await addPages(page, wording.upload.choosePdf, pdfs);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: wording.upload.remove }),
+  ).toHaveCount(files.length);
+  await button(page, wording.upload.read).click();
+}
+
+export const atFirstLook = (page: Page, timeout = 10_000) =>
+  expect(heading(page)).toHaveText(wording.firstLook.heading, { timeout });
+
+/** What was asked of our own server. A test that expects it calls this, and any other call still fails the test. */
+export function takeSent(
+  watch: { sent: string[]; errors: string[] },
+  baseURL: string,
+) {
+  const sent = watch.sent.splice(0);
+  // The browser reports each refusal of the made-up server as an error.
+  const errors = watch.errors.filter(
+    (error) =>
+      !/Failed to load resource.*(status of [45]\d\d|net::ERR_)/.test(error),
+  );
+  watch.errors.splice(0, watch.errors.length, ...errors);
+  return sent.map((line) => line.replace(`POST ${baseURL}/api/v1/`, ""));
+}
+
+/** How each page was read, as the check keeps it. */
+export const pagesNow = (page: Page) =>
+  page.evaluate(() =>
+    window.testTools!.check.getState().reading!.pages.map((one) => ({
+      handledAs: one.handledAs,
+      results: one.results,
+      aiWhy: one.aiWhy,
+      leftOut: one.leftOut,
+      asked: one.asked,
+    })),
+  );
+
+export const label = (page: Page, number: number) =>
+  page
+    .getByRole("listitem")
+    .filter({ hasText: new RegExp(`^Page ${number}(?!\\d)`) })
+    .locator("span")
+    .last();
+
+/**
+ * Lets time pass in the page, once page.clock is installed. Second by second, because saving on the phone takes real
+ * time, and would seem to be stuck otherwise.
+ */
+export async function pass(page: Page, seconds: number) {
+  for (let i = 0; i < seconds; i++) {
+    await page.clock.runFor(1000);
+    await page.waitForTimeout(5);
+  }
+}
