@@ -80,3 +80,16 @@ test("a problem with saving is said on the screen where it happened", () => {
   expect(show({ problem })).toContain(wording.failed.heading);
   expect(show({ screen: "moment", problem })).toContain(wording.failed.heading);
 });
+
+test("S15.1 S15.7 each refusal is said once, with its files, except for the extra ones", () => {
+  const html = show({
+    refused: [
+      { reason: "size", names: ["large.jpg"] },
+      { reason: "files", names: ["21.jpg", "22.jpg"] },
+    ],
+  });
+  expect(html).toContain("large.jpg");
+  expect(html).toContain(upload.refused.size);
+  expect(html).toContain(upload.refused.files);
+  expect(html).not.toContain("21.jpg");
+});

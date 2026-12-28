@@ -656,6 +656,11 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
 - **3. "Change the hospital or dates" is shorter for now.** The text is "A hospital name you type is never saved by us." and the button says "Save". "Save and check again" returns with F3, and the sentence about the report and letters with F6.
 
+## Found while building
+
+- A photo that was cut off halfway, such as by a download that stopped, still opens in Chrome, with a grey part. It is accepted, and the family sees the grey part in the small picture. Stage 4 has to make sure that such a page is never treated as complete.
+- S1.4 of F1 says that no name, phone number or address is asked. Its test now allows the three file buttons of S13 and still refuses every other kind of field.
+
 ## Where each requirement is covered
 
 | Requirement                                              | Story              |
@@ -717,7 +722,7 @@ Kept up to date while building, so a new session can continue from here.
 | 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                 |
 | 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)        |
 | 2. This document           | Approved on 28 December 2026                                                   |
-| 3. Files accepted          | In progress. S12 and S17 are committed. Next: S13, S15, S14, S16               |
+| 3. Files accepted          | In progress. S12, S13, S15 and S17 are committed. Next: S14, S16               |
 | 4. Pages read on the phone | Not started                                                                    |
 | 5. Lines understood        | Not started                                                                    |
 | 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet |

@@ -10,6 +10,12 @@ export const red: Color = [200, 0, 0];
 export const green: Color = [0, 140, 0];
 export const blue: Color = [0, 0, 200];
 
+/** The same file, longer. What comes after the end of a picture is left alone. */
+export const padded = (file: MadeUp, bytes: number): MadeUp => ({
+  ...file,
+  buffer: Buffer.concat([file.buffer], bytes),
+});
+
 const part = (type: string, data: Buffer) => {
   const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
   const all = Buffer.alloc(body.length + 8);
@@ -29,13 +35,13 @@ export function png(
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width);
   header.writeUInt32BE(height, 4);
-  header.set([8, 2], 8); // 8 bits for each of red, green and blue
-  const row = Buffer.alloc(1 + width * 3);
-  for (let x = 0; x < width; x++) row.set(color, 1 + x * 3);
+  header.set([1, 3], 8); // one bit for each point, which says which of the colours it has
+  const row = Buffer.alloc(1 + Math.ceil(width / 8));
   const rows = Buffer.concat(Array<Buffer>(height).fill(row));
   const buffer = Buffer.concat([
     Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
     part("IHDR", header),
+    part("PLTE", Buffer.from(color)),
     part("IDAT", deflateSync(rows)),
     part("IEND", Buffer.alloc(0)),
   ]);

@@ -1,4 +1,4 @@
-import type { Opener } from "./adding";
+import type { Chosen, Opener } from "./adding";
 import { CannotOpen } from "./picture";
 import type { LockedCheck, LockedFile, LockedOriginal, Store } from "./store";
 import type { Leaving, Tab, TabNote } from "./tab";
@@ -79,6 +79,12 @@ export const madeUpFile = (name = "a"): Omit<BillFile, "place"> => ({
   password: false,
   small: null,
 });
+
+/** A file as the family chooses it: the start of a very small photo, then a text. */
+export const madeUpPhoto = (name: string, text = name): Chosen => {
+  const start = [0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 1, 0, 1];
+  return Object.assign(new Blob([new Uint8Array(start), text]), { name });
+};
 
 /** Opens made-up files by what is written in them, because unit tests have no browser to draw with. */
 export const madeUpOpener: Opener = {

@@ -133,6 +133,34 @@ test("S4.1 S4.2 S4.3 S4.5 Moment and Add the bill have exactly the approved sent
   });
   expect(wording.upload).toEqual({
     heading: "Add every page of the bill",
+    takePhotos: "Take photos",
+    choosePhotos: "Choose photos",
+    choosePdf: "Choose a PDF",
+    limits:
+      "Photos, screenshots, scans and PDFs. Up to 20 files, 25 MB each and 60 pages in all.",
+    tips: {
+      title: "Tips for clear photos",
+      list: [
+        "Lay the page flat, in good light.",
+        "Keep all four edges in the picture.",
+        "Take one page in each photo.",
+      ],
+    },
+    whatsApp: {
+      title: "The bill is on WhatsApp",
+      text: "Open the photo or PDF in WhatsApp, save it to your phone, then come back and choose it here.",
+    },
+    adding: "Adding your pages. Please wait.",
+    refused: {
+      open: "We could not open this file. You can add photos or screenshots of the bill instead.",
+      files: "You can add up to 20 files. We did not add the extra ones.",
+      size: "This file is larger than 25 MB. Please add a smaller one, or a screenshot.",
+      pages: "You can add up to 60 pages. We did not add this file.",
+      pixels:
+        "This photo is too large to open. Please add a smaller one, or a screenshot.",
+      kind: "We can read only photos and PDFs. Please add one of those.",
+      space: "There is not enough space on your phone to add this page.",
+    },
     remove: "Remove",
     none: "Add at least one page to continue.",
   });

@@ -470,7 +470,14 @@ export function createCheck(vault: Vault, browser: Browser) {
       const changes: Partial<State> = { adding: false };
       try {
         changes.refused = await work.run((signal, progress) =>
-          addFiles(chosen, opener, addFile, signal, progress),
+          addFiles(
+            chosen,
+            opener,
+            () => state.files,
+            addFile,
+            signal,
+            progress,
+          ),
         );
       } catch (error) {
         if (mine !== visit || left) return;

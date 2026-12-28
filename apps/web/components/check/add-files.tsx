@@ -29,7 +29,10 @@ export function AddFiles() {
         <div role="alert" className="grid gap-2">
           {refused.map(({ reason, names }) => (
             <div key={reason}>
-              <p className="wrap-anywhere">{names.join(", ")}</p>
+              {/* This sentence is about all the extra files, not about one. */}
+              {reason !== "files" && (
+                <p className="wrap-anywhere">{names.join(", ")}</p>
+              )}
               <p className="font-semibold">{words.refused[reason]}</p>
             </div>
           ))}

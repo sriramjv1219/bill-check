@@ -1,7 +1,13 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { noAnswers, type Answers, type Moment } from "./answers";
 import { createCheck, type Browser } from "./check";
-import { madeUpFile, madeUpOpener, memoryStore, memoryTab } from "./memory";
+import {
+  madeUpFile,
+  madeUpOpener,
+  madeUpPhoto,
+  memoryStore,
+  memoryTab,
+} from "./memory";
 import { readSaved } from "./saved";
 import { createVault, type Vault } from "./vault";
 
@@ -1416,9 +1422,6 @@ test("S17.2 a removed file leaves the screen only once it is erased", async () =
   expect(store.all().pages).toHaveLength(1);
 });
 
-const chosen = (name: string, text = name) =>
-  Object.assign(new Blob([text], { type: "image/jpeg" }), { name });
-
 /** A check with "Add the bill" open. */
 const adding = async (store = memoryStore()) => {
   const all = await clocked(store);
@@ -1429,12 +1432,12 @@ const adding = async (store = memoryStore()) => {
 
 test("S13.3 S13.4 added photos are saved, and no more can be added until that is done", async () => {
   const { check, names, next } = await adding();
-  const first = check.addFiles([chosen("one"), chosen("two")]);
+  const first = check.addFiles([madeUpPhoto("one"), madeUpPhoto("two")]);
   expect(check.getState().adding).toBe(true);
-  await check.addFiles([chosen("too early")]);
+  await check.addFiles([madeUpPhoto("too early")]);
   await first;
   expect(check.getState()).toMatchObject({ adding: false, refused: [] });
-  await check.addFiles([chosen("three")]);
+  await check.addFiles([madeUpPhoto("three")]);
   expect(names()).toEqual(["one", "two", "three"]);
   const page = await next();
   expect(page.getState().files).toEqual(check.getState().files);
@@ -1442,21 +1445,21 @@ test("S13.3 S13.4 added photos are saved, and no more can be added until that is
 
 test("S15.7 a refused file is named until the next try or removal", async () => {
   const { check, names } = await adding();
-  const bad = chosen("bad", "damaged");
+  const bad = madeUpPhoto("bad", "damaged");
   const refused = [{ reason: "open", names: ["bad"] }];
-  await check.addFiles([bad, chosen("good")]);
+  await check.addFiles([bad, madeUpPhoto("good")]);
   expect(names()).toEqual(["good"]);
   expect(check.getState().refused).toEqual(refused);
   await check.removeFile(check.getState().files[0]!.place);
   expect(check.getState().refused).toEqual([]);
   await check.addFiles([bad]);
-  await check.addFiles([chosen("fine")]);
+  await check.addFiles([madeUpPhoto("fine")]);
   expect(check.getState().refused).toEqual([]);
 });
 
 test("S13.4 when a page cannot be saved the family is told, and nothing of it appears later", async () => {
   const { check, store, names, pass } = await adding();
-  await check.addFiles([chosen("one")]);
+  await check.addFiles([madeUpPhoto("one")]);
   const { addFile } = store;
   let late: (() => Promise<unknown>) | undefined;
   store.addFile = (...all) =>
@@ -1465,7 +1468,7 @@ test("S13.4 when a page cannot be saved the family is told, and nothing of it ap
       late = async () =>
         done(await addFile(...(all.slice(0, 3) as typeof all)));
     });
-  const slow = check.addFiles([chosen("two")]);
+  const slow = check.addFiles([madeUpPhoto("two")]);
   await pass(0, 31);
   await slow;
   expect(check.getState()).toMatchObject({
@@ -1486,7 +1489,7 @@ test("S8.7 discarding while pages are added leaves nothing behind", async () => 
     discarded ??= check.discard();
     return addFile(...all);
   };
-  await check.addFiles([chosen("one"), chosen("two")]);
+  await check.addFiles([madeUpPhoto("one"), madeUpPhoto("two")]);
   await discarded;
   expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
   expect(check.getState().files).toEqual([]);
@@ -1495,12 +1498,29 @@ test("S8.7 discarding while pages are added leaves nothing behind", async () => 
 test("S4.4 adding to a check that is gone says that it was erased", async () => {
   const { check, store } = await adding();
   await store.eraseAll();
-  await check.addFiles([chosen("one")]);
+  await check.addFiles([madeUpPhoto("one")]);
   expect(go).toHaveBeenCalledWith("/");
 });
 
 test("pages can be added only while there is a check", async () => {
   const check = answered({});
-  await check.addFiles([chosen("one")]);
+  await check.addFiles([madeUpPhoto("one")]);
   expect(check.getState()).toMatchObject({ files: [], adding: false });
+});
+
+test("S15.6 when the phone is full, the page is refused and the rest stays", async () => {
+  const { check, store, names } = await adding();
+  await check.addFiles([madeUpPhoto("one")]);
+  const { addFile } = store;
+  store.addFile = (...all) => {
+    store.addFile = addFile;
+    void all;
+    return Promise.reject(new DOMException("", "QuotaExceededError"));
+  };
+  await check.addFiles([madeUpPhoto("large"), madeUpPhoto("small")]);
+  expect(names()).toEqual(["one", "small"]);
+  expect(check.getState()).toMatchObject({
+    refused: [{ reason: "space", names: ["large"] }],
+    problem: null,
+  });
 });

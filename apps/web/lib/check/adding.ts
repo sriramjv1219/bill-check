@@ -1,3 +1,4 @@
+import { kindOf, pixels } from "./kind";
 import { CannotOpen } from "./picture";
 import type { BillFile, Bytes } from "./vault";
 
@@ -5,7 +6,8 @@ import type { BillFile, Bytes } from "./vault";
 export type Chosen = Blob & { name: string };
 
 /** Why a file was not added. Each has a sentence in the wording. */
-export type Reason = "open";
+export type Reason =
+  "open" | "files" | "size" | "pages" | "pixels" | "kind" | "space";
 export type Refused = { reason: Reason; names: string[] };
 
 /** What opens files. Only a browser can. */
@@ -17,17 +19,40 @@ export type Opener = {
   ) => Promise<Bytes>;
 };
 
+const mostFiles = 20;
+const mostPages = 60;
+const mostBytes = 25 * 1024 * 1024;
+const mostPixels = 60_000_000;
+
 /** Enough for the place of a small picture in the list, also on a sharp screen. */
 const smallHeight = 192;
 const smallWidth = 144;
 
+/** The browser has no more room for this website. */
+const isFull = (error: unknown) =>
+  error instanceof DOMException && error.name === "QuotaExceededError";
+
 type Found = { about: Omit<BillFile, "place">; original: Bytes };
 
 /** Opens a file. Returns what has to be saved, or why it cannot be added. */
-async function open(file: Chosen, opener: Opener): Promise<Found | Reason> {
-  const { name, type } = file;
+async function open(
+  file: Chosen,
+  opener: Opener,
+  pagesLeft: number,
+): Promise<Found | Reason> {
+  const { name, size } = file;
+  if (size > mostBytes) return "size";
   try {
-    const small = await opener.redraw(file, smallHeight, smallWidth);
+    const type = await kindOf(file);
+    if (!type) return "kind";
+    if (type === "application/pdf") return "open"; // S14 comes next
+    if (pagesLeft < 1) return "pages";
+    const found = await pixels(file, type);
+    if (!found) return "open";
+    if (found > mostPixels) return "pixels";
+    // The type that the phone gave it can be as wrong as its name.
+    const picture = file.slice(0, size, type);
+    const small = await opener.redraw(picture, smallHeight, smallWidth);
     const about = { name, type, pages: 1, password: false, small };
     return { about, original: new Uint8Array(await file.arrayBuffer()) };
   } catch (error) {
@@ -45,6 +70,7 @@ async function open(file: Chosen, opener: Opener): Promise<Found | Reason> {
 export async function addFiles(
   chosen: Chosen[],
   opener: Opener,
+  files: () => Pick<BillFile, "pages">[],
   save: (about: Omit<BillFile, "place">, original: Bytes) => Promise<void>,
   signal: AbortSignal,
   progress: () => void,
@@ -57,10 +83,21 @@ export async function addFiles(
   };
 
   for (const file of chosen) {
-    const found = await open(file, opener);
+    const added = files();
+    const pages = added.reduce((sum, { pages }) => sum + pages, 0);
+    const found =
+      added.length < mostFiles
+        ? await open(file, opener, mostPages - pages)
+        : "files";
     signal.throwIfAborted();
     if (typeof found === "string") refuse(found, file.name);
-    else await save(found.about, found.original);
+    else
+      try {
+        await save(found.about, found.original);
+      } catch (error) {
+        if (!isFull(error)) throw error;
+        refuse("space", file.name);
+      }
     signal.throwIfAborted();
     progress();
   }
