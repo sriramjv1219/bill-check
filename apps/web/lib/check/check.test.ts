@@ -4,10 +4,12 @@ import { createCheck, type Browser } from "./check";
 import {
   madeUpFile,
   madeUpOpener,
+  madeUpPdf,
   madeUpPhoto,
   memoryStore,
   memoryTab,
 } from "./memory";
+import { Updated } from "./pdf";
 import { readSaved } from "./saved";
 import { createVault, type Vault } from "./vault";
 
@@ -763,8 +765,10 @@ const clocked = async (store = memoryStore()) => {
   const now = () => Date.now();
   const vault = createVault(store, tab, now);
   const tellOthers = vi.fn();
+  const opener = { ...madeUpOpener, prepare: vi.fn() };
   const mine = browser(tab, {
     now,
+    opener,
     wait: (milliseconds) =>
       new Promise((done) => setTimeout(done, milliseconds)),
     tellOthers,
@@ -779,6 +783,7 @@ const clocked = async (store = memoryStore()) => {
     vault,
     tab,
     store,
+    opener,
     tellOthers,
     next: async () => {
       const page = createCheck(vault, mine);
@@ -1523,4 +1528,36 @@ test("S15.6 when the phone is full, the page is refused and the rest stays", asy
     refused: [{ reason: "space", names: ["large"] }],
     problem: null,
   });
+});
+
+test("S17.8 when a part of the app is gone, a reload is offered and the pages stay", async () => {
+  const { check, opener, names, next } = await adding();
+  opener.countPages = () => Promise.reject(new Updated());
+  await check.addFiles([madeUpPhoto("one"), madeUpPdf("two", "1 pages")]);
+  expect(check.getState()).toMatchObject({
+    adding: false,
+    updated: true,
+    problem: null,
+  });
+  check.reload();
+  expect(go).toHaveBeenCalledWith("/check");
+  expect((await next()).getState().files).toHaveLength(1);
+  expect(names()).toEqual(["one"]);
+});
+
+test("S17.8 what opens PDFs is loaded once the family has agreed, and after a reload", async () => {
+  const { check, opener, next } = await adding();
+  expect(opener.prepare).toHaveBeenCalledTimes(1);
+  await check.back();
+  await next();
+  expect(opener.prepare).toHaveBeenCalledTimes(2);
+  const { opener: unused } = await clocked();
+  unused.prepare.mockClear();
+  const other = createCheck(
+    vaultInMemory(),
+    browser(undefined, { opener: unused }),
+  );
+  await other.start();
+  other.answer(complete);
+  expect(unused.prepare).not.toHaveBeenCalled();
 });

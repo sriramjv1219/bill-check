@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
@@ -10,6 +10,16 @@ const builtFiles = (baseURL: string) =>
     recursive: true,
     encoding: "utf8",
   });
+
+/** The built scripts that contain a word. */
+const filesWith = (baseURL: string, word: string) => {
+  const folder = `${isTestBuild(baseURL) ? ".next-test" : ".next"}/static`;
+  return builtFiles(baseURL).filter(
+    (file) =>
+      file.endsWith(".js") &&
+      readFileSync(`${folder}/${file}`, "utf8").includes(word),
+  );
+};
 
 /** True once React has taken over the page, so its own scripts really ran. */
 const pageIsRunning = (page: Page) =>
@@ -212,10 +222,19 @@ test("S11.6 the live build does not contain the test tools", async ({
   page,
   baseURL,
 }) => {
-  test.skip(isTestBuild(baseURL!), "this is about the live build");
+  const testBuild = isTestBuild(baseURL!);
   await page.goto("/", { waitUntil: "networkidle" });
-  expect(await page.evaluate(() => "testTools" in window)).toBe(false);
-  expect(builtFiles(baseURL!).filter((f) => f.includes("worker"))).toEqual([]);
+  expect(await page.evaluate(() => "testTools" in window)).toBe(testBuild);
+  expect(filesWith(baseURL!, "testTools").length > 0).toBe(testBuild);
+});
+
+test("S34.6 the viewer and the script sandbox of pdf.js are not on the site", ({
+  baseURL,
+}) => {
+  // Its core is there, which shows that this looks in the right place.
+  expect(filesWith(baseURL!, "GetDocRequest")).not.toEqual([]);
+  for (const word of ["quickjs", "pdf.sandbox", "PDFViewerApplication"])
+    expect(filesWith(baseURL!, word), word).toEqual([]);
 });
 
 test("S11.4 Reload works on the page Next.js shows when the server crashes", async ({

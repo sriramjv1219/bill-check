@@ -86,11 +86,20 @@ export const madeUpPhoto = (name: string, text = name): Chosen => {
   return Object.assign(new Blob([new Uint8Array(start), text]), { name });
 };
 
+export const madeUpPdf = (name: string, text: string): Chosen =>
+  Object.assign(new Blob([`%PDF-1.7 ${text}`]), { name });
+
 /** Opens made-up files by what is written in them, because unit tests have no browser to draw with. */
 export const madeUpOpener: Opener = {
   async redraw(picture) {
     const text = await picture.text();
     if (text.includes("damaged")) throw new CannotOpen();
     return new TextEncoder().encode(`small ${text}`);
+  },
+  prepare: () => {},
+  async countPages(pdf) {
+    const text = new TextDecoder().decode(pdf);
+    if (text.includes("damaged")) throw new CannotOpen();
+    return Number(/(\d+) pages/.exec(text)![1]);
   },
 };

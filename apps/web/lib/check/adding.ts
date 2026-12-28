@@ -1,4 +1,5 @@
 import { kindOf, pixels } from "./kind";
+import { NeedsPassword } from "./pdf";
 import { CannotOpen } from "./picture";
 import type { BillFile, Bytes } from "./vault";
 
@@ -17,6 +18,13 @@ export type Opener = {
     maxHeight: number,
     maxWidth?: number,
   ) => Promise<Bytes>;
+  /** Loads what is needed to open files. Called once the family has agreed. */
+  prepare: () => void;
+  countPages: (
+    pdf: Bytes,
+    password: string | null,
+    signal: AbortSignal,
+  ) => Promise<number>;
 };
 
 const mostFiles = 20;
@@ -32,6 +40,8 @@ const smallWidth = 144;
 const isFull = (error: unknown) =>
   error instanceof DOMException && error.name === "QuotaExceededError";
 
+const read = async (file: Blob) => new Uint8Array(await file.arrayBuffer());
+
 type Found = { about: Omit<BillFile, "place">; original: Bytes };
 
 /** Opens a file. Returns what has to be saved, or why it cannot be added. */
@@ -39,14 +49,20 @@ async function open(
   file: Chosen,
   opener: Opener,
   pagesLeft: number,
+  signal: AbortSignal,
 ): Promise<Found | Reason> {
   const { name, size } = file;
   if (size > mostBytes) return "size";
   try {
     const type = await kindOf(file);
     if (!type) return "kind";
-    if (type === "application/pdf") return "open"; // S14 comes next
     if (pagesLeft < 1) return "pages";
+    if (type === "application/pdf") {
+      const pages = await opener.countPages(await read(file), null, signal);
+      if (pages > pagesLeft) return "pages";
+      const about = { name, type, pages, password: false, small: null };
+      return { about, original: await read(file) };
+    }
     const found = await pixels(file, type);
     if (!found) return "open";
     if (found > mostPixels) return "pixels";
@@ -54,11 +70,12 @@ async function open(
     const picture = file.slice(0, size, type);
     const small = await opener.redraw(picture, smallHeight, smallWidth);
     const about = { name, type, pages: 1, password: false, small };
-    return { about, original: new Uint8Array(await file.arrayBuffer()) };
+    return { about, original: await read(file) };
   } catch (error) {
     // The phone also says it with a DOMException, such as for a file that is still only in the cloud.
     if (error instanceof CannotOpen || error instanceof DOMException)
       return "open";
+    if (error instanceof NeedsPassword) return "open"; // S16 comes next
     throw error;
   }
 }
@@ -87,7 +104,7 @@ export async function addFiles(
     const pages = added.reduce((sum, { pages }) => sum + pages, 0);
     const found =
       added.length < mostFiles
-        ? await open(file, opener, mostPages - pages)
+        ? await open(file, opener, mostPages - pages, signal)
         : "files";
     signal.throwIfAborted();
     if (typeof found === "string") refuse(found, file.name);

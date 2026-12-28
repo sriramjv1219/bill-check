@@ -9,6 +9,7 @@ import {
 } from "./answers";
 import { eraseAfter, judge, warnAfter } from "./idle";
 import { createLane } from "./lane";
+import { Updated } from "./pdf";
 import { readSaved, type Saved, type SavedScreen } from "./saved";
 import type { Leaving, Tab, Why } from "./tab";
 import { Gone, type BillFile, type Bytes, type Vault } from "./vault";
@@ -35,6 +36,8 @@ export type State = {
   adding: boolean;
   /** The files that could not be added the last time, and why. */
   refused: Refused[];
+  /** A part of the app is gone, because a newer version was published. Only a reload helps. */
+  updated: boolean;
   /** The check will be erased in 5 minutes if nothing happens. */
   warning: boolean;
   /** Why the session ended, for the ended screen. */
@@ -49,6 +52,7 @@ export const opening: State = {
   files: [],
   adding: false,
   refused: [],
+  updated: false,
   warning: false,
   ended: "idle",
 };
@@ -312,6 +316,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     }
     if (mine !== visit) return;
     begun = open;
+    if (open) opener.prepare();
     set(next);
     look();
   };
@@ -331,6 +336,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     let open = begun;
     try {
       await keep({ version: 1, screen, answers }, save);
+      if (!open) opener.prepare();
       open = true;
       trail.write(tab.read()?.id ?? null);
       changes = { screen, answers, notice: null };
@@ -482,10 +488,14 @@ export function createCheck(vault: Vault, browser: Browser) {
       } catch (error) {
         if (mine !== visit || left) return;
         if (error instanceof Gone) return await reportGone();
-        changes.problem = { field: "failed" };
+        if (error instanceof Updated) changes.updated = true;
+        else changes.problem = { field: "failed" };
       }
       if (mine === visit) set(changes);
     },
+
+    /** Opens the page again, with the newest version of the app. What is locked on the phone stays. */
+    reload: () => go(path()),
 
     /** Erases one added file. */
     async removeFile(place: number) {

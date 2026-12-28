@@ -230,4 +230,5 @@ test("S17.3 S17.6 the sentences about added pages are the approved ones", () => 
     "Your phone closed this page. Please add the pages again.",
   );
   expect(wording.checkErased).toBe("This check was erased from this phone.");
+  expect(wording.updated).toBe("The app was updated. Tap to reload.");
 });

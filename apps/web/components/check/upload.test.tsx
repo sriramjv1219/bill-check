@@ -93,3 +93,8 @@ test("S15.1 S15.7 each refusal is said once, with its files, except for the extr
   expect(html).toContain(upload.refused.files);
   expect(html).not.toContain("21.jpg");
 });
+
+test("S17.8 after an update, one button reloads the page", () => {
+  expect(show({})).not.toContain(wording.updated);
+  expect(show({ updated: true })).toContain(wording.updated);
+});

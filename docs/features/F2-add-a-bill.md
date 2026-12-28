@@ -661,6 +661,11 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - A photo that was cut off halfway, such as by a download that stopped, still opens in Chrome, with a grey part. It is accepted, and the family sees the grey part in the small picture. Stage 4 has to make sure that such a page is never treated as complete.
 - S1.4 of F1 says that no name, phone number or address is asked. Its test now allows the three file buttons of S13 and still refuses every other kind of field.
 
+- **S14.5 is finished in Stage 4.** pdf.js meets the pictures of a PDF only when a page is read or drawn, and that starts there. Adding a PDF counts its pages and opens the first one.
+- **`pdfjs-dist` brings `@napi-rs/canvas`,** a native picture program, to the computer that builds the site. It is optional, MIT licensed, and not used. S34.6 proves that it does not reach a family.
+- **The older ("legacy") build of `pdfjs-dist` is used,** from the same package and version. The other one needs a browser from the last few months.
+- **"We could not open this file" is a message on "Add every page of the bill",** as `05-screens-phone-failures.md` describes. The mockup has it as a screen of its own. All three buttons stay in view, so nothing is one tap further away.
+
 ## Where each requirement is covered
 
 | Requirement                                              | Story              |
@@ -722,7 +727,7 @@ Kept up to date while building, so a new session can continue from here.
 | 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                 |
 | 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)        |
 | 2. This document           | Approved on 28 December 2026                                                   |
-| 3. Files accepted          | In progress. S12, S13, S15 and S17 are committed. Next: S14, S16               |
+| 3. Files accepted          | In progress. S12 to S15 and S17 are committed. Next: S16                       |
 | 4. Pages read on the phone | Not started                                                                    |
 | 5. Lines understood        | Not started                                                                    |
 | 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet |

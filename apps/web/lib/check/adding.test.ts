@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { addFiles, type Chosen } from "./adding";
-import { madeUpOpener, madeUpPhoto } from "./memory";
+import { madeUpOpener, madeUpPdf, madeUpPhoto } from "./memory";
 import type { BillFile } from "./vault";
 
 const file = madeUpPhoto;
@@ -56,7 +56,10 @@ test("S14.4 S15.7 files that cannot be opened are named together, and the others
 });
 
 test("a mistake of our own is not blamed on the file", async () => {
-  const opener = { redraw: () => Promise.reject(new TypeError("ours")) };
+  const opener = {
+    ...madeUpOpener,
+    redraw: () => Promise.reject(new TypeError("ours")),
+  };
   await expect(
     addFiles(
       [file("a")],
@@ -79,7 +82,7 @@ test("S8.7 nothing is saved or opened after the family left", async () => {
   await expect(
     addFiles(
       [file("a"), file("b")],
-      { redraw },
+      { ...madeUpOpener, redraw },
       none,
       save,
       leaving.signal,
@@ -172,5 +175,33 @@ test("S15.5 S15.7 the first bytes decide, whatever the name says", async () => {
   expect(refused).toEqual([
     { reason: "kind", names: ["bill.jpg"] },
     { reason: "open", names: ["scan.tif"] },
+  ]);
+});
+
+test("S14.1 S14.2 a PDF is added with its pages, between the photos", async () => {
+  const save = vi.fn(async () => {});
+  const chosen = [file("one"), madeUpPdf("bill.pdf", "3 pages"), file("two")];
+  await addFiles(chosen, madeUpOpener, none, save, always, () => {});
+  expect(save.mock.calls.map(([about]: unknown[]) => about)).toMatchObject([
+    { name: "one", type: "image/jpeg", pages: 1 },
+    { name: "bill.pdf", type: "application/pdf", pages: 3, small: null },
+    { name: "two", type: "image/jpeg", pages: 1 },
+  ]);
+});
+
+test("S14.4 S15.3 S15.7 a damaged PDF or one with too many pages does not stop the others", async () => {
+  const { added, refused } = await add(
+    [
+      madeUpPdf("damaged.pdf", "damaged"),
+      madeUpPdf("21.pdf", "21 pages"),
+      madeUpPdf("20.pdf", "20 pages"),
+      madeUpPdf("1.pdf", "1 pages"),
+    ],
+    [{ pages: 40 }],
+  );
+  expect(added).toEqual(["20.pdf"]);
+  expect(refused).toEqual([
+    { reason: "open", names: ["damaged.pdf"] },
+    { reason: "pages", names: ["21.pdf", "1.pdf"] },
   ]);
 });

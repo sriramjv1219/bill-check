@@ -133,3 +133,38 @@ export const look = (image: HTMLImageElement) => {
   };
   return { top: at(0.2), bottom: at(0.8), width, height };
 };
+
+/** A PDF with this number of pages. "more" is put in its catalogue, and "others" are further parts. */
+export function pdf(
+  name: string,
+  pages = 1,
+  { more = "", others = [] as string[], page = "" } = {},
+): MadeUp {
+  const first = 4 + others.length;
+  const kids = Array.from({ length: pages }, (_, i) => `${first + i} 0 R`);
+  const parts = [
+    `<</Type/Catalog/Pages 2 0 R${more}>>`,
+    `<</Type/Pages/Kids[${kids.join(" ")}]/Count ${pages}>>`,
+    "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+    ...others,
+    ...kids.map(
+      () =>
+        `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>${page}>>`,
+    ),
+  ];
+  let text = "%PDF-1.7\n";
+  const places = parts.map((part, i) => {
+    const at = text.length;
+    text += `${i + 1} 0 obj\n${part}\nendobj\n`;
+    return String(at).padStart(10, "0");
+  });
+  const table = text.length;
+  text += `xref\n0 ${parts.length + 1}\n0000000000 65535 f \n`;
+  text += places.map((at) => `${at} 00000 n \n`).join("");
+  text += `trailer\n<</Size ${parts.length + 1}/Root 1 0 R>>\nstartxref\n${table}\n%%EOF\n`;
+  return {
+    name,
+    mimeType: "application/pdf",
+    buffer: Buffer.from(text, "latin1"),
+  };
+}

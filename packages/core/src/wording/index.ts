@@ -155,6 +155,7 @@ export const wording = {
     "We could not open your check, so we erased it from this phone. Please start again.",
   /** The phone closed the tab and lost the key, so what was added cannot be opened. */
   closed: "Your phone closed this page. Please add the pages again.",
+  updated: "The app was updated. Tap to reload.",
   notErased:
     "We could not erase everything. Please close any other Bill Check tabs, then try again.",
   notFound: {

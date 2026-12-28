@@ -1,5 +1,6 @@
 import { createCheck } from "./check";
 import { indexedDbStore } from "./indexed-db";
+import { countPages, preparePdf } from "./pdf";
 import { redraw } from "./picture";
 import { browserTab, type Why } from "./tab";
 import { createVault } from "./vault";
@@ -13,7 +14,7 @@ type Message = { why: Why; at: number };
 export const vault = createVault(indexedDbStore, browserTab, now);
 export const check = createCheck(vault, {
   tab: browserTab,
-  opener: { redraw },
+  opener: { redraw, countPages, prepare: () => void preparePdf() },
   go: (address) => location.replace(address),
   path: () => location.pathname,
   now,
