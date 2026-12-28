@@ -1,0 +1,3115 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "general-ward-bed",
+      "names": [
+        "General Ward Bed",
+        "General Ward",
+        "General Ward Charges",
+        "General Ward Bed Charges",
+        "General Ward Rent"
+      ],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "semi-private-room",
+      "names": [
+        "Semi Private Room",
+        "Semi Private Ward Bed",
+        "Semi Private Bed",
+        "Semi Private",
+        "Semi Private Room Rent",
+        "Semi Private Room Charges"
+      ],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "twin-sharing-room",
+      "names": [
+        "Twin Sharing Room",
+        "Twin Sharing Bed",
+        "Twin Sharing",
+        "Double Sharing Room"
+      ],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "private-ward-bed",
+      "names": [
+        "Private Ward Bed",
+        "Private Room",
+        "Private Ward",
+        "Private Room Rent",
+        "Private Room Charges",
+        "Single Room"
+      ],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "deluxe-room",
+      "names": ["Deluxe Room", "Deluxe Room Rent", "Deluxe Room Charges"],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "day-care-bed",
+      "names": ["Day Care Bed", "Day Care Bed Charges", "Day Care Room"],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "isolation-room",
+      "names": [
+        "Isolation Room",
+        "Isolation Ward Bed",
+        "Isolation Room Charges"
+      ],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "room-rent",
+      "names": [
+        "Room Rent",
+        "Room Charges",
+        "Bed Charges",
+        "Bed Charge per day",
+        "Room Charge per day",
+        "Bed Rent"
+      ],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "attendant-bed",
+      "names": ["Attendant Bed", "Attendant Bed Charges", "Attendant Charges"],
+      "category": "room",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "icu-bed",
+      "names": [
+        "ICU Bed",
+        "ICU",
+        "ICU Charges",
+        "ICU Bed Charges",
+        "ICU Charge per day",
+        "Intensive Care Unit",
+        "Intensive Care Unit Charges"
+      ],
+      "category": "icu",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "hdu-bed",
+      "names": [
+        "HDU Bed",
+        "HDU",
+        "HDU Charges",
+        "HDU Bed Charges",
+        "High Dependency Unit"
+      ],
+      "category": "icu",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "ccu-bed",
+      "names": ["CCU Bed", "CCU", "CCU Charges", "Coronary Care Unit"],
+      "category": "icu",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "nicu-bed",
+      "names": ["NICU Bed", "NICU", "NICU Charges", "NICU Bed Charges"],
+      "category": "icu",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "picu-bed",
+      "names": ["PICU Bed", "PICU", "PICU Charges", "PICU Bed Charges"],
+      "category": "icu",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "nursing-charge-per-day",
+      "names": [
+        "Nursing Charge per day",
+        "Nursing Charges",
+        "Nursing Charge",
+        "Nursing Care",
+        "Nursing Care Charges",
+        "Nursing Fee"
+      ],
+      "category": "nursing",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "icu-nursing-charge-per-day",
+      "names": [
+        "ICU Nursing Charge per day",
+        "ICU Nursing Charges",
+        "ICU Nursing",
+        "ICU Nursing Care"
+      ],
+      "category": "nursing",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "rmo-charges",
+      "names": [
+        "RMO Charges",
+        "RMO Charge per day",
+        "Resident Doctor Charges",
+        "Duty Doctor Charges",
+        "Resident Medical Officer Charges"
+      ],
+      "category": "nursing",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "injection-charges",
+      "names": [
+        "Injection Charges",
+        "Injection Administration",
+        "Injection Administration Charges"
+      ],
+      "category": "nursing",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "iv-cannulation",
+      "names": [
+        "IV Cannulation",
+        "IV Cannulation Charges",
+        "Cannulation Charges"
+      ],
+      "category": "nursing",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "catheterisation",
+      "names": [
+        "Catheterisation",
+        "Catheterization",
+        "Catheterisation Charges",
+        "Catheterization Charges",
+        "Urinary Catheterisation",
+        "Urinary Catheterization"
+      ],
+      "category": "nursing",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "vitals-monitoring",
+      "names": ["Vitals Monitoring", "Vital Signs Monitoring"],
+      "category": "nursing",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "diet-charge-per-day",
+      "names": [
+        "Diet Charge per day",
+        "Diet Charges",
+        "Diet Charge",
+        "Diet",
+        "Patient Diet",
+        "Food Charges",
+        "Meals"
+      ],
+      "category": "diet",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "dietician-consultation",
+      "names": [
+        "Dietician Consultation",
+        "Dietitian Consultation",
+        "Dietician Charges",
+        "Dietitian Charges",
+        "Dietician Visit",
+        "Nutrition Consultation"
+      ],
+      "category": "diet",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "feed-charges",
+      "names": [
+        "Feed Charges",
+        "RT Feed",
+        "Ryles Tube Feed Charges",
+        "Tube Feeding Charges"
+      ],
+      "category": "diet",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "consultant-visit",
+      "names": [
+        "Consultant Visit",
+        "Consultation",
+        "Consultation Charges",
+        "Consultation Fee",
+        "Consultant Fee",
+        "Consultant Fees",
+        "Consultant Charges",
+        "Consultant Visit Charges",
+        "Doctor Visit",
+        "Doctor Visit Charges",
+        "Visit Charges",
+        "Doctor Fees"
+      ],
+      "category": "doctor_visits",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "icu-consultant-visit",
+      "names": [
+        "ICU Consultant Visit",
+        "ICU Consultation",
+        "ICU Doctor Visit",
+        "Intensivist Visit",
+        "Intensivist Charges"
+      ],
+      "category": "doctor_visits",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "emergency-consultation",
+      "names": [
+        "Emergency Consultation",
+        "Casualty Consultation",
+        "Emergency Doctor Visit"
+      ],
+      "category": "doctor_visits",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cardiologist-visit",
+      "names": [
+        "Cardiologist Visit",
+        "Cardiology Consultation",
+        "Cardiologist Consultation"
+      ],
+      "category": "doctor_visits",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cross-consultation",
+      "names": [
+        "Cross Consultation",
+        "Referral Consultation",
+        "Second Consultation"
+      ],
+      "category": "doctor_visits",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "follow-up-visit",
+      "names": [
+        "Follow Up Visit",
+        "Follow Up Consultation",
+        "Review Consultation"
+      ],
+      "category": "doctor_visits",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgeon-fee",
+      "names": [
+        "Surgeon Fee",
+        "Surgeon Fees",
+        "Surgeon Charges",
+        "Surgeons Fee",
+        "Surgery Fee"
+      ],
+      "category": "surgeon",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "assistant-surgeon-fee",
+      "names": [
+        "Assistant Surgeon Fee",
+        "Assistant Surgeon Fees",
+        "Assistant Surgeon Charges",
+        "Asst Surgeon Fee"
+      ],
+      "category": "surgeon",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgery-charges",
+      "names": ["Surgery Charges", "Surgical Charges", "Operation Charges"],
+      "category": "surgeon",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "anaesthesia-charges",
+      "names": [
+        "Anaesthesia Charges",
+        "Anesthesia Charges",
+        "Anaesthesia",
+        "Anesthesia",
+        "Anaesthesia Fee"
+      ],
+      "category": "anaesthesia",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "anaesthetist-fee",
+      "names": [
+        "Anaesthetist Fee",
+        "Anaesthetist Fees",
+        "Anaesthetist Charges",
+        "Anesthetist Fee",
+        "Anesthetist Charges",
+        "Anaesthesiologist Fee",
+        "Anesthesiologist Fee"
+      ],
+      "category": "anaesthesia",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "pre-anaesthesia-check-up",
+      "names": [
+        "Pre Anaesthesia Check Up",
+        "PAC",
+        "PAC Charges",
+        "Pre Anaesthetic Check Up"
+      ],
+      "category": "anaesthesia",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "local-anaesthesia-charges",
+      "names": ["Local Anaesthesia Charges", "Local Anaesthesia"],
+      "category": "anaesthesia",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "anaesthesia-gas-charges",
+      "names": [
+        "Anaesthesia Gas Charges",
+        "Anaesthesia Gases",
+        "Anaesthetic Gases"
+      ],
+      "category": "anaesthesia",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "operation-theatre-charges",
+      "names": [
+        "Operation Theatre Charges",
+        "OT Charges",
+        "Operation Theatre",
+        "OT Charge",
+        "Theatre Charges",
+        "Operation Theater Charges"
+      ],
+      "category": "operation_theatre",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "minor-ot-charges",
+      "names": [
+        "Minor OT Charges",
+        "Minor OT",
+        "Minor Operation Theatre Charges"
+      ],
+      "category": "operation_theatre",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "recovery-room-charges",
+      "names": [
+        "Recovery Room Charges",
+        "Recovery Room",
+        "Post Operative Recovery Charges"
+      ],
+      "category": "operation_theatre",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cath-lab-charges",
+      "names": [
+        "Cath Lab Charges",
+        "Cath Lab",
+        "Catheterisation Laboratory Charges"
+      ],
+      "category": "operation_theatre",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "c-arm-charges",
+      "names": ["C Arm Charges", "C Arm", "C-Arm Usage"],
+      "category": "operation_theatre",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cssd-charges",
+      "names": [
+        "CSSD Charges",
+        "Sterilisation Charges",
+        "Sterilization Charges"
+      ],
+      "category": "operation_theatre",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ecg",
+      "names": [
+        "ECG",
+        "Electrocardiogram",
+        "ECG 12 Lead",
+        "12 Lead ECG",
+        "ECG Charges"
+      ],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "eeg",
+      "names": ["EEG", "Electroencephalogram"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "treadmill-test",
+      "names": ["Treadmill Test", "TMT", "Stress Test"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "holter-monitoring",
+      "names": ["Holter Monitoring", "24 Hour Holter", "Holter 24 Hours"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "pulmonary-function-test",
+      "names": ["Pulmonary Function Test", "PFT", "Spirometry"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "dressing-charges",
+      "names": [
+        "Dressing Charges",
+        "Dressing",
+        "Wound Dressing",
+        "Dressing Small",
+        "Dressing Large"
+      ],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "suturing",
+      "names": ["Suturing", "Suturing Charges", "Suture Removal"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "dialysis",
+      "names": [
+        "Dialysis",
+        "Haemodialysis",
+        "Hemodialysis",
+        "Dialysis Charges",
+        "Haemodialysis Session"
+      ],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "upper-gi-endoscopy",
+      "names": ["Upper GI Endoscopy", "Endoscopy", "OGD Scopy"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "lumbar-puncture",
+      "names": ["Lumbar Puncture"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "central-line-insertion",
+      "names": [
+        "Central Line Insertion",
+        "Central Venous Line Insertion",
+        "CVP Line Insertion"
+      ],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "intubation",
+      "names": ["Intubation", "Endotracheal Intubation", "Intubation Charges"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "tracheostomy",
+      "names": ["Tracheostomy"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ryles-tube-insertion",
+      "names": [
+        "Ryles Tube Insertion",
+        "RT Insertion",
+        "Nasogastric Tube Insertion"
+      ],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "coronary-angiography",
+      "names": ["Coronary Angiography", "Coronary Angiogram", "CAG"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "coronary-angioplasty",
+      "names": ["Coronary Angioplasty", "PTCA", "Angioplasty"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "chemotherapy-administration",
+      "names": ["Chemotherapy Administration", "Chemotherapy Charges"],
+      "category": "procedures",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "complete-blood-count",
+      "names": [
+        "Complete Blood Count",
+        "CBC",
+        "Complete Blood Count CBC",
+        "Complete Haemogram",
+        "Complete Hemogram",
+        "Haemogram",
+        "Hemogram"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "haemoglobin",
+      "names": ["Haemoglobin", "Hemoglobin", "Hb"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "platelet-count",
+      "names": ["Platelet Count"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "esr",
+      "names": ["ESR", "Erythrocyte Sedimentation Rate"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "blood-group-and-rh",
+      "names": [
+        "Blood Group and Rh",
+        "Blood Grouping",
+        "Blood Group",
+        "Blood Grouping and Rh Typing",
+        "ABO and Rh Typing"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "blood-sugar-random",
+      "names": [
+        "Blood Sugar Random",
+        "Random Blood Sugar",
+        "RBS",
+        "Blood Glucose Random",
+        "Random Blood Glucose"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "blood-sugar-fasting",
+      "names": [
+        "Blood Sugar Fasting",
+        "Fasting Blood Sugar",
+        "FBS",
+        "Blood Glucose Fasting"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "blood-sugar-post-prandial",
+      "names": [
+        "Blood Sugar Post Prandial",
+        "Post Prandial Blood Sugar",
+        "PPBS",
+        "Blood Sugar PP"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "glucometer-blood-sugar",
+      "names": [
+        "Glucometer Blood Sugar",
+        "GRBS",
+        "Glucometer Reading",
+        "Capillary Blood Glucose",
+        "CBG"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "hba1c",
+      "names": [
+        "HbA1c",
+        "Glycosylated Haemoglobin",
+        "Glycated Haemoglobin",
+        "Glycosylated Hemoglobin"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "liver-function-test",
+      "names": [
+        "Liver Function Test",
+        "LFT",
+        "Liver Function Tests",
+        "Liver Function Test LFT"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "kidney-function-test",
+      "names": [
+        "Kidney Function Test",
+        "KFT",
+        "Renal Function Test",
+        "RFT",
+        "Kidney Function Tests",
+        "Renal Function Tests"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-creatinine",
+      "names": ["Serum Creatinine", "Creatinine", "S Creatinine"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "blood-urea",
+      "names": ["Blood Urea", "Serum Urea", "Urea"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-uric-acid",
+      "names": ["Serum Uric Acid", "Uric Acid"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-electrolytes",
+      "names": ["Serum Electrolytes", "Electrolytes", "S Electrolytes"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-sodium",
+      "names": ["Serum Sodium", "Sodium"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-potassium",
+      "names": ["Serum Potassium", "Potassium"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-calcium",
+      "names": ["Serum Calcium", "Calcium"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-magnesium",
+      "names": ["Serum Magnesium", "Magnesium"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-bilirubin",
+      "names": [
+        "Serum Bilirubin",
+        "Bilirubin Total",
+        "Total Bilirubin",
+        "Bilirubin"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "sgot",
+      "names": ["SGOT", "AST", "SGOT AST"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "sgpt",
+      "names": ["SGPT", "ALT", "SGPT ALT"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "alkaline-phosphatase",
+      "names": ["Alkaline Phosphatase", "ALP"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-albumin",
+      "names": ["Serum Albumin", "Albumin"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "total-protein",
+      "names": ["Total Protein", "Serum Protein"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-lipase",
+      "names": ["Serum Lipase", "Lipase"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "lipid-profile",
+      "names": ["Lipid Profile", "Lipid Profile Test"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "thyroid-profile",
+      "names": ["Thyroid Profile", "Thyroid Function Test", "TFT", "T3 T4 TSH"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "tsh",
+      "names": ["TSH", "Thyroid Stimulating Hormone"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "crp",
+      "names": ["CRP", "C Reactive Protein", "CRP Quantitative"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "procalcitonin",
+      "names": ["Procalcitonin", "PCT"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "d-dimer",
+      "names": ["D Dimer", "D-Dimer Test"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "prothrombin-time",
+      "names": ["Prothrombin Time", "PT INR", "Prothrombin Time INR"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "aptt",
+      "names": ["APTT", "Activated Partial Thromboplastin Time", "PTT"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "troponin-i",
+      "names": ["Troponin I", "Trop I", "Troponin I Test"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cpk-mb",
+      "names": ["CPK MB", "CK MB"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "nt-pro-bnp",
+      "names": ["NT Pro BNP", "BNP"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "serum-lactate",
+      "names": ["Serum Lactate", "Lactate"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "vitamin-b12",
+      "names": ["Vitamin B12", "Vitamin B12 Level"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "vitamin-d",
+      "names": [
+        "Vitamin D",
+        "Vitamin D3 Level",
+        "25 OH Vitamin D",
+        "Vitamin D Total"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "arterial-blood-gas",
+      "names": [
+        "Arterial Blood Gas",
+        "ABG",
+        "Arterial Blood Gas Analysis",
+        "ABG Analysis",
+        "Blood Gas Analysis"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "urine-routine",
+      "names": [
+        "Urine Routine",
+        "Urine Routine and Microscopy",
+        "Urine R/M",
+        "Urine Routine Examination",
+        "Urine Examination"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "urine-culture",
+      "names": ["Urine Culture", "Urine Culture and Sensitivity", "Urine C/S"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "blood-culture",
+      "names": ["Blood Culture", "Blood Culture and Sensitivity", "Blood C/S"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "dengue-ns1-antigen",
+      "names": ["Dengue NS1 Antigen", "Dengue NS1"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "dengue-serology",
+      "names": ["Dengue Serology", "Dengue IgG IgM", "Dengue IgM"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "malaria-parasite",
+      "names": [
+        "Malaria Parasite",
+        "Malarial Parasite",
+        "MP Smear",
+        "Malaria Antigen"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "widal-test",
+      "names": ["Widal Test", "Widal"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "hiv-test",
+      "names": ["HIV Test", "HIV I and II", "HIV 1 and 2", "HIV"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "hbsag",
+      "names": ["HBsAg", "Hepatitis B Surface Antigen", "HBsAg Test"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "anti-hcv",
+      "names": ["Anti HCV", "HCV", "Hepatitis C Antibody"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "histopathology",
+      "names": [
+        "Histopathology",
+        "Histopathology Examination",
+        "HPE",
+        "Biopsy Histopathology"
+      ],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cross-matching",
+      "names": ["Cross Matching", "Cross Match", "Blood Cross Matching"],
+      "category": "laboratory",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "chest-x-ray",
+      "names": [
+        "Chest X-ray",
+        "X-ray Chest",
+        "X-ray Chest PA View",
+        "Chest X-ray PA View",
+        "CXR",
+        "X Ray Chest PA"
+      ],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "portable-x-ray",
+      "names": ["Portable X-ray", "X-ray Portable", "Portable Chest X-ray"],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "x-ray-abdomen",
+      "names": ["X-ray Abdomen", "Abdomen X-ray", "X-ray Abdomen Erect"],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ultrasound-abdomen",
+      "names": [
+        "Ultrasound Abdomen",
+        "USG Abdomen",
+        "Ultrasound Whole Abdomen",
+        "USG Whole Abdomen",
+        "USG Abdomen and Pelvis",
+        "Ultrasound Abdomen and Pelvis"
+      ],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "doppler-study",
+      "names": [
+        "Doppler Study",
+        "Venous Doppler",
+        "Colour Doppler",
+        "Color Doppler"
+      ],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "2d-echo",
+      "names": [
+        "2D Echo",
+        "Echocardiography",
+        "Echocardiogram",
+        "2D Echocardiography",
+        "Echo"
+      ],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ct-brain",
+      "names": [
+        "CT Brain",
+        "CT Scan Brain",
+        "CT Head",
+        "NCCT Head",
+        "CT Scan Head",
+        "NCCT Brain"
+      ],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ct-chest",
+      "names": ["CT Chest", "CT Scan Chest", "HRCT Chest", "HRCT Thorax"],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ct-abdomen",
+      "names": ["CT Abdomen", "CT Scan Abdomen", "CECT Abdomen"],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ct-angiography",
+      "names": ["CT Angiography", "CT Angiogram", "CT Coronary Angiography"],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "mri-brain",
+      "names": ["MRI Brain", "MRI Scan Brain"],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "mri-spine",
+      "names": ["MRI Spine", "MRI LS Spine", "MRI Lumbar Spine"],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "x-ray-film-charges",
+      "names": ["X-ray Film Charges", "Film Charges"],
+      "category": "imaging",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "paracetamol-500mg-tab",
+      "names": ["Paracetamol 500mg Tab", "Acetaminophen 500mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Paracetamol",
+        "strength": "500mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "paracetamol-650mg-tab",
+      "names": ["Paracetamol 650mg Tab", "Acetaminophen 650mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Paracetamol",
+        "strength": "650mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "paracetamol-1g-inf",
+      "names": ["Paracetamol 1g Inf", "Acetaminophen 1g Inf"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Paracetamol", "strength": "1g", "form": "infusion" }
+    },
+    {
+      "id": "paracetamol-250mg-5ml-syrup",
+      "names": ["Paracetamol 250mg/5ml Syrup", "Acetaminophen 250mg/5ml Syrup"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Paracetamol",
+        "strength": "250mg/5ml",
+        "form": "syrup"
+      }
+    },
+    {
+      "id": "ceftriaxone-500mg-inj",
+      "names": ["Ceftriaxone 500mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Ceftriaxone",
+        "strength": "500mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "ceftriaxone-1g-inj",
+      "names": ["Ceftriaxone 1g Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Ceftriaxone",
+        "strength": "1g",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "ceftriaxone-2g-inj",
+      "names": ["Ceftriaxone 2g Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Ceftriaxone",
+        "strength": "2g",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "cefuroxime-500mg-tab",
+      "names": ["Cefuroxime 500mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Cefuroxime", "strength": "500mg", "form": "tablet" }
+    },
+    {
+      "id": "cefixime-200mg-tab",
+      "names": ["Cefixime 200mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Cefixime", "strength": "200mg", "form": "tablet" }
+    },
+    {
+      "id": "cefoperazone-sulbactam-1-5g-inj",
+      "names": [
+        "Cefoperazone Sulbactam 1.5g Inj",
+        "Cefoperazone and Sulbactam 1.5g Inj"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Cefoperazone Sulbactam",
+        "strength": "1.5g",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "amoxiclav-1-2g-inj",
+      "names": [
+        "Amoxiclav 1.2g Inj",
+        "Amoxicillin Clavulanate 1.2g Inj",
+        "Amoxicillin and Clavulanic Acid 1.2g Inj",
+        "Co-amoxiclav 1.2g Inj",
+        "Amoxycillin Clavulanate 1.2g Inj"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Amoxiclav",
+        "strength": "1.2g",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "amoxiclav-625mg-tab",
+      "names": [
+        "Amoxiclav 625mg Tab",
+        "Amoxicillin Clavulanate 625mg Tab",
+        "Amoxicillin and Clavulanic Acid 625mg Tab",
+        "Co-amoxiclav 625mg Tab",
+        "Amoxycillin Clavulanate 625mg Tab"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Amoxiclav", "strength": "625mg", "form": "tablet" }
+    },
+    {
+      "id": "piperacillin-tazobactam-4-5g-inj",
+      "names": [
+        "Piperacillin Tazobactam 4.5g Inj",
+        "Piperacillin and Tazobactam 4.5g Inj"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Piperacillin Tazobactam",
+        "strength": "4.5g",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "meropenem-500mg-inj",
+      "names": ["Meropenem 500mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Meropenem",
+        "strength": "500mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "meropenem-1g-inj",
+      "names": ["Meropenem 1g Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Meropenem", "strength": "1g", "form": "injection" }
+    },
+    {
+      "id": "amikacin-500mg-inj",
+      "names": ["Amikacin 500mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Amikacin",
+        "strength": "500mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "vancomycin-500mg-inj",
+      "names": ["Vancomycin 500mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Vancomycin",
+        "strength": "500mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "vancomycin-1g-inj",
+      "names": ["Vancomycin 1g Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Vancomycin", "strength": "1g", "form": "injection" }
+    },
+    {
+      "id": "linezolid-600mg-inf",
+      "names": ["Linezolid 600mg Inf"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Linezolid",
+        "strength": "600mg",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "azithromycin-500mg-inj",
+      "names": ["Azithromycin 500mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Azithromycin",
+        "strength": "500mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "azithromycin-500mg-tab",
+      "names": ["Azithromycin 500mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Azithromycin",
+        "strength": "500mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "ciprofloxacin-500mg-tab",
+      "names": ["Ciprofloxacin 500mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Ciprofloxacin",
+        "strength": "500mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "levofloxacin-500mg-inf",
+      "names": ["Levofloxacin 500mg Inf"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Levofloxacin",
+        "strength": "500mg",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "levofloxacin-500mg-tab",
+      "names": ["Levofloxacin 500mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Levofloxacin",
+        "strength": "500mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "metronidazole-100ml-inf",
+      "names": ["Metronidazole 100ml Inf"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Metronidazole",
+        "strength": "100ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "metronidazole-500mg-inf",
+      "names": ["Metronidazole 500mg Inf"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Metronidazole",
+        "strength": "500mg",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "metronidazole-400mg-tab",
+      "names": ["Metronidazole 400mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Metronidazole",
+        "strength": "400mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "pantoprazole-40mg-inj",
+      "names": ["Pantoprazole 40mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Pantoprazole",
+        "strength": "40mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "pantoprazole-40mg-tab",
+      "names": ["Pantoprazole 40mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Pantoprazole",
+        "strength": "40mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "ondansetron-4mg-inj",
+      "names": ["Ondansetron 4mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Ondansetron",
+        "strength": "4mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "ondansetron-8mg-inj",
+      "names": ["Ondansetron 8mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Ondansetron",
+        "strength": "8mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "ondansetron-4mg-tab",
+      "names": ["Ondansetron 4mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Ondansetron", "strength": "4mg", "form": "tablet" }
+    },
+    {
+      "id": "metoclopramide-10mg-inj",
+      "names": ["Metoclopramide 10mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Metoclopramide",
+        "strength": "10mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "tramadol-50mg-inj",
+      "names": ["Tramadol 50mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Tramadol", "strength": "50mg", "form": "injection" }
+    },
+    {
+      "id": "tramadol-100mg-inj",
+      "names": ["Tramadol 100mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Tramadol",
+        "strength": "100mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "diclofenac-75mg-inj",
+      "names": ["Diclofenac 75mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Diclofenac",
+        "strength": "75mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "diclofenac-50mg-tab",
+      "names": ["Diclofenac 50mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Diclofenac", "strength": "50mg", "form": "tablet" }
+    },
+    {
+      "id": "fentanyl-100mcg-inj",
+      "names": ["Fentanyl 100mcg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Fentanyl",
+        "strength": "100mcg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "midazolam-5mg-inj",
+      "names": ["Midazolam 5mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Midazolam", "strength": "5mg", "form": "injection" }
+    },
+    {
+      "id": "dexamethasone-4mg-inj",
+      "names": ["Dexamethasone 4mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Dexamethasone",
+        "strength": "4mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "dexamethasone-8mg-inj",
+      "names": ["Dexamethasone 8mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Dexamethasone",
+        "strength": "8mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "hydrocortisone-100mg-inj",
+      "names": ["Hydrocortisone 100mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Hydrocortisone",
+        "strength": "100mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "methylprednisolone-40mg-inj",
+      "names": ["Methylprednisolone 40mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Methylprednisolone",
+        "strength": "40mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "methylprednisolone-125mg-inj",
+      "names": ["Methylprednisolone 125mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Methylprednisolone",
+        "strength": "125mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "methylprednisolone-500mg-inj",
+      "names": ["Methylprednisolone 500mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Methylprednisolone",
+        "strength": "500mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "methylprednisolone-1g-inj",
+      "names": ["Methylprednisolone 1g Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Methylprednisolone",
+        "strength": "1g",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "enoxaparin-40mg-inj",
+      "names": ["Enoxaparin 40mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Enoxaparin",
+        "strength": "40mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "enoxaparin-60mg-inj",
+      "names": ["Enoxaparin 60mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Enoxaparin",
+        "strength": "60mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "heparin-5000iu-inj",
+      "names": ["Heparin 5000iu Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Heparin",
+        "strength": "5000iu",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "heparin-25000iu-inj",
+      "names": ["Heparin 25000iu Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Heparin",
+        "strength": "25000iu",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "aspirin-75mg-tab",
+      "names": ["Aspirin 75mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Aspirin", "strength": "75mg", "form": "tablet" }
+    },
+    {
+      "id": "aspirin-150mg-tab",
+      "names": ["Aspirin 150mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Aspirin", "strength": "150mg", "form": "tablet" }
+    },
+    {
+      "id": "clopidogrel-75mg-tab",
+      "names": ["Clopidogrel 75mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Clopidogrel", "strength": "75mg", "form": "tablet" }
+    },
+    {
+      "id": "atorvastatin-10mg-tab",
+      "names": ["Atorvastatin 10mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Atorvastatin",
+        "strength": "10mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "atorvastatin-20mg-tab",
+      "names": ["Atorvastatin 20mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Atorvastatin",
+        "strength": "20mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "atorvastatin-40mg-tab",
+      "names": ["Atorvastatin 40mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Atorvastatin",
+        "strength": "40mg",
+        "form": "tablet"
+      }
+    },
+    {
+      "id": "amlodipine-5mg-tab",
+      "names": ["Amlodipine 5mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Amlodipine", "strength": "5mg", "form": "tablet" }
+    },
+    {
+      "id": "telmisartan-40mg-tab",
+      "names": ["Telmisartan 40mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Telmisartan", "strength": "40mg", "form": "tablet" }
+    },
+    {
+      "id": "furosemide-20mg-inj",
+      "names": ["Furosemide 20mg Inj", "Frusemide 20mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Furosemide",
+        "strength": "20mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "furosemide-40mg-tab",
+      "names": ["Furosemide 40mg Tab", "Frusemide 40mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Furosemide", "strength": "40mg", "form": "tablet" }
+    },
+    {
+      "id": "noradrenaline-4mg-inj",
+      "names": ["Noradrenaline 4mg Inj", "Norepinephrine 4mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Noradrenaline",
+        "strength": "4mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "adrenaline-1mg-inj",
+      "names": ["Adrenaline 1mg Inj", "Epinephrine 1mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Adrenaline",
+        "strength": "1mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "dopamine-200mg-inj",
+      "names": ["Dopamine 200mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Dopamine",
+        "strength": "200mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "atropine-0-6mg-inj",
+      "names": ["Atropine 0.6mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Atropine",
+        "strength": "0.6mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "amiodarone-150mg-inj",
+      "names": ["Amiodarone 150mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Amiodarone",
+        "strength": "150mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "tranexamic-acid-500mg-inj",
+      "names": ["Tranexamic Acid 500mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Tranexamic Acid",
+        "strength": "500mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "mannitol-100ml-inf",
+      "names": ["Mannitol 100ml Inf", "Mannitol 20% 100ml Inf"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Mannitol", "strength": "100ml", "form": "infusion" }
+    },
+    {
+      "id": "potassium-chloride-inj",
+      "names": ["Potassium Chloride Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Potassium Chloride",
+        "strength": "",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "potassium-chloride-10ml-inj",
+      "names": ["Potassium Chloride 10ml Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Potassium Chloride",
+        "strength": "10ml",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "sodium-bicarbonate-10ml-inj",
+      "names": ["Sodium Bicarbonate 10ml Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Sodium Bicarbonate",
+        "strength": "10ml",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "calcium-gluconate-10ml-inj",
+      "names": ["Calcium Gluconate 10ml Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Calcium Gluconate",
+        "strength": "10ml",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "metformin-500mg-tab",
+      "names": ["Metformin 500mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Metformin", "strength": "500mg", "form": "tablet" }
+    },
+    {
+      "id": "levetiracetam-500mg-inj",
+      "names": ["Levetiracetam 500mg Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Levetiracetam",
+        "strength": "500mg",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "cetirizine-10mg-tab",
+      "names": ["Cetirizine 10mg Tab"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Cetirizine", "strength": "10mg", "form": "tablet" }
+    },
+    {
+      "id": "pheniramine-2ml-inj",
+      "names": ["Pheniramine 2ml Inj", "Pheniramine Maleate 2ml Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Pheniramine",
+        "strength": "2ml",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "salbutamol-2-5mg-neb",
+      "names": ["Salbutamol 2.5mg Neb"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Salbutamol",
+        "strength": "2.5mg",
+        "form": "nebuliser solution"
+      }
+    },
+    {
+      "id": "budesonide-0-5mg-neb",
+      "names": ["Budesonide 0.5mg Neb"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Budesonide",
+        "strength": "0.5mg",
+        "form": "nebuliser solution"
+      }
+    },
+    {
+      "id": "deriphyllin-2ml-inj",
+      "names": ["Deriphyllin 2ml Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Deriphyllin",
+        "strength": "2ml",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "lactulose-100ml-syrup",
+      "names": ["Lactulose 100ml Syrup"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Lactulose", "strength": "100ml", "form": "syrup" }
+    },
+    {
+      "id": "lactulose-200ml-syrup",
+      "names": ["Lactulose 200ml Syrup"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": { "generic": "Lactulose", "strength": "200ml", "form": "syrup" }
+    },
+    {
+      "id": "povidone-iodine-100ml-solution",
+      "names": ["Povidone Iodine 100ml Solution"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Povidone Iodine",
+        "strength": "100ml",
+        "form": "solution"
+      }
+    },
+    {
+      "id": "human-albumin-100ml-inf",
+      "names": [
+        "Human Albumin 100ml Inf",
+        "Albumin 20% 100ml Inf",
+        "Human Albumin 20% 100ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Human Albumin",
+        "strength": "100ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "insulin-regular-40iu-ml-inj",
+      "names": [
+        "Insulin Regular 40iu/ml Inj",
+        "Regular Insulin 40iu/ml Inj",
+        "Human Insulin Regular 40iu/ml Inj"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Insulin Regular",
+        "strength": "40iu/ml",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "insulin-glargine-100iu-ml-inj",
+      "names": ["Insulin Glargine 100iu/ml Inj"],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Insulin Glargine",
+        "strength": "100iu/ml",
+        "form": "injection"
+      }
+    },
+    {
+      "id": "normal-saline-100ml",
+      "names": [
+        "Normal Saline 100ml",
+        "NS 100ml",
+        "Sodium Chloride 0.9% 100ml",
+        "0.9% Sodium Chloride 100ml",
+        "NS 0.9% 100ml",
+        "Normal Saline 100ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Normal Saline",
+        "strength": "100ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "normal-saline-250ml",
+      "names": [
+        "Normal Saline 250ml",
+        "NS 250ml",
+        "Sodium Chloride 0.9% 250ml",
+        "0.9% Sodium Chloride 250ml",
+        "NS 0.9% 250ml",
+        "Normal Saline 250ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Normal Saline",
+        "strength": "250ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "normal-saline-500ml",
+      "names": [
+        "Normal Saline 500ml",
+        "NS 500ml",
+        "Sodium Chloride 0.9% 500ml",
+        "0.9% Sodium Chloride 500ml",
+        "NS 0.9% 500ml",
+        "Normal Saline 500ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Normal Saline",
+        "strength": "500ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "normal-saline-1000ml",
+      "names": [
+        "Normal Saline 1000ml",
+        "NS 1000ml",
+        "Sodium Chloride 0.9% 1000ml",
+        "0.9% Sodium Chloride 1000ml",
+        "NS 0.9% 1000ml",
+        "Normal Saline 1000ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Normal Saline",
+        "strength": "1000ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "ringer-lactate-500ml",
+      "names": [
+        "Ringer Lactate 500ml",
+        "RL 500ml",
+        "Ringers Lactate 500ml",
+        "Lactated Ringer 500ml",
+        "Ringer Lactate 500ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Ringer Lactate",
+        "strength": "500ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "ringer-lactate-1000ml",
+      "names": [
+        "Ringer Lactate 1000ml",
+        "RL 1000ml",
+        "Ringers Lactate 1000ml",
+        "Lactated Ringer 1000ml",
+        "Ringer Lactate 1000ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Ringer Lactate",
+        "strength": "1000ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "dextrose-5-500ml",
+      "names": [
+        "Dextrose 5% 500ml",
+        "D5 500ml",
+        "5% Dextrose 500ml",
+        "Dextrose 5% 500ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Dextrose 5%",
+        "strength": "500ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "dextrose-normal-saline-500ml",
+      "names": [
+        "Dextrose Normal Saline 500ml",
+        "DNS 500ml",
+        "Dextrose Normal Saline 500ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Dextrose Normal Saline",
+        "strength": "500ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "sterile-water-10ml",
+      "names": [
+        "Sterile Water 10ml",
+        "Water for Injection 10ml",
+        "Sterile Water for Injection 10ml",
+        "Sterile Water 10ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Sterile Water",
+        "strength": "10ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "sterile-water-100ml",
+      "names": [
+        "Sterile Water 100ml",
+        "Water for Injection 100ml",
+        "Sterile Water for Injection 100ml",
+        "Sterile Water 100ml Inf"
+      ],
+      "category": "medicines",
+      "perDay": false,
+      "drug": {
+        "generic": "Sterile Water",
+        "strength": "100ml",
+        "form": "infusion"
+      }
+    },
+    {
+      "id": "iv-cannula-18g",
+      "names": ["IV Cannula 18G", "IV Cannula 18"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "iv-cannula-20g",
+      "names": ["IV Cannula 20G", "IV Cannula 20"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "iv-cannula-22g",
+      "names": ["IV Cannula 22G", "IV Cannula 22"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "iv-cannula-24g",
+      "names": ["IV Cannula 24G", "IV Cannula 24"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "iv-cannula",
+      "names": ["IV Cannula", "Intravenous Cannula"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "iv-infusion-set",
+      "names": ["IV Infusion Set", "IV Set", "Infusion Set", "Drip Set"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "micro-drip-set",
+      "names": ["Micro Drip Set", "Paediatric Drip Set"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "blood-transfusion-set",
+      "names": ["Blood Transfusion Set", "BT Set", "Transfusion Set"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "three-way-stopcock",
+      "names": ["3 Way Stopcock", "Three Way", "3 Way", "Three-way Stopcock"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "extension-line",
+      "names": [
+        "Extension Line",
+        "IV Extension Line",
+        "Extension Tube",
+        "Pressure Monitoring Line"
+      ],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "syringe-2ml",
+      "names": ["Syringe 2ml", "Disposable Syringe 2ml"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "syringe-5ml",
+      "names": ["Syringe 5ml", "Disposable Syringe 5ml", "5ml Syringe"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "syringe-10ml",
+      "names": ["Syringe 10ml", "Disposable Syringe 10ml", "10ml Syringe"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "syringe-20ml",
+      "names": ["Syringe 20ml", "Disposable Syringe 20ml", "20ml Syringe"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "syringe-50ml",
+      "names": ["Syringe 50ml", "Disposable Syringe 50ml", "50ml Syringe"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "insulin-syringe",
+      "names": ["Insulin Syringe"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "disposable-needle",
+      "names": ["Disposable Needle", "Hypodermic Needle", "Needle"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgical-gloves-6-5",
+      "names": ["Surgical Gloves 6.5", "Sterile Gloves 6.5"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgical-gloves-7",
+      "names": ["Surgical Gloves 7", "Sterile Gloves 7"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgical-gloves-7-5",
+      "names": ["Surgical Gloves 7.5", "Sterile Gloves 7.5"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgical-gloves",
+      "names": ["Surgical Gloves", "Sterile Gloves"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "examination-gloves",
+      "names": [
+        "Examination Gloves",
+        "Examination Gloves Pair",
+        "Disposable Gloves",
+        "Latex Examination Gloves"
+      ],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "face-mask",
+      "names": ["Face Mask", "Surgical Mask", "Disposable Mask", "3 Ply Mask"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "n95-mask",
+      "names": ["N95 Mask"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "disposable-gown",
+      "names": ["Disposable Gown", "Surgical Gown"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ppe-kit",
+      "names": ["PPE Kit"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "gauze-swab-pack",
+      "names": [
+        "Gauze Swab Pack",
+        "Gauze Swab",
+        "Gauze Swabs",
+        "Sterile Gauze",
+        "Gauze"
+      ],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cotton-roll",
+      "names": ["Cotton Roll", "Absorbent Cotton", "Cotton"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "bandage-roll",
+      "names": ["Bandage Roll", "Roller Bandage", "Bandage"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "micropore-tape-1in",
+      "names": [
+        "Micropore Tape 1in",
+        "Micropore",
+        "Micropore Tape",
+        "Micropore Tape 1 inch"
+      ],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "micropore-tape-2in",
+      "names": ["Micropore Tape 2in", "Micropore Tape 2 inch"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "adhesive-plaster",
+      "names": ["Adhesive Plaster", "Surgical Tape", "Adhesive Tape"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "transparent-dressing",
+      "names": [
+        "Transparent Dressing",
+        "Transparent Film Dressing",
+        "Cannula Dressing"
+      ],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "sterile-dressing",
+      "names": ["Sterile Dressing", "Sterile Dressing Pad", "Dressing Pad"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "alcohol-swab",
+      "names": ["Alcohol Swab", "Alcohol Swabs", "Spirit Swab"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ecg-electrode",
+      "names": ["ECG Electrode", "ECG Electrodes", "Chest Lead", "ECG Lead"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "urine-bag",
+      "names": ["Urine Bag", "Urobag", "Urine Collection Bag"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "foley-catheter",
+      "names": ["Foley Catheter", "Foleys Catheter", "Foley Catheter 16Fr"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "suction-catheter",
+      "names": ["Suction Catheter"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ryles-tube",
+      "names": ["Ryles Tube", "Nasogastric Tube"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "endotracheal-tube",
+      "names": ["Endotracheal Tube", "ET Tube"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "tracheostomy-tube",
+      "names": ["Tracheostomy Tube"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "oxygen-mask",
+      "names": ["Oxygen Mask", "Oxygen Face Mask"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "nasal-cannula",
+      "names": ["Nasal Cannula", "Nasal Prongs", "Oxygen Nasal Cannula"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "nebuliser-mask",
+      "names": [
+        "Nebuliser Mask",
+        "Nebulizer Mask",
+        "Nebuliser Kit",
+        "Nebulizer Kit"
+      ],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ventilator-circuit",
+      "names": ["Ventilator Circuit", "Breathing Circuit"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "central-venous-catheter",
+      "names": [
+        "Central Venous Catheter",
+        "CVP Line",
+        "Central Line Kit",
+        "Triple Lumen Catheter"
+      ],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "spinal-needle",
+      "names": ["Spinal Needle"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgical-blade",
+      "names": ["Surgical Blade", "Scalpel Blade"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "suture",
+      "names": ["Suture", "Suture Material", "Sutures"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "drain-tube",
+      "names": ["Drain Tube", "Chest Drain", "Romovac Drain"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "underpad",
+      "names": ["Underpad", "Disposable Underpad"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "adult-diaper",
+      "names": ["Adult Diaper", "Adult Diapers", "Diaper"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "glucometer-strip",
+      "names": ["Glucometer Strip", "Glucose Strip", "Blood Glucose Strip"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "admission-kit",
+      "names": ["Admission Kit", "Patient Kit", "Hygiene Kit"],
+      "category": "consumables",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "coronary-stent",
+      "names": ["Coronary Stent", "Drug Eluting Stent", "DES Stent", "Stent"],
+      "category": "implants",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "intraocular-lens",
+      "names": ["Intraocular Lens", "IOL", "IOL Lens"],
+      "category": "implants",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "knee-implant",
+      "names": ["Knee Implant", "Total Knee Implant"],
+      "category": "implants",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "hip-implant",
+      "names": ["Hip Implant", "Total Hip Implant"],
+      "category": "implants",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "bone-plate",
+      "names": ["Bone Plate", "Plate and Screws", "Orthopaedic Plate"],
+      "category": "implants",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "pacemaker",
+      "names": ["Pacemaker", "Permanent Pacemaker"],
+      "category": "implants",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgical-mesh",
+      "names": ["Surgical Mesh", "Hernia Mesh", "Mesh"],
+      "category": "implants",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "packed-red-cells",
+      "names": [
+        "Packed Red Cells",
+        "PRBC",
+        "Packed Red Blood Cells",
+        "Packed Cells"
+      ],
+      "category": "blood",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "whole-blood",
+      "names": ["Whole Blood"],
+      "category": "blood",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "platelet-concentrate",
+      "names": [
+        "Platelet Concentrate",
+        "Random Donor Platelets",
+        "RDP",
+        "Platelets"
+      ],
+      "category": "blood",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "fresh-frozen-plasma",
+      "names": ["Fresh Frozen Plasma", "FFP"],
+      "category": "blood",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "blood-transfusion-charges",
+      "names": ["Blood Transfusion Charges", "Blood Transfusion"],
+      "category": "blood",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "oxygen-charges",
+      "names": [
+        "Oxygen Charges",
+        "Oxygen",
+        "Oxygen Charge per day",
+        "Oxygen Supply"
+      ],
+      "category": "oxygen_ventilator",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "oxygen-per-hour",
+      "names": ["Oxygen per hour", "Oxygen Charges per hour", "Oxygen Hourly"],
+      "category": "oxygen_ventilator",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ventilator-charges",
+      "names": [
+        "Ventilator Charges",
+        "Ventilator",
+        "Ventilator Charge per day",
+        "Mechanical Ventilation"
+      ],
+      "category": "oxygen_ventilator",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "bipap-charges",
+      "names": ["BiPAP", "BiPAP Charges"],
+      "category": "oxygen_ventilator",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "cpap-charges",
+      "names": ["CPAP Charges", "CPAP"],
+      "category": "oxygen_ventilator",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "high-flow-nasal-oxygen",
+      "names": ["High Flow Nasal Oxygen", "HFNC", "HFNC Charges"],
+      "category": "oxygen_ventilator",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "monitor-charges",
+      "names": [
+        "Monitor Charges",
+        "Cardiac Monitor",
+        "Cardiac Monitor Charges",
+        "Multipara Monitor",
+        "Multipara Monitor Charges",
+        "Patient Monitor"
+      ],
+      "category": "equipment",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "infusion-pump-charges",
+      "names": [
+        "Infusion Pump Charges",
+        "Infusion Pump",
+        "Infusion Pump Usage"
+      ],
+      "category": "equipment",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "syringe-pump-charges",
+      "names": ["Syringe Pump Charges", "Syringe Pump", "Syringe Pump Usage"],
+      "category": "equipment",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "pulse-oximeter-charges",
+      "names": ["Pulse Oximeter Charges", "Pulse Oximeter"],
+      "category": "equipment",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "nebulisation-charges",
+      "names": [
+        "Nebulisation Charges",
+        "Nebulization Charges",
+        "Nebulisation",
+        "Nebulization",
+        "Nebuliser Charges",
+        "Nebulizer Charges"
+      ],
+      "category": "equipment",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "air-mattress",
+      "names": [
+        "Air Mattress",
+        "Air Bed",
+        "Alpha Bed",
+        "Alpha Mattress",
+        "Water Bed"
+      ],
+      "category": "equipment",
+      "perDay": true,
+      "drug": null
+    },
+    {
+      "id": "equipment-charges",
+      "names": ["Equipment Charges", "Equipment Usage Charges"],
+      "category": "equipment",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "physiotherapy-session",
+      "names": [
+        "Physiotherapy Session",
+        "Physiotherapy",
+        "Physiotherapy Charges",
+        "Physiotherapy per session"
+      ],
+      "category": "physiotherapy",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "chest-physiotherapy",
+      "names": ["Chest Physiotherapy", "Chest Physiotherapy Session"],
+      "category": "physiotherapy",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "icu-physiotherapy",
+      "names": ["ICU Physiotherapy", "ICU Physiotherapy Session"],
+      "category": "physiotherapy",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "emergency-charges",
+      "names": [
+        "Emergency Charges",
+        "Casualty Charges",
+        "Emergency Room Charges",
+        "ER Charges"
+      ],
+      "category": "emergency_ambulance",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "ambulance-charges",
+      "names": ["Ambulance Charges", "Ambulance", "Ambulance Service"],
+      "category": "emergency_ambulance",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cpr-charges",
+      "names": ["CPR Charges", "Code Blue Charges"],
+      "category": "emergency_ambulance",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "package-charges",
+      "names": ["Package Charges", "Package", "Package Amount"],
+      "category": "package",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "surgery-package",
+      "names": ["Surgery Package", "Surgical Package"],
+      "category": "package",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "normal-delivery-package",
+      "names": ["Normal Delivery Package", "Delivery Package"],
+      "category": "package",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "caesarean-package",
+      "names": ["Caesarean Package", "LSCS Package", "Cesarean Package"],
+      "category": "package",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "cataract-package",
+      "names": ["Cataract Package", "Cataract Surgery Package"],
+      "category": "package",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "angioplasty-package",
+      "names": ["Angioplasty Package", "PTCA Package"],
+      "category": "package",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "dialysis-package",
+      "names": ["Dialysis Package"],
+      "category": "package",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "hospital-service-charge",
+      "names": [
+        "Hospital Service Charge",
+        "Service Charge",
+        "Service Charges",
+        "Hospital Service Charges"
+      ],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "miscellaneous-charges",
+      "names": [
+        "Miscellaneous Charges",
+        "Miscellaneous",
+        "Misc Charges",
+        "Miscellaneous Charge"
+      ],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "other-charges",
+      "names": ["Other Charges", "Others", "Other Charge"],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "sundry-items",
+      "names": ["Sundry Items", "Sundries", "Sundry Charges"],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "registration-charge",
+      "names": [
+        "Registration Charge",
+        "Registration Charges",
+        "Registration Fee",
+        "Registration"
+      ],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "admission-charges",
+      "names": ["Admission Charges", "Admission Fee", "Admission Charge"],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "medical-records-charges",
+      "names": [
+        "Medical Records Charges",
+        "MRD Charges",
+        "Medical Record Charges",
+        "Documentation Charges"
+      ],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "bio-medical-waste-charges",
+      "names": ["BMW Charges", "Bio Medical Waste Charges", "Biomedical Waste"],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "housekeeping-charges",
+      "names": ["Housekeeping Charges", "Housekeeping"],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "insurance-processing-charges",
+      "names": [
+        "Insurance Processing Charges",
+        "TPA Processing Charges",
+        "TPA Charges"
+      ],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    },
+    {
+      "id": "infection-control-charges",
+      "names": ["Infection Control Charges"],
+      "category": "admin_other",
+      "perDay": false,
+      "drug": null
+    }
+  ]
+}

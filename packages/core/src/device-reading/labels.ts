@@ -20,17 +20,19 @@ const same = (a: string, b: string, loose: boolean) => {
   return x === y || (loose && y.length > 4 && alike(x, y) >= 0.8);
 };
 
-const names = new Set(sections.sections);
+const names = Object.values(sections).flat();
+
+/** Whether a text is one of these names of sections. On a photo, a letter may be wrong. */
+export function isNamed(text: string, sections: string[], loose: boolean) {
+  const found = simple(text);
+  return sections.some((name) => same(found, simple(name), loose));
+}
 
 /** Whether a text is the name of a section: one from our list, or one that this bill has used before. */
-export function isSection(text: string, used: string[], loose: boolean) {
-  const found = simple(text);
-  return (
-    names.has(found) ||
-    used.some((name) => same(found, simple(name), loose)) ||
-    (loose && [...names].some((name) => same(found, name, true)))
-  );
-}
+export const isSection = (text: string, used: string[], loose: boolean) =>
+  names.includes(simple(text)) ||
+  isNamed(text, used, loose) ||
+  (loose && isNamed(text, names, true));
 
 const labels = Object.entries(totals).flatMap(([name, texts]) =>
   texts.map((text) => ({ name: name as TotalName, text })),
