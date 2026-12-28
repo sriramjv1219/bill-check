@@ -20,7 +20,8 @@ export function readSaved(value: unknown): Saved | null {
     !relationships.includes(relationship!) ||
     typeof guardian !== "boolean" ||
     typeof agreement !== "boolean" ||
-    firstProblem(answers) ||
+    // On Consent the family may be changing them. Only "Agree and continue" leads on from there.
+    (screen !== "consent" && firstProblem(answers)) ||
     !moments.includes(moment) ||
     (screen === "upload" && !moment)
   )

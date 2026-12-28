@@ -129,3 +129,50 @@ test("S8.6 when erasing fails, Start says so, and trying again works", async ({
   await expect(page.getByText(wording.erased)).toBeVisible();
   expect((await stored(page))["bill-check checks"]).toEqual([]);
 });
+
+test("S3.2 S8.6 after a failed discard, saying no does not claim that nothing was kept", async ({
+  page,
+}) => {
+  await page.addInitScript(breakErasing);
+  await openUpload(page);
+  await discard(page);
+  await expect(page.getByText(wording.notErased)).toBeVisible();
+  await page.getByRole("link", { name: start.begin }).click();
+  await button(page, consent.decline).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    wording.notErased,
+  );
+  await expect(heading(page)).toHaveText(consent.heading);
+  await page.evaluate(() => localStorage.setItem("allow", "yes"));
+  await button(page, consent.decline).click();
+  await expect(heading(page)).toHaveText(wording.declined.heading);
+  expect((await stored(page))["bill-check checks"]).toEqual([]);
+});
+
+test("S8.5 a tab that hears of it late does not erase a newer check", async ({
+  page,
+  context,
+}) => {
+  // A sleeping tab gets its messages when it wakes.
+  await page.addInitScript(() => {
+    Object.defineProperty(BroadcastChannel.prototype, "onmessage", {
+      set(this: BroadcastChannel, hear: (event: MessageEvent) => void) {
+        this.addEventListener("message", (event) =>
+          Object.assign(window, { wake: () => hear(event) }),
+        );
+      },
+    });
+  });
+  await openUpload(page);
+  const other = await context.newPage();
+  await other.goto("/");
+  await discard(other);
+  await expect(other.getByText(wording.erased)).toBeVisible();
+  await openMoment(other);
+  await page.waitForFunction(() => "wake" in window);
+  await page.evaluate(() => (window as unknown as { wake(): void }).wake());
+  await expect(page.getByText(wording.erased)).toBeVisible();
+  expect((await stored(other))["bill-check checks"]).toHaveLength(1);
+  await button(other, moment.choices.paid).click();
+  await expect(heading(other)).toHaveText(upload.heading);
+});

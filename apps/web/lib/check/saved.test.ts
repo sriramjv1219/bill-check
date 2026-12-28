@@ -22,6 +22,15 @@ test("S7.6 Consent and Add the bill are recognised too", () => {
     expect(readSaved({ ...good, screen, answers })).toMatchObject({ screen });
 });
 
+test("S7.6 on Consent the answers may be incomplete, because the family is changing them", () => {
+  for (const change of [{ guardian: false }, { agreement: false }]) {
+    const answers = { ...good.answers, ...change };
+    expect(readSaved({ ...good, screen: "consent", answers })).toMatchObject({
+      answers,
+    });
+  }
+});
+
 test.each<[string, unknown]>([
   ["nothing", null],
   ["text", "moment"],

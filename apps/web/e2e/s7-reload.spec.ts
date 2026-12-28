@@ -121,3 +121,90 @@ test("S7.5 no other screen appears before the right one", async ({ page }) => {
   await expect(heading(page)).toHaveText(ended.heading);
   expect(await seen()).toEqual([ended.heading]);
 });
+
+test("S7.6 a changed answer and a removed agreement stay after a reload", async ({
+  page,
+}) => {
+  await openMoment(page, "minor");
+  await button(page, back).click();
+  await page.getByText(consent.relationships.adult).click();
+  await page.getByText(consent.agreement).click();
+  // Saving takes a moment. The test tools of the test build are not here, so the lock is opened by hand.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { id, key } = JSON.parse(sessionStorage.getItem("bill-check")!);
+        const open = indexedDB.open("bill-check");
+        await new Promise((done) => (open.onsuccess = done));
+        const read = open.result
+          .transaction("checks")
+          .objectStore("checks")
+          .get(id);
+        await new Promise((done) => (read.onsuccess = done));
+        open.result.close();
+        const { iv, data } = read.result;
+        const jwk = { kty: "oct", k: key };
+        const opened = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv },
+          await crypto.subtle.importKey("jwk", jwk, "AES-GCM", false, [
+            "decrypt",
+          ]),
+          data,
+        );
+        return JSON.parse(new TextDecoder().decode(opened)).answers;
+      }),
+    )
+    .toMatchObject({ relationship: "adult", agreement: false });
+  await page.reload();
+  await expect(heading(page)).toHaveText(consent.heading);
+  await expect(
+    page.getByRole("radio", { name: consent.relationships.adult }),
+  ).toBeChecked();
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
+test("storage that never answers is said, on Consent and after a reload", async ({
+  page,
+  context,
+  watch,
+}) => {
+  await page.clock.install();
+  await openMoment(page);
+  // Another page of the site keeps the storage busy.
+  const busy = await context.newPage();
+  await busy.goto("/icon.svg");
+  await busy.evaluate(async () => {
+    const open = indexedDB.open("bill-check");
+    await new Promise((done) => (open.onsuccess = done));
+    const checks = open.result
+      .transaction(["checks", "pages"], "readwrite")
+      .objectStore("checks");
+    const again = () => void (checks.count().onsuccess = again);
+    again();
+  });
+  await button(page, moment.choices.paid).click();
+  await page.clock.fastForward(5000);
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toHaveText(wording.failed.heading);
+
+  await page.reload();
+  await page.waitForFunction(() => sessionStorage.length === 1);
+  // Opening is given up after 10 seconds, and then erasing after 5.
+  await expect(async () => {
+    await page.clock.fastForward(5000);
+    await expect(alert).toHaveText(wording.notErased, { timeout: 200 });
+  }).toPass();
+  await expect(heading(page)).toHaveText(consent.heading);
+
+  await page.getByText(consent.relationships.self).click();
+  await page.getByText(consent.agreement).click();
+  await button(page, consent.agree).click();
+  await page.clock.fastForward(5000);
+  await expect(page.getByText(consent.problems.lock)).toBeVisible();
+  await busy.close();
+  // Chrome asks for an icon for a page that is only a picture.
+  expect(watch.errors.filter((text) => !/status of 404/.test(text))).toEqual(
+    [],
+  );
+  watch.errors.length = 0;
+});

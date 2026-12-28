@@ -146,11 +146,16 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
       );
     },
 
-    /** Erases this tab's check. The key goes first, so what is left cannot be read even if the rest fails. */
-    async erase() {
+    /** Forgets this tab's key at once, so what is left cannot be read. The rest still has to be erased. */
+    forget() {
       const mine = tab.read();
       tab.clear();
       if (mine) left.add(mine.id);
+    },
+
+    /** Erases this tab's check. The key goes first, in case the rest fails. */
+    async erase() {
+      vault.forget();
       for (const id of left) {
         await store.erase(id);
         left.delete(id);
@@ -168,6 +173,13 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
         const verdict = judge(seen, now());
         return id !== mine && (verdict === "idle" || verdict === "clock");
       });
+    },
+
+    /** Erases this tab's check, and every check that was last used up to this time. */
+    async eraseUntil(time: number) {
+      vault.forget();
+      await store.eraseOld(({ id, seen }) => left.has(id) || seen <= time);
+      left.clear();
     },
 
     /** Erases the checks of every tab. This tab's key goes first. */

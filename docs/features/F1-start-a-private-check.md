@@ -349,6 +349,7 @@ Settled on 27 December 2026, while building:
 - When 30 idle minutes end in one tab, the checks in every tab are erased. "I do not agree" erases only the check of its own tab.
 - Use in one tab does not keep the check open in the other tabs. An erased tab always shows the same sentence, even if it was in use. Confirmed on 28 December 2026.
 - Any step back of the phone's clock erases the check, even a few seconds. Confirmed on 28 December 2026.
+- After the review on 28 December 2026: a tab that hears late of a discard leaves newer checks alone. Changes on Consent after "← Back" are saved at once. "I do not agree" first finishes a discard that failed. Saving is given up after 5 seconds and opening after 10, with a message, so stuck storage never leaves a dead button or an empty page.
 - The idle warning always says "in 5 minutes". Escape means "Keep going".
 - "Your session has ended" leaves out the sentence about downloaded papers until F6.
 - "Delete my saved data" is left out of the Menu until F7.

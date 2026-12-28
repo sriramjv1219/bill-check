@@ -455,7 +455,7 @@ test("S8.5 discarding erases the check of another tab, which returns to Start", 
   await check.discard();
   expect(tellOthers).toHaveBeenCalledExactlyOnceWith("discarded");
   go.mockClear();
-  await other.check.heard("discarded");
+  await other.check.heard("discarded", 0);
   expect(other.tab.read()).toBeNull();
   expect(go).toHaveBeenCalledExactlyOnceWith("/");
   expect((await other.next("/")).getState().notice).toBe("erased");
@@ -464,30 +464,33 @@ test("S8.5 discarding erases the check of another tab, which returns to Start", 
 test("S8.5 a tab with unsaved answers hears of a discard too, but one with nothing to lose stays", async () => {
   const check = answered({ relationship: "minor" });
   go.mockClear();
-  await check.heard("idle");
+  await check.heard("idle", 0);
   expect(go).not.toHaveBeenCalled();
   await check.decline();
-  await check.heard("discarded");
+  await check.heard("discarded", 0);
   expect(go).not.toHaveBeenCalled();
   check.begin();
-  await check.heard("discarded");
+  await check.heard("discarded", 0);
   expect(go).not.toHaveBeenCalled();
   check.answer({ relationship: "self" });
-  await check.heard("discarded");
+  await check.heard("discarded", 0);
   expect(go).toHaveBeenCalledExactlyOnceWith("/");
 });
 
+let stuck = false;
+afterEach(() => void (stuck = false));
 test.each<[string, Partial<Browser>, () => Promise<void>]>([
   ["fails", {}, () => Promise.reject(new Error("busy"))],
   [
     "never finishes",
-    { wait: (time) => (time === 5000 ? Promise.resolve() : never()) },
+    { wait: (time) => (stuck && time === 5000 ? Promise.resolve() : never()) },
     () => new Promise(() => {}),
   ],
 ])(
   "S8.6 when erasing %s, Start says so, and tries again until it works",
   async (_, changes, eraseAll) => {
     const { check, store, tab, next } = await openTab(memoryStore(), changes);
+    stuck = true;
     const works = store.eraseAll;
     store.eraseAll = eraseAll;
     await check.discard();
@@ -905,7 +908,7 @@ test("S10.4 a page that was left does nothing when the browser wakes it", async 
   const page = await next();
   await pass(24);
   page.noticed(true);
-  await check.heard("discarded");
+  await check.heard("discarded", 0);
   check.noticed(true);
   await pass(24);
   expect(store.all().checks).toHaveLength(1);
@@ -942,4 +945,190 @@ test("a failure to erase old checks does not stop a new one", async () => {
   store.eraseOld = () => Promise.reject(new Error("busy"));
   const { check } = await openTab(store);
   expect(check.getState().screen).toBe("upload");
+});
+
+test("S7.6 changes on Consent after Back are kept after a reload, also a removed agreement", async () => {
+  const { check, vault, next } = await openTab();
+  await check.back();
+  await check.back();
+  check.answer({ relationship: "minor" });
+  check.answer({ agreement: false });
+  await vi.waitFor(async () =>
+    expect(await vault.open()).toMatchObject({ answers: { agreement: false } }),
+  );
+  const page = await next("/check");
+  const answers = {
+    relationship: "minor",
+    guardian: false,
+    agreement: false,
+    moment: "paid",
+  };
+  expect(page.getState()).toMatchObject({ screen: "consent", answers });
+  await page.agree();
+  expect(page.getState()).toMatchObject({
+    screen: "consent",
+    problem: { field: "guardian" },
+  });
+});
+
+test("a change on Consent that cannot be saved is said, unless the family went on", async () => {
+  const { check, vault, store } = await openTab();
+  await check.back();
+  await check.back();
+  const { save } = vault;
+  vault.save = () => Promise.reject(new Error("full"));
+  check.answer({ relationship: "self" });
+  await vi.waitFor(() =>
+    expect(check.getState().problem).toEqual({ field: "failed" }),
+  );
+  check.answer({ relationship: "adult" });
+  vault.save = save;
+  await check.agree();
+  expect(check.getState()).toMatchObject({ screen: "moment", problem: null });
+
+  await check.back();
+  await store.erase(store.all().checks[0]!.id);
+  check.answer({ relationship: "self" });
+  await vi.waitFor(() =>
+    expect(check.getState()).toMatchObject({
+      screen: "consent",
+      answers: noAnswers,
+      notice: "notOpened",
+    }),
+  );
+});
+
+test("S3.2 S8.6 after a failed discard, saying no erases that check first, or says that it could not", async () => {
+  const { check, store, tab, next } = await openTab();
+  const works = store.eraseAll;
+  store.eraseAll = () => Promise.reject(new Error("busy"));
+  await check.discard();
+  const page = await next("/");
+  page.begin();
+  await page.decline();
+  expect(page.getState()).toMatchObject({
+    screen: "consent",
+    problem: { field: "erase" },
+  });
+  store.eraseAll = works;
+  await page.decline();
+  expect(page.getState().screen).toBe("declined");
+  expect(store.all().checks).toEqual([]);
+  expect(tab.leaving()).toBeNull();
+});
+
+test("S8.5 a tab that hears of a discard late leaves a newer check alone", async () => {
+  const store = memoryStore();
+  let time = 1000;
+  const open = async () => {
+    const tab = memoryTab();
+    const vault = createVault(store, tab, () => time);
+    const tellOthers = vi.fn();
+    const mine = browser(tab, { now: () => time, tellOthers });
+    const start = async () => {
+      const check = createCheck(vault, mine);
+      await check.start();
+      return check;
+    };
+    const check = await start();
+    check.answer(complete);
+    await check.agree();
+    return { check, tab, tellOthers, start };
+  };
+  const asleep = await open();
+  const forgotten = await open(); // a third tab, which closed without its key
+  forgotten.tab.clear();
+  const told = time;
+  time += 60_000;
+  const newer = await open();
+
+  // The first try fails, so the next page of that tab goes on with it.
+  const { eraseOld } = store;
+  store.eraseOld = () => Promise.reject(new Error("busy"));
+  await asleep.check.heard("discarded", told);
+  expect(asleep.tab.leaving()).toMatchObject({ done: false });
+  expect(asleep.tab.read()).toBeNull();
+  store.eraseOld = eraseOld;
+  const page = await asleep.start();
+  expect(page.getState().notice).toBe("erased");
+  expect(asleep.tellOthers).not.toHaveBeenCalled();
+
+  expect(store.all().checks.map(({ id }) => id)).toEqual([
+    newer.tab.read()!.id,
+  ]);
+  await newer.check.choose("paid");
+  expect(newer.check.getState().screen).toBe("upload");
+});
+
+/** Storage that does not answer until it is told to. */
+const stall = () => {
+  let answer = () => {};
+  const waiting = new Promise<void>((done) => (answer = done));
+  return { waiting, answer };
+};
+
+test("S6.7 storage that does not answer is said after 5 seconds, and a late save leaves nothing", async () => {
+  vi.useFakeTimers({ now: 1000 });
+  const store = memoryStore();
+  const tab = memoryTab();
+  const { add } = store;
+  const { waiting, answer } = stall();
+  store.add = (check) => waiting.then(() => add(check));
+  const vault = createVault(store, tab, () => 1000);
+  const wait = (time: number) => new Promise((done) => setTimeout(done, time));
+  const check = answered(
+    complete,
+    vault,
+    browser(tab, { wait, now: () => 1000 }),
+  );
+  const agreed = check.agree();
+  await vi.advanceTimersByTimeAsync(4999);
+  expect(check.getState().problem).toBeNull();
+  await vi.advanceTimersByTimeAsync(1);
+  await agreed;
+  expect(check.getState()).toMatchObject({
+    screen: "consent",
+    answers: complete,
+    problem: { field: "lock" },
+  });
+  answer();
+  await vi.waitFor(() => expect(store.all().checks).toEqual([]));
+  await vi.waitFor(() => expect(tab.read()).toBeNull());
+  store.add = add;
+  await check.agree();
+  expect(check.getState().screen).toBe("moment");
+  expect(store.all().checks).toHaveLength(1);
+});
+
+test("a later answer that is not saved within 5 seconds is said, and can be tried again", async () => {
+  const { check, store, pass } = await clocked();
+  const { update } = store;
+  const { waiting, answer } = stall();
+  store.update = (...all) => waiting.then(() => update(...all));
+  const chosen = check.choose("paid");
+  await pass(0, 5);
+  await chosen;
+  expect(check.getState()).toMatchObject({
+    screen: "moment",
+    problem: { field: "failed" },
+  });
+  answer();
+  await check.choose("stay");
+  expect(check.getState()).toMatchObject({ screen: "upload", problem: null });
+});
+
+test("a check that does not open within 10 seconds is given up, and the family is told", async () => {
+  const { store, tab, pass, next } = await clocked();
+  store.get = () => new Promise(() => {});
+  const opened = next();
+  await pass(0, 9);
+  expect(tab.read()).not.toBeNull();
+  await pass(0, 1);
+  expect(tab.read()).not.toBeNull(); // erasing waits its turn
+  await pass(0, 5);
+  expect((await opened).getState()).toMatchObject({
+    screen: "consent",
+    answers: noAnswers,
+    notice: "notErased",
+  });
 });

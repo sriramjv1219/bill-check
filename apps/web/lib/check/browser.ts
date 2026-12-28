@@ -6,6 +6,7 @@ import { createVault } from "./vault";
 const now = () => Date.now();
 
 let channel: BroadcastChannel | undefined;
+type Message = { why: Why; at: number };
 
 // The check in this tab, with the browser's own storage. Nothing is touched until a function is called.
 export const vault = createVault(indexedDbStore, browserTab, now);
@@ -15,14 +16,16 @@ export const check = createCheck(vault, {
   path: () => location.pathname,
   now,
   wait: (milliseconds) => new Promise((done) => setTimeout(done, milliseconds)),
-  tellOthers: (why) => channel?.postMessage(why),
+  tellOthers: (why) =>
+    channel?.postMessage({ why, at: now() } satisfies Message),
 });
 
 /** Runs when a page opens: listens to the other tabs, then brings back this tab's check. */
 export function startCheck() {
   if (!channel) {
     channel = new BroadcastChannel("bill-check");
-    channel.onmessage = ({ data }: MessageEvent<Why>) => void check.heard(data);
+    channel.onmessage = ({ data }: MessageEvent<Message>) =>
+      void check.heard(data.why, data.at);
     // The browser's Back button can bring back a page as it was left, after its check was erased. So the
     // page is closed and hidden when it is left, and loaded again when it comes back.
     addEventListener("pagehide", () => {

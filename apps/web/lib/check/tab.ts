@@ -19,6 +19,11 @@ export type Leaving = {
   why: Why;
   /** False until erasing is known to have worked. A page that opens meanwhile tries again. */
   done: boolean;
+  /**
+   * Set if another tab began the erasing, at this time. That tab erases everything. This one erases only
+   * what was last used before then, because it may hear of it late, when the family has a newer check.
+   */
+  until?: number;
   /** The ended screen was shown. After another reload, the family sees Start. */
   shown?: boolean;
 };
