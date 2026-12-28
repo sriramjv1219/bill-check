@@ -26,6 +26,7 @@ import {
   type ReadingView,
 } from "./reading";
 import {
+  isAfterUpload,
   readPages,
   readSaved,
   toSave,
@@ -393,7 +394,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     begun = open;
     if (open) opener.prepare();
     set(next);
-    if (look() && next.reading && next.screen !== "upload") void read();
+    // On an earlier screen, only "Read my bill" starts it.
+    if (look() && next.reading && isAfterUpload(next.screen)) void read();
   };
 
   /** Saves the answers, then opens the next screen. If saving fails, the family stays and is told. */
@@ -580,10 +582,12 @@ export function createCheck(vault: Vault, browser: Browser) {
 
   const removeFiles = async (gone: BillFile[]) => {
     const mine = visit;
-    for (const file of gone)
+    // Each one leaves the list at once, because the next can fail.
+    for (const file of gone) {
       await lane.run(() => vault.removeFile(file.place), saveLimit);
-    if (mine === visit)
-      set({ files: state.files.filter((file) => !gone.includes(file)) });
+      if (mine !== visit) return;
+      set({ files: state.files.filter((one) => one !== file) });
+    }
   };
 
   return {
@@ -751,9 +755,10 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (mine !== visit || left || !begun || state.files.length === count)
         return;
       await readAfter(async () => {
-        await removeFiles(before);
         const view = await reading.begin();
         set({ reading: view });
+        // The newest photo of a page counts, so one that cannot be erased does no harm.
+        await removeFiles(before).catch(() => {});
         if (state.screen !== "first_look")
           await saveAndOpen("reading", state.answers, vault.save, "failed");
       });

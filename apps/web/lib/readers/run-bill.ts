@@ -3,6 +3,7 @@ import {
   isFinished,
   isTooSlow,
   joinHalves,
+  mostPages,
   mostPicture,
   nextFor,
   type BillRecord,
@@ -14,6 +15,7 @@ import {
   type StepResult,
   type TextPiece,
 } from "@bill-check/core";
+import { CannotOpen } from "../check/picture";
 import { createAi, NoAnswer, NoSignal, Refused } from "./ask-ai";
 import type { Part } from "./phone";
 import { createPageRunner, Unfit, type Desk } from "./run-page";
@@ -144,7 +146,8 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       const before = again ? 0 : bill().pagesReserved;
       if (!added.length) return true;
       if (token !== bill().token) await saveBill({ token });
-      const total = before + added.length;
+      // Pages that were removed or replaced since still count, but a bill never needs more than this.
+      const total = Math.min(mostPages, before + added.length);
       const { extraLooks } = await ai.allowance(token, total);
       await saveBill({
         extraLooks,
@@ -251,9 +254,16 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
     half?: 1 | 2,
   ): Promise<ReadPage> {
     const part = half ? halves[half - 1]! : wholePage;
+    let drawn = false;
     for (const height of heights) {
-      const jpeg = await phone.toSend(picture, height, part);
+      const jpeg = await phone.toSend(picture, height, part).catch((error) => {
+        // Damaged, or too large for the memory of this phone. A smaller one can still work.
+        if (error instanceof CannotOpen) return null;
+        throw error;
+      });
       signal.throwIfAborted();
+      if (!jpeg) continue;
+      drawn = true;
       if (jpeg.length > mostPicture) continue;
       try {
         return await askTwice(
@@ -273,7 +283,8 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
         if (!tooLarge) throw error;
       }
     }
-    throw new Refused("BAD_REQUEST");
+    // Without a picture only this page fails, not the help for the others.
+    throw new Refused(drawn ? "BAD_REQUEST" : "BAD_READING");
   }
 
   async function sendPage(tasks: Task[], task: Task, picture: Blob) {

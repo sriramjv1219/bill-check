@@ -53,6 +53,9 @@ export type ErrorReply = {
   error: { code: ErrorCode; retryAfterSeconds?: number };
 };
 
+/** The most pages that a bill can have. */
+export const mostPages = 60;
+
 /** The most one picture and one request can be, in bytes. */
 export const mostPicture = 2.5 * 1024 * 1024;
 export const mostRequest = 4 * 1024 * 1024;

@@ -1,3 +1,4 @@
+import { mostPages } from "@bill-check/core";
 import { kindOf, pixels } from "./kind";
 import { NeedsPassword } from "./pdf";
 import { CannotOpen } from "./picture";
@@ -28,7 +29,6 @@ export type Opener = {
 };
 
 const mostFiles = 20;
-const mostPages = 60;
 const mostBytes = 25 * 1024 * 1024;
 const mostPixels = 60_000_000;
 

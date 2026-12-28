@@ -1,6 +1,7 @@
 import {
   everyWhy,
   isRightWhy,
+  mostPages,
   mostPicture,
   mostRequest,
   type Look,
@@ -57,7 +58,7 @@ export async function bodyOf(
 export function toAllowance({ totalPages }: Record<string, unknown>): number {
   if (!Number.isInteger(totalPages)) throw new Refusal("BAD_REQUEST");
   const total = totalPages as number;
-  if (total < 1 || total > 60) throw new Refusal("BAD_REQUEST");
+  if (total < 1 || total > mostPages) throw new Refusal("BAD_REQUEST");
   return total;
 }
 

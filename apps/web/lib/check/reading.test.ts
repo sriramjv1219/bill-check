@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   linesOf,
+  newBill,
   statusOf,
   type BillRecord,
   type PageRecord,
@@ -19,6 +20,7 @@ import {
   isAnyRead,
   type ReadingView,
 } from "./reading";
+import { CannotOpen } from "./picture";
 import type { BillFile } from "./vault";
 import { createWork } from "./work";
 
@@ -227,6 +229,12 @@ describe("the phone reads what it can by itself", () => {
     const bill = await read(["pdf password secret7", "photo"]);
     expect(bill.results()).toEqual(["failed", "read"]);
     expect(bill.sent).toEqual([]);
+  });
+
+  test("S16.5 who goes on without a protected PDF is asked once, not for each page", async () => {
+    const bill = await read(["pdf password secret7 of 3", "photo"]);
+    expect(bill.asked).toHaveLength(1);
+    expect(bill.results()).toEqual(["failed", "failed", "failed", "read"]);
   });
 
   test("S24.4 the screen is asked to stay on only while pages are read", async () => {
@@ -821,6 +829,44 @@ describe("S26 a result, also when AI cannot help", () => {
             : { page: about!.half === 1 ? aiPage(1, 3) : aiPage(5, 9) },
     });
     expect(bill.results()).toEqual(["failed"]);
+  });
+
+  test("S25.4 a picture that cannot be prepared for AI fails alone, and the others are read", async () => {
+    const bill = open(photos(2), { lacks: "no_wasm" });
+    const { toSend } = bill.phone;
+    let pictures = 0;
+    bill.phone.toSend = async (...what) => {
+      // Every size of the first page.
+      if (++pictures <= 3) throw new CannotOpen();
+      return toSend(...what);
+    };
+    await bill.read();
+    expect(bill.results()).toEqual(["failed", "read"]);
+  });
+
+  test("S25.4 a phone without memory for the large picture sends a smaller one", async () => {
+    const bill = open(photos(1), { lacks: "no_wasm" });
+    const { toSend } = bill.phone;
+    const heights: number[] = [];
+    bill.phone.toSend = async (picture, height, part) => {
+      heights.push(height);
+      if (height > 1600) throw new CannotOpen();
+      return toSend(picture, height, part);
+    };
+    await bill.read();
+    expect(heights).toEqual([2000, 1600]);
+    expect(bill.results()).toEqual(["read"]);
+  });
+
+  test("S25.7 never more pages are asked for than a bill can have", async () => {
+    const bill = open(photos(1), { lacks: "no_wasm" });
+    bill.store.bill = { ...newBill("r"), token: "t1", pagesReserved: 60 };
+    await bill.read();
+    expect(bill.sent[0]).toMatchObject({
+      route: "allowance",
+      body: { totalPages: 60 },
+    });
+    expect(bill.results()).toEqual(["read"]);
   });
 
   test("S26.10 AI is off: a PDF, a good photo and a poor photo each reach a result", async () => {

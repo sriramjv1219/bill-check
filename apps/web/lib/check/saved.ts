@@ -36,6 +36,9 @@ const withBill: SavedScreen[] = [
   "nothing_read",
   "first_look",
 ];
+/** The screens from "Read my bill" on. */
+export const isAfterUpload = (screen: string) =>
+  (withBill as string[]).includes(screen);
 const relationships = ["self", "minor", "adult", "passed"];
 const moments = [null, "stay", "discharge", "paid"];
 

@@ -10,7 +10,7 @@ const isSame = (a: ReadRow, b: ReadRow) =>
   (a.serial === null || b.serial === null || a.serial === b.serial) &&
   alike(simple(a.text), simple(b.text)) >= 0.8;
 
-/** Joins two halves, or returns null if they share no row. Then nobody can tell whether one is missing. */
+/** Joins two halves, or returns null if it is not sure that they share a row. Then nobody can tell whether one is missing. */
 export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
   if (!upper.rows.length || !lower.rows.length) return null;
   let shared = 0;
@@ -19,6 +19,10 @@ export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
     if (upper.rows.slice(-count).every((row, i) => isSame(row, lower.rows[i]!)))
       shared = count;
   if (!shared) return null;
+  // The same item can be on a page twice. So one row is proof only if its printed number is the same.
+  const [last, first] = [upper.rows.at(-1)!, lower.rows[0]!];
+  if (shared === 1 && (last.serial === null || first.serial === null))
+    return null;
   const before = upper.rows.length - shared;
   const receipts = new Map(
     [...upper.receipts, ...lower.receipts].map((one) => [one.ref, one]),

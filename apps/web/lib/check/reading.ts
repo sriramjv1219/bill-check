@@ -15,7 +15,7 @@ import {
   type Outcome,
 } from "../readers/run-bill";
 import type { Ask } from "./adding";
-import type { BillFile, Vault } from "./vault";
+import { Gone, type BillFile, type Vault } from "./vault";
 import { Stopped, type Work } from "./work";
 
 // The reading of one bill, as the check sees it: which pages there are, what is saved of them, and how it goes on after
@@ -110,6 +110,8 @@ export function createReading({
 }: Host) {
   /** Passwords live only here, so they are gone after a reload. */
   const passwords = new Map<number, string>();
+  /** The PDFs that the family goes on without. They are not asked about again for each page. */
+  const declined = new Set<number>();
   let running = false;
   let preparing = false;
 
@@ -142,24 +144,27 @@ export function createReading({
     files().find((file) => file.place === place)!;
 
   async function password(place: number, wrong: boolean) {
+    if (declined.has(place)) return null;
     if (wrong) passwords.delete(place);
     const known = passwords.get(place);
     if (known !== undefined) return known;
     const given = await ask(about(place).name, wrong);
-    if (given !== null) passwords.set(place, given);
+    if (given === null) declined.add(place);
+    else passwords.set(place, given);
     return given;
   }
 
   const change = async (
     pages: PageRecord[],
     changes: (page: PageRecord, index: number) => Partial<PageRecord> | null,
+    keep = keepPage,
   ) => {
     const next = [...pages];
     for (const [i, page] of pages.entries()) {
       const found = changes(page, i);
       if (!found) continue;
       next[i] = { ...page, ...found };
-      await keepPage(next[i]);
+      await keep(next[i]);
     }
     return next;
   };
@@ -214,7 +219,12 @@ export function createReading({
       saved: PageRecord[],
     ): Promise<ReadingView> {
       let unfit = bill.deviceUnfit;
-      const pages = await change(pagesOf(files(), saved), (page) => {
+      // A phone too full to save this is no reason to lose the bill.
+      const keepIfPossible = (page: PageRecord) =>
+        keepPage(page).catch((error) => {
+          if (error instanceof Gone) throw error;
+        });
+      const interrupted = (page: PageRecord): Partial<PageRecord> | null => {
         if (!page.running) return null;
         const interruptions = page.interruptions + 1;
         if (interruptions < 2) return { running: null, interruptions };
@@ -231,7 +241,12 @@ export function createReading({
             O1: { ok: false, why: "reader_failed" },
           },
         };
-      });
+      };
+      const pages = await change(
+        pagesOf(files(), saved),
+        interrupted,
+        keepIfPossible,
+      );
       const now = { ...bill, deviceUnfit: unfit };
       const done = pages.map((page, i) => isFinished(now, page, i + 1));
       const from = done.indexOf(false) + 1;
@@ -247,6 +262,7 @@ export function createReading({
     async run(): Promise<Outcome | null> {
       if (running) return null;
       running = true;
+      declined.clear();
       try {
         return await work.run((signal, progress) =>
           runBill(bookFor(signal), {

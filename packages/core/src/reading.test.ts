@@ -81,6 +81,21 @@ describe("S26.9 two halves of a long page", () => {
     expect(joined.rows).toHaveLength(5);
   });
 
+  test("one shared row proves nothing if the rows have no numbers", () => {
+    const [a, b, c] = [1, 2, 3].map((no) => row(no, { serial: null }));
+    const other = { ...b!, text: "Syringe" };
+    // They share a, b and a, but the one in the middle was read differently.
+    expect(
+      joinHalves(page([c!, a!, b!, a!]), page([a!, other, a!, c!])),
+    ).toBeNull();
+    expect(
+      joinHalves(page([a!, b!, c!]), page([b!, c!, a!]))?.rows,
+    ).toHaveLength(4);
+    expect(joinHalves(page(rows(1, 3)), page(rows(3, 5)))?.rows).toHaveLength(
+      5,
+    );
+  });
+
   test("without a shared row they are not joined", () => {
     expect(joinHalves(page(rows(1, 3)), page(rows(5, 8)))).toBeNull();
     expect(joinHalves(page([]), page(rows(1, 2)))).toBeNull();

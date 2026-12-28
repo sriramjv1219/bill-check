@@ -393,3 +393,78 @@ test("S25.5 a result that cannot be saved does not send the page to AI", async (
   expect(state().screen).toBe("first_look");
   expect(sent).toEqual([]);
 });
+
+test("S27.1 a reload on a screen before reading reads nothing by itself", async () => {
+  const opened = await readingCheck([wholePhoto("a.jpg")], {
+    sees: noText,
+    replies: aiIsOff,
+  });
+  await opened.check.read();
+  await opened.check.backToPages();
+  await opened.check.addFiles([wholePhoto("b.jpg")]);
+  await opened.check.back();
+  expect(opened.state().screen).toBe("moment");
+  const before = opened.log.length;
+  const { state } = await openAgain(opened);
+  await new Promise((done) => setTimeout(done, 50));
+  expect(state().screen).toBe("moment");
+  expect(opened.log).toHaveLength(before);
+});
+
+test("S27.1 a phone too full to note the interruption does not lose the bill", async () => {
+  const opened = await readingCheck([wholePhoto("a.jpg")], {
+    sees: () => "hang",
+  });
+  void opened.check.read();
+  await vi.waitFor(() =>
+    expect(opened.state().reading?.pages[0]?.running).toBe("O1"),
+  );
+  opened.check.close();
+  const { saveReading } = opened.store;
+  opened.store.saveReading = () => Promise.reject(new Error("full"));
+  const { check, state } = await openAgain(opened);
+  await vi.waitFor(() => expect(state().problem).toEqual({ field: "failed" }));
+  expect(state()).toMatchObject({ screen: "reading", notice: null });
+  expect(state().files).toHaveLength(1);
+  opened.store.saveReading = saveReading;
+  opened.plan.sees = () => pageWithRows(1, 3);
+  await check.tryAgain();
+  expect(state().screen).toBe("first_look");
+});
+
+test("S29.3 a clearer photo is read, also if the one before it cannot be erased", async () => {
+  const { check, state, store, log } = await readingCheck([
+    wholePhoto("a.jpg"),
+  ]);
+  await check.read();
+  await check.retake(1, [wholePhoto("better.jpg")]);
+  const { removeFile } = store;
+  store.removeFile = () => Promise.reject(new Error("busy"));
+  await check.retake(1, [wholePhoto("best.jpg")]);
+  expect(log.join()).toContain("best.jpg");
+  expect(state()).toMatchObject({ screen: "first_look", problem: null });
+  store.removeFile = removeFile;
+});
+
+test("S17.2 a file that is erased leaves the list, also if its clearer photo cannot be erased", async () => {
+  const { check, state, store } = await readingCheck([
+    madeUpPdf("a.pdf", "2 pages"),
+    wholePhoto("b.jpg"),
+  ]);
+  await check.read();
+  await check.retake(2, [wholePhoto("better.jpg")]);
+  const { removeFile } = store;
+  let removed = 0;
+  store.removeFile = async (place) => {
+    if (++removed === 2) throw new Error("busy");
+    return removeFile(place);
+  };
+  await check.removeFile(state().files[0]!.place);
+  expect(state().problem).toEqual({ field: "failed" });
+  expect(state().files.map(({ name }) => name)).toEqual([
+    "b.jpg",
+    "better.jpg",
+  ]);
+  await check.read();
+  expect(state().screen).toBe("first_look");
+});
