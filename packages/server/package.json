@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./stand-in": "./src/stand-in.ts"
   },
   "scripts": {
     "lint": "eslint .",
@@ -13,5 +14,8 @@
   },
   "devDependencies": {
     "@types/node": "^24"
+  },
+  "dependencies": {
+    "@bill-check/core": "*"
   }
 }

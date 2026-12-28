@@ -22,6 +22,7 @@ export const wording = {
     steps: 5,
     before: "Step 1 of 5: Before you start",
     upload: "Step 2 of 5: Add the bill",
+    check: "Step 3 of 5: Check",
   },
   start: {
     heading: "Understand a hospital bill, one line at a time",
@@ -130,6 +131,57 @@ export const wording = {
     },
     remove: "Remove",
     none: "Add at least one page to continue.",
+    read: "Read my bill",
+  },
+  reading: {
+    heading: "Reading your bill",
+    tools: "Reading tools",
+    long: "This can take a few minutes. You can leave this page open.",
+    longer: "This is taking longer than usual.",
+    stop: "Stop and see what we have",
+    helps: "An AI service is helping to read this bill.",
+    signal: {
+      heading: "The signal dropped",
+      again: "Try again",
+      without: "Continue without it",
+    },
+    download: {
+      text: "The AI service is not available right now. Your phone can read this bill itself, but it needs to download about 19 MB first. This uses your mobile data.",
+      agree: "Download and read",
+      without: "Continue without it",
+    },
+    page: {
+      read: "✓ Read",
+      reading: "Reading",
+      waiting: "Waiting",
+      needsHelp: "Needs AI help",
+      helping: "AI is helping",
+      noSignal: "Waiting for signal",
+      notRead: "Not read",
+    },
+  },
+  nothingRead: {
+    heading: "We could not read this bill today",
+    calm: "This does not mean anything is wrong with the bill.",
+    ask: {
+      before: "You can try again later, or ask the hospital for an ",
+      after: ".",
+    },
+    back: "Back to my pages",
+  },
+  firstLook: {
+    heading: "First look at your bill",
+    notChecked: {
+      heading: "Part of the bill was not checked",
+      day: "The AI service has reached its limit for today. It is available again after midnight. We have checked everything your phone could read, and listed the rest below.",
+      busy: "The AI service is not available right now. We have checked everything your phone could read, and listed the rest below.",
+      again: "Try again",
+      rest: "Read the remaining pages",
+    },
+    photos: "Findings from photos are not checked yet.",
+    pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
+    pageNotRead: "This page was not read.",
+    notClear: "not clear",
   },
   password: {
     heading: "This PDF needs a password",
@@ -177,6 +229,17 @@ export const wording = {
   },
 } as const;
 
+/** page 4, pages 5 and 6, pages 1, 2 and 7, or pages 9 to 12. */
+function pages(numbers: number[]) {
+  if (numbers.length === 1) return `page ${numbers[0]}`;
+  const [first, last] = [numbers[0]!, numbers.at(-1)!];
+  const inOneGo = last - first === numbers.length - 1;
+  return numbers.length > 3 && inOneGo
+    ? `pages ${first} to ${last}`
+    : `pages ${numbers.slice(0, -1).join(", ")} and ${last}`;
+}
+const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Sentences with a number in them. */
@@ -185,4 +248,31 @@ export const say = {
   pages: (n: number) => count(n, "page"),
   pagesAdded: (n: number) => `${count(n, "page")} added`,
   pdfAdded: (pages: number) => `1 PDF, ${count(pages, "page")}`,
+  gettingTools: (percent: number) =>
+    `Getting your phone ready to read the bill: ${percent}% of about 19 MB. This is usually needed only once.`,
+  readingPage: (page: number, of: number) =>
+    `Reading page ${page} of ${of} on your phone.`,
+  helpNeeded: (read: number, of: number, needed: number) =>
+    `Your phone has read ${read} of ${count(of, "page")}. An AI service is helping to read ${count(needed, "page")}.`,
+  helpingWith: (...numbers: number[]) =>
+    `An AI service is helping to read ${pages(numbers)}.`,
+  sentAgain: (...numbers: number[]) =>
+    `Pages already read are safe. Only ${pages(numbers)} will be sent again.`,
+  carriedOn: (page: number) => `We carried on from page ${page}.`,
+  hardToRead: (page: number) => `Page ${page} is hard to read`,
+  /** The first part is left out if it is not true. */
+  clearerHelps: (page: number, othersAreFine: boolean) =>
+    `${othersAreFine ? "The other pages are fine. " : ""}A clearer photo of page ${page} will let us check it.`,
+  takeAgain: (page: number) => `Take page ${page} again`,
+  withoutPage: (page: number) => `Continue without page ${page}`,
+  /** Nobody could read them. */
+  couldNotRead: (...numbers: number[]) =>
+    `${capital(pages(numbers))} could not be read, so some checks are not complete.`,
+  /** The family stopped waiting for them. */
+  notRead: (...numbers: number[]) =>
+    `${capital(pages(numbers))} ${numbers.length === 1 ? "was" : "were"} not read, so some checks are not complete.`,
+  clearerPhoto: (page: number) => `Add a clearer photo of page ${page}`,
+  /** The day comes from the server, such as "1 January". */
+  monthLimit: (day: string) =>
+    `The AI service has reached its limit for this month. It is available again from ${day}. We have checked everything your phone could read, and listed the rest below.`,
 };

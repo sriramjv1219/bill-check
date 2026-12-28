@@ -11,7 +11,10 @@ const sentences = (part: unknown): string[] =>
     : Object.values(part as Record<string, unknown>).flatMap(sentences);
 
 test("no sentence contains a blocked word or an exclamation mark", () => {
-  const numbered = Object.values(say).flatMap((say) => [say(1), say(2)]);
+  const numbered = Object.values(say).flatMap((say) => [
+    (say as (n: number) => string)(1),
+    (say as (n: number) => string)(2),
+  ]);
   const all = [...sentences(wording), ...numbered];
   expect(all.length).toBeGreaterThan(0);
   expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
@@ -164,6 +167,103 @@ test("S4.1 S4.2 S4.3 S4.5 Moment and Add the bill have exactly the approved sent
     },
     remove: "Remove",
     none: "Add at least one page to continue.",
+    read: "Read my bill",
+  });
+});
+
+test("S21.2 S23.4 S24.1 S24.3 S26.4 S27.1 reading has exactly the approved sentences", () => {
+  expect(wording.reading).toEqual({
+    heading: "Reading your bill",
+    tools: "Reading tools",
+    long: "This can take a few minutes. You can leave this page open.",
+    longer: "This is taking longer than usual.",
+    stop: "Stop and see what we have",
+    helps: "An AI service is helping to read this bill.",
+    signal: {
+      heading: "The signal dropped",
+      again: "Try again",
+      without: "Continue without it",
+    },
+    download: {
+      text: "The AI service is not available right now. Your phone can read this bill itself, but it needs to download about 19 MB first. This uses your mobile data.",
+      agree: "Download and read",
+      without: "Continue without it",
+    },
+    page: {
+      read: "✓ Read",
+      reading: "Reading",
+      waiting: "Waiting",
+      needsHelp: "Needs AI help",
+      helping: "AI is helping",
+      noSignal: "Waiting for signal",
+      notRead: "Not read",
+    },
+  });
+  expect([
+    say.gettingTools(60),
+    say.readingPage(3, 8),
+    say.helpNeeded(6, 8, 2),
+    say.helpingWith(4),
+    say.helpingWith(9, 10, 11, 12),
+    say.sentAgain(4),
+    say.carriedOn(5),
+  ]).toEqual([
+    "Getting your phone ready to read the bill: 60% of about 19 MB. This is usually needed only once.",
+    "Reading page 3 of 8 on your phone.",
+    "Your phone has read 6 of 8 pages. An AI service is helping to read 2 pages.",
+    "An AI service is helping to read page 4.",
+    "An AI service is helping to read pages 9 to 12.",
+    "Pages already read are safe. Only page 4 will be sent again.",
+    "We carried on from page 5.",
+  ]);
+});
+
+test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the approved sentences", () => {
+  expect([
+    say.hardToRead(4),
+    say.clearerHelps(4, true),
+    say.clearerHelps(1, false),
+    say.takeAgain(4),
+    say.withoutPage(4),
+    say.couldNotRead(4),
+    say.notRead(5, 6),
+    say.clearerPhoto(4),
+    say.monthLimit("1 January"),
+    say.helpingWith(1, 2, 7),
+  ]).toEqual([
+    "Page 4 is hard to read",
+    "The other pages are fine. A clearer photo of page 4 will let us check it.",
+    "A clearer photo of page 1 will let us check it.",
+    "Take page 4 again",
+    "Continue without page 4",
+    "Page 4 could not be read, so some checks are not complete.",
+    "Pages 5 and 6 were not read, so some checks are not complete.",
+    "Add a clearer photo of page 4",
+    "The AI service has reached its limit for this month. It is available again from 1 January. We have checked everything your phone could read, and listed the rest below.",
+    "An AI service is helping to read pages 1, 2 and 7.",
+  ]);
+  expect(wording.nothingRead).toEqual({
+    heading: "We could not read this bill today",
+    calm: "This does not mean anything is wrong with the bill.",
+    ask: {
+      before: "You can try again later, or ask the hospital for an ",
+      after: ".",
+    },
+    back: "Back to my pages",
+  });
+  expect(wording.firstLook).toEqual({
+    heading: "First look at your bill",
+    notChecked: {
+      heading: "Part of the bill was not checked",
+      day: "The AI service has reached its limit for today. It is available again after midnight. We have checked everything your phone could read, and listed the rest below.",
+      busy: "The AI service is not available right now. We have checked everything your phone could read, and listed the rest below.",
+      again: "Try again",
+      rest: "Read the remaining pages",
+    },
+    photos: "Findings from photos are not checked yet.",
+    pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
+    pageNotRead: "This page was not read.",
+    notClear: "not clear",
   });
 });
 
@@ -183,6 +283,7 @@ test("S5.1 S5.2 S5.3 S5.4 S8.1 progress, the Menu and its boxes have exactly the
     steps: 5,
     before: "Step 1 of 5: Before you start",
     upload: "Step 2 of 5: Add the bill",
+    check: "Step 3 of 5: Check",
   });
   expect([wording.close, wording.back]).toEqual(["Close", "Back"]);
   expect(wording.menu).toEqual({

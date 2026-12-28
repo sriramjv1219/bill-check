@@ -1,0 +1,294 @@
+import settings from "./data/reading.json" with { type: "json" };
+import { shown, shownName } from "./device-reading/compare";
+import { toPaise, toQuantity } from "./device-reading/figures";
+import {
+  ladderSettings,
+  nextReading,
+  type PageState,
+  type Reading,
+  type Results,
+  type Step,
+  type Why,
+} from "./device-reading/ladder";
+import type { PdfReading } from "./device-reading/read-pdf";
+import type { Ink, PhotoReading } from "./device-reading/read-photo";
+import { firstPage, type Carry } from "./device-reading/rows";
+import type { PageText, ReadPage, ReadRow } from "./schema";
+
+// What is kept about the reading of a bill, and what it says. It is locked on the phone, so a reload repeats nothing
+// that is finished. Nothing here chooses a step: that is nextReading.
+
+/** Why this phone does not read photos. */
+export type DeviceUnfit =
+  | "no_wasm"
+  | "low_memory"
+  | "load_failed"
+  | "data_saver"
+  | "slow_network"
+  | "interrupted";
+
+export type PageRecord = {
+  /** The file it is in, and its number in that file, from 1. */
+  file: number;
+  at: number;
+  handledAs: "pdf" | "photo";
+  results: Results;
+  hasPieces: boolean;
+  canDraw: boolean;
+  keptAnyway: boolean;
+  /** What each reader saw, saved as soon as it has finished. */
+  paddle: PageText | null;
+  tesseract: PageText | null;
+  ink: Ink | null;
+  /** How the page lies in its photo, so that the second reader need not look for it again. */
+  pose: { turn: 0 | 90 | 180 | 270; tilt: number } | null;
+  /** The photo ends too early, so a part of the page is missing in it. */
+  cutOff: boolean;
+  pdf: PdfReading | null;
+  photo: PhotoReading | null;
+  /** The page as AI read it. Null also if AI said that it is no bill. */
+  ai: ReadPage | null;
+  /** Why AI was asked, for the record of how each page was read. No text of the bill. */
+  aiWhy: Why[];
+  /** The step that is running now. If it is still here after a reload, it was interrupted. */
+  running: Step | null;
+  interruptions: number;
+  /** Saved before the first AI request for this page is sent. */
+  asked: boolean;
+  /** AI help was granted for this page. */
+  reserved: boolean;
+  /** "family": they went on without it. "stopped": they stopped waiting before it was read. */
+  leftOut: "family" | "stopped" | null;
+};
+
+/** Why AI cannot help now. "all" is false if only pages without a reservation are refused. */
+export type NoHelp = {
+  code: "DAILY_LIMIT" | "MONTHLY_LIMIT" | "COST_LIMIT" | "BUSY";
+  /** When it can be tried again, as a time of the clock. */
+  from: number | null;
+  all: boolean;
+};
+
+export type BillRecord = {
+  /** The readers this bill began with. */
+  readers: string;
+  /** Time that the phone spent on reading, and on how many photo pages. */
+  deviceMs: number;
+  photoPages: number;
+  timeouts: number;
+  deviceUnfit: DeviceUnfit | null;
+  /** What the family said when they were asked about the download on mobile data. */
+  download: "agreed" | "declined" | null;
+  token: string | null;
+  pagesReserved: number;
+  extraLooks: number;
+  looksUsed: number;
+  noHelp: NoHelp | null;
+};
+
+export const newBill = (readers: string): BillRecord => ({
+  readers,
+  deviceMs: 0,
+  photoPages: 0,
+  timeouts: 0,
+  deviceUnfit: null,
+  download: null,
+  token: null,
+  pagesReserved: 0,
+  extraLooks: 0,
+  looksUsed: 0,
+  noHelp: null,
+});
+
+export const newPage = (
+  file: number,
+  at: number,
+  handledAs: PageRecord["handledAs"],
+): PageRecord => ({
+  file,
+  at,
+  handledAs,
+  results: {},
+  hasPieces: handledAs === "pdf",
+  canDraw: true,
+  keptAnyway: false,
+  paddle: null,
+  tesseract: null,
+  ink: null,
+  pose: null,
+  cutOff: false,
+  pdf: null,
+  photo: null,
+  ai: null,
+  aiWhy: [],
+  running: null,
+  interruptions: 0,
+  asked: false,
+  reserved: false,
+  leftOut: null,
+});
+
+/**
+ * Whether the phone has no time for another photo page. After two pages it is known how long one takes, so that every
+ * page that fits is read.
+ */
+export function isTooSlow({ deviceMs, photoPages, timeouts }: BillRecord) {
+  const page = photoPages >= 2 ? deviceMs / photoPages : 1;
+  return (
+    timeouts >= settings.timeoutsInBill ||
+    deviceMs + page > settings.billLimitSeconds * 1000
+  );
+}
+
+/** What nextReading has to know of a page. */
+export function stateOf(
+  bill: BillRecord,
+  page: PageRecord,
+  number: number,
+): PageState {
+  const { noHelp } = bill;
+  return {
+    page: number,
+    handledAs: page.handledAs,
+    results: page.results,
+    hasPieces: page.hasPieces,
+    canDraw: page.canDraw,
+    noMoney: hasNoMoney(page),
+    keptAnyway: page.keptAnyway,
+    device: bill.deviceUnfit
+      ? "device_unfit"
+      : isTooSlow(bill)
+        ? "too_slow"
+        : "ready",
+    ai: noHelp && (noHelp.all || !page.reserved) ? "unavailable" : "ready",
+    asked: page.asked,
+    looksLeft: bill.extraLooks - bill.looksUsed,
+    setting: ladderSettings,
+    rows: (page.photo?.rows ?? []).map(() => ({ doubtful: [] })),
+    totals: page.photo?.totals ?? [],
+    missingRows: page.cutOff || (page.photo?.missingRows ?? false),
+    targets: [],
+  };
+}
+
+export const nextFor = (
+  bill: BillRecord,
+  page: PageRecord,
+  number: number,
+): Reading => nextReading(stateOf(bill, page, number));
+
+function hasNoMoney({ results, pdf, photo, ai }: PageRecord) {
+  if (results.O3?.ok || results.P2?.ok) return ai === null || !ai.isBill;
+  if (results.P1?.ok) return pdf?.noMoney ?? false;
+  return photo?.noMoney ?? false;
+}
+
+/** Nothing more is tried for this page, unless something changes. */
+export const isFinished = (
+  bill: BillRecord,
+  page: PageRecord,
+  number: number,
+) =>
+  !!page.leftOut ||
+  ["accept", "keep", "give_up"].includes(nextFor(bill, page, number).do);
+
+/** The page has to be sent for AI help, and was not yet. */
+export const needsHelp = (bill: BillRecord, page: PageRecord, number: number) =>
+  !page.leftOut && nextFor(bill, page, number).do === "ai";
+
+export type PageStatus =
+  /** Every row was seen. */
+  | "read"
+  /** Some of it was read, but not all. */
+  | "partly"
+  /** The family left it out, or stopped waiting for it. */
+  | "skipped"
+  | "stopped"
+  /** It needed AI, and AI could not help now. */
+  | "not_sent"
+  /** Everything was tried. */
+  | "failed";
+
+/** What became of a page, or null while something can still be tried. */
+export function statusOf(
+  bill: BillRecord,
+  page: PageRecord,
+  number: number,
+): PageStatus | null {
+  const step = nextFor(bill, page, number).do;
+  if (step === "accept") return "read";
+  if (page.leftOut) return page.leftOut === "stopped" ? "stopped" : "skipped";
+  if (step === "keep")
+    return linesOf(page).length || page.photo?.totals.length
+      ? "partly"
+      : "failed";
+  if (step !== "give_up") return null;
+  return bill.noHelp && !page.results.O3 ? "not_sent" : "failed";
+}
+
+/** What goes on from the pages before this one. Rows of a page that was not read cannot be counted. */
+export function carryTo(pages: PageRecord[], index: number): Carry {
+  for (let i = index - 1; i >= 0; i--) {
+    const page = pages[i]!;
+    const carry = carryFrom(page);
+    if (carry) return i === index - 1 ? carry : { ...carry, serial: null };
+  }
+  return index > 0 ? { ...firstPage, after: 1 } : firstPage;
+}
+
+function carryFrom({ results, pdf, photo, ai }: PageRecord): Carry | null {
+  if (ai) {
+    const last = ai.rows.at(-1);
+    return {
+      ...firstPage,
+      ...(photo?.carry ?? pdf?.carry),
+      section: last?.section ?? null,
+      serial: ai.rows.findLast(({ serial }) => serial !== null)?.serial ?? null,
+      after: 0,
+    };
+  }
+  if (results.P1?.ok) return pdf!.carry;
+  return results.O1?.ok ? (photo?.carry ?? null) : null;
+}
+
+/** One line of the bill as the family sees it. */
+export type BillLine = {
+  section: string | null;
+  text: string;
+  qtyMilli: number | null;
+  unit: string | null;
+  ratePaise: number | null;
+  amountPaise: number | null;
+  /** False if two readings of a photo differ. */
+  clear: boolean;
+};
+
+const fromRow = (row: ReadRow): BillLine => ({
+  section: row.section,
+  text: row.text,
+  qtyMilli: row.qty ? (toQuantity(row.qty)?.milli ?? null) : null,
+  unit: row.unit,
+  ratePaise: toPaise(row.rate),
+  amountPaise: toPaise(row.amount),
+  clear: true,
+});
+
+const number = (value: number | string | null) =>
+  typeof value === "number" ? value : null;
+
+/** The lines of one page, by the best reading there is. */
+export function linesOf({ results, pdf, photo, ai }: PageRecord): BillLine[] {
+  if (results.O3?.ok || results.P2?.ok) return (ai?.rows ?? []).map(fromRow);
+  if (results.P1?.ok) return pdf!.page.rows.map(fromRow);
+  return (photo?.rows ?? []).map((row) => ({
+    section: row.section,
+    text: shownName(row),
+    qtyMilli: number(shown(row.numbers.qty)),
+    unit: row.unit,
+    ratePaise: number(shown(row.numbers.rate)),
+    amountPaise: number(shown(row.numbers.amount)),
+    clear: (["qty", "rate", "amount"] as const).every(
+      (name) => !row.numbers[name] || row.clear.includes(name),
+    ),
+  }));
+}
