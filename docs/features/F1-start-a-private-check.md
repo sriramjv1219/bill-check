@@ -1,6 +1,6 @@
 # F1. Start a private check
 
-Status: built on the branch `f1-start-a-private-check`, 28 December 2026. Not yet accepted by the founder. Open points are in [F1-open-questions.md](F1-open-questions.md).
+Status: built on the branch `f1-start-a-private-check`, and accepted by the founder on 28 December 2026. Checks that are still open are in [F1-open-questions.md](F1-open-questions.md).
 Date: 26 December 2026, updated for design version 4 on 27 December 2026
 
 Sources: the feature plan (F1), the approved mockup (`design-v4/mockup-v4.html`), the version 4 design (`design-v4/`) and the PRD. All are outside this repository. Where they differ, follow "If two documents disagree" in `design-v4/README.md`.
