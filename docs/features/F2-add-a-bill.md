@@ -1,0 +1,721 @@
+# F2. Add a bill and see where the money went
+
+Status: approved by the founder on 28 December 2026. Being built on the branch `f2-add-a-bill`, see Progress at the end.
+Date: 28 December 2026
+
+Sources: the feature plan (F2), the approved mockup (`design-v4/mockup-v4.html`), the version 4 design (`design-v4/`) and the PRD. All are outside this repository. Where they differ, follow "If two documents disagree" in `design-v4/README.md`. This feature builds on [F1](F1-start-a-private-check.md).
+
+## Feature description
+
+**What it is.** A family adds photos or a PDF of the bill. The phone reads it. They see every line and where the money went.
+
+**Who it is for.** The same families as F1, now with the bill in hand.
+
+**Why it matters.** It is useful even if nothing on the bill is wrong.
+
+**What a family sees**
+
+1. **Add every page of the bill:** camera, photos, screenshots or a PDF.
+2. **Reading your bill:** the progress of each page. Photos may first need the reading tools, about 19 MB.
+3. **First look at your bill:** hospital, dates and total, then where the money went, then every line. It is one screen, for PDFs and photos.
+
+Some screens appear only when needed: a PDF password, a file that does not open, a page that is hard to read, and a bill that could not be read.
+
+**Not in F2**
+
+| Left out                                                                               | Comes with |
+| -------------------------------------------------------------------------------------- | ---------- |
+| Findings, the 16 checks, correcting a line, the billing words                          | F3         |
+| Questions about missing, repeated, mixed or unordered pages, and adding pages later    | F4         |
+| Settling figures the two readers disagree on, total proof, crops, findings from photos | F5         |
+| Report, letters and downloads                                                          | F6         |
+| Real AI help, and enforcing the page and money limits                                  | F8         |
+
+## The phone test comes after the build
+
+The plan was to test the photo readers on a real phone before building anything. On 28 December 2026 the founder decided to **build everything first** and test on the phone afterwards, from a private preview, because the phone cannot be connected to the computer.
+
+**Status of the phone test: not tested.** F2 is not finished until it is done (S35).
+
+What this means for the build:
+
+- **Accepted risk.** If a phone is too slow or runs out of memory, the photo part (S22 and S23) and this document may need rework. PDF reading, categories and the breakdown are not affected.
+- **The photo readers stay behind one door.** Only `run-page.ts` starts them, so they can be replaced or skipped. `READING_ROUTE` can send photos to AI first.
+- **We assume that the camera can close the tab.** Each photo is saved before the camera can open again (S13.4). If the key is lost, the family is told (S17.6).
+- **If a page takes far longer than 45 seconds on the phone, or the readers cannot run,** work stops and the founder decides. The options in the design are tesseract.js alone with AI crops, or AI first.
+
+## How to read the stories
+
+As in F1: **acceptance criteria** pass or fail, **success criteria** say what result proves the story, and **tested alone by** says how to test it. Numbers continue from F1, so a test name such as `S13.2` belongs to one criterion only.
+
+Exact wording comes from the mockup and from `05-screens-phone-failures.md`. Sentences that were missing there are listed under "Questions settled". If another one turns out to be missing, the founder is asked first.
+
+| Story | Title                                             | Main requirements           |
+| ----- | ------------------------------------------------- | --------------------------- |
+|       | **Checkpoint 1: files accepted**                  |                             |
+| S12   | Trust what the app says about saving and erasing  | F1 gaps                     |
+| S13   | Add photos and screenshots                        | FR4.1–4.3                   |
+| S14   | Add a PDF                                         | FR4.1, FR4.2                |
+| S15   | Be told plainly why a file cannot be used         | FR4.4                       |
+| S16   | Open a protected PDF                              | FR4.9                       |
+| S17   | See and keep my pages                             | FR4.2                       |
+|       | **Checkpoint 2: pages read on the phone**         |                             |
+| S18   | Know that reading can be checked                  | NFR16                       |
+| S19   | Have a PDF read exactly                           | FR5.2, FR5.3, FR5.5, FR5.10 |
+| S20   | Have a scan treated as a photo                    | FR5.10                      |
+| S21   | Get the reading tools                             | NFR11                       |
+| S22   | Have a photo read by two readers                  | FR5.2, FR5.3, FR5.5         |
+| S23   | Not wait too long                                 | NFR1                        |
+| S24   | Know how far the reading is                       | FR3.3 (from F1)             |
+| S25   | Have another way when a step fails                | FR5.11, FR5.12              |
+| S26   | Still get a result when AI cannot help            | FR5.11                      |
+| S27   | Carry on after a reload                           | NFR11                       |
+| S28   | Stay in control while the phone reads             | F1 rules                    |
+| S29   | Be asked again for a page that cannot be read     | FR4.7                       |
+|       | **Checkpoint 3: lines understood**                |                             |
+| S30   | See and correct the hospital and dates            | FR3.1, FR3.2, FR5.1         |
+| S31   | See every line as printed                         | FR5.2, FR5.6, FR6.1         |
+| S32   | Have each line put in the right group             | FR6.1, FR6.2, FR6.7, FR14.5 |
+| S33   | See where the money went                          | FR8.15                      |
+|       | **For all three**                                 |                             |
+| S34   | Trust that the bill stays on the phone            | NFR7, NFR11                 |
+| S35   | Know that it works on real phones and real photos | NFR1, NFR11, NFR16          |
+
+---
+
+# Checkpoint 1: files accepted
+
+## S12. Trust what the app says about saving and erasing
+
+**As a** family member, **I want** the app's words about saving and erasing to be true, **so that** I know what is on my phone.
+
+F1 left these gaps. They matter now, because a page can be 25 MB and slow to save.
+
+**Acceptance criteria**
+
+- **S12.1** Given saving takes longer than its limit, then the save is cancelled before I am told that it failed, and a reload does not bring it back.
+- **S12.2** Given a page is still being saved, when I discard, then that save is cancelled, everything is erased, and I am not told that erasing failed.
+- **S12.3** Given I add several files at once, then the time limit of each save starts when that save begins, not while it waits for the others.
+- **S12.4** Given my tab missed a discard and another tab has begun a newer check, then my tab does not say that everything was erased.
+
+**Success criteria**
+
+- 0 pages are found after a save that was called failed.
+- 20 slow saves in a row, each within its limit, all succeed.
+
+**Tested alone by** unit tests with slow stand-in storage and a controlled clock, and one browser test with real storage.
+
+## S13. Add photos and screenshots
+
+**As a** family member with a paper bill, **I want** to photograph it or choose pictures I already have, **so that** I can check it now.
+
+**Acceptance criteria**
+
+- **S13.1** Given I am on "Add every page of the bill", then I can take photos or choose photos, screenshots and scans, and I see the limits: 20 files, 25 MB each and 60 pages in all.
+- **S13.2** Given I open "Tips for clear photos" or "The bill is on WhatsApp", then I read the approved advice.
+- **S13.3** Given I add pictures, then each one appears as a page, in the order I added them.
+- **S13.4** Given I took a photo, then it is locked and saved before the camera can be opened again.
+- **S13.5** Given a photo was taken sideways, then it is shown and read the way up that the phone recorded.
+- **S13.6** Given a picture is prepared to be sent, then it is made again as a JPEG without its location or other hidden data.
+
+**Success criteria**
+
+- 20 photos can be added one after another, and all are there after a reload.
+- A test photo with a location has none in the picture that would be sent.
+
+**Tested alone by** starting on the screen and giving the browser made-up pictures. The real camera is part of S35.
+
+## S14. Add a PDF
+
+**As a** family member who got the bill by email or WhatsApp, **I want** to add the PDF as it is, **so that** I do not have to photograph it.
+
+**Acceptance criteria**
+
+- **S14.1** Given I choose a PDF, then I see its name and its number of pages.
+- **S14.2** Given I add PDFs and photos together, then all pages are kept in the order I added them.
+- **S14.3** Given a PDF contains scripts, forms, links or attachments, then none of them runs or opens.
+- **S14.4** Given a PDF cannot be opened or drawn, then I see "We could not open this file" and can take photos or choose another file. Pages already added stay.
+- **S14.5** Given a PDF has a picture over 40 million pixels, then that page is never treated as complete.
+
+**Success criteria**
+
+- All 30 made-up PDF bills open with the right number of pages.
+- A damaged PDF never leaves an empty or frozen screen.
+
+**Tested alone by** adding made-up PDFs, including a damaged one and one with a script.
+
+## S15. Be told plainly why a file cannot be used
+
+**As a** family member, **I want** to know at once why a file is refused, **so that** I can add another.
+
+**Acceptance criteria**
+
+- **S15.1** Given a 21st file, then it is refused with a plain reason.
+- **S15.2** Given a file over 25 MB, then it is refused before it is opened, with a plain reason.
+- **S15.3** Given files with more than 60 pages in all, then the file that passes the limit is refused with a plain reason.
+- **S15.4** Given a photo over 60 million pixels, then it is refused before it is opened: "This photo is too large to open. Please add a smaller one, or a screenshot."
+- **S15.5** Given a file that is not a picture or PDF, whatever its name says, then it is refused with a plain reason. The first bytes decide.
+- **S15.6** Given my phone is full, then I see "There is not enough space on your phone to add this page."
+- **S15.7** Given one file of several is refused, then the others are added.
+
+**Success criteria**
+
+- Exactly 20 files, 25 MB, 60 pages and 60 million pixels are accepted. One more of each is refused.
+- After any refusal, the pages added before are all there.
+
+**Tested alone by** unit tests on file headers, and browser tests at and just over each limit.
+
+## S16. Open a protected PDF
+
+**As a** family member whose PDF has a password, **I want** to open it here, **so that** I do not need another app.
+
+**Acceptance criteria**
+
+- **S16.1** Given a PDF needs a password, then I am asked for it and told that it is never kept.
+- **S16.2** Given the right password, then the PDF is added like any other.
+- **S16.3** Given a wrong password, then I am told and can try again or use another file.
+- **S16.4** Given I entered a password, then it is in no storage, request, web address, log or error message.
+- **S16.5** Given a reload while pages of a protected PDF are unread, then I am asked again, and pages already read stay read.
+
+**Success criteria**
+
+- A search of all browser storage and requests finds the password 0 times.
+
+**Tested alone by** adding a made-up protected PDF and searching storage directly.
+
+## S17. See and keep my pages
+
+**As a** family member, **I want** to see what I added and change it, **so that** the right pages are read.
+
+**Acceptance criteria**
+
+- **S17.1** Given I added pages, then I see how many, and can remove each one.
+- **S17.2** Given I remove a page, then it is erased from the phone, and only that page.
+- **S17.3** Given no page is added, then I am told to add at least one, and cannot start reading.
+- **S17.4** Given I choose "← Back" or reload within 30 minutes, then my pages and their order are kept.
+- **S17.5** Given pages are saved, when someone looks directly at the browser's storage, then no picture, text or file name can be read.
+- **S17.6** Given the phone closed the page and the key is lost, then what is left is erased and I read "Your phone closed this page. Please add the pages again."
+- **S17.7** Given many large pages, then only one original is open in memory at a time.
+- **S17.8** Given the app was updated while my tab was open and one of its files is gone, then I read "The app was updated. Tap to reload." and my pages are kept.
+
+**Success criteria**
+
+- Every page comes back byte for byte after a reload.
+
+**Tested alone by** adding made-up pages, removing, reloading and inspecting storage.
+
+---
+
+# Checkpoint 2: pages read on the phone
+
+## S18. Know that reading can be checked
+
+**As the** founder, **I want** made-up bills with known answers in the project, **so that** every change to reading is measured.
+
+**Acceptance criteria**
+
+- **S18.1** Given the generator runs, then it makes the same 60 bills as before. Every existing value in the 60 answer keys is unchanged.
+- **S18.2** Given an answer key, then it also holds the top and bottom of each row, moved along with a tilted photo.
+- **S18.3** Given the repository, then it holds the generator, its checker and the answer keys, and no picture or PDF.
+- **S18.4** Given the bills have not been made, then the reading tests fail and say which command makes them. They are never skipped in silence.
+- **S18.5** Given saved readings of the made-up photos, then tests fail if the reader or tidying versions differ from the installed ones.
+- **S18.6** Given the new cases F2 needs, then these are made too: scans with hidden text, Hindi and regional rows, a protected PDF, a bill without a Rate column, a bill with only a grand total, a ruled table, dot-matrix and faint print, sideways and upside-down pages, and a summary page.
+
+**Success criteria**
+
+- All 60 bills load, and every field that was read is shown.
+
+**Tested alone by** comparing the new keys with the old ones, field by field.
+
+## S19. Have a PDF read exactly
+
+**As a** family member with a PDF bill, **I want** the figures copied exactly, **so that** I can rely on them.
+
+**Acceptance criteria**
+
+- **S19.1** Given the 30 made-up PDF bills, then the phone alone gets every quantity, rate and amount right, with no wrong rows, and at least 98.5% of names. The same with the headings hidden.
+- **S19.2** Given Indian numbers, dates with the day first, negative amounts, names on two lines or a section that continues on the next page, then each is read as printed. A date that cannot exist is left empty, never repaired.
+- **S19.3** Given 100 PDF pages where one row of the reading is removed or swapped on purpose, then every case is caught. The page goes to AI help, and is read as a photo if that fails.
+- **S19.4** Given a complete page whose printed sum is wrong, then it is read as printed. It is not a reading failure.
+- **S19.5** Given a PDF bill with real text, then the reading tools are not downloaded and no page is sent.
+
+**Success criteria**
+
+- 6,470 of 6,470 lines have the right quantity, rate and amount.
+
+**Tested alone by** running the rules on the made-up PDFs, without a screen.
+
+## S20. Have a scan treated as a photo
+
+**As a** family member with a scanned PDF, **I want** the app not to trust hidden text, **so that** a scanner's mistake is not taken for the bill.
+
+**Acceptance criteria**
+
+- **S20.1** Given a scan with hidden text, then its page is read as a photo.
+- **S20.2** Given any of the 220 digital pages, then none is treated as a scan.
+- **S20.3** Given one PDF with digital and scanned pages, then each page is handled by its own kind.
+
+**Success criteria**
+
+- 0 scans read from their hidden text, and 0 digital pages called scans.
+
+**Tested alone by** the made-up scans and the 220 digital pages.
+
+## S21. Get the reading tools
+
+**As a** family member on mobile data, **I want** the download to be needed, shown and done once, **so that** it does not surprise me.
+
+**Acceptance criteria**
+
+- **S21.1** Given I add a first photo, or a PDF page turns out to need the readers, then the download starts, and I can keep adding pages. It never starts on Start, Consent or Moment.
+- **S21.2** Given the tools are arriving when I start reading, then I see the real progress as a percentage, never a guessed time.
+- **S21.3** Given each file arrives, then its SHA-256 is checked before use. A missing, damaged or stalled file is tried once more. After that the phone counts as `device_unfit`.
+- **S21.4** Given data-saver is on or the connection is very slow, then nothing is downloaded unless I agree.
+- **S21.5** Given S21.4 and AI is not available, then I am offered the download with its size. Both answers work: "Download and read" and "Continue without it".
+- **S21.6** Given the tools are already on the phone, then they are used without a download, also with data-saver on. They stay after a discard, because they hold nothing about the bill.
+- **S21.7** Given the phone cannot run the readers, then they are not downloaded.
+- **S21.8** Given the built site, then the tools come from our own address, may be kept for a year, and are sent with their own protection rules.
+
+**Success criteria**
+
+- A second visit downloads 0 reading tool files.
+- The real download size is measured. If it is not close to 19 MB, the founder is asked, because Consent names it.
+
+**Tested alone by** browser tests that block, damage or slow down one file at a time.
+
+## S22. Have a photo read by two readers
+
+**As a** family member with only photos, **I want** two independent readings, **so that** a misread is noticed.
+
+**Acceptance criteria**
+
+- **S22.1** Given a photo, then it is turned upright, straightened and evenly lit, and PaddleOCR and then tesseract.js read it. They never run together.
+- **S22.2** Given a sideways or upside-down page, then it is turned the right way before it is read.
+- **S22.3** Given both readings, then rows are matched by position, and each figure keeps what each reader saw. One reader alone never makes a figure trusted.
+- **S22.4** Given the 30 made-up photo bills, then 0 wrong figures are agreed on by both readers, counted for each field and page style.
+- **S22.5** Given each reader alone, then its share of right lines is within 2 points of the design's figures. A larger drop is explained first.
+- **S22.6** Given both readers together, then the share of lines on which they agree on every figure and are right is no more than 2 points below 95.7% on good photos. Poor photos are reported against 55.8%.
+- **S22.7** Given one row painted out on 100 photo pages, then the page never counts as complete.
+- **S22.8** Given 10 pages were read, or any error, then both readers are stopped and started again, so memory is given back.
+
+**Success criteria**
+
+- 4 pages are read with the real readers in every browser test run: a good photo, a poor one, a ruled table and a sideways page.
+
+**Tested alone by** saved readings for the rules, and the real readers on the made-up photos.
+
+## S23. Not wait too long
+
+**As a** tired family member, **I want** the wait to have an end, **so that** I am not stuck.
+
+**Acceptance criteria**
+
+- **S23.1** Given one page takes 45 seconds for tidying and both readers together, then it stops and goes to AI help (`reader_failed`). A finished reading is kept. The next page is tried on the phone.
+- **S23.2** Given two pages in one bill passed 45 seconds, then the remaining photo pages go to AI help (`too_slow`).
+- **S23.3** Given the whole bill would pass 4 minutes, then the phone reads the pages that fit, and only the others go to AI help.
+- **S23.4** Given S23.3 and AI is not available, then the phone carries on, I am told that it takes longer than usual, and I can choose "Stop and see what we have" at any moment.
+- **S23.5** Given I stopped, then I see what was read and can choose "Read the remaining pages". Only those pages are read, and the result stays meanwhile.
+- **S23.6** Given the phone slept or the tab was in the background, then that time does not count towards these limits.
+
+**Success criteria**
+
+- With made-up readers at 30 seconds a page and 12 pages, the phone reads 8, and 4 go to AI help.
+
+**Tested alone by** made-up readers and a controlled clock. No test really waits.
+
+## S24. Know how far the reading is
+
+**As a** family member, **I want** to see each page's progress, **so that** I know that it is working.
+
+**Acceptance criteria**
+
+- **S24.1** Given reading has started, then I see one status line and the list of pages, each with its state in words.
+- **S24.2** Given a page is finished, then a screen reader announces it once. It does not announce each percentage.
+- **S24.3** Given AI helps, then I am told in the approved words which pages it is helping with.
+- **S24.4** Given reading is going on, then the screen is asked to stay on. If the phone refuses, reading continues.
+- **S24.5** Given a fallback that needs nothing from me, such as a PDF page read as a photo, then I am not disturbed with a message.
+
+**Success criteria**
+
+- No message names a reader, a file or an error code, or blames the phone, the photo or the family.
+
+**Tested alone by** opening the reading screen in each prepared state.
+
+## S25. Have another way when a step fails
+
+**As a** family member, **I want** the app to find another way by itself, **so that** one problem does not end the check.
+
+**Acceptance criteria**
+
+- **S25.1** Given any page state, then `nextReading` alone chooses the next step. No screen or reader decides by itself, and lint or a test refuses a second place.
+- **S25.2** Given the design's 45 cases, then each gives the step the design names. Every branch and every `why` that F2 can cause is reached by a test.
+- **S25.3** Given 10,000 random page states, then each one ends, no step runs twice, and no failed page counts as read.
+- **S25.4** Given each of these is forced to fail in the browser, then the page goes to the step the design names, with the right `why` and the approved sentence, and the check goes on: no PDF columns, an incomplete or mis-columned PDF page, PDF rules that crash, pdf.js with no text or no answer, AI help on a PDF page that fails or is cut off, no WebAssembly or SIMD, low memory, a missing tool file, a reader that does not start, each reader and both crashing, no columns in a photo, a missing row, too little time.
+- **S25.5** Given the phone read a page, then it is not sent anywhere.
+- **S25.6** Given a finished page, then the check keeps how it was read and why a fallback was used, with no bill text in that record. Nothing is counted or sent from it.
+- **S25.7** Given AI help is asked for, then it goes through the session, allowance and read routes that F8 will use, with only the pages that need help. A bill read fully on the phone calls none of them.
+- **S25.8** Given a request with an unknown field, a wrong pair of `look` and `why`, a missing token, another website as its source, or too much data, then the route refuses or drops it as the design says.
+- **S25.9** Given two different pages arrive at the server together, then their answers never mix, and nothing of either is kept or logged.
+- **S25.10** Given the live build, then the made-up AI answers, the page label and the switches that force failures are not in it. Its AI routes say that AI is not available.
+
+**Success criteria**
+
+- Every fallback in the F2 criterion of the feature plan has its own named browser test.
+
+**Tested alone by** unit tests on `nextReading`, and browser tests on the test build.
+
+## S26. Still get a result when AI cannot help
+
+**As a** family member, **I want** what my phone could read, **so that** a problem elsewhere does not leave me with nothing.
+
+**Acceptance criteria**
+
+- **S26.1** Given the daily limit, the monthly limit or the money limit is reached, then the phone's result is shown, with the approved sentence for that limit and a list of what was not read.
+- **S26.2** Given AI is busy, then the app tries again after 2 and 6 seconds, and then shows the phone's result with "Try again".
+- **S26.3** Given the signal drops while the phone reads, then reading goes on and I see no message.
+- **S26.4** Given the signal drops while a page waits for AI, then I am told, and only that page is sent again.
+- **S26.5** Given a limit is reached in the middle of a bill, then the answers already received are used, and the rest is "not read".
+- **S26.6** Given an increase of the allowance is refused, then pages reserved earlier can still be read.
+- **S26.7** Given the session token has expired, then a new one is made once, and the bill stays.
+- **S26.8** Given AI gives a bad answer or none within its limit, then it is asked once more, and then the phone's result is used.
+- **S26.9** Given AI's answer for a long page is cut off, then the page is sent as two halves that share some rows, and each row is kept once.
+- **S26.10** Given AI is off from the start, then a PDF bill, a good photo bill and a poor photo bill each reach a result, and what was not read is listed.
+
+**Success criteria**
+
+- No limit and no AI failure ends a check.
+
+**Tested alone by** the stand-in, which gives each answer on request.
+
+## S27. Carry on after a reload
+
+**As a** family member whose phone closed the page, **I want** reading to continue where it was, **so that** I do not wait twice.
+
+**Acceptance criteria**
+
+- **S27.1** Given a reload while reading, then finished pages are not read again, and I am told from which page we carried on.
+- **S27.2** Given a reload between the two readers, then only the second one runs.
+- **S27.3** Given a reload during the download, then finished files are not downloaded again.
+- **S27.4** Given the same page was interrupted twice, then it goes to AI help and the rest of the photo pages count as `device_unfit`. The phone never crashes in a loop.
+- **S27.5** Given a reload while AI reads a page, then only that page is sent again, as an extra look.
+- **S27.6** Given a reload, then the 4 minutes continue from the time already used.
+- **S27.7** Given a saved check from another version of the app that cannot be read, then it is erased and I am asked to start again.
+
+**Success criteria**
+
+- For every moment in the design's reload table that F2 has, a page is read at most once more.
+
+**Tested alone by** browser tests that reload at each of these moments, with made-up readers.
+
+## S28. Stay in control while the phone reads
+
+**As a** family member, **I want** to leave at any moment, **so that** the bill does not stay behind.
+
+**Acceptance criteria**
+
+- **S28.1** Given a download, either reader, pdf.js or a request for AI help is running, when I discard, then all of it stops, everything is erased, and anything that arrives later changes nothing. This includes the worker that tesseract.js starts by itself.
+- **S28.2** Given reading makes progress for 40 minutes, then nothing is erased and no warning appears.
+- **S28.3** Given the phone sleeps for 31 minutes in the middle of reading, then everything is erased before anything is shown.
+- **S28.4** Given I am asked something, or a page waits for a signal, then that time counts as idle.
+- **S28.5** Given the readers need a picture, then they never receive the key, the token or the locked storage.
+
+**Success criteria**
+
+- After discarding at each of these moments: 0 workers, 0 requests and 0 bytes of the bill are left.
+
+**Tested alone by** discarding from each prepared state, with a controlled clock.
+
+## S29. Be asked again for a page that cannot be read
+
+**As a** family member, **I want** to know which page is the problem, **so that** I can take a better photo or go on without it.
+
+**Acceptance criteria**
+
+- **S29.1** Given AI answers that page 4 cannot be read, then I see "Page 4 is hard to read" and can take it again or continue without it.
+- **S29.2** Given everything was tried and page 4 was not read, then the result says so by name and offers a clearer photo, which I may ignore.
+- **S29.3** Given I add a clearer photo of page 4, then only that page is read, on the phone first, and the result stays meanwhile.
+- **S29.4** Given nothing on the bill could be read, then I see "We could not read this bill today", am told that this does not mean anything is wrong with the bill, and can go back to my pages.
+- **S29.5** Given a page has text but no amounts, then it counts as read, with nothing on it to check. The question "Remove it or keep it?" comes in F4.
+
+**Success criteria**
+
+- Every message names the page. None asks the family to check a number.
+
+**Tested alone by** the stand-in, and made-up pages that nobody can read.
+
+---
+
+# Checkpoint 3: lines understood
+
+## S30. See and correct the hospital and dates
+
+**As a** family member, **I want** the hospital and stay filled in for me, **so that** I only change what is wrong.
+
+**Acceptance criteria**
+
+- **S30.1** Given a bill was read, then I see the hospital, the stay dates with the number of nights, and the total on the bill. What was not read says "Not read", never a guess.
+- **S30.2** Given I choose "Change the hospital or dates", then I can correct them, and the correction is kept after a reload. I read "A hospital name you type is never saved by us."
+- **S30.3** Given I leave the hospital empty or put the discharge before the admission, then I am told what to fix, and nothing changes.
+- **S30.4** Given the bill prints a patient name, hospital number, phone or address, then the app has no field for it and shows none.
+- **S30.5** Given the date and amount formats, then I see 24 Dec 2026 and ₹1,25,000.00.
+
+**Success criteria**
+
+- Hospital and dates are right on all 30 PDF bills.
+
+**Tested alone by** the answer keys, and a prepared result.
+
+## S31. See every line as printed
+
+**As a** family member, **I want** to see each line with its page and row, **so that** I can find it on the paper.
+
+**Acceptance criteria**
+
+- **S31.1** Given a bill was read, then I can open every line, by page, with its name as printed, quantity, rate and amount.
+- **S31.2** Given the two readers differ on a figure, then the line is shown and that figure is marked "not clear". It shows AI's value if AI read it, otherwise PaddleOCR's.
+- **S31.3** Given a line in Hindi or a regional language, then it is listed as not read and left out of the sums, and the English lines near it are not affected.
+- **S31.4** Given a row that is there but that nobody could read, then its place is listed. It is never hidden.
+- **S31.5** Given a page that was not read, then the list says so under that page.
+- **S31.6** Given the bill contains text that looks like code, a web address or an instruction, then it is shown as plain text and does nothing.
+- **S31.7** Given any line, then nothing asks me to check it.
+
+**Success criteria**
+
+- For all 60 bills, every line in the answer key is shown, or is listed as not read.
+
+**Tested alone by** comparing the 60 bills with their answer keys.
+
+## S32. Have each line put in the right group
+
+**As a** family member, **I want** similar charges together, **so that** the bill makes sense.
+
+**Acceptance criteria**
+
+- **S32.1** Given a line, then it gets one of the 21 approved categories: from the item list, otherwise from its section heading, otherwise "administration or other".
+- **S32.2** Given a name with missing spaces, other capitals or joined units, then it matches the same item. The printed name is still shown.
+- **S32.3** Given a medicine, then it matches only if its generic name, strength and form are all the same. "Ceftriaxone 1g" and "Ceftriaxone 500mg" are different.
+- **S32.4** Given a name that is close but not the same, then it is not matched by a guess.
+- **S32.5** Given the item list, then it has about 300 items, a version and no prices, and a test refuses a repeated name or an unknown category.
+
+**Success criteria**
+
+- Every line of the 60 bills gets the category that its item or section says.
+
+**Tested alone by** unit tests on names, and the 60 answer keys.
+
+## S33. See where the money went
+
+**As a** family member, **I want** to see what the largest costs were, **so that** I understand the total.
+
+**Acceptance criteria**
+
+- **S33.1** Given a bill was read, then the groups are shown from largest to smallest with their amounts.
+- **S33.2** Given the bill prints a total, then the groups and "Not itemised or not read" equal it to the paisa. If the lines come to more, the difference is stated.
+- **S33.3** Given the bill prints a discount, tax, round-off, advance, balance or refund, then each is shown as read.
+- **S33.4** Given the page with the total was not read, then I see "Not read" and the total of the lines read, without an advance or balance.
+- **S33.5** Given the bill was read from photos, then I see "Findings from photos are not checked yet". The app never says that it found nothing.
+- **S33.6** Given a PDF bill, then I see "This shows what is on the bill. We have not checked it for possible errors yet."
+- **S33.7** Given the size of a group is shown as a bar, then the amount is also there in figures.
+
+**Success criteria**
+
+- The sum is exact on all 60 bills, in whole paise.
+
+**Tested alone by** the answer keys, and prepared results with a gap in each direction.
+
+---
+
+# For all three checkpoints
+
+## S34. Trust that the bill stays on the phone
+
+**As a** family member, **I want** only Bill Check's own code near my bill, **so that** nobody else sees it.
+
+**Acceptance criteria**
+
+- **S34.1** Given any F2 journey, then 0 requests go to another website, also from pdf.js and both readers.
+- **S34.2** Given a PDF bill or a good photo bill that needs no AI, then 0 pages leave the phone.
+- **S34.3** Given the built site, then every reader works under the live protection rules, without `'unsafe-eval'` or `blob:` workers, and every worker script carries its own rules.
+- **S34.4** Given any page, then its own JavaScript stays within 300 KB and holds no reader. The PDF, item list and reader files are measured and reported separately. The build fails otherwise.
+- **S34.5** Given the packages, then each has one exact version, and a list in the repository names the size, SHA-256, source and licence of each reader file. The build stops if one differs.
+- **S34.6** Given the built site, then OpenCV, the native picture program, and the viewer and script sandbox of pdf.js are not in it.
+- **S34.7** Given the reader files are published, then their licence texts are published beside them.
+
+**Success criteria**
+
+- The S11 tests of F1 pass on every new screen.
+
+**Tested alone by** browser tests on the built site that record every request.
+
+## S35. Know that it works on real phones and real photos
+
+**As the** founder, **I want** proof from real phones and a real camera, **so that** I know what families will get.
+
+This is Stage 6. It also holds the phone test that was planned first. **Nothing here is tested yet.**
+
+**Acceptance criteria**
+
+- **S35.1** Given a private preview with a small test page, when 5 made-up pages are read on an ordinary Android phone, with 1 thread and then with 4, then the phone model, its memory, the browser version, the time for each page and the memory used are recorded.
+- **S35.2** Given the camera is opened 10 times on that phone, then all photos are still there after any reload. If the tab was closed or the key was lost, that is recorded and settled.
+- **S35.3** Given a 10-page photo bill on an ordinary phone, then the result appears within 10 minutes with the first download. The middle page time is at most 24 seconds, and at most 1 page in 20 passes 45 seconds.
+- **S35.4** Given a 20-page bill of full-size camera photos, then it is read with no tab reload, with the 4-minute limit switched off.
+- **S35.5** Given another app is used, or the screen is locked for 5 minutes, then no finished page is lost.
+- **S35.6** Given a 3G-speed connection, then there is never more than 10 seconds without progress.
+- **S35.7** Given S35.3 to S35.6, then they are run on an ordinary phone and on one with 4 GB of memory or less.
+- **S35.8** Given the 20 photos of the printed test pages, then both readers run on them once, before any tuning, and the first result is kept. Wrong figures that both readers agree on are listed one by one.
+
+**Success criteria**
+
+- Each result stands beside its accepted pass mark, passed or not.
+- The founder looks at the pass marks again after the first phone test.
+
+**What a private preview cannot show.** Without a cable, the memory figure is an estimate by the browser, if the phone's browser gives one at all.
+
+**Tested alone by** the founder, with steps written for each test.
+
+---
+
+## Finished means
+
+- Every criterion above passes. A criterion that was not tested is reported as "not tested", never as passed.
+- Every general rule under "Finished means" in F1 still holds, and all F1 tests still pass. S4.5 of F1, "Adding a bill is not ready yet", is replaced by S13.
+- `/verify` passes.
+- The founder has seen one PDF bill and one photo bill in the browser, at 360 pixels wide and on desktop.
+
+## Build order
+
+One commit for each story whose tests pass. Nothing is pushed without a separate yes.
+
+At the end of every stage, before the founder sees the result, `/code-review high` runs on that stage's changes. Real problems are fixed and tested again. The founder is told what was found, and what was left.
+
+| Stage                      | Stories, in order                                                                                                           | Stops with                                         |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 3. Files accepted          | S12, S17, S13, S15, S14, S16                                                                                                | Pages added, kept and removed                      |
+| 4. Pages read on the phone | S18, then the shared bill format, S19, S20, `nextReading` and the stand-in from S25, S21, S22, S23, S24, S26, S27, S28, S29 | A PDF and a photo bill read                        |
+| 5. Lines understood        | S32, S31, S30, S33                                                                                                          | The whole journey                                  |
+| 6. Final tests             | S35.1 and S35.2 first, then the rest of S35                                                                                 | A table of every criterion: pass, fail, not tested |
+
+S34 is tested with every story. PDF reading comes before photo reading, because it does not depend on the phone test.
+
+The photo reading in Stage 4 begins with the real readers on the built site in desktop Chrome. If that fails, work stops there.
+
+## Packages, checked on 28 December 2026
+
+| Package                             | Version       | Licence                                    | Known security problems |
+| ----------------------------------- | ------------- | ------------------------------------------ | ----------------------- |
+| `pdfjs-dist`                        | 6.5.438       | Apache 2.0, with separate decoder licences | None                    |
+| `ppu-paddle-ocr`, `ppu-ocv`         | 6.12.0, 4.0.1 | MIT                                        | None                    |
+| `onnxruntime-web`                   | 1.31.1        | MIT                                        | None                    |
+| `tesseract.js`, `tesseract.js-core` | 7.0.0         | Apache 2.0                                 | None                    |
+| `paddle-ocr-onnx-models`            | 0.2.0         | Apache 2.0, by its LICENSE file only       | None                    |
+| `@tesseract.js-data/eng`            | 1.0.0         | MIT, with Apache 2.0 for the original data | None                    |
+
+"None" means that `npm audit` reports nothing for these packages and everything they bring along. The four packages you approved by name are at their newest version today. `tesseract.js-core` is the version that `tesseract.js` 7.0.0 asks for.
+
+- **`paddle-ocr-onnx-models` names no licence in its `package.json`.** Its LICENSE file does. The files were converted by others, so the source and hash of each are recorded.
+- **Two packages run a script when installed** (`tesseract.js` and `protobufjs`). Neither script is needed, so both are switched off.
+- **`ppu-ocv` brings OpenCV and a native picture program** to the computer that builds the site. S34.6 proves that neither reaches a family.
+
+## Where the documents disagree, and what we do
+
+| Found                                                                                                                       | What F2 does                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| The 20-photo test belongs to F2, but two of its pass marks need rules that come in F5: "accepted" and "proven on the phone" | F2 measures each reader, and what both agree on. The other two marks are reported as "not tested until F5"               |
+| `nextReading` can ask for a crop or stop at 40% doubtful rows, but those rules belong to F5                                 | The whole function is built and tested now. Until F5, no row is passed to it as doubtful. The line is marked "not clear" |
+| `nextReading` can ask "Remove it or keep it?", which belongs to F4                                                          | Until F4 the page is kept, with nothing on it to check (S29.5)                                                           |
+| The stand-in knows the answers of the made-up bills. On the live site it would show invented figures for a real bill        | It exists only in the test build. The live site says that AI is not available, until F8 (S25.10)                         |
+| One design page keeps the reader files in our repository. Two others copy them from the packages when the site is built     | Copied at build, and checked against a list of hashes. The repository does not grow by 34 MB                             |
+| F1 calls the screen "Add the bill". The mockup calls it "Add every page of the bill"                                        | The mockup's heading. The progress line stays "Step 2 of 5: Add the bill"                                                |
+| The answer keys must not change, but they need row positions                                                                | Positions are added as new fields. A test proves that every old value is the same (S18.1)                                |
+| "Change the hospital or dates" says "Save and check again", but F2 has no checks                                            | A shorter text and "Save", until F3 and F6. Settled below                                                                |
+
+## Left for the first update of a reader
+
+The design keeps the previous reader version for one release, so an old tab can finish. F2 publishes the first version, so there is no previous one yet. The version is already part of the address, and the test comes with the first update.
+
+## Questions settled
+
+Settled on 28 December 2026:
+
+- **1. One result screen for PDF and photo bills.** Its heading is the approved "First look at your bill". It shows the hospital and total, where the money went, then every line. The mockup's second screen, "Bill check", comes with F3.
+- A photo bill says "Findings from photos are not checked yet."
+- A PDF bill says, until F3: "This shows what is on the bill. We have not checked it for possible errors yet."
+
+- **2. These six sentences are approved.** The mockup and the design do not have them.
+
+| Where                  | Approved wording                                                           |
+| ---------------------- | -------------------------------------------------------------------------- |
+| S15.1 Too many files   | You can add up to 20 files. We did not add the extra ones.                 |
+| S15.2 File too large   | This file is larger than 25 MB. Please add a smaller one, or a screenshot. |
+| S15.3 Too many pages   | You can add up to 60 pages. We did not add this file.                      |
+| S15.5 Not a bill file  | We can read only photos and PDFs. Please add one of those.                 |
+| S16.3 Wrong password   | That password did not open the PDF. Please try again.                      |
+| S12.4 A missed discard | This check was erased from this phone.                                     |
+
+- **3. "Change the hospital or dates" is shorter for now.** The text is "A hospital name you type is never saved by us." and the button says "Save". "Save and check again" returns with F3, and the sentence about the report and letters with F6.
+
+## Where each requirement is covered
+
+| Requirement                                              | Story              |
+| -------------------------------------------------------- | ------------------ |
+| FR3.1 Record hospital and dates                          | S30                |
+| FR3.2 Fill in details, and let users correct them        | S30                |
+| FR4.1 Accept hospital bills                              | S13, S14           |
+| FR4.2 PDFs, scans, photos and screenshots                | S13, S14, S17, S20 |
+| FR4.3 Guide the camera and WhatsApp                      | S13                |
+| FR4.4 20 files, 25 MB each, 60 pages                     | S15                |
+| FR4.7 Ask again for unreadable pages, by name            | S29                |
+| FR4.9 Protected PDFs, password not stored                | S16                |
+| FR5.1 Header details                                     | S30                |
+| FR5.2 Every line                                         | S19, S22, S31      |
+| FR5.3 Totals, discounts, taxes and payments              | S19, S22, S33      |
+| FR5.5 Indian formats, stamps and split tables            | S19, S22           |
+| FR5.6 Hindi and regional lines                           | S31                |
+| FR5.10 PDF figures copied from the text, scans as photos | S19, S20           |
+| FR5.11 AI if the phone cannot, and a result without it   | S25, S26           |
+| FR5.12 Record how each page was read                     | S25                |
+| FR6.1 Map lines to the item list, keep the original text | S31, S32           |
+| FR6.2 Medicines by generic, strength and form            | S32                |
+| FR6.7 21 categories                                      | S32                |
+| FR8.15 A breakdown that adds up                          | S33                |
+| FR14.5 A versioned item list                             | S32                |
+| NFR1, NFR11 First measurements on a phone                | S35                |
+| NFR16 Reader changes are tested again                    | S18, S22           |
+
+## Where each criterion of the feature plan is covered
+
+| Criterion for F2 in the feature plan                                           | Here                                   |
+| ------------------------------------------------------------------------------ | -------------------------------------- |
+| PaddleOCR on a real phone, 5 pages, 1 and 4 threads, before any screen         | S35.1, **after the build**, as decided |
+| Files, sizes, pages and pixels over the limit are refused                      | S15.1–S15.4                            |
+| All 60 bills load, fields shown, original text kept                            | S18, S31.1                             |
+| 30 PDF bills: every quantity, rate and amount right, no wrong rows             | S19.1                                  |
+| The breakdown equals the total, or states the difference                       | S33.2                                  |
+| Hindi and regional lines listed as unread and left out                         | S31.3                                  |
+| Scans with hidden text are photos, digital pages are not                       | S20.1, S20.2                           |
+| 100 pages with rows removed or swapped are all caught                          | S19.3                                  |
+| Password never stored                                                          | S16.4                                  |
+| Signal drops: the phone reads on, only the waiting page is sent again          | S26.3, S26.4                           |
+| Limit reached or no AI: the result is shown, with what was not read            | S26.1, S26.2, S26.10                   |
+| Every fallback for a page is forced to fail                                    | S25.4                                  |
+| 45 seconds, 4 minutes, "Stop and see what we have", "Read the remaining pages" | S23                                    |
+| Data-saver or a slow connection: no download without a yes                     | S21.4, S21.5                           |
+| Reload: finished pages are not read again, no crash loop                       | S27.1, S27.4                           |
+| No request to another website                                                  | S34.1                                  |
+| Where the readers differ, the line is marked "not clear"                       | S31.2                                  |
+| Real phone tests and the 20 photos                                             | S35                                    |
+| A photo bill never says "nothing found"                                        | S33.5                                  |
+
+## Progress
+
+Kept up to date while building, so a new session can continue from here.
+
+| Stage                      | State                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                 |
+| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)        |
+| 2. This document           | Approved on 28 December 2026                                                   |
+| 3. Files accepted          | Not started                                                                    |
+| 4. Pages read on the phone | Not started                                                                    |
+| 5. Lines understood        | Not started                                                                    |
+| 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet |
