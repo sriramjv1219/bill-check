@@ -208,3 +208,35 @@ test("storage that never answers is said, on Consent and after a reload", async 
   );
   watch.errors.length = 0;
 });
+
+test("an answer can be saved again after the browser drops the storage connection", async ({
+  page,
+}) => {
+  // The connection that is used next after "drop" is set stops working for good.
+  await page.addInitScript(() => {
+    const dropped = new WeakSet<IDBDatabase>();
+    const real = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const wanted = window as unknown as { drop?: boolean };
+      if (wanted.drop) {
+        dropped.add(this);
+        wanted.drop = false;
+      }
+      if (dropped.has(this)) throw new DOMException("dropped", "UnknownError");
+      return real.apply(this, args);
+    };
+  });
+  await openMoment(page);
+  // The last use is noted at most once a second, and the time stands still here. Noting it now keeps that
+  // note away from the dropped connection, so the answer is what meets it.
+  await page.keyboard.press("Shift");
+  await page.evaluate(
+    () => ((window as unknown as { drop: boolean }).drop = true),
+  );
+  await button(page, moment.choices.paid).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    wording.failed.heading,
+  );
+  await button(page, moment.choices.paid).click();
+  await expect(heading(page)).toHaveText(upload.heading);
+});

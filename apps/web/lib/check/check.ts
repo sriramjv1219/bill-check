@@ -118,41 +118,65 @@ export function createCheck(vault: Vault, browser: Browser) {
       wait(eraseLimit).then(() => false),
     ]);
 
-  /** For a saved check that is gone or damaged. The family has to start again, and is told why. */
+  /** For a saved check that is damaged. The family has to start again, and is told why. */
   const startAgain = async (): Promise<State> => ({
     ...fresh,
     notice: (await erased(vault.erase)) ? "notOpened" : "notErased",
   });
 
-  /** Erases for every tab. If another tab began it, this one leaves newer checks alone. */
-  const eraseFor = (until?: number) =>
+  /**
+   * For a saved check that is not there at all. Something else erased it, most likely a discard in another tab
+   * that this one did not hear of. Start says so.
+   */
+  const foundErased = async () => {
+    const mine = visit;
+    // What is left has to go before anyone is told that it was erased.
+    const done = await erased(vault.erase);
+    if (mine !== visit) return;
+    if (!done) return set({ ...fresh, notice: "notErased" });
+    if (path() === "/") return set({ ...fresh, notice: "erased" });
+    left = true;
+    tab.leave({ why: "discarded", done: true });
+    go("/");
+  };
+
+  /** Erases for every tab. With a time, it leaves checks that were begun after it alone: see Leaving. */
+  const eraseFor = (until?: number, id?: string) =>
     erased(
-      until === undefined ? vault.eraseAll : () => vault.eraseUntil(until),
+      until === undefined ? vault.eraseAll : () => vault.eraseUntil(until, id),
     );
 
-  /** Tries again what leave() could not finish. If it erases the checks of other tabs too, they are told. */
-  const eraseAgain = ({ why, until }: Leaving) => {
-    if (until === undefined) tellOthers(why);
-    return eraseFor(until);
-  };
+  /**
+   * Tries again what leave() could not finish. The other tabs were told the first time, and telling them
+   * again would end a check that was begun since then.
+   */
+  const eraseAgain = ({ until, id }: Leaving & { done: false }) =>
+    eraseFor(until, id);
 
   /**
    * Leaves the check for good. Work stops and the key is forgotten at once. Then everything is erased, for
    * every tab, and a full page load clears the memory. The next page says what happened: see start().
-   * "until" is set if another tab began it: see Leaving.
+   * "heardAt" is set if another tab began it, at that time. That tab erases everything. This one erases only
+   * the checks begun up to then, because it may hear of it late, when the family has a newer check.
    */
-  const leave = async (why: Why, until?: number) => {
+  const leave = async (why: Why, heardAt?: number) => {
     if (left) return;
     left = true;
     visit++;
     begun = false;
     work.stop();
+    const unfinished = {
+      why,
+      done: false as const,
+      until: heardAt ?? now(),
+      id: tab.read()?.id,
+    };
     vault.forget();
-    tab.leave({ why, done: false, until });
+    tab.leave(unfinished);
     set(opening);
-    if (until === undefined) tellOthers(why);
-    const done = await eraseFor(until);
-    tab.leave({ why, done, until });
+    if (heardAt === undefined) tellOthers(why);
+    const done = await eraseFor(heardAt);
+    tab.leave(done ? { why, done } : unfinished);
     go(done && why !== "discarded" ? "/check" : "/");
   };
 
@@ -193,9 +217,9 @@ export function createCheck(vault: Vault, browser: Browser) {
 
   /** Finishes what leave() began on the page before, and says it. */
   const arrive = async (leaving: Leaving) => {
-    const { why, done, shown } = leaving;
+    const { why, shown } = leaving;
     const mine = visit;
-    if (!done && !(await eraseAgain(leaving))) {
+    if (!leaving.done && !(await eraseAgain(leaving))) {
       if (mine === visit) set({ ...fresh, notice: "notErased" });
       return; // the note stays, so the next page tries again
     }
@@ -221,16 +245,20 @@ export function createCheck(vault: Vault, browser: Browser) {
     let next: State;
     let kept = false;
     try {
-      const saved = readSaved(await inTime(vault.open, openLimit));
-      if (!saved) throw new Gone();
+      const found = await inTime(vault.open, openLimit);
+      if (mine !== visit) return;
+      if (found === null) return await foundErased();
+      const saved = readSaved(found);
+      if (!saved) throw new Error("the saved check is damaged");
       // The check is open. A phone too full to note the time is no reason to lose it.
       await inTime(vault.touch, saveLimit).catch((error) => {
         if (error instanceof Gone) throw error;
       });
       kept = true;
       next = { ...fresh, screen: saved.screen, answers: saved.answers };
-    } catch {
+    } catch (error) {
       if (mine !== visit) return;
+      if (error instanceof Gone) return await foundErased();
       next = await startAgain();
     }
     if (mine !== visit) return;
@@ -250,7 +278,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     saving = true;
     vault.use();
     set({ problem: null });
-    let changes: Partial<State>;
+    let changes: Partial<State> = {};
     let kept = begun;
     try {
       const saved: Saved = { version: 1, screen, answers };
@@ -260,7 +288,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     } catch (error) {
       if (error instanceof Gone && mine === visit) {
         begun = kept = false;
-        changes = await startAgain();
+        await foundErased(); // it says what happened by itself
       } else changes = { problem: { field } };
       // The family is told that nothing began, so a check that is saved after all has to go.
       if (error instanceof Late && !kept)
@@ -286,9 +314,8 @@ export function createCheck(vault: Vault, browser: Browser) {
         return set({ problem: { field: "failed" } });
       begun = false;
       saving = true;
-      const next = await startAgain();
+      await foundErased();
       saving = false;
-      if (mine === visit) set(next);
     }
   };
 

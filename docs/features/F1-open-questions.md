@@ -21,6 +21,17 @@ Written on 28 December 2026, while the founder was away. Nothing here stopped th
 | The protection rules on Vercel                              | The rules are added after the build. They work with `next start` on this computer. Whether Vercel sends them the same way can be seen only on Vercel |
 | Someone new says what the app does after reading Start once | The founder's own check under S1                                                                                                                     |
 
+## Known gaps in the code
+
+Added on 28 December 2026, after the reviews. None is fixed.
+
+| Gap                                                                   | What a family would see                                                                            | How we know                                 |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Saving that takes over 5 seconds can still finish                     | They are told that it failed, but a reload may open the next screen                                | Reproduced with a temporary test            |
+| The browser blocks storage completely                                 | "Discard everything" says that it could not erase, even when nothing was saved                     | Reproduced with a temporary test            |
+| Firefox older than 126 cannot list what is stored                     | Nothing to see. Discarding before agreeing creates an empty database                               | From reading the code. Not tried in Firefox |
+| A tab missed a discard, and another tab has begun a newer check since | The old tab says "Everything was erased from this phone.", although the newer check is still there | From reading the code. Not tried            |
+
 ## A design document, corrected
 
 `design-v4/low-level-design/07-security.md` said `form-action 'none'`. On 28 December 2026 the founder decided to keep `form-action 'self'`, and the document was corrected. With `'none'`, the "Reload" button on the crash page of Next.js stops working, because it is a form.

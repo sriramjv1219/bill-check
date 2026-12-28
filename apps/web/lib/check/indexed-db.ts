@@ -44,13 +44,30 @@ async function run<T>(
   work: (checks: IDBObjectStore, pages: IDBObjectStore) => Promise<T>,
 ) {
   const db = await open();
-  const transaction = db.transaction(["checks", "pages"], mode);
-  const done = finished(transaction);
-  const [value] = await Promise.all([
-    work(transaction.objectStore("checks"), transaction.objectStore("pages")),
-    done,
-  ]);
-  return value;
+  try {
+    const transaction = db.transaction(["checks", "pages"], mode);
+    const done = finished(transaction);
+    const [value] = await Promise.all([
+      work(transaction.objectStore("checks"), transaction.objectStore("pages")),
+      done,
+    ]);
+    return value;
+  } catch (error) {
+    // The browser can drop the connection without saying so, such as Safari on a page left in the background.
+    // The next try opens a new one. Nothing is tried again here, so nothing is saved twice.
+    opened = undefined;
+    db.close();
+    throw error;
+  }
+}
+
+/**
+ * Looking for something to erase must not create the storage: before agreeing, nothing is kept at all. True
+ * also where the browser cannot list what there is, as in older versions of Firefox.
+ */
+async function mayExist() {
+  const all = await indexedDB.databases?.();
+  return !all || all.some(({ name }) => name === databaseName);
 }
 
 async function eraseCheck(
@@ -96,10 +113,7 @@ export const indexedDbStore: Store = {
     run("readwrite", (checks, pages) => eraseCheck(id, checks, pages)),
 
   async eraseOld(tooOld) {
-    // Looking for old checks must not create the storage: before agreeing, nothing is kept at all. Older
-    // versions of Firefox cannot list what there is.
-    const all = await indexedDB.databases?.();
-    if (all && !all.some(({ name }) => name === databaseName)) return;
+    if (!(await mayExist())) return;
     await run("readwrite", async (checks, pages) => {
       for (const check of await result<LockedCheck[]>(checks.getAll()))
         if (tooOld(check)) await eraseCheck(check.id, checks, pages);
@@ -107,6 +121,7 @@ export const indexedDbStore: Store = {
   },
 
   async eraseAll() {
+    if (!(await mayExist())) return;
     await run("readwrite", async (checks, pages) => {
       checks.clear();
       pages.clear();

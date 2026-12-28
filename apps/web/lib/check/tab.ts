@@ -17,16 +17,22 @@ const reasons: unknown[] = ["discarded", "idle", "clock"] satisfies Why[];
 /** What the next page has to say, and maybe to finish. It holds no answers, so it can stay until the next page has said it. */
 export type Leaving = {
   why: Why;
-  /** False until erasing is known to have worked. A page that opens meanwhile tries again. */
-  done: boolean;
-  /**
-   * Set if another tab began the erasing, at this time. That tab erases everything. This one erases only
-   * what was last used before then, because it may hear of it late, when the family has a newer check.
-   */
-  until?: number;
   /** The ended screen was shown. After another reload, the family sees Start. */
   shown?: boolean;
-};
+} & (
+  | { done: true }
+  | {
+      /** Erasing is not known to have worked. A page that opens meanwhile tries again. */
+      done: false;
+      /**
+       * When the erasing began, in this tab or in the one that told it. A later try erases only the checks begun
+       * up to then, because the family may have a newer check by now.
+       */
+      until: number;
+      /** This tab's check then. It is erased whatever its time says, because the clock may have gone back. */
+      id?: string;
+    }
+);
 
 export interface Tab {
   read(): TabNote | null;

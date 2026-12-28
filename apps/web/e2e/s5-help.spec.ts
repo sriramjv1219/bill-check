@@ -3,6 +3,7 @@ import { wording } from "@bill-check/core";
 import {
   answerConsent,
   button,
+  discard as discardEverything,
   expect,
   heading,
   openMoment,
@@ -172,7 +173,7 @@ test("S5.8 saying no after agreeing erases everything saved", async ({
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
 });
 
-test("S5.7 when the saved check is gone, Consent says so in view", async ({
+test("S5.7 when the saved check is gone, agreeing again opens Start, which says so in view", async ({
   page,
 }) => {
   await openMoment(page);
@@ -185,6 +186,39 @@ test("S5.7 when the saved check is gone, Consent says so in view", async ({
     scrollTo(0, document.body.scrollHeight);
   });
   await button(page, consent.agree).click();
-  await expect(page.getByText(wording.notOpened)).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText(wording.erased)).toBeInViewport({ ratio: 1 });
+});
+
+test("S5.3 the page for an unexpected failure has the Menu, and discarding works there", async ({
+  page,
+  watch,
+}) => {
+  // Makes the Moment screen fail while it is drawn.
+  await page.addInitScript(() => {
+    const real = Object.entries;
+    Object.entries = ((value: object) => {
+      if (
+        localStorage.getItem("crash") &&
+        value &&
+        "discharge" in Object(value)
+      )
+        throw new Error("made-up failure");
+      return real(value);
+    }) as typeof Object.entries;
+  });
+  await openMoment(page);
+  await page.evaluate(() => localStorage.setItem("crash", "yes"));
+  await page.reload();
+  await expect(heading(page)).toHaveText(wording.failed.heading);
+  await expect(button(page, wording.failed.again)).toBeVisible();
+  await discardEverything(page);
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText(wording.erased)).toBeVisible();
+  expect((await stored(page))["bill-check checks"]).toEqual([]);
+  // The made-up failure is reported in the console, and nothing else is.
+  expect(
+    watch.errors.filter((text) => !text.includes("made-up failure")),
+  ).toEqual([]);
+  watch.errors.length = 0;
 });

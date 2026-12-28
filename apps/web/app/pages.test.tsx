@@ -25,12 +25,14 @@ test("an unexpected error offers a way out", () => {
   const html = renderToStaticMarkup(<Failed />);
   expect(html).toContain(wording.failed.heading);
   expect(html).toContain(wording.failed.again);
+  expect(html).toContain(wording.menu.title);
 });
 
 test("a failure of the whole site shows the same message", () => {
   const html = renderToStaticMarkup(<GlobalError />);
   expect(html).toContain('lang="en-IN"');
   expect(html).toContain(wording.failed.heading);
+  expect(html).toContain(wording.failed.again);
 });
 
 test("every page is marked as Indian English", () => {

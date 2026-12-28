@@ -1,8 +1,10 @@
-// Where locked checks are kept on the phone. Everything here is already encrypted, except the time.
+// Where locked checks are kept on the phone. Everything here is already encrypted, except two times.
 
 export type LockedCheck = {
   /** Random. Says nothing about the family or the phone. */
   id: string;
+  /** When the check was begun, so a discard that is tried again takes every check from before it. */
+  made: number;
   /** When the check was last used, so an old one can be erased without its key. */
   seen: number;
   iv: Uint8Array<ArrayBuffer>;
@@ -29,7 +31,7 @@ export interface Store {
   erase(id: string): Promise<void>;
   /** Erases each check, with its pages, that the caller calls too old. */
   eraseOld(
-    tooOld: (check: { id: string; seen: number }) => boolean,
+    tooOld: (check: { id: string; made: number; seen: number }) => boolean,
   ): Promise<void>;
   /** Erases everything, of every tab, and looks again to be sure. Throws if anything is left. */
   eraseAll(): Promise<void>;

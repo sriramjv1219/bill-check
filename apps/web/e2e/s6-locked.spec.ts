@@ -40,9 +40,15 @@ test("S6.2 S6.6 saved answers cannot be read, and nothing identifies the family 
   for (const word of ["minor", "relationship", "guardian", "agreement"])
     expect(text).not.toContain(word);
 
-  // Only a random name, a time, and locked data. The key is in this tab alone.
+  // Only a random name, two times, and locked data. The key is in this tab alone.
   const [saved] = all["bill-check checks"] as Record<string, unknown>[];
-  expect(Object.keys(saved!).sort()).toEqual(["data", "id", "iv", "seen"]);
+  expect(Object.keys(saved!).sort()).toEqual([
+    "data",
+    "id",
+    "iv",
+    "made",
+    "seen",
+  ]);
   expect(saved!.id).toMatch(/^[0-9a-f-]{36}$/);
   const tab = JSON.parse(
     (all.sessionStorage as Record<string, string>)["bill-check"]!,

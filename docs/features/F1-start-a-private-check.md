@@ -350,6 +350,7 @@ Settled on 27 December 2026, while building:
 - Use in one tab does not keep the check open in the other tabs. An erased tab always shows the same sentence, even if it was in use. Confirmed on 28 December 2026.
 - Any step back of the phone's clock erases the check, even a few seconds. Confirmed on 28 December 2026.
 - After the review on 28 December 2026: a tab that hears late of a discard leaves newer checks alone. Changes on Consent after "← Back" are saved at once. "I do not agree" first finishes a discard that failed. Saving is given up after 5 seconds and opening after 10, with a message, so stuck storage never leaves a dead button or an empty page.
+- After the second review on 28 December 2026: a saved check that is not there at all was erased elsewhere, so Start says "Everything was erased from this phone.", after a reload and in a tab that is still open. A damaged one still says that it could not be opened. A discard that is tried again erases every check begun before it, also one used since, so each saved check notes when it was begun. The page for an unexpected failure has the Menu.
 - The idle warning always says "in 5 minutes". Escape means "Keep going".
 - "Your session has ended" leaves out the sentence about downloaded papers until F6.
 - "Delete my saved data" is left out of the Menu until F7.

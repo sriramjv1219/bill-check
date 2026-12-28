@@ -93,7 +93,8 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
       try {
         await vault.erase(); // an earlier check in this tab
         const locked = await lock(await openKey(mine), toBytes(value));
-        await store.add({ id: mine.id, seen: mine.seen, ...locked });
+        const times = { made: mine.seen, seen: mine.seen };
+        await store.add({ id: mine.id, ...times, ...locked });
         tab.write(mine);
         if (JSON.stringify(await open()) !== JSON.stringify(value))
           throw new Error("the saved check came back different");
@@ -175,10 +176,14 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
       });
     },
 
-    /** Erases this tab's check, and every check that was last used up to this time. */
-    async eraseUntil(time: number) {
+    /**
+     * Erases this tab's check, and every check that was begun up to this time, also one that was used after it.
+     * "also" names a check that goes whatever its time says: one this tab had before the page was reloaded.
+     */
+    async eraseUntil(time: number, also?: string) {
       vault.forget();
-      await store.eraseOld(({ id, seen }) => left.has(id) || seen <= time);
+      if (also) left.add(also);
+      await store.eraseOld(({ id, made }) => left.has(id) || made <= time);
       left.clear();
     },
 

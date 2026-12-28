@@ -73,7 +73,7 @@ test("S4.4 a choice that cannot be saved is not lost in silence", async ({
   await expect(heading(page)).toHaveText(upload.heading);
 });
 
-test("S4.4 when the saved check is gone, the family starts again and is told why", async ({
+test("S4.4 when the saved check is gone, Start says that it was erased", async ({
   page,
 }) => {
   await openMoment(page);
@@ -84,9 +84,8 @@ test("S4.4 when the saved check is gone, the family starts again and is told why
       }),
   );
   await button(page, moment.choices.paid).click();
-  await expect(heading(page)).toHaveText(consent.heading);
-  await expect(page.getByText(wording.notOpened)).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText(wording.erased)).toBeInViewport({ ratio: 1 });
 });
 
 test("S4.5 Add the bill says it is not ready, and offers nothing that does nothing", async ({

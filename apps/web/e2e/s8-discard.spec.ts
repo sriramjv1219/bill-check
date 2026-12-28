@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { wording } from "@bill-check/core";
 import {
   button,
@@ -15,12 +16,22 @@ import {
 
 const { consent, discard: words, menu, moment, start, upload } = wording;
 
-/** Makes erasing everything fail until allowed again, also on the pages that open next. */
+/**
+ * Makes erasing fail until allowed again, also on the pages that open next. The first try empties the
+ * storage, and a later one deletes check by check, so both have to fail.
+ */
 const breakErasing = () => {
-  const { clear } = IDBObjectStore.prototype;
+  const { clear, delete: remove } = IDBObjectStore.prototype;
+  const refuseUnlessAllowed = () => {
+    if (!localStorage.getItem("allow")) throw new Error("made-up failure");
+  };
   IDBObjectStore.prototype.clear = function () {
-    if (localStorage.getItem("allow")) return clear.call(this);
-    throw new Error("made-up failure");
+    refuseUnlessAllowed();
+    return clear.call(this);
+  };
+  IDBObjectStore.prototype.delete = function (key) {
+    refuseUnlessAllowed();
+    return remove.call(this, key);
   };
 };
 
@@ -29,6 +40,14 @@ const boxes = [
   "the open Menu",
   "How this works",
   "the question before discarding",
+];
+/** Nothing is saved on these screens yet, so discarding there must not create any storage. */
+const beforeAgreeing = [
+  "Start",
+  "Consent",
+  "Consent with a message",
+  "Consent in a browser that cannot lock",
+  "Declined",
 ];
 for (const [name, open] of Object.entries(screens))
   if (!boxes.includes(name) && name !== "the unknown page")
@@ -47,8 +66,10 @@ for (const [name, open] of Object.entries(screens))
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(await stored(page)).toEqual({
         ...nothingStored,
-        "bill-check checks": [],
-        "bill-check pages": [],
+        ...(!beforeAgreeing.includes(name) && {
+          "bill-check checks": [],
+          "bill-check pages": [],
+        }),
       });
     });
 
@@ -175,4 +196,70 @@ test("S8.5 a tab that hears of it late does not erase a newer check", async ({
   expect((await stored(other))["bill-check checks"]).toHaveLength(1);
   await button(other, moment.choices.paid).click();
   await expect(heading(other)).toHaveText(upload.heading);
+});
+
+test("S8.5 trying again after a failed discard leaves a newer check alone", async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(breakErasing);
+  await openUpload(page);
+  await discard(page);
+  await expect(page.getByText(wording.notErased)).toBeVisible();
+  const other = await context.newPage();
+  await openMoment(other);
+  await page.evaluate(() => localStorage.setItem("allow", "yes"));
+  await page.reload();
+  await expect(page.getByText(wording.erased)).toBeVisible();
+  expect((await stored(other))["bill-check checks"]).toHaveLength(1);
+  await button(other, moment.choices.paid).click();
+  await expect(heading(other)).toHaveText(upload.heading);
+});
+
+/** As when the browser had unloaded or frozen the tab: no message reaches it. */
+const hearNothing = () => {
+  Object.defineProperty(BroadcastChannel.prototype, "onmessage", { set() {} });
+};
+
+for (const [name, meet] of [
+  ["after a reload", (page: Page) => page.reload()],
+  [
+    "at the next tap",
+    (page: Page) => button(page, moment.choices.paid).click(),
+  ],
+] as const)
+  test(`S8.5 a tab that did not hear of a discard says ${name} that it was erased`, async ({
+    page,
+    context,
+  }) => {
+    await page.addInitScript(hearNothing);
+    await openMoment(page);
+    const other = await context.newPage();
+    await other.goto("/");
+    await discard(other);
+    await expect(other.getByText(wording.erased)).toBeVisible();
+    await meet(page);
+    await expect(page).toHaveURL("/");
+    await expect(heading(page)).toHaveText(start.heading);
+    await expect(page.getByText(wording.erased)).toBeVisible();
+    expect((await stored(page)).sessionStorage).toEqual({});
+  });
+
+test("S8.5 S8.6 trying again after a failed discard erases a check from before it, although used since", async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(hearNothing);
+  await openMoment(page);
+  const other = await context.newPage();
+  await other.addInitScript(breakErasing);
+  await openUpload(other);
+  await discard(other);
+  await expect(other.getByText(wording.notErased)).toBeVisible();
+  await button(page, moment.choices.paid).click();
+  await expect(heading(page)).toHaveText(upload.heading);
+  await page.evaluate(() => localStorage.setItem("allow", "yes"));
+  await other.reload();
+  await expect(other.getByText(wording.erased)).toBeVisible();
+  expect((await stored(other))["bill-check checks"]).toEqual([]);
 });

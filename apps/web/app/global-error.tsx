@@ -1,13 +1,18 @@
 "use client";
 
+import { wording } from "@bill-check/core";
+import { Notice } from "@/components/notice";
+import { StartAgain } from "@/components/start-again";
 import "./globals.css";
-import Failed from "./error";
 
+// No Menu here: it needs what the layout starts, and the layout is what failed.
 export default function GlobalError() {
   return (
     <html lang="en-IN">
       <body>
-        <Failed />
+        <Notice heading={wording.failed.heading}>
+          <StartAgain />
+        </Notice>
       </body>
     </html>
   );

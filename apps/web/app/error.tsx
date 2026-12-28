@@ -1,17 +1,10 @@
 "use client";
 
 import { wording } from "@bill-check/core";
-import { Notice } from "@/components/notice";
-import { Button } from "@/components/ui/button";
+import { Screen } from "@/components/screen";
+import { StartAgain } from "@/components/start-again";
 
+// A screen like any other, so the Menu and "Discard everything" stay in reach.
 export default function Failed() {
-  const { heading, again } = wording.failed;
-  return (
-    <Notice heading={heading}>
-      {/* A full page load, so nothing broken is kept in memory. */}
-      <Button size="touch" onClick={() => location.replace("/")}>
-        {again}
-      </Button>
-    </Notice>
-  );
+  return <Screen heading={wording.failed.heading} actions={<StartAgain />} />;
 }
