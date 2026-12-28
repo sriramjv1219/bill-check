@@ -10,7 +10,7 @@ import { eraseAfter, judge, warnAfter } from "./idle";
 import { createLane } from "./lane";
 import { readSaved, type Saved, type SavedScreen } from "./saved";
 import type { Leaving, Tab, Why } from "./tab";
-import { Gone, type Vault } from "./vault";
+import { Gone, type BillFile, type Vault } from "./vault";
 import { createWork } from "./work";
 
 // One check, from the notice to the end. It is kept outside React, so drawing a screen twice changes nothing.
@@ -26,7 +26,10 @@ export type State = {
    */
   problem: { field: Problem | "lock" | "erase" | "failed" } | null;
   /** Said once above a fresh Start or Consent: what happened to the check before. */
-  notice: "erased" | "checkErased" | "notErased" | "notOpened" | null;
+  notice:
+    "erased" | "checkErased" | "notErased" | "notOpened" | "closed" | null;
+  /** The photos and PDFs added so far, in order. */
+  files: BillFile[];
   /** The check will be erased in 5 minutes if nothing happens. */
   warning: boolean;
   /** Why the session ended, for the ended screen. */
@@ -38,6 +41,7 @@ export const opening: State = {
   answers: noAnswers,
   problem: null,
   notice: null,
+  files: [],
   warning: false,
   ended: "idle",
 };
@@ -53,6 +57,11 @@ export type Browser = {
   path: () => string;
   now: () => number;
   wait: (milliseconds: number) => Promise<unknown>;
+  /**
+   * The number of this tab's check, kept with the page's place in the browser's history. If a phone closes the
+   * tab and brings it back without its key, this still says which check was lost. It opens nothing.
+   */
+  trail: { read: () => string | null; write: (id: string | null) => void };
   /** Tells the other tabs that everything is being erased. */
   tellOthers: (why: Why) => void;
 };
@@ -68,7 +77,7 @@ const lookEvery = 10_000;
 const touchEvery = 1000;
 
 export function createCheck(vault: Vault, browser: Browser) {
-  const { tab, go, path, now, wait, tellOthers } = browser;
+  const { tab, go, path, now, wait, trail, tellOthers } = browser;
   const work = createWork(() => {
     if (look()) used();
   });
@@ -146,6 +155,19 @@ export function createCheck(vault: Vault, browser: Browser) {
     left = true;
     tab.leave({ why: "discarded", done: true });
     go("/");
+  };
+
+  /** For a tab without a key. If its check is still there, the phone closed the page, and the family is told. */
+  const findLost = async (id: string): Promise<State> => {
+    let notice: State["notice"] = null;
+    try {
+      const files = await lane.run(() => vault.eraseLost(id), openLimit);
+      if (files !== null) notice = files ? "closed" : "notOpened";
+      trail.write(null);
+    } catch {
+      // Nothing can be read without the key, and the next page tries again.
+    }
+    return { ...fresh, notice };
   };
 
   /** Erases for every tab. With a time, it leaves checks that were begun after it alone: see Leaving. */
@@ -268,9 +290,11 @@ export function createCheck(vault: Vault, browser: Browser) {
       await lane.run(vault.touch, saveLimit).catch((error) => {
         if (error instanceof Gone) throw error;
       });
+      const files = await lane.run(vault.files, openLimit);
       open = true;
       kept = saved;
-      next = { ...fresh, screen: saved.screen, answers: saved.answers };
+      trail.write(tab.read()?.id ?? null);
+      next = { ...fresh, screen: saved.screen, answers: saved.answers, files };
     } catch (error) {
       if (mine !== visit) return;
       if (error instanceof Gone) return await foundErased();
@@ -298,6 +322,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     try {
       await keep({ version: 1, screen, answers }, save);
       open = true;
+      trail.write(tab.read()?.id ?? null);
       changes = { screen, answers, notice: null };
     } catch (error) {
       if (error instanceof Gone && mine === visit) {
@@ -351,9 +376,14 @@ export function createCheck(vault: Vault, browser: Browser) {
       void erased(vault.eraseOld);
       const leaving = tab.leaving();
       const lastUsed = vault.lastUsed();
+      const lost = trail.read();
       if (leaving) await arrive(leaving);
       else if (lastUsed !== null) await comeBack(lastUsed);
-      else set(fresh);
+      else if (lost) {
+        const mine = visit;
+        const next = await findLost(lost);
+        if (mine === visit) set(next);
+      } else set(fresh);
     },
 
     /** "Check a bill", or "Read the notice again". An unfinished check stays as it is. */
@@ -399,6 +429,22 @@ export function createCheck(vault: Vault, browser: Browser) {
       await saveAndOpen("upload", answers, vault.save, "failed");
     },
 
+    /** Erases one added file. */
+    async removeFile(place: number) {
+      if (left) return;
+      const mine = visit;
+      set({ problem: null });
+      let changes: Partial<State> = {};
+      try {
+        await lane.run(() => vault.removeFile(place), saveLimit);
+        const files = state.files.filter((file) => file.place !== place);
+        changes = { files };
+      } catch {
+        changes = { problem: { field: "failed" } };
+      }
+      if (mine === visit) set(changes);
+    },
+
     /** "← Back". Everything answered so far stays. */
     async back() {
       const { screen, answers } = state;
@@ -422,6 +468,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       const done = (!unfinished || (await eraseAgain(leaving))) && (await own);
       if (mine !== visit) return;
       if (done && unfinished) tab.leave(null);
+      if (done) trail.write(null);
       set(
         done
           ? { ...fresh, screen: "declined" }

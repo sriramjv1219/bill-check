@@ -58,11 +58,16 @@ test("S8.3 S8.5 a saved page is erased, also the page of another tab", async ({
     await openUpload(tab);
     await tab.waitForFunction(() => window.testTools);
     await tab.evaluate(() =>
-      window.testTools!.vault.addPage({
-        name: "made-up bill.pdf",
-        type: "application/pdf",
-        bytes: new Uint8Array(1000),
-      }),
+      window.testTools!.vault.addFile(
+        {
+          name: "made-up bill.pdf",
+          type: "application/pdf",
+          pages: 1,
+          password: false,
+          small: null,
+        },
+        new Uint8Array(1000),
+      ),
     );
   }
   expect((await stored(page))["bill-check pages"]).toHaveLength(2);

@@ -1,6 +1,6 @@
 import { expect, openMoment, stored, test } from "./support";
 
-// Families cannot add files until F2, so a made-up page is saved with the test tools.
+// The made-up page is saved with the test tools, to look at the storage alone.
 const page1 = { name: "made-up bill page 1.pdf", text: "Made-up Ward Charges" };
 
 test.beforeEach(async ({ page }) => {
@@ -10,16 +10,22 @@ test.beforeEach(async ({ page }) => {
     const bytes = new Uint8Array(300_000);
     for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 7) % 256;
     bytes.set(new TextEncoder().encode(text), 1000);
-    await window.testTools!.vault.addPage({
-      name,
-      type: "application/pdf",
+    await window.testTools!.vault.addFile(
+      {
+        name,
+        type: "application/pdf",
+        pages: 1,
+        password: false,
+        small: new TextEncoder().encode(`${text} in small`),
+      },
       bytes,
-    });
+    );
   }, page1);
 });
 
 test("S6.3 a saved page and its file name cannot be read", async ({ page }) => {
   const all = await stored(page);
+  expect(all["bill-check files"]).toHaveLength(1);
   expect(all["bill-check pages"]).toHaveLength(1);
   const text = JSON.stringify(all);
   expect(text.length).toBeGreaterThan(300_000);
@@ -40,7 +46,8 @@ test("S6.4 S7.2 answers and page open again after a reload in the same tab, byte
   await page.waitForFunction(() => window.testTools);
   const result = await page.evaluate(async (text) => {
     const { vault } = window.testTools!;
-    const [saved] = await vault.pages();
+    const [saved] = await vault.files();
+    const bytes = await vault.original(saved!.place);
     const expected = new Uint8Array(300_000);
     for (let i = 0; i < expected.length; i++) expected[i] = (i * 7) % 256;
     expected.set(new TextEncoder().encode(text), 1000);
@@ -48,8 +55,8 @@ test("S6.4 S7.2 answers and page open again after a reload in the same tab, byte
       answers: await vault.open(),
       name: saved!.name,
       type: saved!.type,
-      length: saved!.bytes.length,
-      different: expected.findIndex((byte, i) => byte !== saved!.bytes[i]),
+      length: bytes.length,
+      different: expected.findIndex((byte, i) => byte !== bytes[i]),
     };
   }, page1.text);
   expect(result).toEqual({
@@ -79,7 +86,7 @@ test("S6.5 another tab cannot open the saved check", async ({ context }) => {
   expect(await other.evaluate(() => sessionStorage.length)).toBe(0);
   const result = await other.evaluate(async () => {
     const { vault } = window.testTools!;
-    const pages = await vault.pages().catch((error) => String(error));
+    const pages = await vault.files().catch((error) => String(error));
     return { answers: await vault.open(), pages };
   });
   expect(result).toEqual({ answers: null, pages: "Error" });

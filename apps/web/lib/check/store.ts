@@ -11,12 +11,20 @@ export type LockedCheck = {
   data: ArrayBuffer;
 };
 
-export type LockedPage = {
+type Locked = Pick<LockedCheck, "iv" | "data">;
+
+/**
+ * A photo or PDF the family added: its name, its number of pages and a small picture. The file itself is stored
+ * apart, so that showing the list never opens it.
+ */
+export type LockedFile = Locked & {
   check: string;
-  iv: Uint8Array<ArrayBuffer>;
-  /** The page and its file name. */
-  data: ArrayBuffer;
+  /** Goes up with each file, so it is also the order they were added in. */
+  place: number;
 };
+
+/** The file as the family added it. It has the place of its description. */
+export type LockedOriginal = LockedFile;
 
 /** A signal cancels a write: either it happened completely before that, or nothing of it is stored. */
 export interface Store {
@@ -28,15 +36,23 @@ export interface Store {
     changes: Partial<LockedCheck>,
     signal?: AbortSignal,
   ): Promise<boolean>;
-  /** Adds a page to a check that is still there. Returns false, and writes nothing, if it was erased. */
-  addPage(page: LockedPage, signal?: AbortSignal): Promise<boolean>;
-  /** The pages of a check, in the order they were added. */
-  pages(check: string): Promise<LockedPage[]>;
+  /** Adds a file to a check that is still there. Returns null, and writes nothing, if it was erased. */
+  addFile(
+    check: string,
+    file: Locked,
+    original: Locked,
+    signal?: AbortSignal,
+  ): Promise<number | null>;
+  /** The descriptions of a check's files, in the order they were added. */
+  files(check: string): Promise<LockedFile[]>;
+  original(place: number): Promise<LockedOriginal | undefined>;
+  /** Erases one file and its description. */
+  removeFile(place: number): Promise<void>;
   /** Whether any check is stored, of this tab or another. */
   any(): Promise<boolean>;
-  /** Erases one check and its pages. */
+  /** Erases one check and its files. */
   erase(id: string): Promise<void>;
-  /** Erases each check, with its pages, that the caller calls too old. */
+  /** Erases each check, with its files, that the caller calls too old. */
   eraseOld(
     tooOld: (check: { id: string; made: number; seen: number }) => boolean,
   ): Promise<void>;

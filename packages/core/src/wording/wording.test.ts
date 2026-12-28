@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { wording } from ".";
+import { say, wording } from ".";
 
 // Words that accuse, or that promise something. See docs/PRODUCT.md, "Never".
 const blocked =
@@ -11,7 +11,8 @@ const sentences = (part: unknown): string[] =>
     : Object.values(part as Record<string, unknown>).flatMap(sentences);
 
 test("no sentence contains a blocked word or an exclamation mark", () => {
-  const all = sentences(wording);
+  const numbered = Object.values(say).flatMap((say) => [say(1), say(2)]);
+  const all = [...sentences(wording), ...numbered];
   expect(all.length).toBeGreaterThan(0);
   expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
 });
@@ -131,9 +132,9 @@ test("S4.1 S4.2 S4.3 S4.5 Moment and Add the bill have exactly the approved sent
     },
   });
   expect(wording.upload).toEqual({
-    heading: "Add the bill",
-    notReady:
-      "Adding a bill is not ready yet. This is as far as you can go for now.",
+    heading: "Add every page of the bill",
+    remove: "Remove",
+    none: "Add at least one page to continue.",
   });
 });
 
@@ -176,4 +177,29 @@ test("S9.1 S9.2 the warning has exactly the approved sentences", () => {
     text: "To keep the bill private, it will be erased from this phone in 5 minutes if nothing happens.",
     keep: "Keep going",
   });
+});
+
+test("S17.1 the number of pages reads right for one and for many", () => {
+  expect([say.pagesAdded(1), say.pagesAdded(6)]).toEqual([
+    "1 page added",
+    "6 pages added",
+  ]);
+  expect([say.pdfAdded(1), say.pdfAdded(6)]).toEqual([
+    "1 PDF, 1 page",
+    "1 PDF, 6 pages",
+  ]);
+  expect([say.pages(1), say.pages(6), say.page(4)]).toEqual([
+    "1 page",
+    "6 pages",
+    "Page 4",
+  ]);
+});
+
+test("S17.3 S17.6 the sentences about added pages are the approved ones", () => {
+  expect(wording.upload.heading).toBe("Add every page of the bill");
+  expect(wording.upload.none).toBe("Add at least one page to continue.");
+  expect(wording.closed).toBe(
+    "Your phone closed this page. Please add the pages again.",
+  );
+  expect(wording.checkErased).toBe("This check was erased from this phone.");
 });

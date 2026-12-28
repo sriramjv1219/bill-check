@@ -72,7 +72,7 @@ test("S9.3 at 30 minutes everything is erased and the reason is said", async ({
 });
 
 for (const [name, use] of Object.entries({
-  "a tap": (page: Page) => page.getByText(upload.notReady).click(),
+  "a tap": (page: Page) => page.getByText(upload.none).click(),
   typing: (page: Page) => page.keyboard.press("Shift"),
   scrolling: async (page: Page) => {
     await page.evaluate(() => {

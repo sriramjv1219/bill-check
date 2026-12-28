@@ -1,11 +1,14 @@
-import type { LockedCheck, LockedPage, Store } from "./store";
+import type { LockedCheck, LockedFile, LockedOriginal, Store } from "./store";
 import type { Leaving, Tab, TabNote } from "./tab";
+import type { BillFile } from "./vault";
 
 // Stand-ins for the browser's storage, for unit tests. The real store is tested in the browser tests.
 
 export function memoryStore() {
   const checks = new Map<string, LockedCheck>();
-  let pages: LockedPage[] = [];
+  let files: LockedFile[] = [];
+  let pages: LockedOriginal[] = [];
+  let last = 0;
   const store: Store = {
     async add(check, signal) {
       signal?.throwIfAborted();
@@ -18,16 +21,24 @@ export function memoryStore() {
       if (check) checks.set(id, { ...check, ...changes });
       return !!check;
     },
-    async addPage(page, signal) {
+    async addFile(check, file, original, signal) {
       signal?.throwIfAborted();
-      if (!checks.has(page.check)) return false;
-      pages.push(page);
-      return true;
+      if (!checks.has(check)) return null;
+      const place = ++last;
+      files.push({ ...file, check, place });
+      pages.push({ ...original, check, place });
+      return place;
     },
-    pages: async (check) => pages.filter((page) => page.check === check),
+    files: async (check) => files.filter((file) => file.check === check),
+    original: async (place) => pages.find((page) => page.place === place),
+    async removeFile(place) {
+      files = files.filter((file) => file.place !== place);
+      pages = pages.filter((page) => page.place !== place);
+    },
     any: async () => checks.size > 0,
     async erase(id) {
       checks.delete(id);
+      files = files.filter((file) => file.check !== id);
       pages = pages.filter((page) => page.check !== id);
     },
     async eraseOld(tooOld) {
@@ -36,12 +47,13 @@ export function memoryStore() {
     },
     async eraseAll() {
       checks.clear();
+      files = [];
       pages = [];
     },
   };
   // The same object, so a test can replace a function to make it fail.
   return Object.assign(store, {
-    all: () => ({ checks: [...checks.values()], pages }),
+    all: () => ({ checks: [...checks.values()], files, pages }),
   });
 }
 
@@ -56,3 +68,12 @@ export function memoryTab(): Tab {
     leave: (next) => void (leaving = next),
   };
 }
+
+/** What is known of a made-up file, for tests that need one to be there. */
+export const madeUpFile = (name = "a"): Omit<BillFile, "place"> => ({
+  name,
+  type: "image/jpeg",
+  pages: 1,
+  password: false,
+  small: null,
+});

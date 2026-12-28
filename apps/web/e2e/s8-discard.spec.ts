@@ -68,6 +68,7 @@ for (const [name, open] of Object.entries(screens))
         ...nothingStored,
         ...(!beforeAgreeing.includes(name) && {
           "bill-check checks": [],
+          "bill-check files": [],
           "bill-check pages": [],
         }),
       });
@@ -123,6 +124,7 @@ test("S8.5 a check in another tab is erased too, and that tab returns to Start",
     expect(await stored(tab)).toMatchObject({
       sessionStorage: {},
       "bill-check checks": [],
+      "bill-check files": [],
       "bill-check pages": [],
     });
   }

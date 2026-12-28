@@ -5,7 +5,20 @@ import type { Tab, TabNote } from "./tab";
 // Locks a check with AES-GCM before it is stored, and opens it again with the key this tab holds.
 
 type Bytes = Uint8Array<ArrayBuffer>;
-export type Page = { name: string; type: string; bytes: Bytes };
+
+/** A photo or PDF the family added, without the file itself. */
+export type BillFile = {
+  /** Names the file, and gives the order the family added them in. */
+  place: number;
+  name: string;
+  type: string;
+  /** A photo is one page. */
+  pages: number;
+  /** A PDF that needs a password. The password itself is never kept. */
+  password: boolean;
+  /** A small picture of it as a JPEG, or null for a PDF. */
+  small: Bytes | null;
+};
 
 /** The saved check is no longer there, or this tab has no key for it. */
 export class Gone extends Error {}
@@ -47,20 +60,23 @@ const toBytes = (value: unknown): Bytes =>
 const fromBytes = (bytes: Bytes): unknown =>
   JSON.parse(new TextDecoder().decode(bytes));
 
-/** A page is locked in one piece: the length of its description, the description, then the file. */
-function packPage({ name, type, bytes }: Page): Bytes {
-  const about = toBytes({ name, type });
-  const all = new Uint8Array(4 + about.length + bytes.length);
+/** The description of a file is locked in one piece: its length, the description, then the small picture. */
+function pack({ small, ...rest }: Omit<BillFile, "place">): Bytes {
+  const about = toBytes({ ...rest, small: small !== null });
+  const all = new Uint8Array(4 + about.length + (small?.length ?? 0));
   new DataView(all.buffer).setUint32(0, about.length);
   all.set(about, 4);
-  all.set(bytes, 4 + about.length);
+  if (small) all.set(small, 4 + about.length);
   return all;
 }
 
-function unpackPage(all: Bytes): Page {
+function unpack(all: Bytes): Omit<BillFile, "place"> {
   const end = 4 + new DataView(all.buffer).getUint32(0);
-  const about = fromBytes(all.slice(4, end)) as { name: string; type: string };
-  return { ...about, bytes: all.slice(end) };
+  const { small, ...rest } = fromBytes(all.slice(4, end)) as Omit<
+    BillFile,
+    "place" | "small"
+  > & { small: boolean };
+  return { ...rest, small: small ? all.slice(end) : null };
 }
 
 export function createVault(store: Store, tab: Tab, now: () => number) {
@@ -135,20 +151,58 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     /** What was saved, or null if there is nothing or this tab has no key. Throws if it cannot be opened. */
     open,
 
-    async addPage(page: Page, signal?: AbortSignal) {
-      const mine = note();
-      const locked = await lock(await openKey(mine), packPage(page));
-      if (!(await store.addPage({ check: mine.id, ...locked }, signal)))
-        throw new Gone();
-    },
-
-    async pages(): Promise<Page[]> {
+    /** Locks a file and its description. Returns its place. */
+    async addFile(
+      about: Omit<BillFile, "place">,
+      original: Bytes,
+      signal?: AbortSignal,
+    ) {
       const mine = note();
       const key = await openKey(mine);
-      const locked = await store.pages(mine.id);
-      return Promise.all(
-        locked.map(async (page) => unpackPage(await unlock(key, page))),
+      const place = await store.addFile(
+        mine.id,
+        await lock(key, pack(about)),
+        await lock(key, original),
+        signal,
       );
+      if (place === null) throw new Gone();
+      return place;
+    },
+
+    /** The files of this check, in order. This does not open the files themselves. */
+    async files(): Promise<BillFile[]> {
+      const mine = note();
+      const key = await openKey(mine);
+      const locked = await store.files(mine.id);
+      return Promise.all(
+        locked.map(async (file) => ({
+          place: file.place,
+          ...unpack(await unlock(key, file)),
+        })),
+      );
+    },
+
+    /** One file as the family added it. It can be 25 MB, so ask for one at a time and let it go. */
+    async original(place: number): Promise<Bytes> {
+      const mine = note();
+      const key = await openKey(mine);
+      const locked = await store.original(place);
+      if (!locked || locked.check !== mine.id) throw new Gone();
+      return unlock(key, locked);
+    },
+
+    /** Erases one file of this check. */
+    removeFile: (place: number) => store.removeFile(place),
+
+    /**
+     * Erases a check that this tab had, but has no key for any more. Returns how many files it had, or null if
+     * it was not there.
+     */
+    async eraseLost(id: string) {
+      if (!(await store.get(id))) return null;
+      const { length } = await store.files(id);
+      await store.erase(id);
+      return length;
     },
 
     /** Whether the phone still has a check, such as one of another tab. */

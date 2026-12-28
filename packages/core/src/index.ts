@@ -1,1 +1,1 @@
-export { wording } from "./wording";
+export { say, wording } from "./wording";

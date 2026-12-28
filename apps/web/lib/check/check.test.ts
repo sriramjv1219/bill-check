@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { noAnswers, type Answers, type Moment } from "./answers";
 import { createCheck, type Browser } from "./check";
-import { memoryStore, memoryTab } from "./memory";
+import { madeUpFile, memoryStore, memoryTab } from "./memory";
 import { readSaved } from "./saved";
 import { createVault, type Vault } from "./vault";
 
@@ -32,6 +32,7 @@ const browser = (
   path: () => "/check",
   now: () => 0,
   wait: never,
+  trail: { read: () => null, write: () => {} },
   tellOthers: () => {},
   ...changes,
 });
@@ -283,8 +284,7 @@ test("agreeing again after Back changes the saved check, and keeps its pages", a
   const vault = vaultInMemory();
   const check = answered(complete, vault);
   await check.agree();
-  const page = { name: "a.pdf", type: "", bytes: new Uint8Array([1]) };
-  await vault.addPage(page);
+  await vault.addFile(madeUpFile("a.pdf"), new Uint8Array([1]));
   await check.back();
   check.answer({ relationship: "passed" });
   await check.agree();
@@ -292,7 +292,7 @@ test("agreeing again after Back changes the saved check, and keeps its pages", a
     screen: "moment",
     answers: { relationship: "passed" },
   });
-  expect(await vault.pages()).toEqual([page]);
+  expect(await vault.files()).toMatchObject([{ name: "a.pdf" }]);
 });
 
 test("S5.8 saying no after agreeing erases everything saved, and agreeing starts new", async () => {
@@ -300,14 +300,14 @@ test("S5.8 saying no after agreeing erases everything saved, and agreeing starts
   const vault = createVault(store, memoryTab(), () => 0);
   const check = answered(complete, vault);
   await check.agree();
-  await vault.addPage({ name: "a", type: "", bytes: new Uint8Array() });
+  await vault.addFile(madeUpFile(), new Uint8Array());
   await check.back();
   await check.decline();
   expect(check.getState()).toMatchObject({
     screen: "declined",
     answers: noAnswers,
   });
-  expect(store.all()).toEqual({ checks: [], pages: [] });
+  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
 
   check.begin();
   check.answer(complete);
@@ -465,7 +465,7 @@ const openTab = async (
 
 test("S8.3 S8.4 discarding erases all, then Start says so once", async () => {
   const { check, tab, store, vault, next } = await openTab();
-  await vault.addPage({ name: "a", type: "", bytes: new Uint8Array([1]) });
+  await vault.addFile(madeUpFile(), new Uint8Array([1]));
   const discarded = check.discard();
   // The answers leave the screen and the key goes before anything else happens.
   expect(check.getState()).toMatchObject({
@@ -474,7 +474,7 @@ test("S8.3 S8.4 discarding erases all, then Start says so once", async () => {
   });
   expect(tab.read()).toBeNull();
   await discarded;
-  expect(store.all()).toEqual({ checks: [], pages: [] });
+  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
   expect(go).toHaveBeenCalledExactlyOnceWith("/");
   expect((await next("/")).getState()).toMatchObject({
     screen: "consent",
@@ -573,7 +573,7 @@ test("S8.7 discarding stops work at once, and a late answer changes nothing", as
       signal.addEventListener("abort", () => events.push("stopped"));
       return new Promise<void>((done) => (answer = done));
     })
-    .then(() => vault.addPage({ name: "", type: "", bytes: new Uint8Array() }))
+    .then(() => vault.addFile(madeUpFile(), new Uint8Array()))
     .catch((error) => events.push(error.constructor.name));
   go.mockImplementationOnce(() => events.push("next page"));
   const discarded = check.discard();
@@ -581,7 +581,7 @@ test("S8.7 discarding stops work at once, and a late answer changes nothing", as
   answer();
   await Promise.all([discarded, work]);
   expect(events).toEqual(["stopped", "Stopped", "next page"]);
-  expect(store.all()).toEqual({ checks: [], pages: [] });
+  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
 });
 
 test("S9.3 the ended screen is shown once, and a reload after it opens Start", async () => {
@@ -797,12 +797,12 @@ test("S9.1 the warning opens at 25:00, not at 24:59", async () => {
 
 test("S9.3 nothing is erased at 29:59, and everything at 30:00", async () => {
   const { check, vault, store, tab, tellOthers, pass, next } = await clocked();
-  await vault.addPage({ name: "a", type: "", bytes: new Uint8Array([1]) });
+  await vault.addFile(madeUpFile(), new Uint8Array([1]));
   await pass(29, 59);
   expect(store.all().pages).toHaveLength(1);
   expect(tab.read()).not.toBeNull();
   await pass(0, 1);
-  expect(store.all()).toEqual({ checks: [], pages: [] });
+  expect(store.all()).toEqual({ checks: [], files: [], pages: [] });
   expect(tab.read()).toBeNull();
   expect(check.getState()).toMatchObject({
     screen: "opening",
@@ -1329,4 +1329,88 @@ test("S12.2 a check that could not be cleaned up is not forgotten", async () => 
   store.erase = erase;
   await vault.erase();
   expect(store.all().checks).toEqual([]);
+});
+
+/** The place in the browser's history that a tab keeps, even if its key is lost. */
+const trail = () => {
+  let id: string | null = null;
+  return {
+    read: () => id,
+    write: (next: string | null) => void (id = next),
+  };
+};
+
+test.each([
+  ["with pages", 2, "closed"],
+  ["without pages", 0, "notOpened"],
+] as const)(
+  "S17.6 when the phone lost the key of a check %s, it is erased and the family is told",
+  async (_, files, notice) => {
+    const store = memoryStore();
+    const tab = memoryTab();
+    const mine = browser(tab, { trail: trail() });
+    const vault = createVault(store, tab, () => 0);
+    const check = answered(complete, vault, mine);
+    await check.agree();
+    for (let i = 0; i < files; i++)
+      await vault.addFile(madeUpFile(), new Uint8Array(1));
+    const other = createVault(store, memoryTab(), () => 0);
+    await other.begin({}); // of another tab, which goes on
+
+    tab.clear();
+    const open = async () => {
+      const page = createCheck(
+        createVault(store, tab, () => 0),
+        mine,
+      );
+      await page.start();
+      return page.getState();
+    };
+    expect(await open()).toMatchObject({
+      screen: "consent",
+      answers: noAnswers,
+      files: [],
+      notice,
+    });
+    expect(store.all().checks).toHaveLength(1);
+    expect(store.all()).toMatchObject({ files: [], pages: [] });
+    expect((await open()).notice).toBeNull();
+  },
+);
+
+test("S17.4 added files come back after a reload, and stay after Back", async () => {
+  const { check, vault, next } = await clocked();
+  await check.choose("stay");
+  for (const name of ["one", "two"])
+    await vault.addFile(madeUpFile(name), new Uint8Array(1));
+  const page = await next();
+  const names = () => page.getState().files.map(({ name }) => name);
+  expect(names()).toEqual(["one", "two"]);
+  await page.back();
+  expect(page.getState().screen).toBe("moment");
+  await page.choose("stay");
+  expect(names()).toEqual(["one", "two"]);
+});
+
+test("S17.2 a removed file leaves the screen only once it is erased", async () => {
+  const { check, store, vault, next } = await clocked();
+  await check.choose("stay");
+  await vault.addFile(madeUpFile("one"), new Uint8Array(1));
+  await vault.addFile(madeUpFile("two"), new Uint8Array(1));
+  const page = await next();
+  const [one] = page.getState().files;
+  const { removeFile } = store;
+  store.removeFile = () => Promise.reject(new Error("busy"));
+  await page.removeFile(one!.place);
+  expect(page.getState()).toMatchObject({
+    files: [{ name: "one" }, { name: "two" }],
+    problem: { field: "failed" },
+  });
+  store.removeFile = removeFile;
+  await page.removeFile(one!.place);
+  expect(page.getState()).toMatchObject({
+    files: [{ name: "two" }],
+    problem: null,
+  });
+  expect(store.all().pages).toHaveLength(1);
 });

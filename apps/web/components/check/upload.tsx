@@ -3,20 +3,23 @@
 import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Failed } from "./failed";
+import { FileList } from "./file-list";
 import { check, useCheck } from "./use-check";
 
-// F2 adds the photos and PDFs.
+const words = wording.upload;
+
 export function Upload() {
-  const { problem } = useCheck();
+  const { files, problem } = useCheck();
   return (
     <Screen
-      heading={wording.upload.heading}
+      heading={words.heading}
       selectOnLoad
       step={2}
       onBack={check.back}
+      actions={!files.length && <p>{words.none}</p>}
     >
       {problem && <Failed />}
-      <p>{wording.upload.notReady}</p>
+      <FileList files={files} onRemove={check.removeFile} />
     </Screen>
   );
 }

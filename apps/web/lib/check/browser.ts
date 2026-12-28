@@ -16,6 +16,15 @@ export const check = createCheck(vault, {
   path: () => location.pathname,
   now,
   wait: (milliseconds) => new Promise((done) => setTimeout(done, milliseconds)),
+  trail: {
+    read: () => {
+      const id: unknown = history.state?.billCheck;
+      return typeof id === "string" ? id : null;
+    },
+    // Next.js keeps its own notes there, so those stay.
+    write: (billCheck) =>
+      history.replaceState({ ...history.state, billCheck }, ""),
+  },
   tellOthers: (why) =>
     channel?.postMessage({ why, at: now() } satisfies Message),
 });

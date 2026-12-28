@@ -98,9 +98,9 @@ export const wording = {
     },
   },
   upload: {
-    heading: "Add the bill",
-    notReady:
-      "Adding a bill is not ready yet. This is as far as you can go for now.",
+    heading: "Add every page of the bill",
+    remove: "Remove",
+    none: "Add at least one page to continue.",
   },
   terms: {
     itemisedBill: {
@@ -125,6 +125,8 @@ export const wording = {
   checkErased: "This check was erased from this phone.",
   notOpened:
     "We could not open your check, so we erased it from this phone. Please start again.",
+  /** The phone closed the tab and lost the key, so what was added cannot be opened. */
+  closed: "Your phone closed this page. Please add the pages again.",
   notErased:
     "We could not erase everything. Please close any other Bill Check tabs, then try again.",
   notFound: {
@@ -136,3 +138,13 @@ export const wording = {
     again: "Start again",
   },
 } as const;
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** Sentences with a number in them. */
+export const say = {
+  page: (n: number) => `Page ${n}`,
+  pages: (n: number) => count(n, "page"),
+  pagesAdded: (n: number) => `${count(n, "page")} added`,
+  pdfAdded: (pages: number) => `1 PDF, ${count(pages, "page")}`,
+};

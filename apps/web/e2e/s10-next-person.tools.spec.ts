@@ -7,11 +7,16 @@ test("S10.3 an old page of a bill, left by a closed tab, is erased too", async (
   await openUpload(page);
   await page.waitForFunction(() => window.testTools);
   await page.evaluate(() =>
-    window.testTools!.vault.addPage({
-      name: "made-up bill.pdf",
-      type: "application/pdf",
-      bytes: new Uint8Array(1000),
-    }),
+    window.testTools!.vault.addFile(
+      {
+        name: "made-up bill.pdf",
+        type: "application/pdf",
+        pages: 1,
+        password: false,
+        small: null,
+      },
+      new Uint8Array(1000),
+    ),
   );
   expect((await stored(page))["bill-check pages"]).toHaveLength(1);
   await page.close();
