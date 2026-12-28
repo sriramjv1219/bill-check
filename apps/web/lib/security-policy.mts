@@ -3,6 +3,9 @@
 // policy holds a placeholder that scripts/add-security-policy.mjs replaces with their hashes.
 // If that step is ever skipped, inline scripts are refused: the site breaks instead of losing its protection.
 import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import type { NextAdapter } from "next";
 
 export const SCRIPT_HASHES = "'sha256-SCRIPT-HASHES-ADDED-AFTER-BUILD'";
 export const STYLE_HASHES = "'sha256-STYLE-HASHES-ADDED-AFTER-BUILD'";
@@ -62,6 +65,20 @@ export function collectHashes(html: string, found: InlineHashes) {
     found.styles.add(hash(text));
 }
 
+/**
+ * The pages of a built site. Next.js writes them to server/app. When a host such as Vercel builds through
+ * its own adapter, it writes them to server/route-cache instead. server/pages only holds copies of two of them.
+ */
+export function builtPages(folder: string) {
+  const server = join(folder, "server");
+  return readdirSync(server, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".html") && !file.startsWith("pages"))
+    .map((file) => ({
+      name: basename(file),
+      html: readFileSync(join(server, file), "utf8"),
+    }));
+}
+
 /** True if a tag has a style or event attribute. The policy refuses these, so a class is needed instead. */
 export const hasInlineAttribute = (html: string) =>
   /<[^>]*\s(style|on[a-z]+)=["']/i.test(html.replace(inlineScript, ""));
@@ -77,4 +94,28 @@ export function addHashes(manifest: string, { scripts, styles }: InlineHashes) {
     .replace(` ${STYLE_HASHES}`, () => (styles.size ? ` ${join(styles)}` : ""));
   if (!scripts.size) throw new Error("no inline scripts were found.");
   return filled;
+}
+
+/**
+ * A host that builds through its own adapter takes the headers from what `next build` hands that adapter,
+ * before scripts/add-security-policy.mjs has run. This puts the hashes in before the host's adapter sees them.
+ */
+export function withPageHashes(host: NextAdapter): NextAdapter {
+  return {
+    ...host,
+    async onBuildComplete(context) {
+      const found: InlineHashes = { scripts: new Set(), styles: new Set() };
+      for (const { html } of builtPages(context.distDir))
+        collectHashes(html, found);
+      const { routing } = context;
+      const headers = addHashes(
+        JSON.stringify(routing.beforeMiddleware),
+        found,
+      );
+      await host.onBuildComplete?.({
+        ...context,
+        routing: { ...routing, beforeMiddleware: JSON.parse(headers) },
+      });
+    },
+  };
 }

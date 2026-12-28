@@ -1,10 +1,11 @@
 // Runs after `next build`. Lists every inline script and style of the built pages, by hash, in the
 // security policy that the site sends. Stops the build if a page is not built ahead of time,
 // because its scripts could then change after they were listed.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   addHashes,
+  builtPages,
   collectHashes,
   hasInlineAttribute,
 } from "../lib/security-policy.mts";
@@ -27,23 +28,20 @@ if (changing.length || missing.length)
   );
 
 const found = { scripts: new Set(), styles: new Set() };
-const files = readdirSync(join(folder, "server/app"), {
-  recursive: true,
-}).filter((file) => file.endsWith(".html"));
+const built = builtPages(folder);
 // Next.js makes this page itself, for a server that has crashed, and it cannot be replaced.
 // It stays readable without its inline styles.
 const builtIn = "_global-error.html";
-for (const file of files) {
-  const html = read("server/app", file);
+for (const { name, html } of built) {
   collectHashes(html, found);
-  if (file !== builtIn && hasInlineAttribute(html))
+  if (name !== builtIn && hasInlineAttribute(html))
     throw new Error(
-      `${file} has a style or event attribute, which the policy refuses. Use a class instead.`,
+      `${name} has a style or event attribute, which the policy refuses. Use a class instead.`,
     );
 }
 
 const manifest = "routes-manifest.json";
 writeFileSync(join(folder, manifest), addHashes(read(manifest), found));
 console.log(
-  `Security policy: ${found.scripts.size} inline scripts and ${found.styles.size} inline styles listed, from ${files.length} pages.`,
+  `Security policy: ${found.scripts.size} inline scripts and ${found.styles.size} inline styles listed, from ${built.length} pages.`,
 );

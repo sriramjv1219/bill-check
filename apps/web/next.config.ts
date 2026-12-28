@@ -7,6 +7,10 @@ const testBuild = process.env.BILL_CHECK_TEST_BUILD === "1";
 const nextConfig: NextConfig = {
   distDir: testBuild ? ".next-test" : ".next",
   env: { TEST_TOOLS: testBuild ? "on" : "off" },
+  // Where a host such as Vercel builds through its own adapter, ours goes in front of it.
+  ...(process.env.NEXT_ADAPTER_PATH && {
+    adapterPath: require.resolve("./scripts/security-adapter.mjs"),
+  }),
   transpilePackages: ["@bill-check/core", "@bill-check/server"],
   cacheComponents: true,
   partialPrefetching: true,

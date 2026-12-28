@@ -9,6 +9,7 @@ import {
   collectHashes,
   hasInlineAttribute,
   securityHeaders,
+  withPageHashes,
   type InlineHashes,
 } from "./security-policy.mts";
 
@@ -95,6 +96,46 @@ describe("S11.4 the step after the build", () => {
     expect(
       readFileSync(join(folder, "routes-manifest.json"), "utf8"),
     ).toContain(sha("go()"));
+  });
+
+  // A build through a host's adapter, such as on Vercel, keeps the pages in another folder.
+  const hosted = "server/route-cache/APP_PAGE/0a1b/$";
+
+  test("finds the pages where a build for a host puts them", async () => {
+    rmSync(join(folder, "server/app"), { recursive: true });
+    mkdirSync(join(folder, hosted), { recursive: true });
+    write(`${hosted}/index.html`, "<script>hosted()</script>");
+    write(`${hosted}/_global-error.html`, '<p style="a">');
+    // Next.js keeps copies of two pages here, among them its crash page with its styles.
+    mkdirSync(join(folder, "server/pages"));
+    write("server/pages/500.html", '<p style="a">');
+    await run();
+    expect(
+      readFileSync(join(folder, "routes-manifest.json"), "utf8"),
+    ).toContain(sha("hosted()"));
+  });
+
+  test("gives a host's adapter the headers with the hashes already in them", async () => {
+    const received = vi.fn();
+    const other = { source: "/old", status: 308 };
+    const adapter = withPageHashes({
+      name: "host",
+      onBuildComplete: received,
+    } as never);
+    await adapter.onBuildComplete!({
+      distDir: folder,
+      routing: {
+        beforeMiddleware: [...securityHeaders, other],
+        fallback: [],
+      },
+    } as never);
+    expect(adapter.name).toBe("host");
+    const [{ routing }] = received.mock.calls[0]!;
+    const sent = JSON.stringify(routing.beforeMiddleware);
+    expect(sent).toContain(sha("go()"));
+    expect(sent).not.toContain("ADDED-AFTER-BUILD");
+    expect(routing.beforeMiddleware.at(-1)).toEqual(other);
+    expect(routing.fallback).toEqual([]);
   });
 
   test("stops if a page can change after the build", async () => {
