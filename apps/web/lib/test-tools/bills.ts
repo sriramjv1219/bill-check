@@ -1,0 +1,71 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// The made-up bills in test-bills/, for tests. The pictures and PDFs are not in Git, so they have to be made first.
+
+const folder = fileURLToPath(
+  new URL("../../../../test-bills/", import.meta.url),
+);
+
+export type AnswerLine = {
+  no: number;
+  page: number;
+  section: string;
+  item: string;
+  qty: number;
+  rate: number;
+  amount: number;
+  mrp: number | null;
+  date: string;
+  end_date: string;
+  /** In % of the height of the page or photo. A turned photo has none. */
+  top?: number;
+  bottom?: number;
+};
+
+export type Answers = {
+  bill: string;
+  kind: "pdf" | "good-photo" | "poor-photo";
+  files: string[];
+  pages: number;
+  header: {
+    hospital: string;
+    admitted: string;
+    discharged: string;
+    nights: number;
+    mrp_printed: boolean;
+  };
+  lines: AnswerLine[];
+  subtotals: Record<string, number>;
+  totals: Record<string, number> & {
+    receipts?: { no: string; date: string; amount: number }[];
+  };
+  /** Rows in another language: a line with this number comes just before. */
+  unread?: { after: number; page: number; text: string; amount: number }[];
+};
+
+/** What each bill holds. "60" are the first bills, and "more" the harder ones. */
+export function answers(set: "60" | "more" = "60"): Answers[] {
+  const keys = join(folder, set === "60" ? "answers" : "more-answers");
+  return readdirSync(keys)
+    .sort()
+    .map((name) => JSON.parse(readFileSync(join(keys, name), "utf8")));
+}
+
+export const answer = (name: string) =>
+  [...answers("60"), ...answers("more")].find(({ bill }) => bill === name)!;
+
+/** Where a made-up file is. Fails with the command to run if the bills have not been made. */
+export function billPath(name: string) {
+  for (const set of ["bills", "more"]) {
+    const path = join(folder, set, name);
+    if (existsSync(path)) return path;
+  }
+  throw new Error(
+    `The made-up bill ${name} is missing. Make the bills with: npm run test-bills`,
+  );
+}
+
+export const billBytes = (name: string) =>
+  new Uint8Array(readFileSync(billPath(name)));

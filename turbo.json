@@ -18,7 +18,8 @@
       "dependsOn": ["^typecheck"]
     },
     "test": {
-      "dependsOn": ["^test"]
+      "dependsOn": ["^test"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/test-bills/**/*.{json,py}"]
     },
     "e2e": {
       "dependsOn": ["build", "build:test"],

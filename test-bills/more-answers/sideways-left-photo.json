@@ -1,0 +1,101 @@
+{
+ "bill": "sideways-left-photo",
+ "synthetic": true,
+ "kind": "good-photo",
+ "files": [
+  "sideways-left-photo-page-01.jpg"
+ ],
+ "pages": 1,
+ "amounts_in": "paise",
+ "header": {
+  "hospital": "Lantern Hill Test Hospital",
+  "admitted": "2026-03-27",
+  "discharged": "2026-04-06",
+  "nights": 10,
+  "mrp_printed": true
+ },
+ "lines": [
+  {
+   "section": "Room charges",
+   "item": "Private Ward Bed",
+   "qty": 8,
+   "rate": 780000,
+   "amount": 6240000,
+   "date": "2026-03-29",
+   "end_date": "2026-04-05",
+   "mrp": null,
+   "no": 1,
+   "page": 1
+  },
+  {
+   "section": "Nursing and daily care",
+   "item": "Diet Charge per day",
+   "qty": 10,
+   "rate": 48000,
+   "amount": 480000,
+   "date": "2026-03-27",
+   "end_date": "2026-04-05",
+   "mrp": null,
+   "no": 2,
+   "page": 1
+  },
+  {
+   "section": "Professional fees",
+   "item": "Consultant Visit - Dr Test Two",
+   "qty": 1,
+   "rate": 120000,
+   "amount": 120000,
+   "date": "2026-04-06",
+   "end_date": "2026-04-06",
+   "mrp": null,
+   "no": 3,
+   "page": 1
+  },
+  {
+   "section": "Investigations",
+   "item": "Liver Function Test",
+   "qty": 1,
+   "rate": 95000,
+   "amount": 95000,
+   "date": "2026-04-06",
+   "end_date": "2026-04-06",
+   "mrp": null,
+   "no": 4,
+   "page": 1
+  },
+  {
+   "section": "Pharmacy",
+   "item": "Metronidazole 100ml Inf",
+   "qty": 6,
+   "rate": 2230,
+   "amount": 13380,
+   "date": "2026-03-28",
+   "end_date": "2026-03-28",
+   "mrp": 2498,
+   "no": 5,
+   "page": 1
+  },
+  {
+   "section": "Consumables",
+   "item": "ECG Electrode",
+   "qty": 2,
+   "rate": 1900,
+   "amount": 3800,
+   "date": "2026-03-30",
+   "end_date": "2026-03-30",
+   "mrp": 2280,
+   "no": 6,
+   "page": 1
+  }
+ ],
+ "subtotals": {
+  "Room charges": 6240000,
+  "Nursing and daily care": 480000,
+  "Professional fees": 120000,
+  "Investigations": 95000,
+  "Pharmacy": 13380,
+  "Consumables": 3800
+ },
+ "totals": {},
+ "unread": []
+}
