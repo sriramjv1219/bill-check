@@ -8,8 +8,8 @@ import { eraseLines, inkMap, strengthen } from "./tidy-picture";
 const larger = 1.5;
 
 answer(async (_, folder) => {
-  // It takes only addresses. The browser has these files already, because they were just downloaded and checked. An
-  // address that is left out would be somebody else's.
+  // It takes only addresses. The browser has these files already: download.ts checked them, and that they are still in
+  // the browser's cache. An address that is left out would be somebody else's.
   const worker = await createWorker("eng", OEM.LSTM_ONLY, {
     workerPath: `${folder}tesseract-worker.js`,
     corePath: `${folder}tesseract-core.js`,

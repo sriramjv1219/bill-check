@@ -24,9 +24,15 @@ export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
   if (shared === 1 && (last.serial === null || first.serial === null))
     return null;
   const before = upper.rows.length - shared;
-  const receipts = new Map(
-    [...upper.receipts, ...lower.receipts].map((one) => [one.ref, one]),
-  );
+  const receipts = new Map<string, ReadPage["receipts"][number]>();
+  for (const one of [...upper.receipts, ...lower.receipts]) {
+    // A receipt can be printed without a number. Then its date and amount name it.
+    const name =
+      simple(one.ref) ||
+      JSON.stringify([one.date, toPaise(one.amount) ?? one.amount]);
+    const known = receipts.get(name);
+    if (!known || (!known.date && one.date)) receipts.set(name, one);
+  }
   const subtotals = new Map(
     [...upper.subtotals, ...lower.subtotals].map((one) => [
       simple(one.section),

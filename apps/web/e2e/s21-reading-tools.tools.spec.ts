@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { say, wording } from "@bill-check/core";
 import {
+  anyPage,
   atFirstLook,
   billFile,
   change,
@@ -148,6 +149,25 @@ test("S21.4 S21.5 with data-saver nothing is downloaded until the family agrees"
   expect(takeSent(watch, baseURL!)).toEqual(["sessions"]);
 });
 
+test("S21.5 the download is offered for a scanned PDF too, and reads it", async ({
+  page,
+  watch,
+  baseURL,
+}) => {
+  await force(page, {
+    readings: anyPage(photo.name),
+    download: true,
+    saves: "data_saver",
+    say: "DAILY_LIMIT",
+  });
+  await readBill(page, [billFile("scan-with-hidden-text.pdf")]);
+  await expect(page.getByText(reading.download.text)).toBeVisible();
+  await button(page, reading.download.agree).click();
+  await atFirstLook(page);
+  expect((await pagesNow(page))[0]!.results.O1).toBeDefined();
+  takeSent(watch, baseURL!);
+});
+
 test('S21.5 "Continue without it" shows the rest of the bill', async ({
   page,
   watch,
@@ -175,11 +195,19 @@ test("S21.6 a second visit downloads nothing, also after a discard and with data
   await discard(page);
   await expect(heading(page)).toHaveText(wording.start.heading);
 
-  asked.length = 0;
+  // Asking the browser's own cache is no download.
+  const downloaded: string[] = [];
+  const session = await page.context().newCDPSession(page);
+  await session.send("Network.enable");
+  session.on("Network.responseReceived", ({ response }) => {
+    const { url, status, fromDiskCache } = response;
+    if (/\/readers\/(?!pdf-)/.test(url) && !(status === 200 && fromDiskCache))
+      downloaded.push(`${status} ${url}`);
+  });
   await change(page, { saves: "data_saver" });
   await readBill(page, [photo]);
   await atFirstLook(page);
-  expect(asked).toEqual([]);
+  expect(downloaded).toEqual([]);
 });
 
 for (const lacks of ["no_wasm", "low_memory"] as const)

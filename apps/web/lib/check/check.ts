@@ -15,7 +15,6 @@ import {
 } from "./answers";
 import { eraseAfter, judge, warnAfter } from "./idle";
 import { createLane } from "./lane";
-import { Updated } from "./pdf";
 import type { Phone } from "../readers/phone";
 import {
   billFiles,
@@ -34,6 +33,7 @@ import {
   type SavedScreen,
 } from "./saved";
 import type { Leaving, Tab, Why } from "./tab";
+import { Updated } from "./updated";
 import { Gone, type BillFile, type Bytes, type Vault } from "./vault";
 import { createWork } from "./work";
 
@@ -379,11 +379,12 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (bill) {
         const pages = readPages(await lane.run(vault.readPages, openLimit));
         if (!pages) throw new Error("a saved page is damaged");
+        kept = saved; // coming back can save the bill again
         state = next; // the pages are put in the order of these files
         next = { ...next, reading: await reading.comeBack(bill, pages) };
       }
       open = true;
-      kept = saved;
+      kept ??= saved;
       trail.write(tab.read()?.id ?? null);
     } catch (error) {
       if (mine !== visit) return;
@@ -473,12 +474,12 @@ export function createCheck(vault: Vault, browser: Browser) {
   };
 
   /** Reads what is left of the bill, then shows the result. */
-  const read = async () => {
+  const read = async (byItself = false) => {
     if (reading.isRunning() || !state.reading) return;
     const mine = visit;
     set({ problem: null });
     try {
-      const outcome = await reading.run();
+      const outcome = await reading.run({ byItself });
       if (mine !== visit || left || outcome === null) return;
       set({ asking: null });
       // Otherwise the family is asked something, on the same screen.
@@ -495,7 +496,10 @@ export function createCheck(vault: Vault, browser: Browser) {
   };
 
   /** Changes something about the reading, then goes on with it. */
-  const readAfter = async (change: () => Promise<unknown> | void) => {
+  const readAfter = async (
+    change: () => Promise<unknown> | void,
+    byItself = false,
+  ) => {
     if (saving || changing || left || reading.isRunning() || !state.reading)
       return;
     const mine = visit;
@@ -509,7 +513,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     } finally {
       changing = false;
     }
-    if (mine === visit) await read();
+    if (mine === visit) await read(byItself);
   };
 
   const changeBill = async (changes: Partial<ReadingView["bill"]>) => {
@@ -681,7 +685,15 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (saving || left || !begun || state.adding || !state.files.length)
         return;
       const mine = visit;
-      const view = await reading.begin();
+      let view: ReadingView;
+      try {
+        view = await reading.begin({ takeRest: true });
+      } catch (error) {
+        if (mine !== visit || left) return;
+        if (error instanceof Gone) return await reportGone();
+        return set({ problem: { field: "failed" } });
+      }
+      if (mine !== visit || left) return;
       await saveAndOpen("reading", state.answers, vault.save, "failed", {
         reading: view,
       });
@@ -702,7 +714,8 @@ export function createCheck(vault: Vault, browser: Browser) {
 
     /** The connection is back. */
     online() {
-      if (state.reading?.now?.stage === "signal") void readAfter(() => {});
+      if (state.reading?.now?.stage === "signal")
+        void readAfter(() => {}, true);
     },
 
     /** "Continue without it", while pages wait for a signal. */

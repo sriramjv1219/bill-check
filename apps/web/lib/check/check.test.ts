@@ -10,7 +10,7 @@ import {
   memoryTab,
 } from "./memory";
 import { madeUpPhone } from "../readers/made-up-phone";
-import { Updated } from "./pdf";
+import { Updated } from "./updated";
 import { readSaved } from "./saved";
 import { createVault, type Vault } from "./vault";
 

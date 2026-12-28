@@ -14,7 +14,14 @@ import {
   toQuantity,
 } from "./figures";
 import { hospitalOf, readHeader } from "./header";
-import { isSection, receiptOf, simple, subtotalOf, totalOf } from "./labels";
+import {
+  isCarried,
+  isSection,
+  receiptOf,
+  simple,
+  subtotalOf,
+  totalOf,
+} from "./labels";
 import { isNumber, toLines, type Line, type Piece } from "./lines";
 
 // Names each printed line of a page: a row, a subtotal, a total, a receipt, or something else.
@@ -84,7 +91,10 @@ export type Layout = {
   /** The columns that are valid from this line on, by its number. The heading itself is one or two lines above it. */
   tables: { from: number; heading: number; columns: Column[] }[];
   by: Columns["by"] | null;
-  /** Lines that are no part of the bill's content: page numbers, and the top of the first page printed again. */
+  /**
+   * Lines that are no part of the bill's content: page numbers, the total of a page and what is carried to the next
+   * one, and the top of the first page printed again.
+   */
   aside: Set<Line>;
 };
 
@@ -123,6 +133,8 @@ export function layOut(
     lines.filter(
       (line) =>
         isPageNumber(line) ||
+        (line.pieces.some(({ text }) => isNumber(text)) &&
+          isCarried(labelOf(line), loose)) ||
         (above.has(simple(textOf(line.pieces))) &&
           !line.pieces.some(({ text }) => hasPaise(text))),
     ),
@@ -251,7 +263,20 @@ function readRow(
       }
     }
     if (toDates(piece.text)) {
-      if (row.dates)
+      const column = columnOf(piece, columns, height);
+      if (
+        row.dates &&
+        toDates(row.dates.text)?.from &&
+        column &&
+        column !== "two" &&
+        column.ends
+      )
+        // "From" and "To" are two columns of one stretch.
+        row.dates = {
+          ...row.dates,
+          text: `${row.dates.text} to ${piece.text}`,
+        };
+      else if (row.dates)
         // A second day that was not joined to the first. The row did not end on its first day.
         row.dates = { ...row.dates, text: `${row.dates.text} to ?` };
       else if (columns.some(({ name }) => name === "date")) row.dates = piece;
@@ -424,6 +449,7 @@ export function toPage(
     receipts: [],
     unread: [],
   };
+  let second: string | undefined;
   for (const entry of entries) {
     if (entry.is === "row") {
       const { figures, serial, section, line, more } = entry;
@@ -459,11 +485,9 @@ export function toPage(
     else if (entry.is === "total") {
       const { name, percent, refund, amount } = entry;
       if (name === "discount" && percent) page.discountPercent = percent;
-      // "Gross" and "Grand total" on one bill are two totals. The second is what has to be paid.
-      const place = name === "gross" && page.totals.gross ? "net" : name;
-      page.totals[place] ??= refund
-        ? `-${amount.text.replace(/^-/, "")}`
-        : amount.text;
+      const text = refund ? `-${amount.text.replace(/^-/, "")}` : amount.text;
+      if (name === "gross" && page.totals.gross) second ??= text;
+      else page.totals[name] ??= text;
     } else
       page.receipts.push({
         ref: entry.ref,
@@ -471,5 +495,7 @@ export function toPage(
         amount: entry.amount.text,
       });
   }
+  // "Gross" and "Grand total" on one bill are two totals. The second is what has to be paid, if nothing else says it.
+  if (second !== undefined) page.totals.net ??= second;
   return page;
 }

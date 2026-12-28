@@ -96,6 +96,31 @@ describe("S26.9 two halves of a long page", () => {
     );
   });
 
+  test("receipts without a number are not taken for one receipt", () => {
+    const one = { ref: "", date: "2026-10-07", amount: "500.00" };
+    const two = { ...one, amount: "900.00" };
+    const joined = joinHalves(
+      page(rows(1, 3), { receipts: [one, two] }),
+      page(rows(3, 5), { receipts: [two] }),
+    )!;
+    expect(joined.receipts).toEqual([one, two]);
+  });
+
+  test("a receipt that both halves show is kept once, however it was read", () => {
+    const full = { ref: "R0121", date: "2026-10-07", amount: "5,000.00" };
+    const less = { ref: "R0121", date: null, amount: "5000.00" };
+    for (const [a, b] of [
+      [full, less],
+      [less, full],
+    ])
+      expect(
+        joinHalves(
+          page(rows(1, 3), { receipts: [a!] }),
+          page(rows(3, 5), { receipts: [b!] }),
+        )!.receipts,
+      ).toEqual([full]);
+  });
+
   test("without a shared row they are not joined", () => {
     expect(joinHalves(page(rows(1, 3)), page(rows(5, 8)))).toBeNull();
     expect(joinHalves(page([]), page(rows(1, 2)))).toBeNull();

@@ -22,6 +22,8 @@ const labels: [Field, RegExp][] = [
   ["billNumber", /^(?:bill|invoice) (?:no|number|#)\b[\s.:-]*/i],
 ];
 
+const dateFields: Field[] = ["admitted", "discharged", "billDate"];
+
 /** The value to the right of a label, otherwise directly below it. */
 function valueOf(rest: string, line: Line, at: number, below?: Line) {
   if (rest) return rest;
@@ -89,7 +91,9 @@ export function readHeader(
         if (start === undefined || found[field]) continue;
         const rest = text.slice(start.length).trim();
         const value = valueOf(rest, line, at, lines[i + 1]);
-        if (value) found[field] = value;
+        // "Admission No" begins like the date of admission. The date itself can come later.
+        const fits = !dateFields.includes(field) || justDate(value) !== null;
+        if (value && fits) found[field] = value;
         break;
       }
   const type = found.billType?.toLowerCase();

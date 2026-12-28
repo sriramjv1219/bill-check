@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { answer, type FromReader, type Seen, type ToReader } from "./messages";
-import { startReader } from "./readers";
+import { Updated } from "../check/updated";
+import { ReaderFailed, startReader } from "./readers";
 
 // Both sides of a reader, with a made-up worker between them. The real readers run in e2e/.
 
@@ -117,4 +118,19 @@ test("a worker answers each picture, and never tells the text of an error", asyn
     { is: "read", job: 2, seen: { ...seen, shape: 3 } },
     { is: "failed", job: 3 },
   ]);
+});
+
+test.each([
+  ["our site answers", true, Updated],
+  ["there is no signal", false, ReaderFailed],
+])("S17.8 a worker that does not load while %s", async (_, answers, error) => {
+  vi.stubGlobal("fetch", async () => {
+    if (!answers) throw new TypeError();
+    return new Response("");
+  });
+  const { ready } = startReader("tesseract", {});
+  const { last } = MadeUpWorker;
+  last.onerror({ preventDefault: () => {} });
+  await expect(ready).rejects.toThrow(error);
+  expect(last.running).toBe(false);
 });

@@ -193,11 +193,19 @@ export function createReading({
       }
     },
 
-    /** What is known of each page, for a bill that begins or goes on with other pages. */
-    async begin() {
+    /**
+     * What is known of each page, for a bill that begins or goes on with other pages. With "takeRest", the pages that
+     * the family stopped waiting for are read after all.
+     */
+    async begin({ takeRest = false } = {}) {
       const known = view();
       const bill = known?.bill ?? newBill(folder);
       const { deviceUnfit, download } = bill;
+      const pages = await change(
+        pagesOf(files(), known?.pages ?? []),
+        ({ leftOut }) =>
+          takeRest && leftOut === "stopped" ? { leftOut: null } : null,
+      );
       return {
         // A new try: AI may be able to help again, a download that failed can work, and one that was declined is
         // asked about again. What this phone lacks does not change.
@@ -207,7 +215,7 @@ export function createReading({
           deviceUnfit: deviceUnfit === "load_failed" ? null : deviceUnfit,
           download: download === "declined" ? null : download,
         },
-        pages: pagesOf(files(), known?.pages ?? []),
+        pages,
         now: null,
         carriedOn: null,
       } satisfies ReadingView;
@@ -248,6 +256,11 @@ export function createReading({
         keepIfPossible,
       );
       const now = { ...bill, deviceUnfit: unfit };
+      // Otherwise the next reload would start the readers again.
+      if (unfit !== bill.deviceUnfit)
+        await keepBill(now).catch((error) => {
+          if (error instanceof Gone) throw error;
+        });
       const done = pages.map((page, i) => isFinished(now, page, i + 1));
       const from = done.indexOf(false) + 1;
       return {
@@ -259,23 +272,25 @@ export function createReading({
     },
 
     /** Reads until nothing more can be done, or until the family is needed. Null if it was stopped. */
-    async run(): Promise<Outcome | null> {
+    async run(how?: { byItself: boolean }): Promise<Outcome | null> {
       if (running) return null;
       running = true;
       declined.clear();
       try {
-        return await work.run((signal, progress) =>
-          runBill(bookFor(signal), {
-            phone,
-            original: vault.original,
-            about,
-            password,
-            signal,
-            progress() {
-              opened();
-              progress();
-            },
-          }),
+        return await work.run(
+          (signal, progress) =>
+            runBill(bookFor(signal), {
+              phone,
+              original: vault.original,
+              about,
+              password,
+              signal,
+              progress() {
+                opened();
+                progress();
+              },
+            }),
+          how,
         );
       } catch (error) {
         if (error instanceof Stopped) return null;

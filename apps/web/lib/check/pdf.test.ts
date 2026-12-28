@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { countPages, NeedsPassword, openPdf, preparePdf, Updated } from "./pdf";
+import { countPages, NeedsPassword, openPdf, preparePdf } from "./pdf";
+import { Updated } from "./updated";
 import { pictureTooLarge } from "./pdf-messages";
 import { CannotOpen } from "./picture";
 

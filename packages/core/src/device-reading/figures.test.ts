@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { toDate, toDates, toPaise, toQuantity } from "./figures";
+import { nameAndDates, toDate, toDates, toPaise, toQuantity } from "./figures";
 
 test("S19.2 money becomes whole paise, or nothing", () => {
   for (const [text, paise] of [
@@ -47,4 +47,52 @@ test("S19.2 the day comes first, and a day that cannot exist is empty", () => {
     to: "2026-10-09",
   });
   expect(toDates("Tablet")).toBeNull();
+});
+
+test("S19.2 a name that begins like a broken date keeps its first word", () => {
+  for (const name of [
+    "T3 T4 TSH",
+    "T3, T4, TSH",
+    "T12 Spine X-Ray",
+    "- 2D Echo",
+  ])
+    expect(nameAndDates(name, "12-09-26"), name).toEqual({
+      name,
+      from: "2026-09-12",
+      to: "2026-09-12",
+    });
+});
+
+test("S19.2 what is left of a second day that cannot be read is not part of the name", () => {
+  expect(nameAndDates("to 31-11-26 Private Ward", "12-09-26")).toEqual({
+    name: "Private Ward",
+    from: "2026-09-12",
+    to: null,
+  });
+});
+
+test("S19.2 only the name of a month makes a date of a number and a word", () => {
+  for (const name of [
+    "3 Way 10 cm Extension Line",
+    "3 Way 100 cm Extension Line",
+    "2 Vicryl 2347 Suture",
+  ])
+    expect(nameAndDates(name, null)).toEqual({ name, from: null, to: null });
+  for (const text of ["07 Oct 2026", "7-October-26", "07 Sept. 26"])
+    expect(toDates(text)?.from, text).toMatch(/^2026-(09|10)-07$/);
+});
+
+test("S19.2 a second day with a misread digit, a month's name or lost marks stays empty", () => {
+  for (const day of [
+    "2O-09-26",
+    "20-O9-26",
+    "31-Nov-26",
+    "20 09 26",
+    "20-09-2O26",
+  ])
+    expect(nameAndDates(`to ${day} Private Ward`, "12-09-26"), day).toEqual({
+      name: "Private Ward",
+      from: "2026-09-12",
+      to: null,
+    });
 });

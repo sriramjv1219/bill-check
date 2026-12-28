@@ -8,6 +8,8 @@ import {
   type PageRecord,
 } from "@bill-check/core";
 import { NeedsPassword } from "../check/pdf";
+import { CannotOpen } from "../check/picture";
+import { Updated } from "../check/updated";
 import { Gone, type Bytes } from "../check/vault";
 import { stopwatch, TooLate, within } from "./awake";
 import { NoTools } from "./download";
@@ -37,7 +39,10 @@ export class Unfit extends Error {
   }
 }
 
-/** The PDF cannot be opened, or its password is not known. */
+/**
+ * The PDF cannot be opened, or its password is not known. That is for good, so it is never said of a part of the app
+ * that did not load, or of an app that was updated: those are thrown on, and the page stays as it is.
+ */
 class NotOpened extends Error {}
 
 type Save = (changes: Partial<PageRecord>) => Promise<void>;
@@ -98,6 +103,8 @@ export function createPageRunner({
     } catch (error) {
       for (const reader of started) reader.stop();
       signal.throwIfAborted();
+      // Only a reload helps, and the family is told so.
+      if (error instanceof Updated) throw error;
       throw new Unfit(error instanceof NoTools ? error.why : "load_failed");
     }
   }
@@ -120,7 +127,8 @@ export function createPageRunner({
         return pdf;
       } catch (error) {
         signal.throwIfAborted();
-        if (!(error instanceof NeedsPassword)) throw new NotOpened();
+        if (error instanceof CannotOpen) throw new NotOpened();
+        if (!(error instanceof NeedsPassword)) throw error;
         isLocked = true;
       }
     }
@@ -128,8 +136,8 @@ export function createPageRunner({
 
   /** The text of a PDF page, or null if pdf.js gives no answer. */
   async function textOf({ file, at }: PageRecord) {
+    const pdf = await openPdf(file);
     try {
-      const pdf = await openPdf(file);
       return await within(
         phone,
         seconds(settings.pdfLimitSeconds),
@@ -138,7 +146,6 @@ export function createPageRunner({
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof Gone) throw error;
-      if (error instanceof NotOpened) throw error;
       closePdf(); // it may be stuck
       return null;
     }
@@ -157,8 +164,14 @@ export function createPageRunner({
         cutOff: isCutOff(bytes, type),
       };
     }
+    let document;
     try {
-      const document = await openPdf(file);
+      document = await openPdf(file);
+    } catch (error) {
+      if (error instanceof NotOpened) return null;
+      throw error;
+    }
+    try {
       const picture = await within(
         phone,
         seconds(settings.pdfLimitSeconds),
@@ -289,7 +302,12 @@ export function createPageRunner({
       return readPhoto(page, carry, bill, save, share);
     },
 
-    textOf,
+    /** For AI help. Null if there is no text to be had. */
+    textOf: (page: PageRecord) =>
+      textOf(page).catch((error) => {
+        if (error instanceof NotOpened) return null;
+        throw error;
+      }),
     /** For AI help. Null if the page cannot be drawn. */
     pictureOf: async (page: PageRecord) =>
       (await pictureOf(page))?.picture ?? null,

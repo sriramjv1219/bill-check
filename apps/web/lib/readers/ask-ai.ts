@@ -10,6 +10,7 @@ import {
 } from "@bill-check/core";
 import { TooLate, within } from "./awake";
 import type { Phone, SentPage } from "./phone";
+import { anyOf } from "./signals";
 
 // Asks our own server for AI help, one page at a time. It knows how to wait and how to try again. What to ask, and what
 // to do without an answer, is decided elsewhere.
@@ -46,7 +47,7 @@ export function createAi(phone: Phone, signal: AbortSignal) {
     about?: SentPage,
   ): Promise<unknown> {
     const own = new AbortController();
-    const both = AbortSignal.any([signal, own.signal]);
+    const both = anyOf(signal, own.signal);
     try {
       const { ok, reply } = await within(
         phone,

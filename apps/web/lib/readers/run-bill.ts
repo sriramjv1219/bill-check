@@ -3,6 +3,7 @@ import {
   isFinished,
   isTooSlow,
   joinHalves,
+  linesOf,
   mostPages,
   mostPicture,
   nextFor,
@@ -98,8 +99,14 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
     if (deviceUnfit && !toSave) return;
     const have = await phone.haveTools();
     const lacks = phone.lacks();
+    // A connection that was found to be slow, or a download that was declined, stays so until the family agrees.
+    const before =
+      deviceUnfit === "slow_network" || download === "declined"
+        ? deviceUnfit
+        : null;
     // What is already here is always used.
-    const saves = have || download === "agreed" ? null : phone.saves();
+    const saves =
+      have || download === "agreed" ? null : (phone.saves() ?? before);
     const found = lacks ?? saves;
     if (found !== deviceUnfit) await saveBill({ deviceUnfit: found });
   }
@@ -129,7 +136,12 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       );
       if (Object.keys(changes).length) await saveBill(changes);
     } catch (error) {
-      if (!(error instanceof Unfit)) throw error;
+      if (!(error instanceof Unfit)) {
+        // The page did not close, so this is no interruption. If even this cannot be saved, the first error counts.
+        if (!signal.aborted)
+          await savePage(index, { running: null }).catch(() => {});
+        throw error;
+      }
       await saveBill({ deviceUnfit: error.why });
     }
     await savePage(index, { running: null });
@@ -211,24 +223,48 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
     }
   }
 
+  /** What a page has used of its first look and of the bill's extra looks. */
+  const used = (index: number) => ({
+    asked: pages()[index]!.asked,
+    looksUsed: bill().looksUsed,
+  });
+
+  /** Requests that did not get through for want of a signal use up no look. */
+  async function giveBack(index: number, before: ReturnType<typeof used>) {
+    if (!before.asked) await savePage(index, { asked: false });
+    // A new token starts the count again, so it never goes up here.
+    const looksUsed = Math.min(before.looksUsed, bill().looksUsed);
+    if (looksUsed !== bill().looksUsed) await saveBill({ looksUsed });
+  }
+
   /** Asks once more after a bad answer or none. The signal can be gone although the phone does not say so. */
   async function askTwice(...what: Parameters<typeof ask>): Promise<ReadPage> {
+    const index = what[1];
+    let before = used(index);
     try {
-      return await ask(...what);
+      try {
+        return await ask(...what);
+      } catch (error) {
+        const isBad = error instanceof Refused && error.code === "BAD_READING";
+        if (!isBad && !(error instanceof NoAnswer)) throw error;
+        // AI may have worked on it. Then its look is used.
+        if (isBad || (error instanceof NoAnswer && error.late))
+          before = used(index);
+      }
+      try {
+        return await ask(...what);
+      } catch (error) {
+        const isGone = error instanceof NoAnswer && !error.late;
+        throw isGone ? new NoSignal() : error;
+      }
     } catch (error) {
-      const isBad = error instanceof Refused && error.code === "BAD_READING";
-      if (!isBad && !(error instanceof NoAnswer)) throw error;
-    }
-    try {
-      return await ask(...what);
-    } catch (error) {
-      const isGone = error instanceof NoAnswer && !error.late;
-      throw isGone ? new NoSignal() : error;
+      if (error instanceof NoSignal) await giveBack(index, before);
+      throw error;
     }
   }
 
   async function sendText(tasks: Task[], { index, next }: Task) {
-    const text = await runner.textOf(pages()[index]!).catch(() => null);
+    const text = await runner.textOf(pages()[index]!);
     signal.throwIfAborted();
     const pieces = (text?.words ?? []).map((word, n): TextPiece => ({
       n,
@@ -296,9 +332,18 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
         throw error;
       // A long page: two halves that share some rows.
       const read: ReadPage[] = [];
+      let notBill: Refused | null = null;
       for (const half of [1, 2] as const)
-        read.push(await sendPicture(tasks, task, picture, half));
-      const page = joinHalves(read[0]!, read[1]!);
+        try {
+          read.push(await sendPicture(tasks, task, picture, half));
+        } catch (error) {
+          if (!(error instanceof Refused) || error.code !== "NOT_A_BILL")
+            throw error;
+          notBill = error;
+        }
+      if (notBill && !read.length) throw notBill;
+      // If only one half is a bill, nobody can tell whether a row is missing between them.
+      const page = read.length === 2 ? joinHalves(read[0]!, read[1]!) : null;
       return page
         ? { result: worked, page }
         : { result: failed("BAD_READING"), page: null };
@@ -329,12 +374,21 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       if (error instanceof NoAnswer) return save(failed("BAD_READING"), null);
       if (!(error instanceof Refused)) throw error;
       switch (error.code) {
-        case "NOT_A_BILL":
-          return save(step === "P2" ? failed(undefined) : worked, null);
+        case "NOT_A_BILL": {
+          // What the phone read of the page is not thrown away. It is shown, and the page counts as not checked.
+          const { photo } = pages()[index]!;
+          const hasRead =
+            linesOf(pages()[index]!).length > 0 || !!photo?.totals.length;
+          const isKept = step === "P2" || hasRead;
+          return save(isKept ? failed(undefined) : worked, null);
+        }
         case "UNREADABLE":
           return save(failed("UNREADABLE"), null);
         case "BAD_READING":
         case "PAGE_CUT_OFF":
+        // This page could not be sent. That says nothing about the help for the others.
+        case "BAD_REQUEST":
+        case "PAGE_TOO_LARGE":
           return save(failed("BAD_READING"), null);
         case "NO_LOOKS_LEFT":
           return saveBill({ looksUsed: bill().extraLooks });
@@ -402,9 +456,14 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
     const { deviceUnfit, download, noHelp: refused } = bill();
     const savedData =
       deviceUnfit === "data_saver" || deviceUnfit === "slow_network";
+    // A scan is a PDF page until it is drawn, and the readers can still draw and read it.
     const unread = pages().some(
-      ({ handledAs, results, leftOut }) =>
-        handledAs === "photo" && !results.O1 && !results.O3?.ok && !leftOut,
+      ({ handledAs, results, canDraw, leftOut }) =>
+        (handledAs === "photo" ||
+          (results.P1?.ok === false && !results.P2?.ok && canDraw)) &&
+        !results.O1 &&
+        !results.O3?.ok &&
+        !leftOut,
     );
     if (savedData && !download && refused && unread) {
       book.show({ stage: "download" });

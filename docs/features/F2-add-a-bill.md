@@ -694,6 +694,14 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **tesseract.js starts a worker inside our worker.** Chrome can do that. The browser inside the Claude desktop app cannot, so there no photo is read on the phone, and the page is listed as not read. S35 also has to try the browsers inside other apps, such as WhatsApp.
 - **"Read my bill" is a new try.** A download that failed is tried again, and a family that declined it is asked again. Otherwise a photo bill could never be read any more in the same check.
 - **A row that two halves of a long page share has to be sure.** If the bill prints no row numbers, one shared row is not enough, because the same item can be on a page twice. Then the page counts as not read.
+- **If only one half of a long page is a bill,** the page counts as not read, because nobody can tell whether a row is missing between the halves.
+- **If AI says that a page is not a bill, but the phone read lines on it,** the lines stay on the screen. The page is listed as one that could not be read.
+- **"Read my bill" also reads the pages that the family had stopped waiting for.**
+- **A signal that drops uses up no AI look.** The request may still have reached the server, so the real server (F8) has to keep its own count.
+- **A slow connection or a declined download is remembered** during one reading, until the family agrees to the download.
+- **If a part of the app does not load, no page is marked as unreadable.** The family is told that the app was updated, or that something went wrong, and can try again.
+- **The files of tesseract.js count as being on the phone only while the browser's own cache has them,** because it takes only addresses. Otherwise they are downloaded and checked again, and the family is asked first if data-saver is on.
+- **Page totals and "carried forward" lines are not charges.** They are left out of the lines.
 - **S34.4 is measured without the item list,** which comes in Stage 5. Compressed: pdf.js 150 KB for the page, and the code around the photo readers about 70 KB. Their large files are the 20.7 MB above.
 - **A made-up phone and made-up AI are used in tests.** Only the test build contains them (S25.10).
 - **The first look is simple in Stage 4:** the lines by page. Hospital, dates, total, categories and the breakdown come in Stage 5.

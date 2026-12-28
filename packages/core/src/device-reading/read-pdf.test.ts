@@ -275,3 +275,131 @@ test("the end of a bill: totals, receipts and a refund", () => {
     subtotals: [{ section: "Room charges", amount: "500.00" }],
   });
 });
+
+describe("lines that look like something else", () => {
+  const three: Cells = { date: "Date", name: "Particulars", amount: "Amount" };
+  const charge = (name: string, amount: string): Cells => ({
+    date: "12-09-26",
+    name,
+    amount,
+  });
+
+  test("a charge with a code or the word advance is no receipt", () => {
+    const charges = [
+      charge("Dolo-650 Tablet", "30.00"),
+      charge("Dolo-650", "30.00"),
+      charge("Advance Life Support Ambulance", "5,000.00"),
+      charge("Ward-302 Bed Charges", "2,000.00"),
+    ];
+    const { why, page } = read([three, ...charges]);
+    expect(why).toBeNull();
+    expect(page.rows.map(({ text }) => text)).toEqual(
+      charges.map(({ name }) => name),
+    );
+    expect(page.receipts).toEqual([]);
+  });
+
+  test("receipts are still receipts", () => {
+    const { page } = read([
+      three,
+      charge("ECG", "300.00"),
+      { name: "RCP-2291 07-10-2026", amount: "500.00" },
+      { name: "Advance paid by UPI on 08-10-2026", amount: "600.00" },
+      { name: "Deposit receipt no 004512/26", amount: "700.00" },
+    ]);
+    expect(page.receipts.map(({ ref, amount }) => [ref, amount])).toEqual([
+      ["RCP-2291", "500.00"],
+      ["", "600.00"],
+      ["004512/26", "700.00"],
+    ]);
+    expect(page.rows).toHaveLength(1);
+  });
+
+  test("the total of a page and what is carried forward are no charges", () => {
+    const { why, page } = read([
+      headings,
+      { name: "Brought Forward", amount: "500.00" },
+      row(1, "Gloves", "2", "10.00", "20.00"),
+      row(2, "Gauze Swab", "3", "10.00", "30.00"),
+      { name: "Page Total", amount: "50.00" },
+      { rate: "Total Carried Forward", amount: "550.00" },
+    ]);
+    expect(why).toBeNull();
+    expect(page.rows.map(({ text }) => text)).toEqual(["Gloves", "Gauze Swab"]);
+    expect(page.totals).toEqual({});
+  });
+
+  test("the printed net amount counts, also after two gross totals", () => {
+    const lines = [
+      headings,
+      row(1, "Bed", "1", "10,000.00", "10,000.00"),
+      { rate: "Total", amount: "10,000.00" },
+      { rate: "Gross Total", amount: "10,000.00" },
+    ];
+    expect(read(lines).page.totals.net).toBe("10,000.00");
+    expect(
+      read([...lines, { rate: "Net Payable", amount: "9,000.00" }]).page.totals,
+    ).toEqual({ gross: "10,000.00", net: "9,000.00" });
+  });
+
+  test("From and To are the two ends of one stretch", () => {
+    const words = (cells: [string, number, number][], top: number) =>
+      cells.map(([text, left, right]) => ({
+        text,
+        left,
+        right,
+        top,
+        bottom: top + 1,
+        score: null,
+      }));
+    const { why, page } = readPdfPage(
+      {
+        shape: 0.7,
+        words: [
+          ...words(
+            [
+              ["From", 2, 6],
+              ["To", 12, 15],
+              ["Particulars", 25, 37],
+              ["Qty", 55, 60],
+              ["Rate", 65, 72],
+              ["Amount", 85, 95],
+            ],
+            10,
+          ),
+          ...words(
+            [
+              ["12-09-26", 2, 9],
+              ["15-09-26", 12, 19],
+              ["Private Ward", 25, 38],
+              ["4", 59, 60],
+              ["100.00", 66, 72],
+              ["400.00", 89, 95],
+            ],
+            13,
+          ),
+        ],
+      },
+      firstPage,
+    );
+    expect(why).toBeNull();
+    expect(page.rows).toMatchObject([
+      { text: "Private Ward", from: "2026-09-12", to: "2026-09-15" },
+    ]);
+  });
+
+  test("an admission number does not hide the date of admission", () => {
+    const { page } = read([
+      "Admission No: IP12345",
+      "Discharge Type: Normal",
+      "Admission Date: 12-09-26",
+      "Discharge Date: 15-09-26",
+      headings,
+      row(1, "Gloves", "2", "10.00", "20.00"),
+    ]);
+    expect(page.header).toMatchObject({
+      admitted: "2026-09-12",
+      discharged: "2026-09-15",
+    });
+  });
+});

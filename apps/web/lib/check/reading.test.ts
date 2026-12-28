@@ -20,6 +20,7 @@ import {
   isAnyRead,
   type ReadingView,
 } from "./reading";
+import { Updated } from "./updated";
 import { CannotOpen } from "./picture";
 import type { BillFile } from "./vault";
 import { createWork } from "./work";
@@ -831,6 +832,21 @@ describe("S26 a result, also when AI cannot help", () => {
     expect(bill.results()).toEqual(["failed"]);
   });
 
+  test("S26.9 a half that is no bill does not make the page count as read", async () => {
+    const bill = await read(photos(1), {
+      sees: () => noColumns(),
+      replies: ({ route, about }) =>
+        route !== "read"
+          ? { token: "t", extraLooks: 9 }
+          : !about!.half
+            ? "PAGE_CUT_OFF"
+            : about!.half === 1
+              ? { page: aiPage(1, 6) }
+              : "NOT_A_BILL",
+    });
+    expect(bill.results()).toEqual(["failed"]);
+  });
+
   test("S25.4 a picture that cannot be prepared for AI fails alone, and the others are read", async () => {
     const bill = open(photos(2), { lacks: "no_wasm" });
     const { toSend } = bill.phone;
@@ -1104,4 +1120,93 @@ describe("S29 a page that cannot be read", () => {
     });
     expect(isAnyRead(bill.view())).toBe(false);
   });
+});
+
+describe("a problem that passes leaves nothing behind", () => {
+  test("a part of the app that cannot be loaded does not mark the PDF page", async () => {
+    const bill = open(["pdf of 1"]);
+    const { openPdf } = bill.phone;
+    bill.phone.openPdf = async () => {
+      throw new Updated();
+    };
+    await expect(bill.read()).rejects.toThrow(Updated);
+    expect(bill.page(1)).toMatchObject({
+      results: {},
+      canDraw: true,
+      running: null,
+    });
+    bill.phone.openPdf = openPdf;
+    await bill.read();
+    expect(bill.results()).toEqual(["read"]);
+  });
+
+  test("a PDF that cannot be opened is still said to be so", async () => {
+    const bill = open(["pdf of 1"]);
+    bill.phone.openPdf = async () => {
+      throw new CannotOpen();
+    };
+    await bill.read();
+    expect(bill.results()).toEqual(["failed"]);
+  });
+
+  test("S21.5 the download is offered for a scanned PDF too", async () => {
+    const bill = open(["pdf of 1"], {
+      download: "works",
+      saves: "data_saver",
+      replies: () => ({ code: "BUSY", retryAfterSeconds: 3600 }),
+      text: () => ({ real: false }),
+    });
+    expect(await bill.read()).toBe("download");
+    bill.change({ download: "agreed", deviceUnfit: null });
+    expect(await bill.read()).toBe("done");
+    expect(bill.results()).toEqual(["read"]);
+  });
+
+  test.each(["at once", "after one try"] as const)(
+    "S26.4 a signal that drops %s again and again uses up no look",
+    async (how) => {
+      const bill = open(photos(1), { sees: () => noColumns() });
+      const answers = bill.plan.replies;
+      let connected = false;
+      bill.plan.replies = (request, time) => {
+        if (request.route !== "read" || connected)
+          return answers(request, time);
+        if (how === "at once") bill.plan.online = false;
+        return "lost";
+      };
+      for (let drop = 0; drop < 4; drop++) {
+        expect(await bill.read()).toBe("signal");
+        bill.plan.online = true;
+      }
+      expect(bill.page(1).asked).toBe(false);
+      expect(bill.view().bill.looksUsed).toBe(0);
+      connected = true;
+      expect(await bill.read()).toBe("done");
+      expect(bill.results()).toEqual(["read"]);
+    },
+  );
+
+  test("NOT_A_BILL does not hide the rows that the phone read", async () => {
+    const bill = await read(photos(1), {
+      sees: () => withoutRow2(),
+      replies: (request) =>
+        request.route === "read" ? "NOT_A_BILL" : { token: "t", extraLooks: 2 },
+    });
+    expect(bill.results()).toEqual(["partly"]);
+    expect(linesOf(bill.page(1))).toHaveLength(2);
+  });
+
+  test.each(["BAD_REQUEST", "PAGE_TOO_LARGE"] as const)(
+    "a page that is refused with %s does not end the help for the others",
+    async (code) => {
+      const answers = madeUpPhone().plan.replies;
+      const bill = await read(photos(2), {
+        sees: () => noColumns(),
+        replies: (request, time) =>
+          request.about?.file === 1 ? code : answers(request, time),
+      });
+      expect(bill.view().bill.noHelp).toBeNull();
+      expect(bill.results()).toEqual(["failed", "read"]);
+    },
+  );
 });

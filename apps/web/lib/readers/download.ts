@@ -1,5 +1,7 @@
 import { settings } from "@bill-check/core";
-import { files, folder, totalSize, type ReaderFile } from "./files";
+import { siteAnswers, Updated } from "../check/updated";
+import { byAddress, files, folder, totalSize, type ReaderFile } from "./files";
+import { anyOf } from "./signals";
 
 // Gets the reader files: from the phone if they are there, otherwise from our own site. Each one is checked before it
 // is kept or used.
@@ -33,12 +35,37 @@ async function isRight(bytes: ArrayBuffer, { size, sha256 }: ReaderFile) {
   );
 }
 
+/** The files by address that were downloaded or found during this visit. They are not looked for again. */
+const found = new Set<string>();
+
+/** Whether the browser's ordinary cache still has a file. This never asks the network. */
+async function isCached({ name }: ReaderFile) {
+  if (!byAddress.has(name) || found.has(name)) return true;
+  const response = await fetch(folder + name, {
+    cache: "only-if-cached",
+    mode: "same-origin",
+    credentials: "omit",
+  }).catch(() => null);
+  void response?.body?.cancel().catch(() => {});
+  if (response?.ok) found.add(name);
+  return !!response?.ok;
+}
+
+/** Whether the version of this page is gone from our site, and not only one file. */
+async function isGone() {
+  const response = await fetch(`${folder}LICENCES.txt`, {
+    cache: "no-store",
+  }).catch(() => null);
+  return response?.status === 404 && (await siteAnswers());
+}
+
 async function fromPhone(file: ReaderFile): Promise<ArrayBuffer | null> {
   if (kept[file.name]) return kept[file.name]!.slice(0);
   const store = await cache();
-  const found = await store?.match(folder + file.name).catch(() => undefined);
-  const bytes = await found?.arrayBuffer().catch(() => null);
-  return bytes && (await isRight(bytes, file)) ? bytes : null;
+  const copy = await store?.match(folder + file.name).catch(() => undefined);
+  const bytes = await copy?.arrayBuffer().catch(() => null);
+  if (!bytes || !(await isRight(bytes, file))) return null;
+  return (await isCached(file)) ? bytes : null;
 }
 
 /** Whether every file is on the phone. Then nothing has to be downloaded, also with data-saver on. */
@@ -46,8 +73,10 @@ export async function haveTools(): Promise<boolean> {
   const store = await cache();
   const there = await Promise.all(
     files.map(
-      async ({ name }) =>
-        !!kept[name] || !!(await store?.match(folder + name).catch(() => null)),
+      async (file) =>
+        !!kept[file.name] ||
+        (!!(await store?.match(folder + file.name).catch(() => null)) &&
+          (await isCached(file))),
     ),
   );
   return there.every(Boolean);
@@ -60,7 +89,7 @@ async function fetchFile(
   outer: AbortSignal,
 ): Promise<ArrayBuffer | null> {
   const own = new AbortController();
-  const signal = AbortSignal.any([outer, own.signal]);
+  const signal = anyOf(outer, own.signal);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const wait = () => {
     clearTimeout(timer);
@@ -113,7 +142,7 @@ async function getAll(
   agreed: boolean,
 ): Promise<Got> {
   const slow = new AbortController();
-  const signal = AbortSignal.any([outer, slow.signal]);
+  const signal = anyOf(outer, slow.signal);
   let here = 0;
   let loaded = 0;
   const tell = () => progress(Math.min(1, (here + loaded) / totalSize));
@@ -166,7 +195,9 @@ async function getAll(
         if (!judged) startJudging();
         bytes = await fetchFile(file, arrived, signal);
       }
-      if (!bytes) throw new NoTools("load_failed");
+      if (!bytes)
+        throw (await isGone()) ? new Updated() : new NoTools("load_failed");
+      found.add(file.name);
       got[file.name] = bytes;
       const saved = await store
         ?.put(folder + file.name, new Response(bytes.slice(0)))
@@ -181,7 +212,8 @@ async function getAll(
   } catch (error) {
     outer.throwIfAborted();
     if (slow.signal.aborted) throw new NoTools("slow_network");
-    throw error instanceof NoTools ? error : new NoTools("load_failed");
+    if (error instanceof NoTools || error instanceof Updated) throw error;
+    throw new NoTools("load_failed");
   } finally {
     clearTimeout(judge);
   }
@@ -240,4 +272,5 @@ async function removeOldFiles() {
 /** For tests: as if the page had just been opened. */
 export const forgetKept = () => {
   kept = {};
+  found.clear();
 };

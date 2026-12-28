@@ -45,7 +45,10 @@ export function toQuantity(
 const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 const time = String.raw`(?:,?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*[ap]\.?m\.?)?)?`;
 const dayFirst = String.raw`\d{1,2}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*(?:\d{4}|\d{2})`;
-const named = String.raw`\d{1,2}[-\s]?[a-z]{3,9}\.?[-\s,]*(?:\d{4}|\d{2})`;
+/** Only the names of months, because "3 Way 10 cm" is not a date. */
+const monthName =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const named = String.raw`\d{1,2}[-\s]?${monthName}\.?[-\s,]*(?:\d{4}|\d{2})`;
 const yearFirst = String.raw`\d{4}-\d{2}-\d{2}`;
 const oneDate = `(?:${yearFirst}|${dayFirst}|${named})`;
 const single = new RegExp(`^(${oneDate})${time}$`, "i");
@@ -97,6 +100,17 @@ export function toDates(
   return { from: day, to: day };
 }
 
+/** A digit, or a letter that a photo reader takes for one. */
+const digit = String.raw`[\dOoQlI|]`;
+/**
+ * What is left of a second day. It has all three parts of a date, or the marks of one. "T3", "T12 Spine" and
+ * "- 2D Echo" are names.
+ */
+const secondDay = new RegExp(
+  String.raw`^(?:(?:t[o0cq]|[-–—])\s*(?=\D{0,2}\d)${digit}{1,2}\s?[-/. ]\s?(?:${digit}{1,2}|${monthName})\s?[-/. ]\s?${digit}{2,4}(?![a-z\d])|(?:t[o0cq]?|[-–—])\s*(?:\d{1,2}\s?[-/.]\s?\d{1,2}\s?[-/.]|\d{1,2}[-/]\d|\d{4}))[\d\W]*`,
+  "i",
+);
+
 /**
  * Two values can touch, so the name of an item can begin with the dates of its row. If the second date of a stretch
  * cannot be read, it is empty: the stretch did not end on its first day.
@@ -114,7 +128,7 @@ export function nameAndDates(
   const start = before === null ? leadingDates(words) : "";
   const found = toDates(before ?? start.trim()) ?? { from: null, to: null };
   const name = words.slice(start.length).trim();
-  const cut = /^(t[o0cq]?|[-–—])\s*\d[\d\W]*/i.exec(name)?.[0];
+  const cut = secondDay.exec(name)?.[0];
   return cut && found.from
     ? { name: name.slice(cut.length).trim(), from: found.from, to: null }
     : { name, ...found };

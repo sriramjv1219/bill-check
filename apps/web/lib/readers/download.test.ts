@@ -3,10 +3,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 // S21, with two small files and a made-up network. The real ones are tested in e2e/.
 
-const { bytesOf, made } = vi.hoisted(() => {
+const { bytesOf, made, byAddress } = vi.hoisted(() => {
   const bytesOf = (name: string) =>
     new TextEncoder().encode(`${name} `.repeat(100));
-  return { bytesOf, made: ["one.bin", "two.bin"] };
+  return {
+    bytesOf,
+    made: ["one.bin", "two.bin"],
+    byAddress: new Set<string>(),
+  };
 });
 vi.mock("./files", () => {
   const files = made.map((name) => ({
@@ -17,12 +21,14 @@ vi.mock("./files", () => {
     },
   }));
   return {
+    byAddress,
     files,
     folder: "/readers/now/",
     totalSize: files.reduce((sum, { size }) => sum + size, 0),
   };
 });
 
+const { Updated } = await import("../check/updated");
 const { forgetKept, getTools, haveTools, NoTools } = await import("./download");
 
 type Give = "right" | "damaged" | "short" | "missing" | "stuck" | "slow";
@@ -31,10 +37,17 @@ let network: Record<string, Give[]>;
 let asked: string[];
 let store: Map<string, Uint8Array>;
 let full: boolean;
+/** The whole version is gone from our site. */
+let gone: boolean;
+/** The browser's ordinary cache has what was downloaded. */
+let cached: boolean;
 
 beforeEach(() => {
   vi.useFakeTimers();
   forgetKept();
+  byAddress.clear();
+  gone = false;
+  cached = true;
   network = {};
   asked = [];
   store = new Map();
@@ -55,6 +68,12 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     async (address: string, { signal, cache }: RequestInit) => {
+      if (cache === "only-if-cached")
+        return new Response("", { status: cached ? 200 : 504 });
+      if (cache === "no-store")
+        return new Response("", {
+          status: gone && address.endsWith("LICENCES.txt") ? 404 : 200,
+        });
       signal!.throwIfAborted();
       const name = address.split("/").at(-1)!;
       asked.push(`${name}${cache === "reload" ? " again" : ""}`);
@@ -208,4 +227,25 @@ test("a download that is on its way is shared", async () => {
   expect(asked).toEqual(made);
   expect(first.got).toBe(second.got);
   expect(second.shares.at(-1)).toBe(1);
+});
+
+test("S17.8 if the whole version is gone from our site, the app was updated", async () => {
+  network["one.bin"] = ["missing"];
+  gone = true;
+  await expect(get()).rejects.toThrow(Updated);
+});
+
+test("S21.4 S21.6 a file that is used by address counts only while the browser still has it", async () => {
+  await get();
+  byAddress.add("two.bin");
+  forgetKept(); // the page is opened again
+  expect(await haveTools()).toBe(true);
+  forgetKept();
+  cached = false;
+  expect(await haveTools()).toBe(false);
+  asked = [];
+  await get();
+  expect(asked).toEqual(["two.bin"]);
+  // It was just downloaded, so it is not looked for again.
+  expect(await haveTools()).toBe(true);
 });

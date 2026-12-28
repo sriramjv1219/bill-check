@@ -8,4 +8,13 @@ export type ReaderFile = { name: string; size: number; sha256: string };
 /** Their address. The version changes whenever one of them does. */
 export const folder = `/readers/${list.version}/`;
 export const files: ReaderFile[] = list.files;
+/**
+ * tesseract.js takes only addresses, so it gets these from the browser's ordinary cache. That can lose them while our own
+ * copy is still there.
+ */
+export const byAddress = new Set([
+  "tesseract-worker.js",
+  "tesseract-core.js",
+  "eng.traineddata.gz",
+]);
 export const totalSize = files.reduce((sum, { size }) => sum + size, 0);

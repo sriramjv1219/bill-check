@@ -2,6 +2,7 @@ import type { OpenPdf } from "../readers/phone";
 import { readPdfText } from "../readers/pdf-text";
 import { CannotOpen } from "./picture";
 import { pictureTooLarge } from "./pdf-messages";
+import { siteAnswers, Updated } from "./updated";
 import type { Bytes } from "./vault";
 import files from "@/readers/pdf.json";
 
@@ -12,9 +13,6 @@ const pdfVersion = files.version;
 
 /** The PDF is protected, and the password was missing or wrong. This never says what was tried. */
 export class NeedsPassword extends Error {}
-
-/** A part of the app is not on our site any more, because a newer version was published since this page opened. */
-export class Updated extends Error {}
 
 /** A PDF that takes longer is stuck, or is made to keep the phone busy. */
 const limit = 15_000;
@@ -42,10 +40,7 @@ async function start(signal?: AbortSignal) {
     worker?.terminate();
     signal?.throwIfAborted();
     if (error instanceof Late) throw error; // slow, but not gone
-    const site = await fetch("/icon.svg", { cache: "no-store" }).catch(
-      () => null,
-    );
-    throw site?.ok ? new Updated() : error;
+    throw (await siteAnswers()) ? new Updated() : error;
   }
 }
 

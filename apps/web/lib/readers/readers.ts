@@ -1,3 +1,4 @@
+import { siteAnswers, Updated } from "../check/updated";
 import { folder } from "./files";
 import type { FromReader, Seen, ToReader } from "./messages";
 import type { Pose } from "./picture-in-worker";
@@ -49,17 +50,25 @@ export function startReader(
     new Promise<FromReader>((resolve, reject) => {
       waiting = { resolve, reject };
     });
-  const fail = () => {
+  let alive = false;
+  const end = (error: Error) => {
     worker.terminate();
-    waiting?.reject(new ReaderFailed());
+    waiting?.reject(error);
     waiting = undefined;
   };
-  worker.onerror = (event) => {
+  const fail = () => end(new ReaderFailed());
+  worker.onerror = async (event) => {
     event.preventDefault();
-    fail();
+    if (alive) return fail();
+    // Its own code did not load. If our site answers, there is a newer version.
+    worker.terminate();
+    end((await siteAnswers()) ? new Updated() : new ReaderFailed());
   };
   worker.onmessage = ({ data }: MessageEvent<FromReader>) => {
-    if (data.is === "alive") return;
+    if (data.is === "alive") {
+      alive = true;
+      return;
+    }
     if (data.is === "failed") return fail();
     // An answer to a question that nobody waits for any more.
     if (data.is === "read" && data.job !== job) return;

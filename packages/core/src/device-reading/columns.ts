@@ -12,6 +12,8 @@ export type Column = {
   name: ColumnName | "unknown";
   left: number;
   right: number;
+  /** The column of the last days, beside one of the first days. */
+  ends?: true;
 };
 
 export type Columns = {
@@ -104,6 +106,7 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       name: name ?? "unknown",
       left: pieces[at]!.left,
       right: pieces[at + taken - 1]!.right,
+      ...(name === "date" && tidy(pieces[at]!.text) === "to" && { ends: true }),
     });
     at += taken;
   }

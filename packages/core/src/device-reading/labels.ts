@@ -73,9 +73,48 @@ export function subtotalOf(
   return rest;
 }
 
+/** What a page adds up to, or takes over from the page before. It is counted already, so it is no charge. */
+const carried = [
+  "page total",
+  "total of this page",
+  "total of page",
+  "this page total",
+  "previous page total",
+  ...["carried", "brought", "carry", "bring"].flatMap((word) =>
+    ["", "total ", "amount ", "page total "].flatMap((before) =>
+      ["forward", "over", "fwd"].map((after) => `${before}${word} ${after}`),
+    ),
+  ),
+  "total c f",
+  "total b f",
+  "c f",
+  "b f",
+];
+
+export function isCarried(text: string, loose: boolean): boolean {
+  const found = simple(text).replace(/ (rs|inr)$/, "");
+  return carried.some((label) => same(found, label, loose));
+}
+
 /** A receipt number such as R0121, RCP-2291 or 004512/26. */
 const reference = /\b(?=[a-z0-9/-]*\d{3})[a-z]{0,5}[-/]?\d{3,}(?:[-/]\d+)*\b/i;
 const day = /\b\d{1,2}[-/. ](\d{1,2}|[a-z]{3})[-/. ]\d{2,4}\b/i;
+
+/** How a receipt number begins. "Dolo-650" and "Ward-302" look alike, but are charges. */
+const receiptNumber = /^(r|rc|rv|rec|rct|rcp|rcpt|adv|dep)[-/]?\d/i;
+/** What can stand beside a receipt. With any other word, such as "Advance Life Support", it is a charge. */
+const besideReceipt = new Set(
+  (
+    "receipt receipts advance advances deposit deposits security payment paid received adjusted less amount total rs inr " +
+    "no nos number ref dt date dated on by of via vide through for and to the in from " +
+    "cash card upi cheque chq dd neft rtgs imps online bank transfer credit debit mode"
+  ).split(" "),
+);
+const isBesideReceipt = (word: string, loose: boolean) =>
+  besideReceipt.has(word) ||
+  (loose &&
+    word.length > 3 &&
+    [...besideReceipt].some((one) => alike(word, one) >= 0.7));
 
 /** The number of a receipt, or null if the text is not about one. It needs two signs, not only a number. */
 export function receiptOf(text: string, loose = false): string | null {
@@ -89,7 +128,11 @@ export function receiptOf(text: string, loose = false): string | null {
   const word = /\b(receipt|advance|deposit)\b/i.test(text);
   const dated = day.test(text);
   const ref = reference.exec(text.replace(day, " "))?.[0] ?? null;
-  if (ref && /[a-z]/i.test(ref) && (dated || word)) return ref;
+  const rest = simple(text.replace(day, " ").replace(ref ?? "", " "));
+  const others = rest.match(/[a-z]{2,}/g) ?? [];
+  if (!others.every((one) => isBesideReceipt(one, loose))) return null;
+  if (ref && /[a-z]/i.test(ref) && (word || (dated && receiptNumber.test(ref))))
+    return ref;
   return word && (ref || dated) ? (ref ?? "") : null;
 }
 
