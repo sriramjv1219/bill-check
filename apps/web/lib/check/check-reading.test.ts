@@ -608,7 +608,7 @@ describe("S30.2 the family changes the hospital or the dates", () => {
     const one = await onFirstLook();
     one.check.beginCorrection();
     expect(one.state().correcting).toBe(true);
-    await one.check.correct(stay);
+    await one.check.correct(stay, stay);
     expect(one.state()).toMatchObject({
       correcting: false,
       reading: { bill: { corrected: stay } },
@@ -622,8 +622,8 @@ describe("S30.2 the family changes the hospital or the dates", () => {
   test("S30.3 one that cannot be right changes nothing", async () => {
     const { check, state } = await onFirstLook();
     check.beginCorrection();
-    await check.correct({ ...stay, hospital: "" });
-    await check.correct({ ...stay, discharged: "2026-12-09" });
+    await check.correct({ ...stay, hospital: "" }, { hospital: "" });
+    await check.correct({ ...stay, discharged: "2026-12-09" }, stay);
     expect(state()).toMatchObject({
       correcting: true,
       reading: { bill: { corrected: null } },
@@ -637,14 +637,14 @@ describe("S30.2 the family changes the hospital or the dates", () => {
     check.beginCorrection();
     const { update } = store;
     store.update = () => Promise.reject(new Error("full"));
-    await check.correct(stay);
+    await check.correct(stay, stay);
     expect(state()).toMatchObject({
       correcting: true,
       problem: { field: "failed" },
       reading: { bill: { corrected: null } },
     });
     store.update = update;
-    await check.correct(stay);
+    await check.correct(stay, stay);
     expect(state()).toMatchObject({ correcting: false, problem: null });
   });
 });
@@ -660,6 +660,33 @@ test("S32.1 if the item list does not load, the result waits for it, and it can 
     },
   );
   await check.read();
+  expect(state()).toMatchObject({
+    screen: "reading",
+    items: null,
+    problem: { field: "failed" },
+  });
+  await check.tryAgain();
+  expect(state()).toMatchObject({ screen: "first_look", items });
+});
+
+test("S23.5 S32.1 a result that is opened by stopping waits for the item list too", async () => {
+  let loads = 0;
+  const { check, state } = await readingCheck(
+    [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
+    {
+      sees: (_, picture) =>
+        /b.jpg/.test(picture) ? "hang" : pageWithRows(1, 3),
+    },
+    async () => {
+      if (++loads <= 2) throw new Error("no signal");
+      return items;
+    },
+  );
+  void check.read();
+  await vi.waitFor(() =>
+    expect(state().reading?.now).toMatchObject({ stage: "device", page: 2 }),
+  );
+  await check.stopReading();
   expect(state()).toMatchObject({
     screen: "reading",
     items: null,

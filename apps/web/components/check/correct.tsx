@@ -1,7 +1,13 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { stayProblem, wording, type Bill, type Stay } from "@bill-check/core";
+import {
+  changedIn,
+  stayProblem,
+  wording,
+  type Bill,
+  type Stay,
+} from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,7 +41,7 @@ export function Correct({ bill }: { bill: Bill }) {
     const problem = stayProblem(stay) ?? half ?? null;
     setWrong(problem);
     if (problem) fields[problem].current?.focus();
-    else void check.correct(stay);
+    else void check.correct(stay, changedIn(bill, stay));
   };
 
   const field = (name: keyof Stay, type: "text" | "date") => (

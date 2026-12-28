@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { stayProblem, toBill } from "./bill";
+import { changedIn, stayProblem, toBill } from "./bill";
 import { toBreakdown } from "./breakdown";
 import { pageOf, type Cells } from "./device-reading/made-up-page";
 import { readPdfPage } from "./device-reading/read-pdf";
 import { readPhotoPage } from "./device-reading/read-photo";
 import { firstPage, type Carry } from "./device-reading/rows";
 import { items } from "./items";
-import { newBill, newPage, type PageRecord } from "./reading";
+import { hasRows, newBill, newPage, type PageRecord } from "./reading";
 import type { PageText, ReadPage, ReadRow } from "./schema";
 
 // S30, S31 and S33 on small made-up pages. All made-up bills are in whole-bills.test.ts in apps/web.
@@ -200,6 +200,41 @@ describe("S30 the hospital and the dates", () => {
     });
   });
 
+  test("S30.2 what the family did not change is still filled by what is read later", () => {
+    const read = bill(pdf(plain));
+    const typed = { hospital: "Neem Grove", admitted: null, discharged: null };
+    const corrected = changedIn(read, typed);
+    expect(corrected).toEqual({ hospital: "Neem Grove" });
+    const better = pdf([...top, ...plain]);
+    expect(bill(better, corrected)).toMatchObject({
+      hospital: { value: "Neem Grove", clear: true },
+      admitted: { value: "2026-12-10", clear: true },
+      discharged: null,
+    });
+    // A date that was read, and that the family took out.
+    expect(
+      changedIn(bill(better), { ...typed, hospital: "Lantern Hill Hospital" }),
+    ).toEqual({ admitted: null });
+  });
+
+  test.each(["FINAL BILL", "GSTIN: 27AB"])(
+    "S30.1 the name of the hospital is known with %s close beside it",
+    (beside) => {
+      const seen = pageOf(plain);
+      const large = { ...seen.words[0]!, top: 2, bottom: 6 };
+      const words = [
+        { ...large, text: "City Hospital", left: 5, right: 35 },
+        { ...large, text: beside, left: 39, right: 70 },
+        ...seen.words,
+      ];
+      const [page] = pdf(plain);
+      const reading = readPdfPage({ ...seen, words }, firstPage);
+      expect(bill([{ ...page!, pdf: reading }]).hospital?.value).toBe(
+        "City Hospital",
+      );
+    },
+  );
+
   test("S30.3 what has to be put right before it can be kept", () => {
     const stay = {
       hospital: "Neem Grove",
@@ -328,6 +363,47 @@ describe("S31 the lines", () => {
       { after: 1, reason: "language" },
       { after: 2, reason: "other" },
     ]);
+  });
+
+  test("S31.4 a place that AI gives outside the rows is shown at the nearest end", () => {
+    const page = byAi([aiRow("Urine Bag"), aiRow("ECG")], {
+      unread: [
+        { afterRow: 20, reason: "blurred" },
+        { afterRow: -1, reason: "blurred" },
+        { afterRow: 1.5, reason: "blurred" },
+      ],
+    });
+    expect(bill([page]).pages[0]!.unread).toEqual([
+      { after: 0, reason: "other" },
+      { after: 1, reason: "other" },
+      { after: 2, reason: "other" },
+    ]);
+  });
+
+  test("S32.1 a section that has only a line in Hindi on its page goes on too", () => {
+    const first = byAi([
+      aiRow("Something", { section: "LABORATORY" }),
+      aiRow("दवा", { section: "PHARMACY" }),
+    ]);
+    const lines = bill([first, byAi([aiRow("Something new")])]).pages[1]!.lines;
+    expect(lines).toMatchObject([
+      { section: "PHARMACY", category: "medicines" },
+    ]);
+  });
+
+  test("a page that AI says is no bill gives nothing, also not what the phone saw on it", () => {
+    const page = photo(pageOf([...top, ...plain, total("Total", "400.00")]));
+    const refused = {
+      ...page,
+      results: { ...page.results, O3: { ok: true, why: null } },
+    } as PageRecord;
+    expect(hasRows(refused)).toBe(false);
+    expect(bill([refused])).toMatchObject({
+      hospital: null,
+      admitted: null,
+      total: null,
+      pages: [{ lines: [], hasTotals: false }],
+    });
   });
 
   test("S32.1 a section goes on over the end of a page, also on one that AI read", () => {

@@ -262,6 +262,36 @@ test("S31.4 S31.5 what was not read is named in its place, and pages with totals
   expect(at).not.toContain(-1);
 });
 
+test("S31.5 a page whose lines were lost is not said to have only totals", () => {
+  const text = show("first_look", [
+    good,
+    {
+      results: { O1: { ok: false, why: "no_columns" }, O3: failed.results!.O3 },
+      photo: {
+        ...readPhotoPage(
+          { paddle: pageWithRows(1, 3), tesseract: pageWithRows(1, 3) },
+          null,
+          firstPage,
+        ),
+        rows: [],
+        totals: [
+          {
+            name: "gross",
+            of: null,
+            date: null,
+            top: 1,
+            bottom: 2,
+            votes: [{ reader: "paddle", value: 1200 }],
+            clear: false,
+          },
+        ],
+      },
+    },
+  ]);
+  expect(text).toContain(`${say.page(2)}|${firstLook.pageNotRead}`);
+  expect(text).not.toContain(say.totalsOnly(2));
+});
+
 test("S31.6 text on the bill that looks like code is only text", () => {
   show("first_look", [
     readAs([

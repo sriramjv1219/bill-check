@@ -85,8 +85,8 @@ export type BillRecord = {
   extraLooks: number;
   looksUsed: number;
   noHelp: NoHelp | null;
-  /** The hospital and dates as the family gave them, or null if they changed nothing. */
-  corrected: Stay | null;
+  /** What the family changed of the hospital and dates. A date they took out is null. */
+  corrected: Partial<Stay> | null;
 };
 
 export const newBill = (readers: string): BillRecord => ({
@@ -261,6 +261,10 @@ export const pageOf = ({ results, pdf, ai }: PageRecord): ReadPage | null =>
       ? (pdf?.page ?? null)
       : null;
 
+/** What the photo readers saw, if there is nothing better. AI can also say that the page is no bill. Then nothing counts. */
+export const photoOf = ({ results, photo }: PageRecord) =>
+  results.O3?.ok || results.P2?.ok || results.P1?.ok ? null : photo;
+
 /** Whether any row of the page was seen. */
 export const hasRows = (page: PageRecord) =>
-  (pageOf(page) ?? page.photo ?? { rows: [] }).rows.length > 0;
+  (pageOf(page) ?? photoOf(page) ?? { rows: [] }).rows.length > 0;

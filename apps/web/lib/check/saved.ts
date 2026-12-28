@@ -68,15 +68,18 @@ export function readSaved(value: unknown): Saved | null {
   };
 }
 
-const isText = (value: unknown) => value === null || typeof value === "string";
+/** Null: the family took it out. Undefined: they did not change it. */
+const isText = (value: unknown) =>
+  value === null || value === undefined || typeof value === "string";
 
 const isBill = (bill: BillRecord) =>
   (bill.corrected === null ||
-    [
-      bill.corrected?.hospital,
-      bill.corrected?.admitted,
-      bill.corrected?.discharged,
-    ].every(isText)) &&
+    (typeof bill.corrected === "object" &&
+      [
+        bill.corrected.hospital,
+        bill.corrected.admitted,
+        bill.corrected.discharged,
+      ].every(isText))) &&
   typeof bill.readers === "string" &&
   [
     bill.deviceMs,

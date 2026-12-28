@@ -61,6 +61,20 @@ test("S32.1 a section heading gives the category, otherwise it is administration
   expect(categoryOfSection(null)).toBe("admin_other");
 });
 
+test("S32.1 a heading that only looks like another one is not taken for it", () => {
+  for (const heading of [
+    "CT Charges",
+    "ECG Charges",
+    "OPD Charges",
+    "BMW Charges",
+    "Cardiology",
+  ])
+    expect(categoryOfSection(heading), heading).toBe("admin_other");
+  expect(categoryOfSection("Room Charge")).toBe("room");
+  expect(categoryOfSection("OT Chargcs")).toBe("operation_theatre");
+  expect(categoryOfSection("Surgeon Fee")).toBe("surgeon");
+});
+
 describe("S32.2 the same item, printed in another way", () => {
   test.each([
     ["CompleteBloodCount", "complete-blood-count"],

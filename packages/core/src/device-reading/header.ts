@@ -52,12 +52,19 @@ const isPerson = /^(?:mr|mrs|ms|miss|master|baby|smt|shri|dr)\b/i;
 
 const tall = ({ top, bottom }: Piece) => bottom - top;
 
-/** Large letters have wide spaces, so the words of a name can still be apart. */
+const isOther = (text: string) => /[\d:]/.test(text) || isAboutBill.test(text);
+
+/** Large letters have wide spaces, so the words of a name can still be apart. The title of the bill is no part of it. */
 function joinWords(pieces: Piece[]): Piece[] {
   const joined: Piece[] = [];
   for (const piece of pieces) {
     const last = joined.at(-1);
-    if (last && piece.left - last.right < 1.2 * tall(last))
+    if (
+      last &&
+      piece.left - last.right < 1.2 * tall(last) &&
+      !isOther(last.text) &&
+      !isOther(piece.text)
+    )
       joined[joined.length - 1] = {
         ...last,
         text: `${last.text} ${piece.text}`,

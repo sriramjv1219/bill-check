@@ -777,12 +777,14 @@ export function createCheck(vault: Vault, browser: Browser) {
       work.stop();
       try {
         await reading.leaveRest();
+        await getItems();
       } catch (error) {
         if (mine !== visit || left) return;
         if (error instanceof Gone) return await reportGone();
+        if (error instanceof Updated) return set({ updated: true });
         return set({ problem: { field: "failed" } });
       }
-      if (mine === visit) await showResult();
+      if (mine === visit && !left) await showResult();
     },
 
     /** "Read the remaining pages". */
@@ -825,14 +827,15 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (!saving) set({ correcting: false, problem: null });
     },
 
-    /** Keeps what the family typed. It stays on this phone, and counts before what was read. */
-    async correct(corrected: Stay) {
-      if (saving || left || !state.correcting || stayProblem(corrected)) return;
+    /** Keeps what the family changed. It stays on this phone, and counts before what was read. */
+    async correct(typed: Stay, changed: Partial<Stay>) {
+      if (saving || left || !state.correcting || stayProblem(typed)) return;
       const mine = visit;
       saving = true;
       let changes: Partial<State> = { correcting: false, problem: null };
       try {
-        await changeBill({ corrected });
+        const before = state.reading!.bill.corrected;
+        await changeBill({ corrected: { ...before, ...changed } });
       } catch (error) {
         if (mine !== visit || left) return;
         if (error instanceof Gone) return await reportGone();

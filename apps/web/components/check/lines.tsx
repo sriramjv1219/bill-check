@@ -39,8 +39,8 @@ export function Lines({ pages }: { pages: BillPage[] }) {
 function Page({ page }: { page: BillPage }) {
   const { number, status, lines, unread, hasTotals } = page;
   if (!lines.length && !unread.length) {
-    if (hasTotals) return <p>{say.totalsOnly(number)}</p>;
-    return status === "read" ? null : <p>{pageNotRead}</p>;
+    if (status !== "read") return <p>{pageNotRead}</p>;
+    return hasTotals && <p>{say.totalsOnly(number)}</p>;
   }
   const missing = (after: number) =>
     unread

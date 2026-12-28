@@ -722,6 +722,9 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **A bill that prints only what has to be paid:** that is the total, if the bill names no discount or tax, and if it is not what is left after an advance.
 - **Receipts of advances are read, but not shown yet.** "Advance paid" is the total that the bill prints itself. Comparing the two is a check of F5.
 - **The hospital and dates can be changed when nothing is being read.** A date can be left empty, because a family may not know it. The hospital cannot (S30.3).
+- **Only what the family changes is kept as their correction.** The rest can still be filled by a page that is read later, such as a clearer photo.
+- **A section heading that is not in our list gives "Administration or other",** also if it looks like another one: "CT Charges" is not "OT Charges". Only a long word can have a wrong letter.
+- **A figure that neither reader could see is marked "not clear" too.** If the bill leaves it empty, the mark is not needed. On the made-up bills it was printed all 5 times, so hiding the mark would hide real misses.
 - **A check from before Stage 5 cannot be opened,** because more is saved now. The family is asked to start again. Nothing is live yet, so this concerns only our own tests.
 
 ## Where each requirement is covered

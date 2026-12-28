@@ -7,6 +7,7 @@ import { settle, type Totals } from "./device-reading/settle";
 import type { Items } from "./items";
 import {
   pageOf,
+  photoOf,
   statusOf,
   type BillRecord,
   type PageRecord,
@@ -81,6 +82,8 @@ const plain = (value: string) =>
 type Rows = {
   lines: Omit<Line, "page">[];
   unread: Unread[];
+  /** The section that goes on after the page. */
+  section: string | null;
 };
 
 const orNull = (value: number | string | null) =>
@@ -156,9 +159,13 @@ export function linesOf(
   const add = (reason: Unread["reason"]) =>
     unread.push({ after: lines.length, reason });
   if (read) {
+    // AI gives the place. One that cannot be right is moved to the nearest end, because a missing row is never hidden.
+    const placeOf = (afterRow: number) =>
+      Math.min(Math.max(Math.floor(afterRow), 0), read.rows.length);
     const gaps = (row: number) => {
       for (const { afterRow, reason } of read.unread)
-        if (afterRow === row) add(reason === "language" ? "language" : "other");
+        if (placeOf(afterRow) === row)
+          add(reason === "language" ? "language" : "other");
     };
     gaps(0);
     for (const [i, row] of read.rows.entries()) {
@@ -167,9 +174,9 @@ export function linesOf(
       else lines.push(fromRow(row, section, items));
       gaps(i + 1);
     }
-    return { lines, unread };
+    return { lines, unread, section };
   }
-  const { rows = [], gaps = [] } = page.photo ?? {};
+  const { rows = [], gaps = [] } = photoOf(page) ?? {};
   for (const [i, row] of rows.entries()) {
     if (gaps.includes(i)) add("other");
     // A name in our list is English, also if one reader missed it.
@@ -178,7 +185,7 @@ export function linesOf(
     else lines.push(fromVotes(row, items));
   }
   if (rows.length && (page.cutOff || gaps.includes(rows.length))) add("other");
-  return { lines, unread };
+  return { lines, unread, section: rows.at(-1)?.section ?? before };
 }
 
 const totalNames: readonly string[] = [
@@ -201,7 +208,7 @@ function totalsOnPage(page: PageRecord): Totals<Shown<number>> {
       }),
     );
   return settle(
-    (page.photo?.totals ?? []).flatMap(({ name, votes, clear }) => {
+    (photoOf(page)?.totals ?? []).flatMap(({ name, votes, clear }) => {
       const value = shown(votes);
       return totalNames.includes(name) && value !== null
         ? [{ name: name as TotalName, value: { value, clear } }]
@@ -261,9 +268,8 @@ function fromHeaders(
     }
     const [first, second] = (["paddle", "tesseract"] as const).map(
       (reader) =>
-        page.photo?.headers.find((one) => one.reader === reader)?.page.header?.[
-          field
-        ] ?? null,
+        photoOf(page)?.headers.find((one) => one.reader === reader)?.page
+          .header?.[field] ?? null,
     );
     if (!first && !second) return [];
     const same = !!first && !!second && plain(first) === plain(second);
@@ -298,6 +304,15 @@ export function stayProblem({
     : null;
 }
 
+/** What the family changed, compared with what they were shown. The rest can still be filled by a page that is read later. */
+export function changedIn(bill: Bill, typed: Stay): Partial<Stay> {
+  const changed: Partial<Stay> = {};
+  for (const field of ["hospital", "admitted", "discharged"] as const)
+    if (typed[field] !== (bill[field]?.value.trim() ?? null))
+      changed[field] = typed[field];
+  return changed;
+}
+
 /**
  * A row number that nobody could read is known all the same if the numbers around it go on exactly. It only says where
  * the row is, also over the end of a page.
@@ -324,8 +339,8 @@ export function toBill(
 ): Bill {
   let section: string | null = null;
   const pages = records.map((page, i) => {
-    const { lines, unread } = linesOf(page, items, section);
-    section = lines.at(-1)?.section ?? section;
+    const { lines, unread, ...after } = linesOf(page, items, section);
+    ({ section } = after);
     return {
       number: i + 1,
       status: statusOf(record, page, i + 1),
@@ -337,8 +352,8 @@ export function toBill(
   const numbered = numberRows(pages.flatMap(({ lines }) => lines));
   const { corrected } = record;
   const stay = (field: keyof Stay): Shown<string> | null => {
-    if (!corrected) return fromHeaders(records, field);
-    const value = corrected[field];
+    const value = corrected?.[field];
+    if (value === undefined) return fromHeaders(records, field);
     return value ? { value, clear: true } : null;
   };
   const [admitted, discharged] = [stay("admitted"), stay("discharged")];
