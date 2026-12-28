@@ -3,33 +3,42 @@
 import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
+import { billFiles } from "@/lib/check/reading";
 import { AddFiles } from "./add-files";
-import { Failed } from "./failed";
 import { FileList } from "./file-list";
+import { Problems } from "./problems";
 import { check, useCheck } from "./use-check";
 
 const words = wording.upload;
 
 export function Upload() {
-  const { files, adding, problem, updated } = useCheck();
+  const { files, adding } = useCheck();
+  const pages = billFiles(files);
   return (
     <Screen
       heading={words.heading}
       selectOnLoad
       step={2}
       onBack={check.back}
-      actions={!files.length && !adding && <p>{words.none}</p>}
-    >
-      {problem && <Failed />}
-      <div role="alert" className="empty:hidden">
-        {updated && (
-          <Button size="touch" className="w-full" onClick={check.reload}>
-            {wording.updated}
+      actions={
+        pages.length ? (
+          <Button
+            size="touch"
+            className="data-disabled:opacity-50"
+            disabled={adding}
+            focusableWhenDisabled
+            onClick={check.read}
+          >
+            {words.read}
           </Button>
-        )}
-      </div>
+        ) : (
+          !adding && <p>{words.none}</p>
+        )
+      }
+    >
+      <Problems />
       <AddFiles />
-      <FileList files={files} onRemove={check.removeFile} />
+      <FileList files={pages} onRemove={check.removeFile} />
     </Screen>
   );
 }
