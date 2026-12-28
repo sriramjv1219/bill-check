@@ -126,6 +126,21 @@ test("S23.5 S29.2 pages that were left and pages that failed are named apart", (
   expect(text.split(firstLook.pageNotRead)).toHaveLength(4);
 });
 
+test("S26.10 S29.2 a page whose lines are shown is not said to be unread", () => {
+  const photo = readPhotoPage(
+    { paddle: pageWithRows(1, 3), tesseract: pageWithRows(1, 3) },
+    null,
+    firstPage,
+  );
+  const text = show("first_look", [good, { ...failed, photo }, failed]);
+  expect(text).toContain("Gauze Swab");
+  expect(text).toContain(say.partlyRead(2));
+  expect(text).toContain(say.couldNotRead(3));
+  expect(text).toContain(say.clearerPhoto(2));
+  expect(text).toContain(say.clearerPhoto(3));
+  expect(text.split(firstLook.pageNotRead)).toHaveLength(2);
+});
+
 test("a page that could not be saved on the first look can be tried again", () => {
   show("first_look", [good, {}]);
   state = { ...state, problem: { field: "failed" } };

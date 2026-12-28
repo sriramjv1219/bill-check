@@ -44,7 +44,7 @@ export const wording = {
     heading: "Before you add the bill",
     handlingHeading: "What happens to the bill",
     handling: [
-      "Your phone reads the bill first. For photos, it may first download about 19 MB of reading tools. This uses your mobile data if you are not on Wi-Fi.",
+      "Your phone reads the bill first. For photos, it may first download about 20 MB of reading tools. This uses your mobile data if you are not on Wi-Fi.",
       "If your phone cannot read something clearly, that page or part of it is sent through Vercel to an AI service on Amazon Web Services (AWS). This can be the whole bill.",
       "What is sent can include names and medical details printed there.",
       "The AI and all storage are in India. A page may briefly pass through another country on the way.",
@@ -146,7 +146,7 @@ export const wording = {
       without: "Continue without it",
     },
     download: {
-      text: "The AI service is not available right now. Your phone can read this bill itself, but it needs to download about 19 MB first. This uses your mobile data.",
+      text: "The AI service is not available right now. Your phone can read this bill itself, but it needs to download about 20 MB first. This uses your mobile data.",
       agree: "Download and read",
       without: "Continue without it",
     },
@@ -249,7 +249,7 @@ export const say = {
   pagesAdded: (n: number) => `${count(n, "page")} added`,
   pdfAdded: (pages: number) => `1 PDF, ${count(pages, "page")}`,
   gettingTools: (percent: number) =>
-    `Getting your phone ready to read the bill: ${percent}% of about 19 MB. This is usually needed only once.`,
+    `Getting your phone ready to read the bill: ${percent}% of about 20 MB. This is usually needed only once.`,
   readingPage: (page: number, of: number) =>
     `Reading page ${page} of ${of} on your phone.`,
   helpNeeded: (read: number, of: number, needed: number) =>
@@ -268,6 +268,9 @@ export const say = {
   /** Nobody could read them. */
   couldNotRead: (...numbers: number[]) =>
     `${capital(pages(numbers))} could not be read, so some checks are not complete.`,
+  /** Some of their lines are shown. */
+  partlyRead: (...numbers: number[]) =>
+    `Some of ${pages(numbers)} could not be read, so some checks are not complete.`,
   /** The family stopped waiting for them. */
   notRead: (...numbers: number[]) =>
     `${capital(pages(numbers))} ${numbers.length === 1 ? "was" : "were"} not read, so some checks are not complete.`,

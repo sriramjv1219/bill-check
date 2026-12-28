@@ -76,6 +76,9 @@ function NotChecked({ reading: { bill, pages } }: { reading: ReadingView }) {
   const stopped = numbers("stopped");
   const lost = numbers("failed", "partly", "not_sent", "skipped");
   if (!stopped.length && !lost.length) return null;
+  const hasLines = (page: number) => linesOf(pages[page - 1]!).length > 0;
+  const partly = lost.filter(hasLines);
+  const unread = lost.filter((page) => !hasLines(page));
   const { noHelp } = bill;
   return (
     <Info heading={words.notChecked.heading}>
@@ -103,7 +106,8 @@ function NotChecked({ reading: { bill, pages } }: { reading: ReadingView }) {
           </Button>
         </>
       )}
-      {lost.length > 0 && <p>{say.couldNotRead(...lost)}</p>}
+      {unread.length > 0 && <p>{say.couldNotRead(...unread)}</p>}
+      {partly.length > 0 && <p>{say.partlyRead(...partly)}</p>}
       {lost.map((page) => (
         <Choose
           key={page}

@@ -32,7 +32,7 @@ test("S21.8 S34.7 the reading tools come from our own address, may be kept for a
   );
 });
 
-test("S21 the download is about 19 MB, as Consent says", async ({ page }, {
+test("S21 the download is about 20 MB, as Consent says", async ({ page }, {
   project,
 }) => {
   test.skip(project.name === "desktop", "once in a run is enough");

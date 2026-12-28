@@ -16,7 +16,7 @@ Sources: the feature plan (F2), the approved mockup (`design-v4/mockup-v4.html`)
 **What a family sees**
 
 1. **Add every page of the bill:** camera, photos, screenshots or a PDF.
-2. **Reading your bill:** the progress of each page. Photos may first need the reading tools, about 19 MB.
+2. **Reading your bill:** the progress of each page. Photos may first need the reading tools, about 20 MB.
 3. **First look at your bill:** hospital, dates and total, then where the money went, then every line. It is one screen, for PDFs and photos.
 
 Some screens appear only when needed: a PDF password, a file that does not open, a page that is hard to read, and a bill that could not be read.
@@ -279,7 +279,7 @@ F1 left these gaps. They matter now, because a page can be 25 MB and slow to sav
 **Success criteria**
 
 - A second visit downloads 0 reading tool files.
-- The real download size is measured. If it is not close to 19 MB, the founder is asked, because Consent names it.
+- The real download size is measured. If it is not close to 20 MB, the founder is asked, because Consent names it.
 
 **Tested alone by** browser tests that block, damage or slow down one file at a time.
 
@@ -681,13 +681,13 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
   Wrong figures on which both agree: 0. Rows painted out on purpose: 100 of 100 noticed. These are computer-made photos on a computer. Real photos are part of S35.
 
-- **The download is 20.7 MB from our own test server.** Consent says "about 19 MB". A host that compresses better, as Vercel does, should send about 19.7 MB. To be measured on the preview.
+- **The download is 20.7 MB from our own test server.** A host that compresses better, as Vercel does, should send about 19.7 MB. The founder changed "about 19 MB" to "about 20 MB" on Consent and in the download question. The mockup still says 19. To be measured on the preview.
 - **The answers of AI are checked by our own code,** not by the package Zod that the design names, because no new package was approved.
 - **On the live site the AI routes answer that AI is not available,** with an hour to wait, so the phone does not try again and again. Real AI comes with F8.
 - **A clearer photo of a page is taken directly from the result,** not by going back to "Add every page of the bill". Only that page is read. The photo it replaces stays on the phone, locked, until the end.
 - **"The other pages are fine" is left out** if another page could not be read either, or if there is no other page.
 - **"See the request letter" is not on "We could not read this bill today" yet.** The letter comes with F6.
-- **A page that was read only in part** has no sentence of its own yet. It says "Page 4 could not be read, so some checks are not complete", and the lines that were read are shown below. The founder is asked for a better one.
+- **A page that was read only in part** says "Some of page 4 could not be read, so some checks are not complete." This sentence is approved. It is used when lines of that page are shown. With no line, the page "could not be read".
 - **The very last row of a page cannot be noticed as missing by its row number,** because no number comes after it. If the row is printed, its ink on the photo shows it. If it is covered, nothing on that page does. The proof that all lines add up to the total comes with F5.
 - **pdf.js needs files of its own for old fonts, scans and colours.** They come from our site, under `/readers/pdf-VERSION/`, only when a PDF needs them. Its script engine is left out.
 - **tesseract.js always gets the same core file and our own addresses.** Otherwise it would choose between several and ask another website.
