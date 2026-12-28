@@ -430,16 +430,19 @@ export function createCheck(vault: Vault, browser: Browser) {
     async start() {
       if (started) return;
       started = true;
-      // What is left here has no key any more. If this fails, the next page tries again.
-      void erased(vault.eraseOld);
       const leaving = tab.leaving();
       const lastUsed = vault.lastUsed();
       const lost = trail.read();
+      // Before old checks are erased, because the lost one can be old too, and the family has to be told.
+      const found =
+        !leaving && lastUsed === null && lost ? findLost(lost) : null;
+      // What is left here has no key any more. If this fails, the next page tries again.
+      void erased(vault.eraseOld);
       if (leaving) await arrive(leaving);
       else if (lastUsed !== null) await comeBack(lastUsed);
-      else if (lost) {
+      else if (found) {
         const mine = visit;
-        const next = await findLost(lost);
+        const next = await found;
         if (mine === visit) set(next);
       } else set(fresh);
     },
@@ -499,6 +502,7 @@ export function createCheck(vault: Vault, browser: Browser) {
             chosen,
             {
               opener,
+              wait,
               files: () => state.files,
               save: addFile,
               ask: askPassword,

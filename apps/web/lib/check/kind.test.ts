@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { kindOf, pixels, type Kind } from "./kind";
 
 /** A file from text and numbers. Each number is one byte. */
@@ -114,3 +114,12 @@ test.each([
     expect(await pixels(blob, kind)).toBeNull();
   },
 );
+
+test("S15.4 a JPEG made of many tiny parts does not keep the phone busy", async () => {
+  const bytes = new Uint8Array(1_000_000).fill(0xff);
+  bytes[1] = 0xd8;
+  const file = new Blob([bytes]);
+  const read = vi.spyOn(file, "slice");
+  expect(await pixels(file, "image/jpeg")).toBeNull();
+  expect(read.mock.calls.length).toBeLessThanOrEqual(2000);
+});

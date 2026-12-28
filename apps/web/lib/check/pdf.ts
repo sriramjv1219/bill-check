@@ -12,8 +12,11 @@ export class Updated extends Error {}
 
 /** A PDF that takes longer is stuck, or is made to keep the phone busy. */
 const limit = 15_000;
-/** The same for the parts of the app itself. They come over the network. */
-const startLimit = 30_000;
+/** The parts of the app itself come over the network, and a slow one can need this long. */
+const startLimit = 120_000;
+
+/** Nothing happened in time. */
+class Late extends Error {}
 
 /**
  * Loads pdf.js and starts its worker. Both are files of our site, and the browser keeps them. If the site answers but
@@ -32,6 +35,7 @@ async function start(signal?: AbortSignal) {
   } catch (error) {
     worker?.terminate();
     signal?.throwIfAborted();
+    if (error instanceof Late) throw error; // slow, but not gone
     const site = await fetch("/icon.svg", { cache: "no-store" }).catch(
       () => null,
     );
@@ -46,7 +50,7 @@ const heard = (worker: Worker, limit: number, signal?: AbortSignal) =>
     worker.addEventListener("message", () => resolve(), once);
     worker.addEventListener("error", () => reject(new Error()), once);
     signal?.addEventListener("abort", () => reject(signal.reason), once);
-    setTimeout(() => reject(new Error()), limit);
+    setTimeout(() => reject(new Late()), limit);
   });
 
 /**

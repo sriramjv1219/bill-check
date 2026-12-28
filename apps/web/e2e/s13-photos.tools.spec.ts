@@ -128,13 +128,17 @@ test("S14.4 S15.7 a damaged photo is named and refused, and the others are added
   await openUpload(page);
   const damaged = png("damaged.png");
   damaged.buffer.fill(0, 20);
+  // Its start is fine, so the browser says that it opened, and then draws nothing.
+  const blank = png("blank.png", undefined, 600, 800);
+  blank.buffer.fill(7, 60, 100);
   await addPages(page, upload.choosePhotos, [
     png("one.png"),
     damaged,
+    blank,
     png("two.png"),
   ]);
   await expect(names(page)).toHaveCount(2);
   const message = page.getByRole("main").getByRole("alert");
-  await expect(message).toContainText("damaged.png");
+  await expect(message).toContainText("damaged.png, blank.png");
   await expect(message).toContainText(upload.refused.open);
 });

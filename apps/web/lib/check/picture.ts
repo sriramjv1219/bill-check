@@ -18,9 +18,12 @@ export async function redraw(
   const image = new Image();
   const canvas = document.createElement("canvas");
   try {
-    image.src = address;
-    await image.decode().catch(() => {
-      throw new CannotOpen();
+    // Not decode(): that opens the picture at its full size first. For a photo of 50 million pixels, Chrome then
+    // needed 4 times the memory.
+    await new Promise((done, failed) => {
+      image.onload = done;
+      image.onerror = () => failed(new CannotOpen());
+      image.src = address;
     });
     const { naturalWidth: width, naturalHeight: height } = image;
     const scale = Math.min(1, maxHeight / height, maxWidth / width);
@@ -28,10 +31,14 @@ export async function redraw(
     canvas.height = Math.max(1, Math.round(height * scale));
     const context = canvas.getContext("2d");
     if (!context) throw new CannotOpen();
-    // A JPEG has no see-through parts. Without this they turn black.
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    // The start of a damaged picture can be fine, and then the browser draws nothing without saying so.
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    if (!data.some((value) => value)) throw new CannotOpen();
+    // A JPEG has no see-through parts. Without white behind them they turn black.
+    context.globalCompositeOperation = "destination-over";
     context.fillStyle = "white";
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const drawn = await new Promise<Blob | null>((done) =>
       canvas.toBlob(done, "image/jpeg", 0.85),
     );
@@ -39,6 +46,7 @@ export async function redraw(
     return new Uint8Array(await drawn.arrayBuffer());
   } finally {
     // Phones have little room for opened pictures, and do not always give it back by themselves.
+    image.onload = image.onerror = null;
     image.removeAttribute("src");
     canvas.width = canvas.height = 0;
     URL.revokeObjectURL(address);

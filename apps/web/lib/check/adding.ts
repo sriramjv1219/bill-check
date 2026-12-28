@@ -36,11 +36,12 @@ const mostPixels = 60_000_000;
 const smallHeight = 192;
 const smallWidth = 144;
 
+/** A phone needs a moment to hand over a file or to draw a large photo. After this, it is stuck. */
+const readLimit = 30_000;
+
 /** The browser has no more room for this website. */
 const isFull = (error: unknown) =>
   error instanceof DOMException && error.name === "QuotaExceededError";
-
-const read = async (file: Blob) => new Uint8Array(await file.arrayBuffer());
 
 /** Asks the family for the password of a PDF. Null means that they want to use another file. */
 export type Ask = (name: string, wrong: boolean) => Promise<string | null>;
@@ -53,15 +54,23 @@ type Found = { about: Omit<BillFile, "place">; original: Bytes };
  */
 async function open(
   file: Chosen,
-  opener: Opener,
   pagesLeft: number,
-  ask: Ask,
+  { opener, ask, wait }: Pick<Check, "opener" | "ask" | "wait">,
   signal: AbortSignal,
 ): Promise<Found | Reason | null> {
   const { name, size } = file;
   if (size > mostBytes) return "size";
+  // A file can still be in the cloud, and then the phone may never hand it over.
+  const soon = <T>(step: Promise<T>) =>
+    Promise.race([
+      step,
+      wait(readLimit).then((): never => {
+        throw new CannotOpen();
+      }),
+    ]);
+  const read = async () => new Uint8Array(await soon(file.arrayBuffer()));
   try {
-    const type = await kindOf(file);
+    const type = await soon(kindOf(file));
     if (!type) return "kind";
     if (pagesLeft < 1) return "pages";
     if (type === "application/pdf") {
@@ -70,7 +79,7 @@ async function open(
       let pages: number | undefined;
       while (pages === undefined)
         try {
-          pages = await opener.countPages(await read(file), given, signal);
+          pages = await opener.countPages(await read(), given, signal);
         } catch (error) {
           if (!(error instanceof NeedsPassword)) throw error;
           given = await ask(name, given !== null);
@@ -79,16 +88,16 @@ async function open(
       if (pages > pagesLeft) return "pages";
       const password = given !== null;
       const about = { name, type, pages, password, small: null };
-      return { about, original: await read(file) };
+      return { about, original: await read() };
     }
-    const found = await pixels(file, type);
+    const found = await soon(pixels(file, type));
     if (!found) return "open";
     if (found > mostPixels) return "pixels";
     // The type that the phone gave it can be as wrong as its name.
     const picture = file.slice(0, size, type);
-    const small = await opener.redraw(picture, smallHeight, smallWidth);
+    const small = await soon(opener.redraw(picture, smallHeight, smallWidth));
     const about = { name, type, pages: 1, password: false, small };
-    return { about, original: await read(file) };
+    return { about, original: await read() };
   } catch (error) {
     // The phone also says it with a DOMException, such as for a file that is still only in the cloud.
     if (error instanceof CannotOpen || error instanceof DOMException)
@@ -100,6 +109,7 @@ async function open(
 /** What adding needs from the check: the files it has, and how to save another or ask for a password. */
 type Check = {
   opener: Opener;
+  wait: (milliseconds: number) => Promise<unknown>;
   files: () => Pick<BillFile, "pages">[];
   save: (about: Omit<BillFile, "place">, original: Bytes) => Promise<void>;
   ask: Ask;
@@ -111,7 +121,7 @@ type Check = {
  */
 export async function addFiles(
   chosen: Chosen[],
-  { opener, files, save, ask }: Check,
+  { files, save, ...tools }: Check,
   signal: AbortSignal,
   progress: () => void,
 ): Promise<Refused[]> {
@@ -127,7 +137,7 @@ export async function addFiles(
     const pages = added.reduce((sum, { pages }) => sum + pages, 0);
     const found =
       added.length < mostFiles
-        ? await open(file, opener, mostPages - pages, ask, signal)
+        ? await open(file, mostPages - pages, tools, signal)
         : "files";
     signal.throwIfAborted();
     if (typeof found === "string") refuse(found, file.name);

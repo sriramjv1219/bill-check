@@ -658,7 +658,8 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
 ## Found while building
 
-- A photo that was cut off halfway, such as by a download that stopped, still opens in Chrome, with a grey part. It is accepted, and the family sees the grey part in the small picture. Stage 4 has to make sure that such a page is never treated as complete.
+- A photo that is damaged after its first part can still open, with a blank or grey part. A completely blank one is refused. One with a grey part is accepted, and the family sees that in the small picture. Stage 4 has to make sure that such a page is never treated as complete.
+- **Large photos are not decoded at full size for the list.** Measured in desktop Chrome with a photo of 50 million pixels: 31 MB more memory, instead of 118 to 142 MB with `decode()`. Phones are not measured. That is part of S35.
 - S1.4 of F1 says that no name, phone number or address is asked. Its test now allows the three file buttons of S13 and the PDF password of S16. It still refuses every other kind of field.
 
 - **S14.5 is finished in Stage 4.** pdf.js meets the pictures of a PDF only when a page is read or drawn, and that starts there. Adding a PDF counts its pages and opens the first one.

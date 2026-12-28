@@ -1608,3 +1608,26 @@ test("S16.1 S9.3 waiting for a password does not count as using the check", asyn
   expect(check.getState()).toMatchObject({ asking: null, files: [] });
   expect(store.all().checks).toEqual([]);
 });
+
+test("S17.6 the family is also told when they come back after more than 30 minutes", async () => {
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 28, 10) });
+  const now = () => Date.now();
+  const store = memoryStore();
+  const tab = memoryTab();
+  const mine = browser(tab, { trail: trail(), now });
+  const vault = createVault(store, tab, now);
+  const check = answered(complete, vault, mine);
+  await check.agree();
+  await vault.addFile(madeUpFile(), new Uint8Array(1));
+  const old = createVault(store, memoryTab(), now);
+  await old.begin({}); // of a closed tab
+
+  tab.clear();
+  vi.setSystemTime(Date.now() + 40 * 60_000);
+  const page = createCheck(createVault(store, tab, now), mine);
+  await page.start();
+  expect(page.getState().notice).toBe("closed");
+  await vi.waitFor(() =>
+    expect(store.all()).toEqual({ checks: [], files: [], pages: [] }),
+  );
+});

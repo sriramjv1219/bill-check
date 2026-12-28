@@ -7,6 +7,7 @@ const file = madeUpPhoto;
 const base = {
   opener: madeUpOpener,
   files: () => [],
+  wait: () => new Promise<never>(() => {}),
   save: async () => {},
   ask: async () => null,
 };
@@ -218,4 +219,36 @@ test("S16.3 with another file instead, the protected one is left out without a m
   ]);
   expect(added).toEqual(["photo"]);
   expect(refused).toEqual([]);
+});
+
+test("S14.4 S15.7 a file that the phone does not hand over is given up, and the others are added", async () => {
+  let now = false;
+  // A controlled clock: time passes only for the file that is stuck.
+  const wait = () =>
+    new Promise((done) => {
+      if (now) setTimeout(done);
+    });
+  const stuck = Object.assign(file("in the cloud"), {
+    slice: () => {
+      now = true;
+      return { arrayBuffer: () => new Promise(() => {}) };
+    },
+  }) as unknown as Chosen;
+  const save = vi.fn(async () => {
+    now = false;
+  });
+  const next = file("next");
+  const slice = next.slice.bind(next);
+  next.slice = (...all) => {
+    now = false;
+    return slice(...all);
+  };
+  const refused = await addFiles(
+    [stuck, next],
+    { ...base, wait, save },
+    always,
+    () => {},
+  );
+  expect(refused).toEqual([{ reason: "open", names: ["in the cloud"] }]);
+  expect(save).toHaveBeenCalledTimes(1);
 });

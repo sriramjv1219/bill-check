@@ -125,6 +125,17 @@ test("S17.8 a part of the app that is gone is told apart from no signal", async 
   await expect(count()).rejects.not.toBeInstanceOf(Updated);
 });
 
+test("S17.8 a slow network is not called an update", async () => {
+  says = null;
+  const failed = vi.fn();
+  count().catch(failed);
+  await vi.advanceTimersByTimeAsync(119_999);
+  expect(failed).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(failed).toHaveBeenCalledTimes(1);
+  expect(failed.mock.calls[0]![0]).not.toBeInstanceOf(Updated);
+});
+
 test("what a PDF needs is loaded ahead, and a failure waits until it is needed", async () => {
   await preparePdf();
   says = "error";

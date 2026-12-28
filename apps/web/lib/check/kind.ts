@@ -56,9 +56,12 @@ export async function pixels(file: Blob, kind: Kind): Promise<number | null> {
   return null;
 }
 
+/** Far more parts than a real photo has before its size. A file made of tiny ones would keep the phone busy. */
+const mostParts = 2000;
+
 /** A JPEG is a row of parts. One of them has the size, often after a part with a small picture in it. */
 async function jpegPixels(file: Blob) {
-  for (let at = 2; at < file.size;) {
+  for (let at = 2, parts = 0; at < file.size && parts < mostParts; parts++) {
     const part = await view(file, at, at + 9);
     const type = part.getUint16(0);
     if (type === 0xffff) at += 1;
