@@ -173,7 +173,10 @@ const payers = [
 /** A line that has an amount, but is no charge: it is counted already, or says who pays. */
 export function isNoCharge(text: string, loose: boolean): boolean {
   const found = simple(text).replace(/ (rs|inr)$/, "");
-  return [...carried, ...payers].some((label) => same(found, label, loose));
+  return [...carried, ...payers].some((label) =>
+    // "Patient Care" and "Patient Shave" are charges, and too much like it.
+    same(found, label, loose && label !== "patient share"),
+  );
 }
 
 /** A receipt number such as R0121, RCP-2291 or 004512/26. */

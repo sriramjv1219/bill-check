@@ -92,6 +92,49 @@ describe("a total that prints more than its amount", () => {
     expect(read(total, gross).bill.total?.value).toBe(700_000);
   });
 
+  const underRate = [
+    { name: "Total Amount", rate: "7,000.00" },
+    { name: "Discount", rate: "500.00" },
+    { name: "Net Payable", rate: "6,500.00" },
+  ];
+  test("S22.1 totals of money that are printed under the rates count", () => {
+    const { bill, pdf } = read(...underRate);
+    expect(bill.totals).toMatchObject({
+      gross: { value: 700_000 },
+      discount: { value: 50_000 },
+      net: { value: 650_000 },
+    });
+    expect(bill.total?.value).toBe(700_000);
+    expect(pdf.why).toBeNull();
+    expect(names(...underRate)).toEqual(["Room Rent", "Nursing"]);
+    expect(photo(...underRate).totals.map(({ name }) => name)).toEqual([
+      "gross",
+      "discount",
+      "net",
+    ]);
+  });
+
+  test.each([
+    { name: "Total", rate: "7,000.00" },
+    { name: "Total", qty: "7,000.00" },
+    { name: "Net Payable", rate: "7,000.00" },
+  ])("S22.1 $name alone under another heading is the total", (total) => {
+    expect(read(total).bill.total?.value).toBe(700_000);
+  });
+
+  test("S22.1 a sum of the rates stays out beside totals that are in their place", () => {
+    const below = [
+      { name: "Total", rate: "3,500.00" },
+      gross,
+      { name: "Discount", amount: "500.00" },
+      { name: "Net Amount", amount: "6,500.00" },
+    ];
+    expect(read(...below).bill.totals).toMatchObject({
+      gross: { value: 700_000 },
+      net: { value: 650_000 },
+    });
+  });
+
   test("S19.2 a charge whose name only begins like a total stays", () => {
     const charge = {
       name: "Total Knee Support",
@@ -134,6 +177,20 @@ describe("what was paid and what is due", () => {
     const charge = { name: "Patient Kit", amount: "300.00" };
     expect(names(charge, gross)).toContain("Patient Kit");
   });
+
+  test.each(["Patient Care", "Patient Shave", "Patient Chart"])(
+    "S22.1 on a photo, %s is a charge, although it looks like Patient Share",
+    (name) => {
+      const charge = { name, amount: "500.00" };
+      const total = { name: "Gross Amount", amount: "7,500.00" };
+      expect(photoRows(charge, total)).toBe(3);
+      const share = { name: "Patient Share", amount: "500.00" };
+      expect(photoRows(gross, share)).toBe(2);
+      // Another label with one wrong letter is still known.
+      const paid = { name: "Pald by Patient", amount: "500.00" };
+      expect(photoRows(gross, paid)).toBe(2);
+    },
+  );
 
   test.each(["500.00", "(500.00)", "-500.00", "500.00-", "Rs. 500.00/-"])(
     "S33.3 a refund printed as %s is shown below zero",

@@ -1,9 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 import { expect, pages, test } from "./support";
 
+const openCv = createRequire(`${process.cwd()}/`).resolve(
+  "@techstark/opencv-js",
+);
 const isTestBuild = (baseURL: string) => baseURL.endsWith(":4311");
 const builtFiles = (baseURL: string) =>
   readdirSync(`${isTestBuild(baseURL) ? ".next-test" : ".next"}/static`, {
@@ -238,6 +242,24 @@ test("S34.6 the viewer and the script sandbox of pdf.js are not on the site", ({
   expect(filesWith(baseURL!, "GetDocRequest")).not.toEqual([]);
   for (const word of ["quickjs", "pdf.sandbox", "PDFViewerApplication"])
     expect(filesWith(baseURL!, word), word).toEqual([]);
+});
+
+test("S34.6 OpenCV and the native picture program are not on the site", ({
+  baseURL,
+}) => {
+  // Our packages name them, but the programs are not there. This is a function that only OpenCV itself has.
+  expect(readFileSync(openCv, "utf8")).toContain("findContours");
+  expect(filesWith(baseURL!, "findContours")).toEqual([]);
+  const published = readdirSync("public", {
+    recursive: true,
+    encoding: "utf8",
+  });
+  expect(published).not.toEqual([]);
+  expect(
+    [...builtFiles(baseURL!), ...published].filter((file) =>
+      /\.node$|opencv|napi|skia/i.test(file),
+    ),
+  ).toEqual([]);
 });
 
 test("S11.4 Reload works on the page Next.js shows when the server crashes", async ({

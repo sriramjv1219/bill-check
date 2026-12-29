@@ -256,12 +256,9 @@ export function layOut(
       const own = lines.slice(table.from, end && end.from - end.heading);
       table.columns = withNames(table.columns, own, height);
     }
-  /** A total that adds up only the quantities or the rates, such as "Total 4", says nothing of the money. */
   const setCountsAside = () => {
-    for (const [at, line] of lines.entries()) {
-      const columns = columnsAt({ tables } as Layout, at);
-      if (isCount(line, columns, height, loose)) aside.add(line);
-    }
+    const found = { lines, height, tables, aside } as Layout;
+    for (const line of countsOf(found, carry, loose)) aside.add(line);
   };
   if (tables.length) {
     // Above the first heading, the table of the page before can still go on.
@@ -309,21 +306,46 @@ export function layOut(
   };
 }
 
-/** Whether a line has the words of a total, and its last figure stands under the quantities or the rates. */
-function isCount(
-  line: Line,
-  columns: Column[],
-  height: number,
-  loose: boolean,
-) {
-  const last = onlyAmount(line, loose);
-  // Without a column for the amounts, the figures under "Rate" can be the amounts.
-  if (!last || !columns.some(({ name }) => name === "amount")) return false;
-  const column = columnOf(last, columns, height);
-  if (!column || column === "two" || !["qty", "rate"].includes(column.name))
-    return false;
-  const label = labelOf(line, last);
-  return !!totalOf(label, loose) || subtotalOf(label, [], loose) !== null;
+/**
+ * The totals that add up only the quantities or the rates, such as "Total 4". They say nothing of the money. A bill can
+ * also print the money of its totals there. It is money if it is what the rows come to, or if another amount that is no
+ * sum, such as "Net payable", stands there too.
+ */
+function countsOf(layout: Layout, carry: Carry, loose: boolean): Line[] {
+  const { lines, height } = layout;
+  const under = lines.flatMap((line, at) => {
+    const columns = columnsAt(layout, at);
+    const last = onlyAmount(line, loose);
+    // Without a column for the amounts, the figures under "Rate" can be the amounts.
+    if (!last || !columns.some(({ name }) => name === "amount")) return [];
+    const column = columnOf(last, columns, height);
+    if (!column || column === "two" || !["qty", "rate"].includes(column.name))
+      return [];
+    const label = labelOf(line, last);
+    const total = totalOf(label, loose);
+    const isSum =
+      subtotalOf(label, [], loose) !== null ||
+      (total?.name === "gross" && !total.part);
+    const isMoney = column.name === "rate" || hasPaise(last.text);
+    return isSum || total ? [{ line, at, last, isSum, isMoney }] : [];
+  });
+  if (under.some(({ isSum, isMoney }) => !isSum && isMoney))
+    return under.filter(({ isMoney }) => !isMoney).map(({ line }) => line);
+  const rowsAbove = (end: number) =>
+    lines.slice(0, end).flatMap((line, at) => {
+      if (isAside(layout, at)) return [];
+      const row = readRow(line, columnsAt(layout, at), height, null, loose);
+      const { amount } = row?.figures ?? {};
+      return row && amount && !sumLine(row, loose)
+        ? [toMoney(amount.text)]
+        : [];
+    });
+  return under
+    .filter(
+      ({ at, last, isMoney }) =>
+        !isMoney || sumWith(carry, rowsAbove(at)) !== toMoney(last.text),
+    )
+    .map(({ line }) => line);
 }
 
 export const columnsAt = ({ tables }: Layout, line: number): Column[] =>
