@@ -734,6 +734,12 @@ test("S42.5 S44.5 marks are kept and taken away, and more pages can be added", a
   expect(state().screen).toBe("first_look");
   expect(await check.mark(["b"], "ask")).toBe(true);
   expect(state().problem).toEqual({ field: "failed" });
+  // Also after a save that failed and then worked.
+  store.update = () => Promise.reject(new Error("full"));
+  await check.mark(["b"], "ask");
+  store.update = update;
+  await check.mark(["b"], "ask");
+  expect(state().problem).toEqual({ field: "failed" });
 
   await check.addMorePages();
   expect(state().screen).toBe("upload");

@@ -608,7 +608,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     } catch (error) {
       if (mine !== visit || left) return false;
       if (error instanceof Gone) await reportGone();
-      else {
+      // A message about the reading is not replaced, so that it is not cleared with this one.
+      else if (!state.problem || state.problem === unsaved) {
         unsaved = { field: "failed" };
         set({ problem: unsaved });
       }

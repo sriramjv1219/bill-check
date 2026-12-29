@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -327,4 +328,42 @@ describe("found by the Stage 6 review", () => {
     );
     expect(html).toContain(checkScreen.correctedByYou);
   });
+});
+
+test("S44.4 changing the dates runs the checks again", () => {
+  const page = pdfPage([row(1, { from: "2026-03-09" })], {
+    totals: { gross: "10.00" },
+  });
+  const dated = (discharged: string) =>
+    runChecks(
+      toCheckBill(
+        {
+          ...newBill("r"),
+          corrected: { admitted: "2026-03-01", discharged },
+        },
+        [page],
+        items,
+      )!,
+    ).findings.map(({ checkId }) => checkId);
+  expect(dated("2026-03-05")).toContain("LOS-03");
+  expect(dated("2026-03-10")).not.toContain("LOS-03");
+});
+
+test("S45.1 the screens of the bill check hold no sentence of their own", () => {
+  for (const name of [
+    "bill-check",
+    "finding",
+    "correct-line",
+    "not-checked-list",
+    "lines",
+  ]) {
+    const code = readFileSync(
+      new URL(`./${name}.tsx`, import.meta.url),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    // Words between tags, or a quoted text of several words that starts like a sentence.
+    expect(code, name).not.toMatch(
+      />\s*[A-Z][a-z]+(?: [a-z]+)+[^<{]*<|"[A-Z][a-z]+(?: [a-z]+){2,}[^"]*"/,
+    );
+  }
 });
