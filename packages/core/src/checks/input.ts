@@ -11,7 +11,7 @@ import type { CheckBill, CheckLine, Less } from "./types";
 /** "5%" or "10.00". */
 function lessOf(text: string | null | undefined): Less | null {
   // Nothing, a dash or zero takes nothing off.
-  if (!text || /^[^1-9]*$/.test(text.replace(/rs\.?|inr/gi, ""))) return null;
+  if (!text || /^([\s0.,%()₹*/\-–—]|rs\.?|inr|nil)*$/i.test(text)) return null;
   const percent = /^(\d{1,2}(?:\.\d{1,2})?)\s*%$/.exec(text.trim())?.[1];
   if (percent) return { basisPoints: Math.round(Number(percent) * 100) };
   const paise = toMoney(text);

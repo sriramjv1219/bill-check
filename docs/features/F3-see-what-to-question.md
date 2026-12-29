@@ -220,7 +220,8 @@ Each shows a family less where two readings were possible. The number in bracket
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage             | State                                                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0. Starting point | Done on 29 December 2026. On main, `npm run check` passed and `npm run e2e` had 756 passed, 14 skipped. Branch `f3-see-what-to-question` created |
-| 1. This document  | Done. Three reviews against the design: 18, then 6, then 0 findings. All 24 fixed. Waits for the founder's approval                              |
+| Stage                    | State                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Starting point        | Done on 29 December 2026. On main, `npm run check` passed and `npm run e2e` had 756 passed, 14 skipped. Branch `f3-see-what-to-question` created                                                                                                                                                                          |
+| 1. This document         | Done. Three reviews against the design: 18, then 6, then 0 findings. All 24 fixed. Waits for the founder's approval                                                                                                                                                                                                       |
+| 2. Checker, bills, rules | Done. Three reviews: 11, then 8, then 3 findings. Fixed all but two small gaps in the score sheet, which the tests of each check cover in Stages 3 to 5: five harder bills that the phone sends to AI are not scored, and "CAL-07 balance" is not told apart from the rest of CAL-07. Q16 records one finding not changed |

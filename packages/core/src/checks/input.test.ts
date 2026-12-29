@@ -201,3 +201,12 @@ describe("second review of Stage 2", () => {
     },
   );
 });
+
+test.each(["As applicable", "incl.", "ten"])(
+  "S41.10 a discount cell that says '%s' is unread, not nothing",
+  (discount) => {
+    expect(
+      bill(page([row(1, "Pharmacy", { discount })])).lines[0]!.discount,
+    ).toBe("unread");
+  },
+);
