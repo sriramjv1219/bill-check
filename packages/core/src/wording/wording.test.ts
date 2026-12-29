@@ -272,6 +272,7 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
     pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
     pageNotRead: "This page was not read.",
     notRead: "Not read",
+    leftEmpty: "Left empty",
     notClear: "not clear",
     total: "Total on the bill",
     change: "Change the hospital or dates",
@@ -331,8 +332,12 @@ test("S30.2 S30.3 the correction of the hospital and dates has exactly the appro
     hospital: "Hospital",
     admitted: "Admitted",
     discharged: "Discharged",
-    problem:
-      "Please enter a hospital, and a discharge date on or after the admission date.",
+    problems: {
+      hospital: "Please enter the hospital's name.",
+      date: "Please enter the full date, or leave it empty.",
+      order: "Please enter a discharge date on or after the admission date.",
+      future: "Please enter a date that is not after today.",
+    },
     save: "Save",
     cancel: "Cancel",
   });
@@ -348,6 +353,8 @@ test("S30.1 S31.2 S31.3 S31.4 S33.2 the numbers of the result are in the approve
     say.regionalAfter(19),
     say.unreadAfter(19),
     say.totalsOnly(6),
+    say.quantityOnly("2"),
+    say.rateOnly("₹12.00"),
   ]).toEqual([
     "10 Dec 2026 to 14 Dec 2026, 4 nights",
     "10 Dec 2026 to 11 Dec 2026, 1 night",
@@ -357,6 +364,8 @@ test("S30.1 S31.2 S31.3 S31.4 S33.2 the numbers of the result are in the approve
     "One line after row 19 is in a regional language. We listed it as not read and left it out.",
     "Something after row 19 could not be read. We listed it as not read and left it out.",
     "Page 6 has the totals only.",
+    "Quantity 2",
+    "Rate ₹12.00",
   ]);
   const { consumables, advance, grossTotal } = wording.terms;
   expect([consumables, advance, grossTotal]).toEqual([
@@ -384,6 +393,7 @@ test("S16.1 S16.3 a protected PDF has exactly the approved sentences", () => {
     open: "Open the PDF",
     other: "Use another file",
     wrong: "That password did not open the PDF. Please try again.",
+    empty: "Please enter the password.",
   });
 });
 

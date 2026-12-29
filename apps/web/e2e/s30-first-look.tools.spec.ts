@@ -120,10 +120,10 @@ test("S30.2 S30.3 the hospital and dates can be changed, and stay changed after 
   await expect(field(stay.admitted)).toHaveValue(admitted);
 
   /** The message is not behind the buttons at the bottom, also on a small phone. */
-  const seen = () =>
+  const seen = (problem: string) =>
     expect
       .poll(() =>
-        page.getByText(stay.problem).evaluate((message) => {
+        page.getByText(problem).evaluate((message) => {
           const { left, top, bottom } = message.getBoundingClientRect();
           return [top + 2, bottom - 2].every((y) =>
             message.contains(document.elementFromPoint(left + 2, y)),
@@ -136,13 +136,17 @@ test("S30.2 S30.3 the hospital and dates can be changed, and stay changed after 
   await field(stay.hospital).fill("  ");
   await button(page, stay.save).click();
   await expect(field(stay.hospital)).toBeFocused();
-  await seen();
+  await seen(stay.problems.hospital);
   await field(stay.hospital).fill("Somewhere Else");
   await field(stay.admitted).fill("2026-12-10");
   await field(stay.discharged).fill("2026-12-09");
   await button(page, stay.save).click();
   await expect(field(stay.discharged)).toBeFocused();
-  await seen();
+  await seen(stay.problems.order);
+  await field(stay.discharged).fill("2999-01-01");
+  await button(page, stay.save).click();
+  await expect(field(stay.discharged)).toBeFocused();
+  await seen(stay.problems.future);
   await button(page, stay.cancel).click();
   await atFirstLook(page);
   await expect(

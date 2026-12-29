@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { changedIn, stayProblem, toBill } from "./bill";
+import type { Stay } from "./reading";
 import { toBreakdown } from "./breakdown";
 import { pageOf, type Cells } from "./device-reading/made-up-page";
 import { readPdfPage } from "./device-reading/read-pdf";
@@ -241,15 +242,32 @@ describe("S30 the hospital and the dates", () => {
       admitted: "2026-12-10",
       discharged: "2026-12-10",
     };
-    expect(stayProblem(stay)).toBeNull();
-    expect(stayProblem({ ...stay, admitted: null })).toBeNull();
-    expect(stayProblem({ ...stay, hospital: " " })).toBe("hospital");
-    expect(stayProblem({ ...stay, hospital: null })).toBe("hospital");
-    expect(stayProblem({ ...stay, admitted: "2026-12-11" })).toBe("discharged");
-    expect(stayProblem({ ...stay, admitted: "0026-12-11" })).toBe("admitted");
-    expect(stayProblem({ ...stay, discharged: "2026-02-30" })).toBe(
-      "discharged",
-    );
+    const problem = (changes: Partial<Stay>) =>
+      stayProblem({ ...stay, ...changes }, "2026-12-29");
+    expect(problem({})).toBeNull();
+    expect(problem({ admitted: null })).toBeNull();
+    for (const hospital of [" ", null])
+      expect(problem({ hospital })).toEqual({
+        field: "hospital",
+        is: "hospital",
+      });
+    expect(problem({ admitted: "2026-12-11" })).toEqual({
+      field: "discharged",
+      is: "order",
+    });
+    expect(problem({ admitted: "0026-12-11" })).toEqual({
+      field: "admitted",
+      is: "date",
+    });
+    expect(problem({ discharged: "2026-02-30" })).toEqual({
+      field: "discharged",
+      is: "date",
+    });
+    expect(problem({ discharged: "2026-12-30" })).toEqual({
+      field: "discharged",
+      is: "future",
+    });
+    expect(problem({ discharged: "2026-12-29" })).toBeNull();
   });
 });
 
@@ -583,4 +601,59 @@ test("a row that the readers put at two heights counts once", () => {
     })),
   };
   expect(photo(seen, lower).photo!.rows).toHaveLength(2);
+});
+
+describe("what the phone saw is kept after AI read the page", () => {
+  const seen = pageOf([
+    ...plain,
+    total("Gross total", "150.00"),
+    total("Advance paid", "50.00"),
+    total("Balance", "100.00"),
+  ]);
+  const nameless = {
+    ...seen,
+    words: seen.words.filter(({ text }) => text !== "Urine Bag"),
+  };
+  const regional = swap(seen, "Urine Bag", "staf Afefd");
+  const helped = (
+    rows: ReadRow[],
+    changes: Partial<ReadPage> = {},
+  ): PageRecord => ({
+    ...photo(nameless, regional),
+    results: {
+      O1: { ok: true, why: null },
+      O3: { ok: true, why: null },
+    },
+    ai: byAi(rows, changes).ai,
+  });
+  const first = aiRow("Paracetamol 650mg Tab", { amount: "100.00" });
+
+  test("S31.3 a regional line that AI says nothing of is still named", () => {
+    expect(bill([helped([first])]).pages[0]!.unread).toEqual([
+      { after: 1, reason: "language" },
+    ]);
+  });
+
+  test("S31.3 it is not named twice, nor if AI read its amount", () => {
+    const said = helped([first], {
+      unread: [{ afterRow: 1, reason: "language" }],
+    });
+    expect(bill([said]).pages[0]!.unread).toHaveLength(1);
+    const read = helped([first, aiRow("Urine Bag", { amount: "300.00" })]);
+    expect(bill([read]).pages[0]!.unread).toEqual([]);
+  });
+
+  test("S33.3 a total that AI left out stays, and AI's own figure counts first", () => {
+    const found = bill([helped([first], { totals: { gross: "160.00" } })]);
+    expect(found.totals.credited?.value).toBe(5000);
+    expect(found.totals.gross?.value).toBe(16000);
+    // A page on which AI found no total is not given one.
+    expect(bill([helped([first])]).totals).toEqual({});
+  });
+});
+
+test("S30.2 a date that the family took out is told apart from one not read", () => {
+  const pages = pdf([...top, ...plain]);
+  expect(bill(pages).emptied).toEqual([]);
+  expect(bill(pages, { admitted: null }).emptied).toEqual(["admitted"]);
 });

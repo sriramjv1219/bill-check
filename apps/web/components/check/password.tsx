@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,14 @@ export function Password({ asking }: { asking: NonNullable<State["asking"]> }) {
     field.current.focus();
   }, [asking, wrong]);
 
-  const open = () => check.givePassword(field.current?.value ?? "");
+  const [empty, setEmpty] = useState(false);
+  const open = () => {
+    const typed = field.current?.value ?? "";
+    setEmpty(!typed);
+    if (typed) check.givePassword(typed);
+    else field.current?.focus();
+  };
+  const problem = empty ? words.empty : wrong ? words.wrong : null;
   const another = () => check.givePassword(null);
 
   return (
@@ -74,13 +81,13 @@ export function Password({ asking }: { asking: NonNullable<State["asking"]> }) {
           spellCheck={false}
           className="h-12 border-input text-base md:text-base"
           readOnly={trying}
-          aria-invalid={wrong || undefined}
-          aria-describedby={wrong ? `${id}-wrong` : undefined}
+          aria-invalid={!!problem || undefined}
+          aria-describedby={problem ? `${id}-wrong` : undefined}
           onKeyDown={({ key }) => key === "Enter" && open()}
         />
-        {wrong && (
+        {problem && (
           <p id={`${id}-wrong`} role="alert" className="font-semibold">
-            {words.wrong}
+            {problem}
           </p>
         )}
         <p role="status" className="font-semibold empty:sr-only">

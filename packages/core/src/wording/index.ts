@@ -184,6 +184,8 @@ export const wording = {
     pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
     pageNotRead: "This page was not read.",
     notRead: "Not read",
+    /** A date that the family took out. */
+    leftEmpty: "Left empty",
     notClear: "not clear",
     total: "Total on the bill",
     change: "Change the hospital or dates",
@@ -241,8 +243,12 @@ export const wording = {
     hospital: "Hospital",
     admitted: "Admitted",
     discharged: "Discharged",
-    problem:
-      "Please enter a hospital, and a discharge date on or after the admission date.",
+    problems: {
+      hospital: "Please enter the hospital's name.",
+      date: "Please enter the full date, or leave it empty.",
+      order: "Please enter a discharge date on or after the admission date.",
+      future: "Please enter a date that is not after today.",
+    },
     save: "Save",
     cancel: "Cancel",
   },
@@ -253,6 +259,7 @@ export const wording = {
     open: "Open the PDF",
     other: "Use another file",
     wrong: "That password did not open the PDF. Please try again.",
+    empty: "Please enter the password.",
   },
   terms: {
     itemisedBill: {
@@ -355,6 +362,9 @@ export const say = {
     `${from} to ${to}${nights === null ? "" : `, ${count(nights, "night")}`}`,
   more: (amount: string) => `Lines come to ${amount} more than the total.`,
   notClear: (figure: string) => `${figure} not clear`,
+  /** A line with only one of the two, such as on a bill without a Rate column. */
+  quantityOnly: (quantity: string) => `Quantity ${quantity}`,
+  rateOnly: (rate: string) => `Rate ${rate}`,
   regionalAfter: (row: number) =>
     `One line after row ${row} is in a regional language. We listed it as not read and left it out.`,
   unreadAfter: (row: number) =>

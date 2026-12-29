@@ -148,3 +148,9 @@ test.each([
   await expect(ready).rejects.toThrow(error);
   expect(last.running).toBe(false);
 });
+
+test("S28.1 a reader that dies while nobody waits says so at the next picture", async () => {
+  const { reader, worker } = await started();
+  worker.onerror({ preventDefault: () => {} });
+  await expect(reader.read(picture)).rejects.toThrow(ReaderFailed);
+});

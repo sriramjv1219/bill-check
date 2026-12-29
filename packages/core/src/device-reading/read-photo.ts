@@ -2,6 +2,7 @@ import type { PageText, ReadPage, VotedRow, VotedTotal } from "../schema";
 import {
   compareRows,
   compareTotals,
+  isAtHeight,
   isForeign,
   spacingOf,
   unexplained,
@@ -10,8 +11,15 @@ import {
 } from "./compare";
 import { hasPaise } from "./figures";
 import { readHeader } from "./header";
-import { isNamed, isSection } from "./labels";
-import { median } from "./lines";
+import {
+  isCarried,
+  isNamed,
+  isSection,
+  receiptOf,
+  subtotalOf,
+  totalOf,
+} from "./labels";
+import { isNumber, median } from "./lines";
 import { layOutPhoto, readPhotoText, withColumnsOf } from "./photo-text";
 import type { Carry, Row } from "./rows";
 
@@ -75,6 +83,7 @@ export function readPhotoPage(
     ? [
         ...serials.jumps,
         ...blankGaps(rows, readings),
+        ...lostAmounts(rows, readings, carry.sections),
         ...(ink ? unreadInk(rows, readings, ink) : []),
       ]
     : [];
@@ -191,6 +200,45 @@ function serialCheck(
     between = 0;
   }
   return { jumps, last, after: between, sure };
+}
+
+/**
+ * A line whose amount lost its point in both readers is no row for either of them. Its name is there all the same, so it
+ * is a row that nobody read. A total is not one, and neither is anything below the total of the bill.
+ */
+function lostAmounts(
+  rows: VotedRow[],
+  { paddle, tesseract }: Readings,
+  sections: string[],
+): number[] {
+  const texts = [paddle, tesseract];
+  const entries = texts.flatMap((text) => text.entries);
+  const lastRow = Math.max(...rows.map(({ bottom }) => bottom));
+  const end = Math.min(
+    ...entries.flatMap(({ is, line }) =>
+      is === "total" && line.top >= lastRow ? [line.top] : [],
+    ),
+  );
+  return texts.flatMap(({ layout }) =>
+    [...(layout.lost ?? [])].flatMap((line) => {
+      const label = line.pieces
+        .filter(({ text }) => !isNumber(text))
+        .map(({ text }) => text)
+        .join(" ");
+      const isCharge =
+        /[a-z]{2}/i.test(label) &&
+        line.top < end &&
+        !entries.some((entry) => isAtHeight(entry, line)) &&
+        !totalOf(label, true) &&
+        subtotalOf(label, sections, true) === null &&
+        receiptOf(label, true) === null &&
+        !isCarried(label, true);
+      const middle = line.top + line.bottom;
+      return isCharge
+        ? [rows.filter(({ top, bottom }) => top + bottom < middle).length]
+        : [];
+    }),
+  );
 }
 
 /** Two rows of one section stand twice as far apart as usual, with nothing between them, and no numbers that go on. */

@@ -289,9 +289,24 @@ function respell(layout: Layout): Layout {
     pieces: line.pieces.filter((piece) => !lost.has(piece)),
   }));
   const moved = new Map(lines.map((line, i) => [line, kept[i]!]));
+  // Money that lost its point still has its two digits of paise. A shorter number, such as of a page, is no amount.
+  const amounts = new Set<Piece>(
+    figures.flatMap(({ piece, column }) =>
+      column.name === "amount" &&
+      lost.has(piece) &&
+      piece.text.replace(/\D/g, "").length >= 3
+        ? [piece]
+        : [],
+    ),
+  );
   return {
     ...layout,
     lines: kept,
+    lost: new Set(
+      kept.filter((_, i) =>
+        spelled[i]!.pieces.some((piece) => amounts.has(piece)),
+      ),
+    ),
     aside: new Set([...layout.aside].map((line) => moved.get(line)!)),
   };
 }

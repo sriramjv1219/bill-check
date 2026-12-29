@@ -82,14 +82,18 @@ function sayMissing({ reason }: Unread, above?: Line) {
   return row === null ? words.unreadHere : say.unreadAfter(row);
 }
 
+/** 2 × ₹12.00. A figure on its own says what it is. */
+function sumOf(qtyMilli: number | null, ratePaise: number | null) {
+  if (qtyMilli !== null && ratePaise !== null)
+    return `${quantity(qtyMilli)} × ${rupees(ratePaise)}`;
+  if (qtyMilli !== null) return say.quantityOnly(quantity(qtyMilli));
+  return ratePaise === null ? "" : say.rateOnly(rupees(ratePaise));
+}
+
 /** 2 × ₹12.00, amount not clear */
 function Details({ line: { qtyMilli, ratePaise, notClear } }: { line: Line }) {
-  const sum = [
-    qtyMilli !== null && quantity(qtyMilli),
-    ratePaise !== null && rupees(ratePaise),
-  ].filter(Boolean);
   const text = [
-    sum.join(" × "),
+    sumOf(qtyMilli, ratePaise),
     ...notClear.map((name) => say.notClear(figures[name])),
   ]
     .filter(Boolean)

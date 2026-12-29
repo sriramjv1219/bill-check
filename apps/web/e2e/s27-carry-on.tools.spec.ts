@@ -133,10 +133,11 @@ test("S27.6 the 4 minutes go on from the time that was used", async ({
   await page.clock.install();
   await force(page, { readings, readerTakes: 19_000 });
   await readBill(page, [...photos, ...photos, ...photos]);
-  await pass(page, 120);
+  // In the middle of page 3. Around 120 it ends, and its result can be saved while its time is not yet.
+  await pass(page, 100);
   await page.reload();
   await expect(heading(page)).toHaveText(reading.heading);
-  await pass(page, 150);
+  await pass(page, 170);
   await atFirstLook(page);
   const byPhone = (await pagesNow(page)).filter(({ results }) => results.O1);
   expect(byPhone.length).toBeLessThanOrEqual(6);

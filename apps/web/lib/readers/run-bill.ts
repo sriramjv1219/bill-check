@@ -19,7 +19,7 @@ import {
 import { CannotOpen } from "../check/picture";
 import { createAi, NoAnswer, NoSignal, Refused } from "./ask-ai";
 import type { Part } from "./phone";
-import { createPageRunner, Unfit, type Desk } from "./run-page";
+import { cannotDraw, createPageRunner, Unfit, type Desk } from "./run-page";
 
 // Reads a whole bill: every page on the phone first, then AI help for what is left. For each page it does what
 // nextReading says, until nothing more can be tried.
@@ -365,8 +365,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
         return await save(result, page);
       }
       const picture = await runner.pictureOf(pages()[index]!);
-      if (!picture)
-        return await savePage(index, { canDraw: false, handledAs: "pdf" });
+      if (!picture) return await savePage(index, cannotDraw(pages()[index]!));
       await savePage(index, { handledAs: "photo" });
       const { result, page } = await sendPage(tasks, task, picture);
       await save(result, page);

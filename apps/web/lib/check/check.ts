@@ -164,6 +164,8 @@ export function createCheck(vault: Vault, browser: Browser) {
   let kept: Saved | null = null;
   // A tap is being saved, before reading goes on. A second tap would write over it.
   let changing = false;
+  // Files that are being erased. Until they are, the bill would still be read with them.
+  let removing = 0;
   // Gives the password to the job that asked for it.
   let answerPassword: ((password: string | null) => void) | undefined;
   // The one that opened the PDF that is being added. It is never saved.
@@ -715,8 +717,8 @@ export function createCheck(vault: Vault, browser: Browser) {
 
     /** "Read my bill". Pages that were read before are not read again. */
     async read() {
-      if (saving || left || !begun || state.adding || !state.files.length)
-        return;
+      if (saving || removing || left || !begun || state.adding) return;
+      if (!state.files.length) return;
       const mine = visit;
       let view: ReadingView;
       saving = true; // a second tap, or a page that is removed now, would not fit what is being saved
@@ -863,6 +865,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (saving || left) return;
       const mine = visit;
       set({ problem: null, refused: [] });
+      removing++;
       try {
         // The photos that replaced one of its pages go too.
         const gone = state.files.filter(
@@ -871,6 +874,8 @@ export function createCheck(vault: Vault, browser: Browser) {
         await removeFiles(gone);
       } catch {
         if (mine === visit) set({ problem: { field: "failed" } });
+      } finally {
+        removing--;
       }
     },
 

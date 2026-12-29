@@ -97,6 +97,8 @@ export type Layout = {
    * one, and the top of the first page printed again.
    */
   aside: Set<Line>;
+  /** Lines of a photo whose amount was left out, because it has lost its point. */
+  lost?: Set<Line>;
 };
 
 const textOf = (pieces: Piece[]) => pieces.map(({ text }) => text).join(" ");
@@ -406,7 +408,12 @@ export function readEntries(
       entries.push(row);
       continue;
     }
-    if (line.pieces.some(({ text }) => isNumber(text))) continue;
+    // A line that lost its amount is no heading, and no more of the name above it.
+    if (
+      line.pieces.some(({ text }) => isNumber(text)) ||
+      layout.lost?.has(line)
+    )
+      continue;
     const last = entries.at(-1);
     if (
       last?.is === "row" &&

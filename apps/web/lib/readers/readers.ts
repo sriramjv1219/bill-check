@@ -46,12 +46,16 @@ export function startReader(
         reject: (error: Error) => void;
       }
     | undefined;
+  /** Why the worker is gone. It can go while nobody waits, and then the next question has to hear of it. */
+  let gone: Error | undefined;
   const answer = () =>
     new Promise<FromReader>((resolve, reject) => {
+      if (gone) return reject(gone);
       waiting = { resolve, reject };
     });
   let alive = false;
   const end = (error: Error) => {
+    gone = error;
     worker.terminate();
     waiting?.reject(error);
     waiting = undefined;

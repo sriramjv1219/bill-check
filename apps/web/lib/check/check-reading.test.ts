@@ -695,3 +695,17 @@ test("S23.5 S32.1 a result that is opened by stopping waits for the item list to
   await check.tryAgain();
   expect(state()).toMatchObject({ screen: "first_look", items });
 });
+
+test("S17 'Read my bill' waits until a removed file is erased", async () => {
+  const { check, state } = await readingCheck([
+    wholePhoto("a.jpg"),
+    wholePhoto("b.jpg"),
+  ]);
+  const removing = check.removeFile(state().files[0]!.place);
+  await check.read();
+  await removing;
+  expect(state().screen).toBe("upload");
+  await check.read();
+  expect(state().reading!.pages).toHaveLength(1);
+  expect(state().screen).toBe("first_look");
+});

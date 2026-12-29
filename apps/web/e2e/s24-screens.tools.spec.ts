@@ -112,7 +112,7 @@ const screens: Record<string, (page: Page) => Promise<unknown>> = {
     await button(page, firstLook.change).click();
     await page.getByLabel(wording.stay.hospital).fill("");
     await button(page, wording.stay.save).click();
-    await expect(page.getByText(wording.stay.problem)).toBeVisible();
+    await expect(page.getByText(wording.stay.problems.hospital)).toBeVisible();
   },
 };
 

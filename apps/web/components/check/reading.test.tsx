@@ -33,7 +33,9 @@ const failed: Partial<PageRecord> = {
 const show = (
   screen: State["screen"],
   pages: Partial<PageRecord>[],
-  changes: Partial<ReadingView> & { bill?: Partial<BillRecord> } = {},
+  changes: Partial<Omit<ReadingView, "bill">> & {
+    bill?: Partial<BillRecord>;
+  } = {},
 ) => {
   state = {
     ...opening,
@@ -385,4 +387,57 @@ test("S30.2 S30.4 the correction has only the hospital and the two dates", () =>
   expect(html).toContain(wording.stay.text);
   expect(html.match(/<input/g)).toHaveLength(3);
   expect(html).not.toMatch(/patient|phone number|address/i);
+});
+
+test("S29.2 no clearer photo is asked for a line that is only in another language", () => {
+  const seen = readPhotoPage(
+    { paddle: pageWithRows(1, 3), tesseract: pageWithRows(1, 3) },
+    null,
+    firstPage,
+  );
+  const rows = seen.rows.map((row, i) =>
+    i === 1
+      ? {
+          ...row,
+          text: [
+            { reader: "paddle" as const, value: null },
+            { reader: "tesseract" as const, value: "staf Afefd" },
+          ],
+        }
+      : row,
+  );
+  const page: Partial<PageRecord> = {
+    results: { O1: { ok: true, why: null } },
+    photo: { ...seen, rows, missingRows: true },
+  };
+  const text = show("first_look", [page], { bill: noHelp("BUSY") });
+  expect(text).not.toContain(say.clearerPhoto(1));
+  expect(text).not.toContain(say.partlyRead(1));
+  expect(text).toContain("regional language");
+  // With anything else lost on the page, it is asked for.
+  const more = { ...page, photo: { ...seen, rows, gaps: [2] } };
+  expect(
+    show("first_look", [{ ...more, cutOff: true }], {
+      bill: noHelp("BUSY"),
+    }),
+  ).toContain(say.clearerPhoto(1));
+});
+
+test("S31.1 a quantity or a rate on its own says which it is", () => {
+  const ai = aiPage(1, 2) as NonNullable<PageRecord["ai"]>;
+  const [first, second] = ai.rows;
+  const rows = [
+    { ...first!, qty: "2", rate: null },
+    { ...second!, qty: null, rate: "12.00" },
+  ];
+  const text = show("first_look", [{ ...good, ai: { ...ai, rows } }]);
+  expect(text).toContain(say.quantityOnly("2"));
+  expect(text).toContain(say.rateOnly("₹12.00"));
+});
+
+test("S30.2 a date that the family took out does not say that it was not read", () => {
+  const text = show("first_look", [good], {
+    bill: { corrected: { admitted: null } },
+  });
+  expect(text).toContain(`${wording.stay.admitted}|${firstLook.leftEmpty}`);
 });

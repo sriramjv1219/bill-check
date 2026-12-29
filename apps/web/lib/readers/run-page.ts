@@ -47,6 +47,13 @@ class NotOpened extends Error {}
 
 type Save = (changes: Partial<PageRecord>) => Promise<void>;
 
+/** A page that there is no picture of. It has no text left to try either, also if it was added as a photo. */
+export const cannotDraw = ({ results }: PageRecord): Partial<PageRecord> => ({
+  canDraw: false,
+  handledAs: "pdf",
+  results: { P1: { ok: false, why: null }, ...results },
+});
+
 const seconds = (count: number) => count * 1000;
 const names = ["paddle", "tesseract"] as const;
 
@@ -173,7 +180,13 @@ export function createPageRunner({
     cutOff: boolean;
   } | null> {
     if (!isPdf(file)) {
-      const bytes = await original(file);
+      let bytes;
+      try {
+        bytes = await bytesOf(file);
+      } catch (error) {
+        if (error instanceof NotOpened) return null;
+        throw error;
+      }
       const { type } = about(file);
       return {
         picture: new Blob([bytes], { type }),
@@ -245,7 +258,7 @@ export function createPageRunner({
     const found = await pictureOf(page);
     if (!found) {
       // Then nothing is left to try. A page that was drawn before can be back here after a reload, without its password.
-      await save({ canDraw: false, handledAs: "pdf" });
+      await save(cannotDraw(page));
       return {};
     }
     if (page.handledAs === "pdf") await save({ handledAs: "photo" });

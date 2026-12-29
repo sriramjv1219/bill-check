@@ -36,6 +36,11 @@ test("S16.1 S16.2 S16.3 S16.4 a protected PDF opens with its password, which is 
   await expect(page.getByText(password.text)).toBeVisible();
   await expect(page.getByText("locked.pdf")).toBeVisible();
 
+  // Nothing typed is not a wrong password.
+  await button(page, password.open).click();
+  await expect(page.getByText(password.empty)).toBeInViewport({ ratio: 1 });
+  await expect(field(page)).toBeFocused();
+
   await field(page).fill("wrong-Xq7");
   await button(page, password.open).click();
   await expect(page.getByText(password.wrong)).toBeInViewport({ ratio: 1 });

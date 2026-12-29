@@ -59,6 +59,18 @@ export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
       one,
     ]),
   );
+  // A line in the shared rows that nobody could read is named by both halves.
+  const named = [...upper.unread];
+  const lowerUnread = lower.unread.flatMap((one) => {
+    const moved = { ...one, afterRow: one.afterRow + before };
+    const same = named.findIndex(
+      ({ afterRow, reason }) =>
+        afterRow === moved.afterRow && reason === moved.reason,
+    );
+    if (same < 0) return [moved];
+    named.splice(same, 1);
+    return [];
+  });
   return {
     ...lower,
     isBill: upper.isBill || lower.isBill,
@@ -78,12 +90,6 @@ export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
     discountPercent: upper.discountPercent ?? lower.discountPercent,
     totals: { ...upper.totals, ...lower.totals },
     receipts: joinReceipts(upper.receipts, lower.receipts),
-    unread: [
-      ...upper.unread,
-      ...lower.unread.map((one) => ({
-        ...one,
-        afterRow: one.afterRow + before,
-      })),
-    ],
+    unread: [...upper.unread, ...lowerUnread],
   };
 }

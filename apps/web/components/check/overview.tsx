@@ -45,7 +45,9 @@ export const shownAs = <T,>(
 
 /** The hospital, the stay and the total. The family can change what was read wrong, but does not have to. */
 export function Overview({ bill, still }: { bill: Bill; still: boolean }) {
-  const { hospital, admitted, discharged, nights, total } = bill;
+  const { hospital, admitted, discharged, emptied, nights, total } = bill;
+  const date = (field: "admitted" | "discharged") =>
+    emptied.includes(field) ? words.leftEmpty : shownAs(bill[field], day);
   const stay = wording.stay;
   return (
     <section className="grid gap-3 rounded-lg border p-4">
@@ -60,8 +62,8 @@ export function Overview({ bill, still }: { bill: Bill; still: boolean }) {
         <p>{say.stay(day(admitted.value), day(discharged.value), nights)}</p>
       ) : (
         <>
-          <Row label={stay.admitted}>{shownAs(admitted, day)}</Row>
-          <Row label={stay.discharged}>{shownAs(discharged, day)}</Row>
+          <Row label={stay.admitted}>{date("admitted")}</Row>
+          <Row label={stay.discharged}>{date("discharged")}</Row>
         </>
       )}
       <Row label={words.total}>

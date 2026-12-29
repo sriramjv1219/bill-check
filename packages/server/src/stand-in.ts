@@ -47,6 +47,8 @@ const names: [string, TotalName][] = [
   ["discount", "discount"],
   ["net", "net"],
   ["advance_credited", "credited"],
+  // The harder bills name it so.
+  ["advance", "credited"],
   ["balance", "balance"],
 ];
 

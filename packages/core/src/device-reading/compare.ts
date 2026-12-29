@@ -324,5 +324,5 @@ export function unexplained(readings: Readings): Piece[] {
 const otherOf = (reader: PhotoReader) =>
   reader === "paddle" ? "tesseract" : "paddle";
 
-const isAtHeight = (entry: Entry, { top, bottom }: Line) =>
+export const isAtHeight = (entry: Entry, { top, bottom }: Line) =>
   Math.abs(middle(entry) - (top + bottom) / 2) < 0.8;

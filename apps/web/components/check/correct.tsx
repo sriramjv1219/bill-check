@@ -7,10 +7,12 @@ import {
   wording,
   type Bill,
   type Stay,
+  type StayProblem,
 } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { today } from "@/lib/check/today";
 import { Problems } from "./problems";
 import { check } from "./use-check";
 
@@ -24,7 +26,8 @@ export function Correct({ bill }: { bill: Bill }) {
     admitted: useRef<HTMLInputElement>(null),
     discharged: useRef<HTMLInputElement>(null),
   };
-  const [wrong, setWrong] = useState<keyof Stay | null>(null);
+  const [wrong, setWrong] = useState<StayProblem | null>(null);
+  const [latest] = useState(() => today());
 
   const save = () => {
     const typed = (name: keyof Stay) =>
@@ -38,9 +41,11 @@ export function Correct({ bill }: { bill: Bill }) {
     const half = (["admitted", "discharged"] as const).find(
       (name) => fields[name].current?.validity.badInput,
     );
-    const problem = stayProblem(stay) ?? half ?? null;
+    const problem: StayProblem | null = half
+      ? { field: half, is: "date" }
+      : stayProblem(stay, latest);
     setWrong(problem);
-    if (problem) fields[problem].current?.focus();
+    if (problem) fields[problem.field].current?.focus();
     else void check.correct(stay, changedIn(bill, stay));
   };
 
@@ -50,9 +55,9 @@ export function Correct({ bill }: { bill: Bill }) {
         {words[name]}
       </label>
       {/* Above the field, where the buttons at the bottom of the screen never cover it. */}
-      {wrong === name && (
+      {wrong?.field === name && (
         <p id={`${id}-wrong`} role="alert" className="font-semibold">
-          {words.problem}
+          {words.problems[wrong.is]}
         </p>
       )}
       <Input
@@ -61,10 +66,11 @@ export function Correct({ bill }: { bill: Bill }) {
         type={type}
         defaultValue={bill[name]?.value ?? ""}
         maxLength={type === "text" ? 200 : undefined}
+        max={type === "date" ? latest : undefined}
         autoComplete="off"
         className="h-12 border-input text-base md:text-base"
-        aria-invalid={wrong === name || undefined}
-        aria-describedby={wrong === name ? `${id}-wrong` : undefined}
+        aria-invalid={wrong?.field === name || undefined}
+        aria-describedby={wrong?.field === name ? `${id}-wrong` : undefined}
         onKeyDown={({ key }) => key === "Enter" && save()}
       />
     </div>

@@ -239,3 +239,15 @@ test("S25.8 each reason belongs to its own looks", () => {
   expect(isRightWhy("again", "image", "confirm")).toBe(true);
   expect(isRightWhy("first", "image", "confirm")).toBe(false);
 });
+
+test("S26.9 a line that both halves could not read is named once", () => {
+  const upper = page([row(1), row(2), row(3), row(4)], {
+    unread: [{ afterRow: 3, reason: "language" }],
+  });
+  const lower = page([row(3), row(4), row(5)], {
+    unread: [{ afterRow: 1, reason: "language" }],
+  });
+  expect(joinHalves(upper, lower)!.unread).toEqual([
+    { afterRow: 3, reason: "language" },
+  ]);
+});

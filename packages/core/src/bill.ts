@@ -63,6 +63,8 @@ export type Bill = {
   hospital: Shown<string> | null;
   admitted: Shown<IsoDate> | null;
   discharged: Shown<IsoDate> | null;
+  /** The dates that the family took out. They were not "not read". */
+  emptied: ("admitted" | "discharged")[];
   /** Null if a date is missing, or if the dates cannot be right. */
   nights: number | null;
   pages: BillPage[];
@@ -143,6 +145,45 @@ function itemOf(names: string[], section: string | null, items: Items) {
   };
 }
 
+/** A name in our list is English, also if one reader missed it. */
+const isRegionalRow = (row: VotedRow, items: Items) =>
+  isForeign(row) && !row.text.some(({ value }) => value && items.find(value));
+
+const isRegionalPlace = ({ reason }: Unread) => reason === "language";
+
+/**
+ * The regional lines that the phone saw on a photo, for when AI read the page and said nothing of them. A line is never
+ * hidden. One whose amount AI did read is left out.
+ */
+function regionalOfPhone(
+  page: PageRecord,
+  lines: Rows["lines"],
+  items: Items,
+): Unread[] {
+  const rows = page.photo?.rows ?? [];
+  const amountOf = (row: VotedRow) => orNull(shown(row.numbers.amount));
+  const count = <T>(all: T[], is: (one: T) => boolean) => all.filter(is).length;
+  const places: Unread[] = [];
+  let after = 0;
+  for (const row of rows) {
+    const amount = amountOf(row);
+    if (!isRegionalRow(row, items)) {
+      const found = lines.findIndex(
+        (line, i) => i >= after && line.amountPaise === amount,
+      );
+      if (found >= 0) after = found + 1;
+    } else if (
+      count(lines, (line) => line.amountPaise === amount) <=
+      count(
+        rows,
+        (one) => !isRegionalRow(one, items) && amountOf(one) === amount,
+      )
+    )
+      places.push({ after, reason: "language" });
+  }
+  return places;
+}
+
 /**
  * The lines of one page, and the places where something could not be read. A section goes on over the end of a page, so
  * it can have begun before.
@@ -174,14 +215,14 @@ export function linesOf(
       else lines.push(fromRow(row, section, items));
       gaps(i + 1);
     }
+    if (read.isBill && page.results.O3?.ok && !unread.some(isRegionalPlace))
+      unread.push(...regionalOfPhone(page, lines, items));
     return { lines, unread, section };
   }
   const { rows = [], gaps = [] } = photoOf(page) ?? {};
   for (const [i, row] of rows.entries()) {
     if (gaps.includes(i)) add("other");
-    // A name in our list is English, also if one reader missed it.
-    const known = row.text.some(({ value }) => value && items.find(value));
-    if (isForeign(row) && !known) add("language");
+    if (isRegionalRow(row, items)) add("language");
     else lines.push(fromVotes(row, items));
   }
   if (rows.length && (page.cutOff || gaps.includes(rows.length))) add("other");
@@ -200,15 +241,25 @@ const totalNames: readonly string[] = [
 
 function totalsOnPage(page: PageRecord): Totals<Shown<number>> {
   const read = pageOf(page);
-  if (read)
-    return Object.fromEntries(
-      Object.entries(read.totals).flatMap(([name, text]) => {
-        const value = toPaise(text);
-        return value === null ? [] : [[name, { value, clear: true }]];
-      }),
-    );
+  if (!read) return phoneTotals(photoOf(page));
+  const found: Totals<Shown<number>> = Object.fromEntries(
+    Object.entries(read.totals).flatMap(([name, text]) => {
+      const value = toPaise(text);
+      return value === null ? [] : [[name, { value, clear: true }]];
+    }),
+  );
+  // AI can leave out a total that both readers of the phone saw alike. Only for a page on which AI found totals.
+  if (!read.isBill || !page.results.O3?.ok || !Object.keys(found).length)
+    return found;
+  const sure = Object.entries(phoneTotals(page.photo)).filter(
+    ([, total]) => total.clear,
+  );
+  return { ...Object.fromEntries(sure), ...found };
+}
+
+function phoneTotals(photo: PageRecord["photo"]): Totals<Shown<number>> {
   return settle(
-    (photoOf(page)?.totals ?? []).flatMap(({ name, votes, clear }) => {
+    (photo?.totals ?? []).flatMap(({ name, votes, clear }) => {
       const value = shown(votes);
       return totalNames.includes(name) && value !== null
         ? [{ name: name as TotalName, value: { value, clear } }]
@@ -290,17 +341,31 @@ export function nightsBetween(admitted: IsoDate, discharged: IsoDate) {
   return nights >= 0 ? nights : null;
 }
 
-/** What has to be changed before a correction can be kept, or null. A date can be left empty. */
-export function stayProblem({
-  hospital,
-  admitted,
-  discharged,
-}: Stay): keyof Stay | null {
-  if (!hospital?.trim()) return "hospital";
-  if (admitted && toDate(admitted) !== admitted) return "admitted";
-  if (discharged && toDate(discharged) !== discharged) return "discharged";
+export type StayProblem = {
+  field: keyof Stay;
+  is: "hospital" | "date" | "future" | "order";
+};
+
+/**
+ * What has to be changed before a correction can be kept, or null. A date can be left empty. The screen says which day
+ * it is, because nothing here reads a clock. Without a day,
+ * no date counts as still to come.
+ */
+export function stayProblem(
+  { hospital, admitted, discharged }: Stay,
+  today?: IsoDate,
+): StayProblem | null {
+  if (!hospital?.trim()) return { field: "hospital", is: "hospital" };
+  for (const [field, date] of [
+    ["admitted", admitted],
+    ["discharged", discharged],
+  ] as const) {
+    // A year such as 2999 is also no date on a bill. What is wrong with it is that it has not come yet.
+    if (date && today && date > today) return { field, is: "future" };
+    if (date && toDate(date) !== date) return { field, is: "date" };
+  }
   return admitted && discharged && nightsBetween(admitted, discharged) === null
-    ? "discharged"
+    ? { field: "discharged", is: "order" }
     : null;
 }
 
@@ -362,6 +427,9 @@ export function toBill(
     hospital: stay("hospital"),
     admitted,
     discharged,
+    emptied: (["admitted", "discharged"] as const).filter(
+      (field) => corrected?.[field] === null,
+    ),
     nights:
       admitted && discharged
         ? nightsBetween(admitted.value, discharged.value)

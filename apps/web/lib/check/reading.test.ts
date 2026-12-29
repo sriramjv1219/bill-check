@@ -1272,3 +1272,14 @@ describe("a problem that passes leaves nothing behind", () => {
     expect(after.bill.deviceUnfit).toBe("slow_network");
   });
 });
+
+test("S25.4 a stored photo that cannot be read fails alone, and the next page is read", async () => {
+  const bill = open(photos(2));
+  const { original } = bill.vault;
+  bill.vault.original = async (place) => {
+    if (place === 1) throw new Error("lost");
+    return original(place);
+  };
+  await bill.read();
+  expect(bill.results()).toEqual(["failed", "read"]);
+});

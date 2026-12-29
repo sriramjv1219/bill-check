@@ -306,3 +306,46 @@ test("dates that a reader changed a little are read in the column of the dates",
   expect(row!.dates.to[0]!.value).toBe("2026-10-08");
   expect(row!.clear).not.toContain("to");
 });
+
+describe("S31.4: an amount that lost its point", () => {
+  const items = [
+    ["Syringe 10 ml", "24.00"],
+    ["Gauze Swab", "150.50"],
+    ["Urine Bag", "300.00"],
+    ["Surgical Gloves", "124.00"],
+    ["Cotton Roll", "40.00"],
+  ];
+  /** A bill with only names and amounts. "lost" gives the lines that are printed without a point. */
+  const short = (lost: Record<string, string> = {}) =>
+    pageOf([
+      { name: "Particulars", amount: "Amount" },
+      ...[...items, ["Gross Total", "638.50"]].map(([name, amount]) => ({
+        name,
+        amount: lost[name!] ?? amount,
+      })),
+    ]);
+
+  test("in both readers, the row is named as missing and not added to the name above", () => {
+    const text = short({ "Urine Bag": "300" });
+    const { missingRows, gaps, rows } = read(text, text);
+    expect({ missingRows, gaps }).toEqual({ missingRows: true, gaps: [2] });
+    expect(rows.map(shownName)).toEqual([
+      "Syringe 10 ml",
+      "Gauze Swab",
+      "Surgical Gloves",
+      "Cotton Roll",
+    ]);
+  });
+
+  test("in one reader only, the other one's row counts", () => {
+    const { missingRows, rows } = read(short({ "Urine Bag": "300" }), short());
+    expect(missingRows).toBe(false);
+    expect(rows).toHaveLength(5);
+    expect(shown(rows[2]!.numbers.amount)).toBe(30000);
+  });
+
+  test("on a total, no row is missing", () => {
+    const text = short({ "Gross Total": "638" });
+    expect(read(text, text).missingRows).toBe(false);
+  });
+});

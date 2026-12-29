@@ -7,6 +7,7 @@ import {
   statusOf,
   toBill,
   wording,
+  type Bill,
   type Items,
   type NoHelp,
   type PageStatus,
@@ -64,7 +65,7 @@ export function FirstLook({
       {now ? (
         <ReadingNow reading={reading} />
       ) : (
-        <NotChecked reading={reading} />
+        <NotChecked reading={reading} bill={bill} />
       )}
       <p>{photos ? words.photos : words.pdf}</p>
       {bill && (
@@ -79,12 +80,31 @@ export function FirstLook({
 }
 
 /** Why something is missing, and what the family can do about it if they want to. */
-function NotChecked({ reading: { bill, pages } }: { reading: ReadingView }) {
+function NotChecked({
+  reading: { bill, pages },
+  bill: shown,
+}: {
+  reading: ReadingView;
+  /** Null for a moment after a reload. */
+  bill: Bill | null;
+}) {
   const found = pages.map((page, i) => statusOf(bill, page, i + 1));
   const numbers = (...which: PageStatus[]) =>
     found.flatMap((status, i) => (which.includes(status!) ? [i + 1] : []));
   const stopped = numbers("stopped");
-  const lost = numbers("failed", "partly", "not_sent", "skipped");
+  // A clearer photo does not help with a line in a regional language. It is named in its place in the list.
+  const onlyRegional = (number: number) => {
+    const { status, unread = [] } = shown?.pages[number - 1] ?? {};
+    return (
+      status === "partly" &&
+      !!pages[number - 1]!.results.O1?.ok &&
+      unread.length > 0 &&
+      unread.every(({ reason }) => reason === "language")
+    );
+  };
+  const lost = numbers("failed", "partly", "not_sent", "skipped").filter(
+    (number) => !onlyRegional(number),
+  );
   if (!stopped.length && !lost.length) return null;
   const hasLines = (page: number) => hasRows(pages[page - 1]!);
   const partly = lost.filter(hasLines);

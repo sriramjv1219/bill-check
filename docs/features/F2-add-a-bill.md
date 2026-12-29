@@ -652,12 +652,26 @@ Settled on 28 December 2026:
 | S16.3 Wrong password   | That password did not open the PDF. Please try again.                      |
 | S12.4 A missed discard | This check was erased from this phone.                                     |
 
+The founder approved these after Stages 3 to 5 were tested in a browser:
+
+| Where                           | Approved wording                                              |
+| ------------------------------- | ------------------------------------------------------------- |
+| S16.3 No password typed         | Please enter the password.                                    |
+| S30.2 A date that was taken out | Left empty                                                    |
+| S30.3 No hospital               | Please enter the hospital's name.                             |
+| S30.3 Half a date               | Please enter the full date, or leave it empty.                |
+| S30.3 Discharge first           | Please enter a discharge date on or after the admission date. |
+| S30.3 A date still to come      | Please enter a date that is not after today.                  |
+| S31.1 Only one of the two       | Quantity 2, or Rate ₹12.00                                    |
+
 Two more were approved while Stage 3 was built: the button "Choose photos" (S13.1), because one button cannot both open the camera and choose several pictures, and "Adding your pages. Please wait." (S13.4).
 
 - **3. "Change the hospital or dates" is shorter for now.** The text is "A hospital name you type is never saved by us." and the button says "Save". "Save and check again" returns with F3, and the sentence about the report and letters with F6.
 
 ## Found while building
 
+- **A line in a regional language alone does not ask for a clearer photo** (S29.2), because a photo cannot help with it. It is still named in its place.
+- **What the phone saw is kept when AI's answer leaves it out:** a total that both readers saw alike, and a line in a regional language (S31.3).
 - A photo that is damaged after its first part can still open, with a blank or grey part. A completely blank one is refused. One with a grey part is accepted, and the family sees that in the small picture. Stage 4 has to make sure that such a page is never treated as complete.
 - **Large photos are not decoded at full size for the list.** Measured in desktop Chrome with a photo of 50 million pixels: 31 MB more memory, instead of 118 to 142 MB with `decode()`. Phones are not measured. That is part of S35.
 - S1.4 of F1 says that no name, phone number or address is asked. Its test now allows the three file buttons of S13 and the PDF password of S16. It still refuses every other kind of field.
@@ -790,5 +804,5 @@ Kept up to date while building, so a new session can continue from here.
 | 2. This document           | Approved on 28 December 2026                                                                                              |
 | 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                 |
 | 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Accepted by the founder |
-| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Waiting for the founder's OK                           |
+| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Accepted by the founder on 29 December 2026            |
 | 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet                                            |
