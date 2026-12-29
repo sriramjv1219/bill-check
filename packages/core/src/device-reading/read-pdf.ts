@@ -1,10 +1,11 @@
 import type { PageText, ReadPage } from "../schema";
 import { rowsOf, whyIncomplete } from "./complete";
-import { hasPaise } from "./figures";
+import { hasPaise, toMoney } from "./figures";
 import { isSection, simple } from "./labels";
 import {
   layOut,
   readEntries,
+  sumWith,
   toPage,
   type Carry,
   type Entry,
@@ -65,6 +66,12 @@ export function finishPdfPage(
           }
         : carry.columns,
       after: 0,
+      linesPaise: sumWith(
+        carry,
+        rowsOf(entries).map(({ figures }) =>
+          toMoney(figures.amount?.text ?? null),
+        ),
+      ),
       serial:
         rowsOf(entries).findLast(({ serial }) => serial !== null)?.serial ??
         carry.serial,

@@ -8,6 +8,7 @@ import {
   unexplained,
   type PhotoReader,
   type Readings,
+  shown,
 } from "./compare";
 import { hasPaise } from "./figures";
 import { readHeader } from "./header";
@@ -21,7 +22,7 @@ import {
 } from "./labels";
 import { isNumber, median } from "./lines";
 import { layOutPhoto, readPhotoText, withColumnsOf } from "./photo-text";
-import type { Carry, Row } from "./rows";
+import { sumWith, type Carry, type Row } from "./rows";
 
 export type PhotoReading = {
   /** Why the page cannot be used at all, or null. */
@@ -129,6 +130,15 @@ export function readPhotoPage(
       ),
       serial: serials.last,
       after: serials.after,
+      linesPaise: sumWith(
+        carry,
+        gaps.length
+          ? [null]
+          : rows.map(({ numbers }) => {
+              const paise = shown(numbers.amount);
+              return typeof paise === "number" ? paise : null;
+            }),
+      ),
     },
   };
 }

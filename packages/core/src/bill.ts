@@ -3,7 +3,12 @@ import { alike } from "./device-reading/columns";
 import { isForeign, shown, shownName } from "./device-reading/compare";
 import { toDate, toMoney, toQuantity } from "./device-reading/figures";
 import { saysHospital } from "./device-reading/header";
-import { settle, type Totals } from "./device-reading/settle";
+import {
+  partsOf,
+  settle,
+  type Found,
+  type Totals,
+} from "./device-reading/settle";
 import type { Items } from "./items";
 import {
   pageOf,
@@ -140,8 +145,11 @@ function itemOf(names: string[], section: string | null, items: Items) {
   const groups = new Set([...found].map(({ category }) => category));
   return {
     itemId: item && found.size === 1 ? item.id : null,
+    // Without a heading above it, a charge such as "Pharmacy" says itself where it belongs.
     category:
-      item && groups.size === 1 ? item.category : categoryOfSection(section),
+      item && groups.size === 1
+        ? item.category
+        : categoryOfSection(section ?? names[0] ?? null),
   };
 }
 
@@ -239,7 +247,13 @@ const totalNames: readonly string[] = [
   "balance",
 ] satisfies TotalName[];
 
-function totalsOnPage(page: PageRecord): Totals<Shown<number>> {
+type PageTotals = {
+  totals: Totals<Shown<number>>;
+  /** What some of them were made of. */
+  parts: Found<Shown<number>>[];
+};
+
+function totalsOnPage(page: PageRecord): PageTotals {
   const read = pageOf(page);
   if (!read) return phoneTotals(photoOf(page));
   const found: Totals<Shown<number>> = Object.fromEntries(
@@ -248,23 +262,36 @@ function totalsOnPage(page: PageRecord): Totals<Shown<number>> {
       return value === null ? [] : [[name, { value, clear: true }]];
     }),
   );
+  const parts = (read.parts ?? []).flatMap(({ name, label, amount }) => {
+    const value = toMoney(amount);
+    return value === null
+      ? []
+      : [{ name, part: label, value: { value, clear: true } }];
+  });
   // AI can leave out a total that both readers of the phone saw alike. Only for a page on which AI found totals.
   if (!read.isBill || !page.results.O3?.ok || !Object.keys(found).length)
-    return found;
-  const sure = Object.entries(phoneTotals(page.photo)).filter(
-    ([, total]) => total.clear,
-  );
-  return { ...Object.fromEntries(sure), ...found };
+    return { totals: found, parts };
+  const phone = phoneTotals(page.photo);
+  const sure = Object.entries(phone.totals).filter(([, total]) => total.clear);
+  return {
+    totals: { ...Object.fromEntries(sure), ...found },
+    parts: phone.parts.filter(
+      ({ name }) => phone.totals[name]?.clear && !found[name],
+    ),
+  };
 }
 
-const together = (a: Shown<number>, b: Shown<number>): Shown<number> => ({
-  value: a.value + b.value,
-  clear: a.clear && b.clear,
-});
+const sums = {
+  add: (a: Shown<number>, b: Shown<number>): Shown<number> => ({
+    value: a.value + b.value,
+    clear: a.clear && b.clear,
+  }),
+  paiseOf: ({ value }: Shown<number>) => value,
+};
 
-function phoneTotals(photo: PageRecord["photo"]): Totals<Shown<number>> {
-  return settle(
-    (photo?.totals ?? []).flatMap(({ name, votes, clear, part }) => {
+function phoneTotals(photo: PageRecord["photo"]): PageTotals {
+  const found = (photo?.totals ?? []).flatMap(
+    ({ name, votes, clear, part }): Found<Shown<number>>[] => {
       const value = shown(votes);
       return totalNames.includes(name) && value !== null
         ? [
@@ -275,9 +302,9 @@ function phoneTotals(photo: PageRecord["photo"]): Totals<Shown<number>> {
             },
           ]
         : [];
-    }),
-    together,
+    },
   );
+  return { totals: settle(found, sums), parts: partsOf(found) };
 }
 
 /**
@@ -285,21 +312,33 @@ function phoneTotals(photo: PageRecord["photo"]): Totals<Shown<number>> {
  * lists added behind it, they are those of the last page that has a total.
  */
 function totalsOfBill(
-  pages: { lines: unknown[]; totals: Totals<Shown<number>> }[],
+  pages: ({ lines: unknown[] } & PageTotals)[],
 ): Totals<Shown<number>> {
   const from = Math.max(
     0,
     pages.findLastIndex(({ lines }) => lines.length > 0),
   );
-  const last = pages.slice(from).map(({ totals }) => totals);
+  const last = pages.slice(from);
   const found = settle(
-    last.flatMap((totals) =>
-      Object.entries(totals).map(([name, value]) => ({
-        name: name as TotalName,
-        value,
-      })),
-    ),
-    together,
+    last.flatMap(({ totals, parts }, i) => [
+      ...Object.entries(totals).flatMap(([name, value]) =>
+        parts.some((part) => part.name === name)
+          ? []
+          : [{ name: name as TotalName, value }],
+      ),
+      // The next page can print a discount again.
+      ...parts.filter(
+        ({ part, value }) =>
+          !last
+            .slice(0, i)
+            .some((page) =>
+              page.parts.some(
+                (one) => one.part === part && one.value.value === value.value,
+              ),
+            ),
+      ),
+    ]),
+    sums,
   );
   if (found.gross) return found;
   const earlier = pages.findLast(({ totals }) => totals.gross)?.totals;
@@ -434,7 +473,7 @@ export function toBill(
       status: statusOf(record, page, i + 1),
       lines: lines.map((line) => ({ ...line, page: i + 1 })),
       unread,
-      totals: totalsOnPage(page),
+      ...totalsOnPage(page),
     };
   });
   const numbered = numberRows(pages.flatMap(({ lines }) => lines));
@@ -460,9 +499,11 @@ export function toBill(
       admitted && discharged
         ? nightsBetween(admitted.value, discharged.value)
         : null,
-    pages: pages.map(({ totals, ...page }) => ({
-      ...page,
-      lines: numbered.filter((line) => line.page === page.number),
+    pages: pages.map(({ totals, number, status, unread }) => ({
+      number,
+      status,
+      unread,
+      lines: numbered.filter((line) => line.page === number),
       hasTotals: Object.keys(totals).length > 0,
     })),
     total: isCharged && total?.value === 0 ? null : total,

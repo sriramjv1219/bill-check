@@ -69,6 +69,8 @@ export type ReadPage = {
   subtotals: { section: string; amount: string }[];
   discountPercent: string | null;
   totals: Partial<Record<TotalName, string>>;
+  /** Only from the phone: the parts that a total above was made of, such as each of several discounts. */
+  parts?: { name: TotalName; label: string; amount: string }[];
   receipts: { ref: string; date: IsoDate | null; amount: string }[];
   /** Rows that are there, but could not be read. */
   unread: { afterRow: number; reason: "language" | "blurred" | "cut_off" }[];
@@ -106,8 +108,8 @@ export type VotedRow = {
 
 export type VotedTotal = {
   name: TotalName | "subtotal" | "receipt";
-  /** One discount of several. */
-  part?: true;
+  /** The label, if it is one discount of several or an amount before or after one. */
+  part?: string;
   /** The section of a subtotal, or the number of a receipt. */
   of: string | null;
   date: IsoDate | null;

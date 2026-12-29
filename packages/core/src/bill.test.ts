@@ -784,3 +784,111 @@ test("S30.2 a date that the family took out is told apart from one not read", ()
   expect(bill(pages).emptied).toEqual([]);
   expect(bill(pages, { admitted: null }).emptied).toEqual(["admitted"]);
 });
+
+describe("S33.3 discounts, tax and rounding below the lines", () => {
+  // The lines come to 400.00.
+  const shownFor = (...totals: [string, string][]) =>
+    money(
+      pdf(
+        plain,
+        totals.map(([name, amount]) => total(name, amount)),
+      ),
+    );
+
+  test("a tax that is as large as the discount does not hide it", () => {
+    const { discountInLines, after } = shownFor(
+      ["Discount", "20.00"],
+      ["Tax", "20.00"],
+      ["Net payable", "400.00"],
+    );
+    expect(discountInLines).toBe(false);
+    expect(after.discount?.value).toBe(2000);
+  });
+
+  test("a discount that is off already is known also if tax and rounding are added", () => {
+    for (const rest of [
+      [["Net payable", "420.00"]],
+      [
+        ["Round off", "3.00"],
+        ["Net payable", "423.00"],
+      ],
+    ] as [string, string][][]) {
+      const { discountInLines, after } = shownFor(
+        ["Discount", "30.00"],
+        ["Tax", "20.00"],
+        ...rest,
+      );
+      expect(discountInLines).toBe(true);
+      expect(after.discount).toBeUndefined();
+    }
+  });
+
+  test("one that still has to come off is known with them too", () => {
+    const { discountInLines, after } = shownFor(
+      ["Discount", "30.00"],
+      ["Tax", "20.00"],
+      ["Net payable", "390.00"],
+    );
+    expect(discountInLines).toBe(false);
+    expect(after.discount?.value).toBe(3000);
+  });
+
+  test("discounts on two pages are added up, and one that is printed twice counts once", () => {
+    const first = [...plain, total("Hospital Discount", "30.00")];
+    const next = [
+      total("Pharmacy Discount", "20.00"),
+      total("Net payable", "350.00"),
+    ];
+    const again = [total("Hospital Discount", "30.00"), ...next];
+    for (const last of [next, again]) {
+      expect(money(pdf(first, last)).after.discount?.value).toBe(5000);
+      expect(
+        money([photo(pageOf(first)), photo(pageOf(last))]).after.discount
+          ?.value,
+      ).toBe(5000);
+    }
+  });
+
+  test("a discount for the whole bill on the next page is not added to its parts", () => {
+    const first = [
+      ...plain,
+      total("Hospital Discount", "30.00"),
+      total("Pharmacy Discount", "20.00"),
+    ];
+    for (const name of ["Total Discount", "Combined Discount"])
+      expect(
+        money(
+          pdf(first, [total(name, "50.00"), total("Net payable", "350.00")]),
+        ).after.discount?.value,
+      ).toBe(5000);
+  });
+
+  test("the amount after a discount gives way to what is to be paid on the next page", () => {
+    const pages = pdf(
+      [
+        ...plain,
+        total("Hospital Discount", "30.00"),
+        total("Amount after discount", "370.00"),
+      ],
+      [total("Tax", "20.00"), total("Net payable", "390.00")],
+    );
+    expect(money(pages).after.net?.value).toBe(39_000);
+  });
+});
+
+test("S32.1 a charge that is named like a section, without a heading above it, is counted there", () => {
+  const lines = [
+    { name: "Description", amount: "Amount" },
+    total("Paracetamol 650mg Tab", "100.00"),
+    total("Pharmacy", "450.00"),
+    total("Invented Thing", "20.00"),
+  ];
+  for (const pages of [pdf(lines), [photo(pageOf(lines))]])
+    expect(
+      bill(pages).pages[0]!.lines.map(({ text, category }) => [text, category]),
+    ).toEqual([
+      ["Paracetamol 650mg Tab", "medicines"],
+      ["Pharmacy", "medicines"],
+      ["Invented Thing", "admin_other"],
+    ]);
+});

@@ -35,11 +35,22 @@ export function toBreakdown({ pages, total, totals }: Bill): Breakdown {
   // Then the lines are printed without the discount. Below them, it would look as if it is taken off twice.
   const isKnown = !!total || (allRead && !!after.net);
   let discountInLines = false;
-  const { net, discount } = after;
+  const { net, discount, tax, roundOff } = after;
   if (isKnown && !total && net && discount) {
-    const away = Math.abs(net.value - linesPaise);
-    const less = linesPaise - Math.abs(discount.value);
-    discountInLines = away <= 100 && away < Math.abs(net.value - less);
+    // A tax can be in the lines already. What is rounded off is printed with or without its sign.
+    const taxes = [0, Math.abs(tax?.value ?? 0)];
+    const rounded = Math.abs(roundOff?.value ?? 0);
+    const awayFrom = (sum: number) =>
+      Math.min(
+        ...taxes.flatMap((tax) =>
+          [0, rounded, -rounded].map((round) =>
+            Math.abs(net.value - (sum + tax + round)),
+          ),
+        ),
+      );
+    const away = awayFrom(linesPaise);
+    discountInLines =
+      away <= 100 && away < awayFrom(linesPaise - Math.abs(discount.value));
     if (discountInLines) delete after.discount;
   }
   return {

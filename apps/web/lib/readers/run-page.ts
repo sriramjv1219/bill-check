@@ -281,6 +281,8 @@ export function createPageRunner({
     let { paddle, tesseract, ink, pose } = page;
     let late = false;
     let notSaved: unknown;
+    /** What the second reader saw before the first one told how the page lies. */
+    const unsure: Awaited<ReturnType<typeof now.tesseract.read>>[] = [];
     const keep: Save = (changes) =>
       save(changes).catch((error) => {
         notSaved = error;
@@ -293,7 +295,11 @@ export function createPageRunner({
           const first = paddle ? null : now.paddle.read(picture);
           const early =
             first && !tesseract ? now.tesseract.read(picture) : null;
-          early?.catch(() => {}); // the first reader is waited for before it is looked at
+          // An error of it counts once the first reader has ended and it is waited for.
+          early?.then(
+            (seen) => unsure.push(seen),
+            () => {},
+          );
           if (first) {
             ({ pose, ...paddle } = await first);
             await keep({ paddle, pose, cutOff });
@@ -321,8 +327,17 @@ export function createPageRunner({
       late = error instanceof TooLate;
       if (!late) threads = 1;
     }
+    // The first reader did not end, so nobody knows how the page lies. Text of a turned page gives no lines.
+    const [only] = unsure;
+    if (!paddle && !tesseract && only) {
+      tesseract = { words: only.words, shape: only.shape };
+      ink = only.ink ?? null;
+    }
     const photo = readPhotoPage({ paddle, tesseract }, ink, carry);
     await save({
+      tesseract,
+      ink,
+      cutOff,
       photo,
       results: {
         ...page.results,

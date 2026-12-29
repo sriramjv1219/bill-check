@@ -6,6 +6,7 @@ import {
   type Columns,
 } from "./columns";
 import { hasPaise, toDates, toMoney, toPaise, toQuantity } from "./figures";
+import { receiptOf, subtotalOf, totalOf } from "./labels";
 import type { Line, Piece } from "./lines";
 import {
   columnOf,
@@ -229,6 +230,7 @@ export function readPhotoText(
       }),
     },
     carry.dropsZeros,
+    carry.sections,
   );
   const last = layout.tables.at(-1);
   return {
@@ -277,6 +279,7 @@ function droppingZeros(
 function respell(
   layout: Layout,
   before: ColumnName[] = [],
+  sections: string[] = [],
 ): Layout & { dropsZeros: ColumnName[] } {
   const { lines, height } = layout;
   const place = (piece: Piece, columns: Column[]) => {
@@ -314,8 +317,28 @@ function respell(
             ? [{ piece, text: piece.text, name: name as ColumnName }]
             : [];
         });
-  // A total has one number. It can be printed with its zeros, also where the rows are not.
-  const isTotal = ({ pieces }: Line) => pieces.filter(isMeant).length < 2;
+  // A total has one number. It can be printed with its zeros, also where the rows are not. On a bill that prints only
+  // the amount of each line, the rows have one number too.
+  const figuresOf = ({ pieces }: Line) => pieces.filter(isMeant);
+  const isNamedTotal = (line: Line) => {
+    const label = line.pieces
+      .filter((piece) => !isMeant(piece))
+      .map(({ text }) => text)
+      .join(" ");
+    return (
+      totalOf(label, true) !== null ||
+      subtotalOf(label, sections, true) !== null ||
+      receiptOf(label, true) !== null
+    );
+  };
+  const inTable = read.filter((line, at) => moneyOn(line, at).length > 0);
+  const single = inTable.filter(
+    (line) => figuresOf(line).length < 2 && !isNamedTotal(line),
+  );
+  const onlyAmounts =
+    single.length > inTable.filter((line) => figuresOf(line).length > 1).length;
+  const isTotal = (line: Line) =>
+    figuresOf(line).length < 2 && !(onlyAmounts && !isNamedTotal(line));
   const [ofTotals, ofRows] = [true, false].map((total) =>
     read.flatMap((line, at) =>
       isTotal(line) === total ? moneyOn(line, at) : [],
@@ -370,21 +393,33 @@ function respell(
       })
       .map(({ piece }) => piece),
   );
+  // An amount such as 12.5 on a bill that prints 12.50 has lost its last digit.
+  const cut = spelled.flatMap((line, at) =>
+    isAside(layout, at)
+      ? []
+      : line.pieces.filter(
+          (piece) =>
+            isShort(piece.text) &&
+            place(piece, columnsAt(layout, at))?.name === "amount",
+        ),
+  );
+  for (const piece of cut) lost.add(piece);
   const kept = spelled.map((line) => ({
     ...line,
     pieces: line.pieces.filter((piece) => !lost.has(piece)),
   }));
   const moved = new Map(lines.map((line, i) => [line, kept[i]!]));
   // Money that lost its point still has its two digits of paise. A shorter number, such as of a page, is no amount.
-  const amounts = new Set<Piece>(
-    figures.flatMap(({ piece, column }) =>
+  const amounts = new Set<Piece>([
+    ...cut,
+    ...figures.flatMap(({ piece, column }) =>
       column.name === "amount" &&
       lost.has(piece) &&
       piece.text.replace(/\D/g, "").length >= 3
         ? [piece]
         : [],
     ),
-  );
+  ]);
   return {
     ...layout,
     dropsZeros,

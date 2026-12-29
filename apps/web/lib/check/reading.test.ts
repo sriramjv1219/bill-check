@@ -244,6 +244,37 @@ describe("the phone reads what it can by itself", () => {
     expect(bill.results()).toEqual(["read"]);
   });
 
+  test.each([
+    ["does not end in time", "hang"],
+    ["breaks after that", "crash"],
+  ] as const)(
+    "S22.1 S23.1 what the second reader has read is kept if the first one %s",
+    async (_, how) => {
+      const bill = await read(photos(1), {
+        readerTakes: (name) => (name === "paddle" ? 20_000 : 1000),
+        sees: (name) => (name === "paddle" ? how : pageWithRows(1, 3)),
+        replies: () => "BUSY",
+      });
+      const page = bill.page(1);
+      expect(page).toMatchObject({ paddle: null });
+      expect(page.tesseract!.words).toEqual(pageWithRows(1, 3).words);
+      expect(linesOf(page)).toHaveLength(3);
+      // One reader alone makes nothing sure.
+      for (const { notClear } of linesOf(page))
+        expect(notClear).toContain("amount");
+      expect(bill.running()).toEqual([]);
+    },
+  );
+
+  test("S22.1 a second reader that is not done by then is not waited for", async () => {
+    const bill = await read(photos(1), {
+      readerTakes: (name) => (name === "paddle" ? 1000 : 20_000),
+      sees: (name) => (name === "paddle" ? "crash" : pageWithRows(1, 3)),
+      replies: () => "BUSY",
+    });
+    expect(bill.page(1)).toMatchObject({ paddle: null, tesseract: null });
+  });
+
   test("S22.1 the first reader uses the threads that the browser allows", async () => {
     const bill = await read(photos(1), { threads: 4 });
     expect(bill.log.slice(0, 2)).toEqual([

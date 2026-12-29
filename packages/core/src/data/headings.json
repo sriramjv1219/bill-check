@@ -16,8 +16,23 @@
   "qty": ["qty", "quantity", "units", "nos", "days", "no of days", "exc qty"],
   "rate": ["rate", "unit price", "price", "unit rate"],
   "mrp": ["mrp"],
-  "discount": ["disc", "discount"],
-  "tax": ["gst", "tax", "tax amt"],
+  "discount": [
+    "disc",
+    "discount",
+    "disc amt",
+    "disc amount",
+    "discount amt",
+    "discount amount"
+  ],
+  "tax": [
+    "gst",
+    "tax",
+    "tax amt",
+    "tax amount",
+    "gst amt",
+    "gst amount",
+    "service tax"
+  ],
   "amount": [
     "amount",
     "amt",

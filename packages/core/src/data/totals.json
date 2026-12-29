@@ -15,7 +15,12 @@
     "total discount",
     "discount amount",
     "concession",
-    "discount given"
+    "discount given",
+    "overall discount",
+    "final discount",
+    "bill discount",
+    "discount total",
+    "grand total discount"
   ],
   "tax": ["tax", "gst", "total tax", "tax amount", "total gst"],
   "roundOff": ["round off", "rounding", "rounded off", "rounding off"],

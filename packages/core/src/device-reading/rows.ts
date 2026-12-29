@@ -17,6 +17,7 @@ import {
 import { hospitalOf, readHeader } from "./header";
 import {
   isCarried,
+  isNamed,
   isSection,
   receiptOf,
   saysPaid,
@@ -25,7 +26,7 @@ import {
   totalOf,
 } from "./labels";
 import { isNumber, toLines, type Line, type Piece } from "./lines";
-import { settle } from "./settle";
+import { partsOf, settle, type Found } from "./settle";
 
 // Names each printed line of a page: a row, a subtotal, a total, a receipt, or something else.
 
@@ -67,8 +68,8 @@ export type Entry = { line: Line } & (
       amount: Piece;
       percent: string | null;
       refund: boolean;
-      /** One discount of several, such as "Hospital Discount". */
-      part?: true;
+      /** The label, if it is one discount of several or an amount before or after one. See settle.ts. */
+      part?: string;
     }
   | { is: "receipt"; ref: string; date: string | null; amount: Piece }
 );
@@ -89,6 +90,8 @@ export type Carry = {
   dropsZeros?: ColumnName[];
   /** On a bill that prints the total of a group above its rows: the group that goes on. */
   group?: Group | null;
+  /** What all lines so far come to. Missing if one of them, or a page, could not be read. */
+  linesPaise?: number;
 };
 
 /** A group of rows whose total stands above them, and what is left of it. */
@@ -106,7 +109,16 @@ export const firstPage: Carry = {
   after: 0,
   sections: [],
   above: null,
+  linesPaise: 0,
 };
+
+/** What the lines come to with those of one more page. */
+export const sumWith = (carry: Carry, amounts: (number | null)[]) =>
+  amounts.reduce<number | undefined>(
+    (sum, paise) =>
+      sum === undefined || paise === null ? undefined : sum + paise,
+    carry.linesPaise,
+  );
 
 export type Layout = {
   lines: Line[];
@@ -493,18 +505,21 @@ type Head = { rows: Line[]; section: string };
 /**
  * The totals that stand above their rows, by line, on one or two levels. Such a line has only a name and an amount, as
  * some charges have. So it has to be proved: the rows below it add up to it to the paisa, and they have a date or a
- * number, which it has not. Once a page has proved that it is made this way, a bold line among rows that are not bold
- * is one too, because the hospital can have printed a wrong sum, or the group goes on on the next page.
+ * number, which it has not. No other row follows them, because then the sum is chance. Once a page has proved that it is
+ * made this way, a bold line among rows that are not bold is one too, because the hospital can have printed a wrong sum,
+ * or the group goes on on the next page. A line that the printed total of the bill needs is a charge and no total.
  */
 function headsOf(
   layout: Layout,
   carry: Carry,
   loose: boolean,
-): { heads: Map<Line, Head>; group: Group | null } {
+): { heads: Map<Line, Head>; group: Group | null; charges: Set<Line> } {
   type Seen = {
     line: Line;
     paise: number;
     is: "row" | "maybe" | "end";
+    /** What is printed on an "end". */
+    total?: TotalName;
     marked: boolean;
     bold: boolean;
   };
@@ -518,7 +533,8 @@ function headsOf(
     if (amount && !dated && /[a-z]{2}/i.test(label)) {
       const paise = toMoney(amount.text)!;
       const one = { line, paise, marked: false, bold };
-      if (totalOn(label, amount, loose)) return [{ ...one, is: "end" }];
+      const total = totalOn(label, amount, loose)?.name;
+      if (total) return [{ ...one, is: "end", total }];
       if (
         subtotalOf(label, carry.sections, loose) !== null ||
         receiptOf(label, loose) !== null
@@ -533,17 +549,42 @@ function headsOf(
     return [{ line, paise, is: "row", marked, bold }];
   });
 
+  const charges = neededByTotal(seen, carry.linesPaise);
+  /**
+   * Whether a group can end between these two rows. A photo can have lost the amount of the next total. Then a line
+   * without a day stands there that lost its amount, or a name that does not stand where the names of the rows do.
+   */
+  const isEnd = (head: Line, row: Line, next: Seen | undefined) => {
+    if (next?.is !== "row") return true;
+    const isWord = ({ text }: Piece) =>
+      /[a-z]{2}/i.test(text) && !toDates(text);
+    const near = (a: Piece | undefined, b: Piece | undefined) =>
+      !!a && !!b && Math.abs(a.left - b.left) < layout.height;
+    const start = head.pieces[0];
+    return layout.lines
+      .slice(layout.lines.indexOf(row) + 1, layout.lines.indexOf(next.line))
+      .some(
+        (line) =>
+          line.pieces.some(isWord) &&
+          !line.pieces.some(({ text }) => toDates(text)) &&
+          (layout.lost?.has(line) ||
+            (near(line.pieces[0], start) &&
+              !near(row.pieces.find(isWord), start))),
+      );
+  };
   const proofs = new Map<Line, Line[]>();
   for (const [i, { line, paise, is, bold }] of seen.entries()) {
-    if (is !== "maybe" || paise <= 0) continue;
+    if (is !== "maybe" || paise <= 0 || charges.has(line)) continue;
     let sum = 0;
     const rows: Seen[] = [];
-    for (const next of seen.slice(i + 1)) {
+    // A row of zero changes no sum.
+    const below = seen.slice(i + 1).filter(({ paise }) => paise);
+    for (const [at, next] of below.entries()) {
       if (next.is === "end") break;
       if (next.is === "maybe") continue;
       sum += next.paise;
       rows.push(next);
-      if (sum !== paise) continue;
+      if (sum !== paise || !isEnd(line, next.line, below[at + 1])) continue;
       if (rows.every((row) => row.marked || (bold && !row.bold)))
         proofs.set(
           line,
@@ -555,7 +596,7 @@ function headsOf(
   // One row of the same amount below a charge is chance. Two that add up to it are not.
   const isMade =
     !!carry.group || [...proofs.values()].some((r) => r.length > 1);
-  if (!isMade) return { heads: new Map(), group: null };
+  if (!isMade) return { heads: new Map(), group: null, charges };
 
   const heads = new Map<Line, Head>();
   let group = carry.group ?? null;
@@ -570,7 +611,7 @@ function headsOf(
       if (group) group = { ...group, leftPaise: group.leftPaise - paise };
       isNew = false;
     }
-    if (is !== "maybe") continue;
+    if (is !== "maybe" || charges.has(line)) continue;
     const rows = proofs.get(line);
     if (!rows && !(bold && plainRows)) continue;
     const name = labelOf(line, onlyAmount(line, loose));
@@ -587,7 +628,63 @@ function headsOf(
       inside && known(group.name) > known(name) ? group.name : name;
     heads.set(line, { rows: rows ?? [], section });
   }
-  return { heads, group };
+  return { heads, group, charges };
+}
+
+/**
+ * The lines with only a name and an amount that are charges, because the total of the bill fits only with them: all of
+ * them together, or one. The rows of this page and of those before are counted anyway. If there are none, or if some
+ * were not read, nothing is known.
+ */
+function neededByTotal(
+  seen: { line: Line; paise: number; is: string; total?: TotalName }[],
+  before: number | undefined,
+): Set<Line> {
+  const sum = (all: { paise: number }[]) =>
+    all.reduce((sum, { paise }) => sum + paise, 0);
+  const maybe = seen.filter(({ is }) => is === "maybe");
+  const rows = sum(seen.filter(({ is }) => is === "row"));
+  if (!rows || before === undefined) return new Set();
+  const fits = (paise: number) =>
+    paise !== 0 &&
+    seen.some(
+      (one) =>
+        (one.total === "gross" || one.total === "net") &&
+        one.paise === before + rows + paise,
+    );
+  const needed = fits(sum(maybe))
+    ? maybe
+    : maybe.filter(({ paise }) => fits(paise));
+  return new Set(needed.map(({ line }) => line));
+}
+
+/**
+ * Whether a bill prints only names and amounts, so that a line such as "Nursing Charges" can be a charge. At least half
+ * of these lines are no sections then. A summary lists the sections, or stands behind pages that print more.
+ */
+function printsOnlyAmounts(layout: Layout, carry: Carry, loose: boolean) {
+  const isMore = ({ name }: Column) =>
+    name === "date" || (isFigure(name) && name !== "amount");
+  if (
+    carry.columns?.columns.some(isMore) ||
+    layout.tables.some(({ columns }) => columns.some(isMore)) ||
+    layout.lines.some((line) => /\bsummary\b/i.test(labelOf(line)))
+  )
+    return false;
+  const names = layout.lines.flatMap((line, at) => {
+    const amount = onlyAmount(line, loose);
+    const label = labelOf(line, amount);
+    return !amount ||
+      isAside(layout, at) ||
+      !/[a-z]{2}/i.test(label) ||
+      totalOf(label, loose) ||
+      subtotalOf(label, carry.sections, loose) !== null ||
+      receiptOf(label, loose) !== null
+      ? []
+      : [label];
+  });
+  const known = names.filter((name) => isSection(name, [], loose));
+  return known.length * 2 <= names.length;
 }
 
 /** Names every line of a page. Lines that mean nothing to us are left out, but their numbers are counted later. */
@@ -602,7 +699,8 @@ export function readEntries(
   group: Group | null;
 } {
   const { lines, height } = layout;
-  const { heads, group } = headsOf(layout, carry, loose);
+  const { heads, group, charges } = headsOf(layout, carry, loose);
+  const onlyAmounts = printsOnlyAmounts(layout, carry, loose);
   const entries: Entry[] = [];
   const sections = [...carry.sections];
   let section = carry.section;
@@ -662,9 +760,12 @@ export function readEntries(
         entries.push({ is: "receipt", line, ref, date: date ?? null, amount });
         continue;
       }
-      // The summary at the end of a bill names each section again.
+      // The summary at the end of a bill names each section again. Without one, a charge can have the same name.
+      const isCharge =
+        charges.has(line) || (onlyAmounts && !isNamed(label, sections, loose));
       if (isSection(label, sections, loose)) {
-        entries.push({ is: "subtotal", line, section: label, amount });
+        const row = isCharge && readRow(line, columns, height, section, loose);
+        entries.push(row || { is: "subtotal", line, section: label, amount });
         continue;
       }
     }
@@ -741,7 +842,7 @@ export function toPage(
     receipts: [],
     unread: [],
   };
-  const totals: { name: TotalName; value: string; part?: true }[] = [];
+  const totals: Found<string>[] = [];
   for (const entry of entries) {
     if (entry.is === "row") {
       const { figures, serial, section, line, more } = entry;
@@ -786,8 +887,17 @@ export function toPage(
         amount: entry.amount.text,
       });
   }
-  page.totals = settle(totals, (a, b) =>
-    ((toMoney(a)! + toMoney(b)!) / 100).toFixed(2),
-  );
+  const paiseOf = (text: string) => toMoney(text)!;
+  page.totals = settle(totals, {
+    add: (a, b) => ((paiseOf(a) + paiseOf(b)) / 100).toFixed(2),
+    paiseOf,
+  });
+  const parts = partsOf(totals);
+  if (parts.length)
+    page.parts = parts.map(({ name, value, part }) => ({
+      name,
+      label: part!,
+      amount: value,
+    }));
   return page;
 }

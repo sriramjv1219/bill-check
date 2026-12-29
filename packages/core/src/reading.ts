@@ -233,9 +233,14 @@ export function carryTo(pages: PageRecord[], index: number): Carry {
   for (let i = index - 1; i >= 0; i--) {
     const page = pages[i]!;
     const carry = carryFrom(page);
-    if (carry) return i === index - 1 ? carry : { ...carry, serial: null };
+    if (carry)
+      return i === index - 1
+        ? carry
+        : { ...carry, serial: null, linesPaise: undefined };
   }
-  return index > 0 ? { ...firstPage, after: 1 } : firstPage;
+  return index > 0
+    ? { ...firstPage, after: 1, linesPaise: undefined }
+    : firstPage;
 }
 
 function carryFrom({ results, pdf, photo, ai }: PageRecord): Carry | null {
@@ -247,6 +252,7 @@ function carryFrom({ results, pdf, photo, ai }: PageRecord): Carry | null {
       section: last?.section ?? null,
       serial: ai.rows.findLast(({ serial }) => serial !== null)?.serial ?? null,
       after: 0,
+      linesPaise: undefined,
     };
   }
   if (results.P1?.ok) return pdf!.carry;

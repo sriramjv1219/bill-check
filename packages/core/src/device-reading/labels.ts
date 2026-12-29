@@ -38,7 +38,50 @@ const labels = Object.entries(totals).flatMap(([name, texts]) =>
   texts.map((text) => ({ name: name as TotalName, text })),
 );
 
-/** The total that a label names, such as "Less: Discount (5%)". A refund is a balance below zero. */
+/** Words that make an amount a total, and not the price of something. */
+const ofTotals = new Set(
+  "total net gross grand bill amount amt value sum final payable to be paid the of".split(
+    " ",
+  ),
+);
+/** What the words before "discount" say of an amount. After it, the discount is off already. */
+const besideDiscount: Record<string, TotalName | null> = {
+  after: "net",
+  less: "net",
+  with: "net",
+  including: "net",
+  before: "gross",
+  without: "gross",
+  excluding: "gross",
+  no: null,
+  not: null,
+  nil: null,
+};
+
+/**
+ * What an amount before or after a discount is, such as "Amount after discount". Null if it is no total, such as
+ * "Consultation after discount", which is the price of something. Undefined if the label is not about such an amount.
+ */
+function besideOf(label: string, loose: boolean): TotalName | null | undefined {
+  const words = label.split(" ");
+  if (!same(words.pop()!, "discount", loose)) return undefined;
+  for (const [at, word] of words.entries())
+    for (const [beside, name] of Object.entries(besideDiscount))
+      if (same(word, beside, loose))
+        return words
+          .slice(0, at)
+          .every((one) =>
+            [...ofTotals].some((known) => same(one, known, loose)),
+          )
+          ? name
+          : null;
+  return undefined;
+}
+
+/**
+ * The total that a label names, such as "Less: Discount (5%)". A refund is a balance below zero. "part" is the label of
+ * an amount that is not the whole answer: one discount of several, or an amount before or after a discount.
+ */
 export function totalOf(
   text: string,
   loose: boolean,
@@ -46,7 +89,7 @@ export function totalOf(
   name: TotalName;
   percent: string | null;
   refund: boolean;
-  part?: true;
+  part?: string;
 } | null {
   const percent = /(\d{1,2}(?:\.\d{1,2})?)\s*%/.exec(text)?.[1] ?? null;
   const found = simple(text.replace(/\(?\s*\d{1,2}(\.\d{1,2})?\s*%\s*\)?/, " "))
@@ -56,14 +99,19 @@ export function totalOf(
   const refund = /refund/.test(found);
   if (same(found, "grand total", loose))
     return { name: "gross", percent, refund };
-  const hit =
-    labels.find((label) => same(found, label.text, false)) ??
-    labels.find((label) => same(found, label.text, loose));
-  if (hit) return { name: hit.name, percent, refund };
+  const named = (loose: boolean) =>
+    labels.find((label) => same(found, label.text, loose))?.name;
+  const exact = named(false);
+  if (exact) return { name: exact, percent, refund };
+  const beside = besideOf(found, loose);
+  if (beside !== undefined)
+    return beside && { name: beside, percent, refund, part: found };
+  const much = named(loose);
+  if (much) return { name: much, percent, refund };
   // Who gives it stands before it: "Hospital Discount". There can be several.
   const last = /^(?:[a-z]+ ){1,3}([a-z]+)$/.exec(found)?.[1];
   return last && same(last, "discount", loose)
-    ? { name: "discount", percent, refund, part: true }
+    ? { name: "discount", percent, refund, part: found }
     : null;
 }
 

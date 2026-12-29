@@ -112,6 +112,7 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
   const pieces = line.flatMap((piece) => apart(piece, loose));
   const found: Column[] = [];
   for (let at = 0; at < pieces.length;) {
+    const isTo = tidy(pieces[at]!.text) === "to";
     let taken = 1;
     let name = headingOf(pieces[at]!.text, loose);
     for (let end = at + 1; end < Math.min(pieces.length, at + 4); end++) {
@@ -125,13 +126,22 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       const longer = headingOf(text, loose && !isOwn);
       if (longer) [name, taken] = [longer, end - at + 1];
     }
+    const { left } = pieces[at]!;
+    const { right } = pieces[at + taken - 1]!;
+    at += taken;
+    const last = found.at(-1);
+    // "Service Description" is one heading, although each of its words is one too.
+    const isNear = last && left - last.right <= 1.2 * height;
+    if (isNear && name === "text" && last.name === name) {
+      last.right = right;
+      continue;
+    }
     found.push({
       name: name ?? "unknown",
-      left: pieces[at]!.left,
-      right: pieces[at + taken - 1]!.right,
-      ...(name === "date" && tidy(pieces[at]!.text) === "to" && { ends: true }),
+      left,
+      right,
+      ...(name === "date" && isTo && { ends: true }),
     });
-    at += taken;
   }
   return found;
 }
