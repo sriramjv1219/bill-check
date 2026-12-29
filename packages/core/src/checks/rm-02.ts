@@ -38,14 +38,14 @@ export const rm02: Check = (bill) => {
     const rated: { line: CheckLine; days: number }[] = [];
     for (const line of lines) {
       if (!isCharged(line)) continue;
-      // With no dates for the stay, a month is taken as the longest that a row can be.
-      const days = daysOf(line, stayOf(bill)?.nights ?? 30);
+      // With no dates for the stay, a row of more than a month is not taken as days.
+      const days = daysOf(line, stayOf(bill)?.nights ?? 15);
       if (line.ratePaise === null) left.push(["not_printed", line]);
       else if (typeof days !== "number") left.push([days, line]);
       else rated.push({ line, days });
     }
     const low = Math.min(...rated.map(({ line }) => line.ratePaise!));
-    // One single day at half the usual rate or less can be a part of a day.
+    // A day or two at half another rate or less can be parts of days, at one end of the stay or both.
     const daysAt = (rate: number) =>
       sum(
         rated
@@ -54,12 +54,8 @@ export const rm02: Check = (bill) => {
       );
     const partDay = rated.some(
       ({ line }) =>
-        daysAt(line.ratePaise!) === 1 &&
-        rated.some(
-          (one) =>
-            line.ratePaise! * 2 <= one.line.ratePaise! &&
-            daysAt(one.line.ratePaise!) > 1,
-        ),
+        daysAt(line.ratePaise!) <= 2 &&
+        rated.some((one) => line.ratePaise! * 2 <= one.line.ratePaise!),
     );
     if (partDay) {
       left.push(

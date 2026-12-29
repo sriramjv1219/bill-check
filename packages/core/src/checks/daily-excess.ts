@@ -27,7 +27,9 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
   const left: [Reason, CheckLine][] = [];
   for (const item of new Set(daily.map(({ itemId }) => itemId!))) {
     const lines = daily.filter(({ itemId }) => itemId === item);
-    if (lines.some(isReturn)) {
+    // A charge under a second name can be a fee, and no day of the daily charge.
+    const names = new Set(lines.map(({ text }) => text.toLowerCase()));
+    if (lines.some(isReturn) || names.size > 1) {
       left.push(
         ...lines.map((line): [Reason, CheckLine] => ["totals_unclear", line]),
       );

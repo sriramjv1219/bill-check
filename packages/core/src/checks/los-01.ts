@@ -1,6 +1,7 @@
 import { cannot, nothing, placeOf, sum } from "./shared";
 import {
   daysOf,
+  hasBaby,
   hasTwoNames,
   isCharged,
   isReturn,
@@ -18,7 +19,7 @@ export const los01: Check = (bill) => {
   const stay = stayOf(bill);
   if (!stay) return cannot("dates_unknown");
   // Days that were given back can be taken off in a way that cannot be told.
-  if (rooms.some(isReturn) || hasTwoNames(rooms))
+  if (rooms.some(isReturn) || hasTwoNames(rooms) || hasBaby(rooms))
     return cannot("totals_unclear");
   const counted: { line: CheckLine; days: number }[] = [];
   const left: [Reason, CheckLine][] = [];

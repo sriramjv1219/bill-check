@@ -3,6 +3,7 @@ import { day } from "../show";
 import { cannot, nothing, placeOf, sum } from "./shared";
 import {
   daysOf,
+  hasBaby,
   hasTwoNames,
   isCharged,
   isReturn,
@@ -35,7 +36,7 @@ export const roomOverlap: Check = (bill) => {
     return nothing();
   const stay = stayOf(bill);
   if (!stay) return cannot("dates_unknown");
-  if (rooms.some(isReturn) || hasTwoNames(rooms))
+  if (rooms.some(isReturn) || hasTwoNames(rooms) || hasBaby(rooms))
     return cannot("totals_unclear");
   const left: [Reason, CheckLine][] = [];
   const at = new Map<string, CheckLine[]>();
@@ -64,6 +65,16 @@ export const roomOverlap: Check = (bill) => {
     [...lines].sort((a, b) => (a.ratePaise ?? 0) - (b.ratePaise ?? 0))[0]!;
   const low = shared.slice(0, twice).map(([, lines]) => cheaper(lines));
   const atStakePaise = sum(low.map(({ ratePaise }) => ratePaise ?? 0));
+  if (low.some(({ ratePaise }) => ratePaise === null))
+    return {
+      found: [],
+      notRun: [
+        ...result.notRun,
+        ...unchecked(
+          low.map((line): [Reason, CheckLine] => ["not_printed", line]),
+        ),
+      ],
+    };
   if (!atStakePaise) return result;
   const lines = [...new Set(shared.flatMap(([, lines]) => lines))].sort(
     (a, b) => a.page - b.page || a.at - b.at,

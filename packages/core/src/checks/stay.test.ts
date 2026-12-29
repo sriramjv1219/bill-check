@@ -313,3 +313,42 @@ describe("found by the second review", () => {
     expect(run("LOS-01", { lines }).found).toHaveLength(1);
   });
 });
+
+describe("found by the third review", () => {
+  test("S39.1 half days at either end of a stay are no change of rate", () => {
+    for (const rates of [
+      [500_000, 250_000],
+      [250_000, 500_000, 250_000],
+    ]) {
+      const lines = rates.map((rate, i) =>
+        room(i + 1, ward, 1, i + 1, i + 1, rate),
+      );
+      expect(run("RM-02", { lines }).found).toEqual([]);
+    }
+  });
+
+  test("S39.1 a baby's intensive care beside the mother's room is not added to it", () => {
+    const lines = [room(1, ward, 6, 1, 6), room(2, "nicu-bed", 3, 1, 3)];
+    for (const id of ["LOS-01", "ROOM-OVERLAP"] as const)
+      expect(run(id, { lines })).toEqual({
+        found: [],
+        reasons: ["totals_unclear"],
+      });
+  });
+
+  test("S39.1 a fee under another name of a daily charge is not added to it", () => {
+    const lines = [nursing(6), nursing(1, { at: 10, text: "Nursing Fee" })];
+    expect(run("DAILY-EXCESS", { lines })).toEqual({
+      found: [],
+      reasons: ["totals_unclear"],
+    });
+  });
+
+  test("S41.6 rooms with no rate on the shared night are listed", () => {
+    const lines = [
+      room(1, "icu-bed", 2, 1, 2),
+      { ...room(2, ward, 5, 2, 6), ratePaise: null },
+    ];
+    expect(run("ROOM-OVERLAP", { lines }).reasons).toEqual(["not_printed"]);
+  });
+});

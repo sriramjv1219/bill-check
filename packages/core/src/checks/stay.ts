@@ -71,6 +71,17 @@ export const hasTwoNames = (rooms: CheckLine[]) =>
       ),
     );
 
+/**
+ * Whether a newborn's intensive care stands beside another room. The bill can then be of two patients, the mother and
+ * the baby.
+ */
+export const hasBaby = (rooms: CheckLine[]) => {
+  const ofBaby = rooms.filter(({ itemId }) =>
+    words.baby.includes(itemId ?? ""),
+  );
+  return ofBaby.length > 0 && ofBaby.length < rooms.length;
+};
+
 /** A row that costs nothing is no day that is charged. */
 export const isCharged = ({ amountPaise, ratePaise }: CheckLine) =>
   amountPaise !== 0 && ratePaise !== 0;
