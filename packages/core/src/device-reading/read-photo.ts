@@ -123,6 +123,7 @@ export function readPhotoPage(
           ...paddle.sections,
         ]),
       ],
+      group: paddle.group ?? tesseract.group,
       serial: serials.last,
       after: serials.after,
     },

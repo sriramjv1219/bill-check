@@ -27,6 +27,7 @@ export function whyIncomplete(
   entries: Entry[],
   carry: Carry,
 ): "no_columns" | "incomplete_text" | null {
+  if (layout.unsure) return "incomplete_text";
   const used = new Map<unknown, number>();
   for (const entry of entries)
     for (const piece of piecesOf(entry)) {
@@ -37,6 +38,9 @@ export function whyIncomplete(
   if ([...used.values()].some((times) => times > 1)) return "incomplete_text";
 
   const rows = rowsOf(entries);
+  // Then the names stand where we did not look.
+  if (rows.length && rows.every(({ text }) => !text.length))
+    return "incomplete_text";
   const names = new Map(rows.map(({ line, text }) => [line, text]));
   for (const [at, line] of layout.lines.entries()) {
     if (isAside(layout, at)) continue;
@@ -66,13 +70,20 @@ export function whyIncomplete(
   return isMisColumned(entries) ? "incomplete_text" : null;
 }
 
-/** Quantity x rate against the amount of a row. Null if one of them is not printed. */
+/** Quantity x rate, without the discount of the row, against its amount. Null if one of them is not printed. */
 export function rowSum({ figures }: Row) {
   const milli = toQuantity(figures.qty?.text ?? null)?.milli;
   const rate = toPaise(figures.rate?.text ?? null);
   const amount = toPaise(figures.amount?.text ?? null);
   if (milli === undefined || rate === null || amount === null) return null;
-  return { due: Math.round((milli * rate) / 1000), amount };
+  const due = Math.round((milli * rate) / 1000);
+  // Some bills print a discount for each row that is not taken off yet.
+  const less = figures.discount?.text ?? "";
+  const share = /^(\d{1,2}(?:\.\d{1,2})?)\s*%$/.exec(less)?.[1];
+  const off = share ? Math.round((due * Number(share)) / 100) : toPaise(less);
+  const after = due - (off ?? 0);
+  const away = (sum: number) => Math.abs(Math.abs(sum) - Math.abs(amount));
+  return { due: away(after) < away(due) ? after : due, amount };
 }
 
 /**
@@ -88,6 +99,11 @@ function isMisColumned(entries: Entry[]): boolean {
       sum && Math.abs(Math.abs(sum.due) - Math.abs(sum.amount)) > 100,
   );
   if (wrong.length <= reading.misColumned * rows.length) return false;
+  const proved = new Set(
+    entries.flatMap((entry) =>
+      entry.is === "subtotal" ? (entry.above ?? []) : [],
+    ),
+  );
   let total = 0;
   let broken = false;
   let whole = false;
@@ -95,9 +111,10 @@ function isMisColumned(entries: Entry[]): boolean {
   for (const entry of entries)
     if (entry.is === "row") {
       total += toPaise(entry.figures.amount!.text)!;
-      if (wrong.some(({ row }) => row === entry)) badRows++;
+      if (!proved.has(entry.line) && wrong.some(({ row }) => row === entry))
+        badRows++;
       whole = true;
-    } else if (entry.is === "subtotal" && whole) {
+    } else if (entry.is === "subtotal" && !entry.above && whole) {
       if (badRows && Math.abs(total - toPaise(entry.amount.text)!) > 100)
         broken = true;
       total = 0;

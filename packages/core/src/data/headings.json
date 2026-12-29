@@ -9,15 +9,25 @@
     "item name",
     "item description",
     "service",
-    "service name"
+    "service name",
+    "services",
+    "services / investigation"
   ],
-  "qty": ["qty", "quantity", "units", "nos", "days", "no of days"],
+  "qty": ["qty", "quantity", "units", "nos", "days", "no of days", "exc qty"],
   "rate": ["rate", "unit price", "price", "unit rate"],
   "mrp": ["mrp"],
   "discount": ["disc", "discount"],
   "tax": ["gst", "tax", "tax amt"],
-  "amount": ["amount", "amt", "net amt", "net amount", "total", "value"],
+  "amount": [
+    "amount",
+    "amt",
+    "net amt",
+    "net amount",
+    "total",
+    "value",
+    "exc amt"
+  ],
   "batch": ["batch", "batch no"],
   "expiry": ["exp", "expiry"],
-  "taxCode": ["hsn", "sac", "hsn code", "code"]
+  "taxCode": ["hsn", "sac", "hsn code", "code", "service code"]
 }

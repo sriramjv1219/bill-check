@@ -52,7 +52,13 @@ export type Entry = { line: Line } & (
       /** The lines that a long name goes on in. */
       more: Line[];
     }
-  | { is: "subtotal"; section: string; amount: Piece }
+  | {
+      is: "subtotal";
+      section: string;
+      amount: Piece;
+      /** It stands above its rows. These are the ones that add up to it, if any do. */
+      above?: Line[];
+    }
   | {
       is: "total";
       name: TotalName;
@@ -75,6 +81,16 @@ export type Carry = {
   sections: string[];
   /** What the first page prints above its table. Later pages often print it again. */
   above: string[] | null;
+  /** On a bill that prints the total of a group above its rows: the group that goes on. */
+  group?: Group | null;
+};
+
+/** A group of rows whose total stands above them, and what is left of it. */
+type Group = {
+  name: string;
+  leftPaise: number;
+  /** It has smaller groups in it. */
+  nested: boolean;
 };
 
 export const firstPage: Carry = {
@@ -92,6 +108,7 @@ export type Layout = {
   /** The columns that are valid from this line on, by its number. The heading itself is one or two lines above it. */
   tables: { from: number; heading: number; columns: Column[] }[];
   by: Columns["by"] | null;
+  unsure?: Columns["unsure"];
   /**
    * Lines that are no part of the bill's content: page numbers, the total of a page and what is carried to the next
    * one, and the top of the first page printed again.
@@ -153,6 +170,13 @@ export function layOut(
     });
     at += found.lines - 1;
   }
+  // In a photo, the headings of the other reader come first.
+  if (!loose)
+    for (const [i, table] of tables.entries()) {
+      const end = tables[i + 1];
+      const own = lines.slice(table.from, end && end.from - end.heading);
+      table.columns = withNames(table.columns, own, height);
+    }
   if (tables.length) {
     // Above the first heading, the table of the page before can still go on.
     if (carry.columns)
@@ -181,11 +205,18 @@ export function layOut(
   // Columns known by their headings go on. A guess is made again, because this page can have a column more.
   const found =
     (carry.columns?.by === "words" ? carry.columns : null) ??
-    columnsBySums(table, height) ??
+    columnsBySums(table, height, loose) ??
     carry.columns ??
     columnsByTotal(table, height, totals);
   if (found) tables.push({ from: 0, heading: 0, columns: found.columns });
-  return { lines, height, tables, by: found?.by ?? null, aside };
+  return {
+    lines,
+    height,
+    tables,
+    by: found?.by ?? null,
+    ...(found?.unsure && { unsure: found.unsure }),
+    aside,
+  };
 }
 
 export const columnsAt = ({ tables }: Layout, line: number): Column[] =>
@@ -225,6 +256,59 @@ export function columnOf(
 
 /** A name can stand under any heading that is not for numbers. */
 const textColumns = ["text", "batch", "expiry", "taxCode", "unknown"];
+
+/**
+ * If no heading for the names is known, the heading with words under it is the one. Otherwise the family would see lines
+ * without a name. A photo reader can see one heading as two, so its neighbours with words belong to it.
+ */
+export function withNames(
+  columns: Column[],
+  lines: Line[],
+  height: number,
+): Column[] {
+  if (columns.some(({ name }) => name === "text")) return columns;
+  const words = lines.flatMap(({ pieces }) =>
+    pieces.length > 2
+      ? pieces.filter(
+          ({ text }) =>
+            /[a-z]{2}/i.test(text) && !toDates(text) && !isNumber(text),
+        )
+      : [],
+  );
+  const runs: { columns: Column[]; letters: number }[] = [];
+  let before: Column | undefined;
+  for (const column of columns.toSorted((a, b) => a.left - b.left)) {
+    const letters = words
+      .filter(
+        (piece) =>
+          (piece.left < column.right && piece.right > column.left) ||
+          columnOf(piece, columns, height) === column,
+      )
+      .reduce((sum, { text }) => sum + text.length, 0);
+    const run = runs.at(-1);
+    if (column.name === "unknown" && letters)
+      if (run && before && run.columns.includes(before)) {
+        run.columns.push(column);
+        run.letters += letters;
+      } else runs.push({ columns: [column], letters });
+    before = column;
+  }
+  const [names] = runs.sort((a, b) => b.letters - a.letters);
+  if (!names) return columns;
+  return columns.flatMap((column): Column[] =>
+    column === names.columns[0]
+      ? [
+          {
+            name: "text",
+            left: column.left,
+            right: names.columns.at(-1)!.right,
+          },
+        ]
+      : names.columns.includes(column)
+        ? []
+        : [column],
+  );
+}
 
 function readRow(
   line: Line,
@@ -342,13 +426,121 @@ const underNames = (line: Line, row: Row, h: number) =>
 const isReceiptsHeading = (text: string) =>
   /^(?:advance |deposit |payment )?receipts?(?: details)?$/.test(simple(text));
 
+type Head = { rows: Line[]; section: string };
+
+/**
+ * The totals that stand above their rows, by line, on one or two levels. Such a line has only a name and an amount, as
+ * some charges have. So it has to be proved: the rows below it add up to it to the paisa, and they have a date or a
+ * number, which it has not. Once a page has proved that it is made this way, a bold line among rows that are not bold
+ * is one too, because the hospital can have printed a wrong sum, or the group goes on on the next page.
+ */
+function headsOf(
+  layout: Layout,
+  carry: Carry,
+  loose: boolean,
+): { heads: Map<Line, Head>; group: Group | null } {
+  type Seen = {
+    line: Line;
+    paise: number;
+    is: "row" | "maybe" | "end";
+    marked: boolean;
+    bold: boolean;
+  };
+  const seen = layout.lines.flatMap((line, at): Seen[] => {
+    const columns = columnsAt(layout, at);
+    if (isAside(layout, at) || !columns.length) return [];
+    const bold = line.pieces.every((piece) => piece.bold);
+    const label = labelOf(line);
+    const amount = onlyAmount(line);
+    const dated = line.pieces.some(({ text }) => toDates(text));
+    if (amount && !dated && /[a-z]{2}/i.test(label)) {
+      const paise = toPaise(amount.text)!;
+      const one = { line, paise, marked: false, bold };
+      if (totalOf(label, loose)) return [{ ...one, is: "end" }];
+      if (
+        subtotalOf(label, carry.sections, loose) !== null ||
+        receiptOf(label, loose) !== null
+      )
+        return [];
+      return [{ ...one, is: "maybe" }];
+    }
+    const row = readRow(line, columns, layout.height, null, loose);
+    const paise = toPaise(row?.figures.amount?.text ?? null);
+    if (!row || paise === null) return [];
+    const marked = !!row.dates || row.serial !== null;
+    return [{ line, paise, is: "row", marked, bold }];
+  });
+
+  const proofs = new Map<Line, Line[]>();
+  for (const [i, { line, paise, is, bold }] of seen.entries()) {
+    if (is !== "maybe" || paise <= 0) continue;
+    let sum = 0;
+    const rows: Seen[] = [];
+    for (const next of seen.slice(i + 1)) {
+      if (next.is === "end") break;
+      if (next.is === "maybe") continue;
+      sum += next.paise;
+      rows.push(next);
+      if (sum !== paise) continue;
+      if (rows.every((row) => row.marked || (bold && !row.bold)))
+        proofs.set(
+          line,
+          rows.map((row) => row.line),
+        );
+      break;
+    }
+  }
+  // One row of the same amount below a charge is chance. Two that add up to it are not.
+  const isMade =
+    !!carry.group || [...proofs.values()].some((r) => r.length > 1);
+  if (!isMade) return { heads: new Map(), group: null };
+
+  const heads = new Map<Line, Head>();
+  let group = carry.group ?? null;
+  let isNew = false;
+  /** 2 if the name is in our list, and 1 if it is only much alike: "CARDIOLOGY" is not "RADIOLOGY". */
+  const known = (name: string) =>
+    isSection(name, [], false) ? 2 : loose && isSection(name, [], true) ? 1 : 0;
+  const plainRows = seen.some(({ is, bold }) => is === "row" && !bold);
+  for (const { line, paise, is, bold } of seen) {
+    if (is === "end") group = null;
+    if (is === "row") {
+      if (group) group = { ...group, leftPaise: group.leftPaise - paise };
+      isNew = false;
+    }
+    if (is !== "maybe") continue;
+    const rows = proofs.get(line);
+    if (!rows && !(bold && plainRows)) continue;
+    const name = labelOf(line);
+    const inside: boolean =
+      !!group &&
+      paise > 0 &&
+      paise <= group.leftPaise &&
+      (group.nested || isNew);
+    if (group && inside) group = { ...group, nested: true };
+    else group = { name, leftPaise: paise, nested: false };
+    isNew = !inside;
+    // "CARDIOLOGY" inside "Consultation Charges": the name that we know says what was charged.
+    const section: string =
+      inside && known(group.name) > known(name) ? group.name : name;
+    heads.set(line, { rows: rows ?? [], section });
+  }
+  return { heads, group };
+}
+
 /** Names every line of a page. Lines that mean nothing to us are left out, but their numbers are counted later. */
 export function readEntries(
   layout: Layout,
   carry: Carry,
   { loose = false } = {},
-): { entries: Entry[]; section: string | null; sections: string[] } {
+): {
+  entries: Entry[];
+  section: string | null;
+  sections: string[];
+  group: Group | null;
+} {
   const { lines, height } = layout;
+  const { heads, group } = headsOf(layout, carry, loose);
   const entries: Entry[] = [];
   const sections = [...carry.sections];
   let section = carry.section;
@@ -360,6 +552,20 @@ export function readEntries(
     const columns = columnsAt(layout, at);
     const amount = onlyAmount(line);
     const label = labelOf(line);
+    const head = heads.get(line);
+    if (amount && head) {
+      const { rows } = head;
+      entries.push({
+        is: "subtotal",
+        line,
+        section: label,
+        amount,
+        above: rows,
+      });
+      ({ section } = head);
+      inReceipts = false;
+      continue;
+    }
     if (amount && label) {
       const named = subtotalOf(label, sections, loose);
       if (named !== null) {
@@ -447,7 +653,7 @@ export function readEntries(
         sections.push(label);
     }
   }
-  return { entries, section, sections };
+  return { entries, section, sections, group };
 }
 
 /** The numbers that a reading used, each one as often as it used it. */

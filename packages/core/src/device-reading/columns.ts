@@ -1,7 +1,7 @@
 import headings from "../data/headings.json" with { type: "json" };
 import reading from "../data/reading.json" with { type: "json" };
 import { hasPaise, toDates, toPaise, toQuantity } from "./figures";
-import { isNumber, type Line, type Piece } from "./lines";
+import { isNumber, median, type Line, type Piece } from "./lines";
 
 // Finds the columns of a table: by their headings, otherwise by quantity x rate = amount, otherwise by the total.
 
@@ -19,6 +19,8 @@ export type Column = {
 export type Columns = {
   columns: Column[];
   by: "words" | "sums" | "total" | "other_reader";
+  /** Nothing says which column is the quantity and which the rate. Then neither has a name. */
+  unsure?: true;
 };
 
 /** Lower case, and without spaces, punctuation or a currency: "Amount (Rs.)" becomes "amount". */
@@ -65,23 +67,44 @@ export function headingOf(text: string, loose: boolean): ColumnName | null {
   return best;
 }
 
-/** Two headings that stand so close that they came as one text, such as "Sl No Date". */
+/** The texts of two or more headings that came as one, or null. "Service CodeServices" is without a space between them. */
+function headingsIn(text: string, loose: boolean): string[] | null {
+  const cuts = [...text.matchAll(/\s+|(?<=[a-z])(?=[A-Z])/g)].map(
+    ({ index }) => index,
+  );
+  // The longest first heading counts: "Service Code" and not "Service".
+  for (const cut of cuts.toReversed()) {
+    const first = text.slice(0, cut);
+    if (!headingOf(first, loose)) continue;
+    const rest = text.slice(cut).trim();
+    const others = headingOf(rest, loose) ? [rest] : headingsIn(rest, loose);
+    if (others) return [first, ...others];
+  }
+  return null;
+}
+
+/** Headings that stand so close that they came as one text, such as "Sl No Date". */
 function apart(piece: Piece, loose: boolean): Piece[] {
   if (headingOf(piece.text, false)) return [piece];
-  const isOne = headingOf(piece.text, loose);
-  const words = piece.text.split(/\s+/);
-  for (let at = 1; at < words.length; at++) {
-    const first = words.slice(0, at).join(" ");
-    const second = words.slice(at).join(" ");
-    const exact = !!isOne || !loose;
-    if (!headingOf(first, !exact) || !headingOf(second, !exact)) continue;
-    const letter = (piece.right - piece.left) / piece.text.length;
-    return [
-      { ...piece, text: first, right: piece.left + first.length * letter },
-      { ...piece, text: second, left: piece.right - second.length * letter },
-    ];
-  }
-  return [piece];
+  // Headings that are right to the letter count before those that are only much alike.
+  const found =
+    headingsIn(piece.text, false) ??
+    (loose && !headingOf(piece.text, true)
+      ? headingsIn(piece.text, true)
+      : null);
+  if (!found) return [piece];
+  const letter = (piece.right - piece.left) / piece.text.length;
+  let from = 0;
+  return found.map((text) => {
+    const at = piece.text.indexOf(text, from);
+    from = at + text.length;
+    return {
+      ...piece,
+      text,
+      left: piece.left + at * letter,
+      right: piece.left + from * letter,
+    };
+  });
 }
 
 /** Neighbouring pieces that make one heading, such as "Description", "of" and "Service". */
@@ -212,40 +235,103 @@ function groupsOf(lines: Line[], height: number): Group[] {
   return merged.filter(({ cells }) => cells.size >= 2);
 }
 
+/** In thousandths: "2 days", "1.5" and also "1,200.00". */
+const milliOf = (text: string | undefined) => {
+  const quantity = toQuantity(text ?? null)?.milli;
+  const paise = quantity === undefined ? toPaise(text ?? null) : null;
+  return quantity ?? (paise === null ? null : paise * 10);
+};
+
+/** The quantity or rate that a heading above a group of numbers names. The nearest heading counts. */
+function namedAbove(
+  { left, right, cells }: Group,
+  lines: Line[],
+  loose: boolean,
+): "qty" | "rate" | null {
+  const top = Math.min(...[...cells.keys()].map((line) => line.top));
+  for (const line of lines.toReversed()) {
+    if (line.top >= top) continue;
+    for (const piece of line.pieces) {
+      if (piece.left >= right || piece.right <= left) continue;
+      const name = headingOf(piece.text, loose);
+      if (name === "qty" || name === "rate") return name;
+    }
+  }
+  return null;
+}
+
+/**
+ * Quantity x rate is the same either way round, so the sums alone do not say which of the two is which. A heading does,
+ * or paise, which only a rate has. Otherwise the quantity is the first and the smaller one. If it is only one of these,
+ * nobody knows: a family must not read 34 x 5.00 where the bill says 5 x 34.00.
+ */
+function isRateFirst(
+  first: Group,
+  second: Group,
+  rows: Line[],
+  lines: Line[],
+  loose: boolean,
+): boolean | null {
+  const names = [first, second].map((group) => namedAbove(group, lines, loose));
+  const says = [names[0] === "rate", names[1] === "qty"].some(Boolean);
+  const denies = [names[0] === "qty", names[1] === "rate"].some(Boolean);
+  if (says !== denies) return says;
+  const [a, b] = [first, second].map(({ cells }) =>
+    rows.map((line) => cells.get(line)!.text),
+  ) as [string[], string[]];
+  const broken = (texts: string[]) =>
+    texts.some((text) => hasPaise(text) && toPaise(text)! % 100 !== 0);
+  if (broken(a) !== broken(b)) return broken(a);
+  const usual = (texts: string[]) =>
+    median(texts.map((text) => milliOf(text) ?? 0));
+  return usual(a) <= usual(b) ? false : null;
+}
+
 /**
  * Without headings, three groups of numbers are quantity, rate and amount if they multiply on most rows. If two
  * choices are equally good, nothing is chosen.
  */
-export function columnsBySums(lines: Line[], height: number): Columns | null {
+export function columnsBySums(
+  lines: Line[],
+  height: number,
+  loose = false,
+): Columns | null {
   const groups = groupsOf(lines, height);
   let best: { trio: [Group, Group, Group]; hits: number } | null = null;
   let tie = false;
-  for (const [i, qty] of groups.entries())
-    for (const [j, rate] of groups.slice(i + 1).entries())
+  for (const [i, one] of groups.entries())
+    for (const [j, other] of groups.slice(i + 1).entries())
       for (const amount of groups.slice(i + j + 2)) {
         let rows = 0;
         let hits = 0;
-        for (const [line, piece] of qty.cells) {
-          const milli = toQuantity(piece.text)?.milli;
-          const each = toPaise(rate.cells.get(line)?.text ?? null);
+        for (const line of one.cells.keys()) {
+          const a = milliOf(one.cells.get(line)?.text);
+          const b = milliOf(other.cells.get(line)?.text);
           const all = toPaise(amount.cells.get(line)?.text ?? null);
-          if (milli === undefined || each === null || all === null) continue;
+          // Zero times anything is no proof. A column of discounts can be full of zeros.
+          if (!a || !b || !all) continue;
           rows++;
-          if (Math.abs((milli * each) / 1000 - all) <= 100) hits++;
+          if (Math.abs((a * b) / 10_000 - all) <= 100) hits++;
         }
         if (hits < 3 || hits < reading.bySums * rows) continue;
         if (best && best.hits === hits) tie = true;
         if (!best || best.hits < hits) {
-          best = { trio: [qty, rate, amount], hits };
+          best = { trio: [one, other, amount], hits };
           tie = false;
         }
       }
   if (!best || tie) return null;
-  const [qty, rate, amount] = best.trio;
+  const [first, second, amount] = best.trio;
+  const proofs = [...amount.cells.keys()].filter(
+    (line) => first.cells.has(line) && second.cells.has(line),
+  );
+  const turned = isRateFirst(first, second, proofs, lines, loose);
+  const [qty, rate] = turned ? [second, first] : [first, second];
   const rows = [...amount.cells.keys()].filter((line) => rate.cells.has(line));
+  const unsure = turned === null;
   const columns: Column[] = [
-    { name: "qty", left: qty.left, right: qty.right },
-    { name: "rate", left: rate.left, right: rate.right },
+    { name: unsure ? "unknown" : "qty", left: qty.left, right: qty.right },
+    { name: unsure ? "unknown" : "rate", left: rate.left, right: rate.right },
     { name: "amount", left: amount.left, right: amount.right },
   ];
   for (const group of groups) {
@@ -262,17 +348,31 @@ export function columnsBySums(lines: Line[], height: number): Columns | null {
         toPaise(rate.cells.get(line)!.text)!,
     );
     if (
+      !unsure &&
       money.length &&
       group.right > rate.right &&
       group.right < amount.right &&
       above.length * 2 > money.length
     )
       columns.push({ name: "mrp", ...place });
-    else if (!money.length && group.right < qty.left && isSerial(group, onRows))
+    else if (
+      !money.length &&
+      group.right < first.left &&
+      isSerial(group, onRows)
+    )
       columns.push({ name: "serial", ...place });
-    else if (money.length) columns.push({ name: "unknown", ...place });
+    // A discount of 0 on every row has no paise. Without a column of its own, it would be taken for the quantity.
+    else if (
+      money.length ||
+      (group.left > first.right && group.right < amount.right)
+    )
+      columns.push({ name: "unknown", ...place });
   }
-  return { columns: withText(columns, rows), by: "sums" };
+  return {
+    columns: withText(columns, rows, first.left),
+    by: "sums",
+    ...(unsure && { unsure }),
+  };
 }
 
 /** Numbers that go up by one from row to row. */
@@ -317,12 +417,15 @@ export function withSerials(columns: Column[], lines: Line[]): Column[] {
 }
 
 /** The dates and the item names of rows without headings. */
-function withText(columns: Column[], rows: Line[]) {
-  const first = Math.min(
+function withText(
+  columns: Column[],
+  rows: Line[],
+  first = Math.min(
     ...columns
       .filter(({ name }) => name !== "serial" && name !== "unknown")
       .map(({ left }) => left),
-  );
+  ),
+) {
   const add = (name: ColumnName, pieces: Piece[]) => {
     if (pieces.length)
       columns.push({

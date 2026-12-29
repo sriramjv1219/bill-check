@@ -8,6 +8,7 @@ import {
   isAside,
   layOut,
   readEntries,
+  withNames,
   type Carry,
   type Entry,
   type Layout,
@@ -119,6 +120,8 @@ function joinPaise(words: Word[], shape: number): Word[] {
       last &&
       /^\d{2}$/.test(word.text) &&
       /^\W*\d[\d,.]*$/.test(last.text) &&
+      // A discount of 0 beside a quantity of 12 is not 0.12.
+      (last.text !== "0" || word.text === "00") &&
       !hasPaise(last.text) &&
       Math.abs(word.top + word.bottom - last.top - last.bottom) < height &&
       word.left > last.left &&
@@ -139,6 +142,7 @@ export type PhotoText = {
   entries: Entry[];
   section: string | null;
   sections: string[];
+  group: Carry["group"];
   /** Characters read in all. */
   letters: number;
   shape: number;
@@ -211,7 +215,8 @@ export function readPhotoText(
         table.from,
         end && end.from - end.heading,
       );
-      return { ...table, columns: withSerials(table.columns, lines) };
+      const columns = withSerials(table.columns, lines);
+      return { ...table, columns: withNames(columns, lines, found.height) };
     }),
   });
   const last = layout.tables.at(-1);
