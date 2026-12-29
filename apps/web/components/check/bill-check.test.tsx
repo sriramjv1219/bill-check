@@ -1,0 +1,235 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, test, vi } from "vitest";
+import {
+  checkScreen,
+  newBill,
+  newPage,
+  points,
+  rulesFile,
+  runChecks,
+  sayCheck,
+  toCheckBill,
+  whoToAsk,
+  wording,
+  type BillRecord,
+  type PageRecord,
+  type ReadPage,
+  type ReadRow,
+} from "@bill-check/core";
+import { items } from "@bill-check/core/items";
+import { opening, type State } from "@/lib/check/check";
+import { CorrectLine } from "./correct-line";
+import { FindingScreen } from "./finding";
+import { CheckScreens } from "./screens";
+
+let state: State = opening;
+vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
+
+const row = (serial: number, more: Partial<ReadRow> = {}): ReadRow => ({
+  section: "Pharmacy",
+  serial,
+  text: `Item ${serial}`,
+  from: "2026-03-02",
+  to: null,
+  qty: "2",
+  unit: null,
+  rate: "5.00",
+  mrp: null,
+  amount: "10.00",
+  discount: null,
+  tax: null,
+  top: 10 + serial,
+  bottom: 11 + serial,
+  ...more,
+});
+
+const pdfPage = (
+  rows: ReadRow[],
+  more: Partial<ReadPage> = {},
+): PageRecord => ({
+  ...newPage(1, 1, "pdf"),
+  results: { P1: { ok: true, why: null } },
+  pdf: {
+    why: null,
+    noMoney: false,
+    carry: {} as never,
+    page: {
+      isBill: true,
+      printedPage: null,
+      printedPages: null,
+      header: null,
+      billNumber: null,
+      pdfCheck: "passed",
+      rows,
+      subtotals: [],
+      discountPercent: null,
+      totals: {},
+      receipts: [],
+      unread: [],
+      ...more,
+    },
+  },
+});
+
+/** Each of these rows charges more than its quantity and rate. */
+const wrong = (n: number) =>
+  Array.from({ length: n }, (_, i) => row(i + 1, { amount: `${20 + i}.00` }));
+
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, "|")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"')
+    .replace(/\|+/g, "|");
+
+const show = (page: PageRecord, record: Partial<BillRecord> = {}) => {
+  state = {
+    ...opening,
+    screen: "first_look",
+    items,
+    reading: {
+      pages: [page],
+      now: null,
+      carriedOn: null,
+      bill: { ...newBill("r"), ...record },
+    },
+  };
+  return text(renderToStaticMarkup(<CheckScreens />));
+};
+
+const checked = (page: PageRecord) => {
+  const bill = toCheckBill(newBill("r"), [page], items)!;
+  return { bill, ...runChecks(bill) };
+};
+
+describe("S42 see the bill check", () => {
+  test("S42.1 a PDF bill shows the points, the amount in question, the top 3 and the others", () => {
+    const shown = show(pdfPage(wrong(4), { totals: { gross: "86.00" } }));
+    expect(shown).toContain(sayCheck.points(4));
+    // 10 + 11 + 12 + 13 rupees more than quantity times rate.
+    expect(shown).toContain(`${checkScreen.totalAtStake}|₹46.00`);
+    expect(shown).toContain(sayCheck.top(3));
+    // The largest amount first.
+    expect(shown.indexOf("Item 4")).toBeLessThan(shown.indexOf("Item 3"));
+    expect(shown.indexOf(checkScreen.others)).toBeLessThan(
+      shown.indexOf("Item 1"),
+    );
+    expect(shown).not.toContain(wording.firstLook.pdf);
+  });
+
+  test("S42.2 with no point it says what was checked, and never that the bill is correct", () => {
+    const shown = show(pdfPage([row(1)], { totals: { gross: "10.00" } }));
+    expect(shown).toContain(checkScreen.none);
+    expect(shown).toContain(checkScreen.notConfirm);
+    expect(shown).not.toContain(checkScreen.totalAtStake);
+    const part = show(
+      pdfPage([row(1)], { unread: [{ afterRow: 1, reason: "blurred" }] }),
+    );
+    expect(part).toContain(checkScreen.nonePart);
+  });
+
+  test("S42.3 a point has the row, what we saw, why, what to ask, the amount, the paper and who to ask", () => {
+    const { bill, findings } = checked(
+      pdfPage(wrong(1), { totals: { gross: "20.00" } }),
+    );
+    const shown = text(
+      renderToStaticMarkup(
+        <FindingScreen
+          finding={findings[0]!}
+          bill={bill}
+          version={rulesFile.version}
+          mark={undefined}
+          onBack={() => {}}
+          onCorrect={() => {}}
+        />,
+      ),
+    );
+    for (const part of [
+      "Page 1, row 1",
+      "Item 1",
+      "2 × ₹5.00",
+      "Page 1, row 1: 2 × ₹5.00 comes to ₹10.00, but the bill appears to charge ₹20.00.",
+      checkScreen.classes.likely_error,
+      points.quantityRate.why,
+      points.quantityRate.ask,
+      `${checkScreen.atStake}|₹10.00`,
+      "Itemised bill",
+      whoToAsk.hospital,
+      checkScreen.willAsk,
+      checkScreen.notPursuing,
+      checkScreen.correct,
+      sayCheck.version("CAL-01", rulesFile.version),
+      checkScreen.backToPoints,
+    ])
+      expect(shown).toContain(part);
+  });
+
+  test("S42.4 what could not be checked is listed with a plain reason for each", () => {
+    const page = pdfPage([row(1)]);
+    const shown = show(page);
+    const { notRun } = checked(page);
+    expect(notRun.length).toBeGreaterThan(0);
+    for (const { checkId, reason } of notRun) {
+      expect(shown).toContain(checkScreen.checkNames[checkId]);
+      expect(shown).toContain(checkScreen.reasons[reason]);
+    }
+  });
+
+  test("S42.5 a mark stays on its point after the checks run again", () => {
+    const page = pdfPage(wrong(1), { totals: { gross: "20.00" } });
+    const [finding] = checked(page).findings;
+    const shown = show(page, { marks: { [finding!.key]: "ask" } });
+    expect(shown).toContain(checkScreen.willAsk);
+  });
+
+  test("S42.7 every line, the money, the correction and more pages stay", () => {
+    const shown = show(pdfPage([row(1)]));
+    for (const part of [
+      wording.firstLook.money.heading,
+      checkScreen.seeLines,
+      wording.firstLook.change,
+      checkScreen.addPages,
+    ])
+      expect(shown).toContain(part);
+  });
+
+  test("S41.8 a bill with a photo page shows no point", () => {
+    const shown = show({ ...pdfPage(wrong(1)), handledAs: "photo" });
+    expect(shown).toContain(wording.firstLook.photos);
+    expect(shown).not.toContain(checkScreen.why);
+    expect(shown).not.toContain(sayCheck.points(1));
+  });
+});
+
+describe("S44 correct a line", () => {
+  test("S44.1 the four boxes hold what was read", () => {
+    const html = renderToStaticMarkup(
+      <CorrectLine
+        line={{
+          page: 1,
+          place: 1,
+          serial: 14,
+          section: null,
+          category: "medicines",
+          itemId: null,
+          text: "Item",
+          qtyMilli: 2000,
+          unit: null,
+          ratePaise: 500,
+          amountPaise: 2000,
+          notClear: [],
+        }}
+        page={pdfPage([])}
+        onDone={() => {}}
+      />,
+    );
+    expect(text(html)).toContain(sayCheck.correctRow(14));
+    expect(text(html)).toContain(checkScreen.correctText);
+    expect([...html.matchAll(/value="([^"]*)"/g)].map((m) => m[1])).toEqual([
+      "Item",
+      "2",
+      "5.00",
+      "20.00",
+    ]);
+  });
+});

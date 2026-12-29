@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { say, wording } from ".";
+import { checkScreen, sayCheck } from "./check";
 import { papers, place, points, whoToAsk } from "./points";
 
 // Words that accuse, or that promise something. See docs/PRODUCT.md, "Never".
@@ -38,6 +39,16 @@ test("S37.1 no sentence of a point contains a blocked word or an exclamation mar
       why,
       ask,
     ]),
+  ];
+  expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
+});
+
+test("S45.2 no sentence of the bill check screens contains a blocked word or an exclamation mark", () => {
+  const all = [
+    ...sentences(checkScreen),
+    ...Object.values(sayCheck).flatMap((say) =>
+      [1, 2].map((n) => (say as (a: number, b: number) => string)(n, n)),
+    ),
   ];
   expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
 });

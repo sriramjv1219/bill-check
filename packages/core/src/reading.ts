@@ -70,6 +70,28 @@ export type NoHelp = {
 /** What the family can correct. */
 export type Stay = Pick<Header, "hospital" | "admitted" | "discharged">;
 
+/** A line as the family set it right. It stays with the line only as long as that line was read the same way. */
+export type LineEdit = {
+  /** The file of its page, the number of the page in that file, and the place of the line on the page, from 1. */
+  file: number;
+  at: number;
+  line: number;
+  was: { source: PageSource; text: string; amountPaise: number | null };
+  text: string;
+  qtyMilli: number | null;
+  ratePaise: number | null;
+  amountPaise: number | null;
+};
+
+/** Which reader the lines of a page come from. */
+export type PageSource = "ai" | "pdf" | "photo";
+
+export const sourceOf = ({ results }: PageRecord): PageSource =>
+  results.O3?.ok || results.P2?.ok ? "ai" : results.P1?.ok ? "pdf" : "photo";
+
+/** "Will ask" or "Not pursuing", by the key of a point. */
+export type Mark = "ask" | "not_pursuing";
+
 export type BillRecord = {
   /** The readers this bill began with. */
   readers: string;
@@ -87,6 +109,9 @@ export type BillRecord = {
   noHelp: NoHelp | null;
   /** What the family changed of the hospital and dates. A date they took out is null. */
   corrected: Partial<Stay> | null;
+  /** Lines that the family set right. */
+  edits?: LineEdit[];
+  marks?: Record<string, Mark>;
 };
 
 export const newBill = (readers: string): BillRecord => ({

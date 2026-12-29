@@ -1,0 +1,171 @@
+"use client";
+
+import {
+  checkScreen as words,
+  papers,
+  place,
+  points,
+  quantity,
+  rupees,
+  say,
+  sayCheck,
+  whoToAsk,
+  type CheckBill,
+  type CheckLine,
+  type Finding,
+  type Mark,
+  type Template,
+} from "@bill-check/core";
+import { Explained } from "@/components/explained";
+import { Screen } from "@/components/screen";
+import { Button } from "@/components/ui/button";
+import { Row } from "./overview";
+import { Problems } from "./problems";
+import { check } from "./use-check";
+
+export const titleOf = (finding: Finding, { lines }: CheckBill) =>
+  lines.find(({ id }) => id === finding.lineIds[0])?.text ??
+  words.totalTitles[finding.checkId]!;
+
+export const sentencesOf = ({ cases }: Finding) =>
+  cases.map(({ template, values }) =>
+    points[template as Template].what(values),
+  );
+
+/** The class in words, never as a colour alone. */
+export function Tags({ finding }: { finding: Finding }) {
+  return (
+    <p className="flex flex-wrap gap-2 font-semibold">
+      <span className="rounded-md border px-2">
+        {words.classes[finding.class]}
+      </span>
+      {finding.complex && (
+        <span className="rounded-md border px-2">{words.complex}</span>
+      )}
+    </p>
+  );
+}
+
+const unique = (all: string[]) => [...new Set(all)];
+
+/** Everything about one point. */
+export function FindingScreen({
+  finding,
+  bill,
+  version,
+  mark,
+  onBack,
+  onCorrect,
+}: {
+  finding: Finding;
+  bill: CheckBill;
+  version: number;
+  mark: Mark | undefined;
+  onBack: () => void;
+  onCorrect: (line: CheckLine) => void;
+}) {
+  const lines = finding.lineIds.map((id) =>
+    bill.lines.find((line) => line.id === id)!,
+  );
+  const of = finding.cases.map(({ template }) => points[template as Template]);
+  const choice = (value: Mark, label: string) => (
+    <Button
+      size="touch"
+      variant={mark === value ? "default" : "outline"}
+      className="border-input"
+      aria-pressed={mark === value}
+      onClick={() => void check.mark(finding.key, value)}
+    >
+      {mark === value && <span aria-hidden>✓&nbsp;</span>}
+      {label}
+    </Button>
+  );
+  return (
+    <Screen
+      heading={titleOf(finding, bill)}
+      selectOnLoad
+      step={3}
+      onBack={onBack}
+      actions={
+        <Button size="touch" onClick={onBack}>
+          {words.backToPoints}
+        </Button>
+      }
+    >
+      <Problems />
+      <Tags finding={finding} />
+      {sentencesOf(finding).map((sentence, i) => (
+        <p key={i} className="wrap-anywhere">
+          <Explained text={sentence} />
+        </p>
+      ))}
+      <section className="grid gap-3 rounded-lg border p-4">
+        {lines.length > 0 && (
+          <>
+            <h2 className="text-lg font-bold">{words.fromBill}</h2>
+            <ul className="grid gap-3">
+              {lines.map((line) => (
+                <li key={line.id} className="grid gap-1 border-b pb-3">
+                  <p className="font-semibold">
+                    {place(line.page, line.serial, line.at)}
+                  </p>
+                  <Row label={<Explained text={line.text} />}>
+                    {line.amountPaise === null
+                      ? say.notClear("amount")
+                      : rupees(line.amountPaise)}
+                  </Row>
+                  {line.qtyMilli !== null && line.ratePaise !== null && (
+                    <p className="text-muted-foreground tabular-nums">
+                      {quantity(line.qtyMilli)} × {rupees(line.ratePaise)}
+                    </p>
+                  )}
+                  <Button
+                    size="touch"
+                    variant="outline"
+                    className="justify-self-start border-input"
+                    onClick={() => onCorrect(line)}
+                  >
+                    {words.correct}
+                    <span className="sr-only">
+                      {" "}
+                      {place(line.page, line.serial, line.at)}
+                    </span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <Row strong label={words.atStake}>
+          {rupees(finding.atStakePaise)}
+        </Row>
+      </section>
+      <h2 className="text-xl font-bold">{words.why}</h2>
+      {unique(of.map(({ why }) => why)).map((why) => (
+        <p key={why}>
+          <Explained text={why} />
+        </p>
+      ))}
+      <h2 className="text-xl font-bold">{words.ask}</h2>
+      {unique(of.map(({ ask }) => ask)).map((ask) => (
+        <p key={ask} className="rounded-lg bg-muted p-3">
+          {ask}
+        </p>
+      ))}
+      <h2 className="text-xl font-bold">{words.paper}</h2>
+      <p>
+        <Explained text={papers[finding.checkId]} />
+      </p>
+      <h2 className="text-xl font-bold">{words.who}</h2>
+      <p>{finding.complex ? whoToAsk.complex : whoToAsk.hospital}</p>
+      <h2 className="text-xl font-bold">{words.marks}</h2>
+      <div className="grid grid-cols-2 gap-2">
+        {choice("ask", words.willAsk)}
+        {choice("not_pursuing", words.notPursuing)}
+      </div>
+      <p className="text-muted-foreground">
+        {sayCheck.version(finding.checkId, version)}
+      </p>
+    </Screen>
+  );
+}

@@ -25,6 +25,28 @@ const complexGroups: readonly Category[] = [
 
 export type Checked = { findings: Finding[]; notRun: NotRun[] };
 
+/** These add up or compare several rows, so any correction on the bill can be what made their point. */
+const overSeveral: readonly CheckId[] = [
+  "LOS-01",
+  "ROOM-OVERLAP",
+  "DAILY-EXCESS",
+  "RM-02",
+  "RX-03",
+];
+
+/**
+ * Q18: assumed. A point rests on a correction if the family changed one of its lines, or if it is about a total or
+ * counts over several rows and any line was changed.
+ */
+const restsOnCorrection = (
+  checkId: CheckId,
+  own: CheckLine[],
+  all: CheckLine[],
+) =>
+  own.some(({ corrected }) => corrected) ||
+  ((own.length === 0 || overSeveral.includes(checkId)) &&
+    all.some(({ corrected }) => corrected));
+
 function toFinding(
   rule: Rule,
   version: number,
@@ -40,7 +62,8 @@ function toFinding(
     for (const [id, paise] of Object.entries(raw.perLine))
       perLine[id] = Math.max(perLine[id] ?? 0, paise);
   const soft =
-    raws.some(({ soft }) => soft) || of.some(({ corrected }) => corrected);
+    raws.some(({ soft }) => soft) ||
+    restsOnCorrection(rule.checkId, of, [...lines.values()]);
   return {
     key: `${rule.checkId} ${raws[0]!.group}`,
     checkId: rule.checkId,

@@ -1,0 +1,144 @@
+"use client";
+
+import type { ReactNode } from "react";
+import {
+  amountInQuestion,
+  checkScreen as words,
+  rupees,
+  sayCheck,
+  type Bill,
+  type CheckBill,
+  type Checked,
+  type Finding,
+  type Mark,
+} from "@bill-check/core";
+import { Screen } from "@/components/screen";
+import { Button } from "@/components/ui/button";
+import { sentencesOf, Tags, titleOf } from "./finding";
+import { Money } from "./money";
+import { NotCheckedList, notCheckedItems } from "./not-checked-list";
+import { Overview, Row } from "./overview";
+import { check } from "./use-check";
+
+/** A part that opens on a tap. */
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="rounded-lg border px-4">
+      <summary className="flex min-h-12 cursor-pointer items-center font-semibold">
+        {title}
+      </summary>
+      <div className="pb-4">{children}</div>
+    </details>
+  );
+}
+
+/** "Bill check": the points, what could not be checked, and the rest of the bill. */
+export function BillCheck({
+  bill,
+  checkBill,
+  checked: { findings, notRun },
+  marks,
+  problem,
+  notRead,
+  onOpen,
+  onLines,
+}: {
+  bill: Bill;
+  checkBill: CheckBill;
+  checked: Checked;
+  marks: Record<string, Mark>;
+  /** What went wrong, and what was not read, as on the first look. */
+  problem: ReactNode;
+  notRead: ReactNode;
+  onOpen: (finding: Finding) => void;
+  onLines: () => void;
+}) {
+  const part = checkBill.gapPages.length > 0 || checkBill.unreadRows.length > 0;
+  const not = notCheckedItems(notRun, checkBill);
+  const cards = (some: Finding[]) => (
+    <ul className="grid gap-3">
+      {some.map((finding) => (
+        <li key={finding.key}>
+          <button
+            type="button"
+            onClick={() => onOpen(finding)}
+            className="grid w-full cursor-pointer gap-2 rounded-lg border border-input p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid"
+          >
+            <Tags finding={finding} />
+            <Row strong label={titleOf(finding, checkBill)}>
+              {rupees(finding.atStakePaise)}
+            </Row>
+            <span className="wrap-anywhere">{sentencesOf(finding)[0]}</span>
+            {marks[finding.key] && (
+              <span className="font-semibold">
+                {marks[finding.key] === "ask"
+                  ? words.willAsk
+                  : words.notPursuing}
+              </span>
+            )}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <Screen
+      heading={
+        findings.length
+          ? sayCheck.points(findings.length)
+          : part
+            ? words.nonePart
+            : words.none
+      }
+      selectOnLoad
+      step={3}
+    >
+      {problem}
+      {notRead}
+      {!findings.length && <p>{words.notConfirm}</p>}
+      <Overview bill={bill} still={false} />
+      {findings.length > 0 && (
+        <>
+          <Row strong label={words.totalAtStake}>
+            {rupees(amountInQuestion(findings, checkBill.lines))}
+          </Row>
+          <section className="grid gap-3">
+            <h2 className="text-xl font-bold">
+              {sayCheck.top(Math.min(3, findings.length))}
+            </h2>
+            {cards(findings.slice(0, 3))}
+          </section>
+          {findings.length > 3 && (
+            <section className="grid gap-3">
+              <h2 className="text-xl font-bold">{words.others}</h2>
+              {cards(findings.slice(3))}
+            </section>
+          )}
+        </>
+      )}
+      <h2 className="text-xl font-bold">{words.more}</h2>
+      {not.length > 0 && (
+        <Fold title={sayCheck.notChecked(not.length)}>
+          <NotCheckedList items={not} />
+        </Fold>
+      )}
+      <Money bill={bill} />
+      <Button
+        size="touch"
+        variant="outline"
+        className="border-input"
+        onClick={onLines}
+      >
+        {words.seeLines}
+      </Button>
+      <Button
+        size="touch"
+        variant="outline"
+        className="border-input"
+        onClick={() => void check.addMorePages()}
+      >
+        {words.addPages}
+      </Button>
+    </Screen>
+  );
+}

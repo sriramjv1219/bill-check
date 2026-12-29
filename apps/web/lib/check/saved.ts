@@ -1,4 +1,4 @@
-import type { BillRecord, PageRecord } from "@bill-check/core";
+import type { BillRecord, LineEdit, PageRecord } from "@bill-check/core";
 import { firstProblem, type Answers } from "./answers";
 
 // What is kept for a check, and how to recognise it when it comes back. The pages are kept apart, one by one.
@@ -72,7 +72,26 @@ export function readSaved(value: unknown): Saved | null {
 const isText = (value: unknown) =>
   value === null || value === undefined || typeof value === "string";
 
+const isFigure = (value: unknown) =>
+  value === null || Number.isSafeInteger(value);
+
+const isEdit = (edit: Partial<LineEdit> | null) =>
+  !!edit &&
+  [edit.file, edit.at, edit.line].every(Number.isInteger) &&
+  typeof edit.text === "string" &&
+  [edit.qtyMilli, edit.ratePaise, edit.amountPaise].every(isFigure) &&
+  typeof edit.was === "object" &&
+  typeof edit.was?.text === "string";
+
 const isBill = (bill: BillRecord) =>
+  (bill.edits === undefined ||
+    (Array.isArray(bill.edits) && bill.edits.every(isEdit))) &&
+  (bill.marks === undefined ||
+    (typeof bill.marks === "object" &&
+      bill.marks !== null &&
+      Object.values(bill.marks).every(
+        (mark) => mark === "ask" || mark === "not_pursuing",
+      ))) &&
   (bill.corrected === null ||
     (typeof bill.corrected === "object" &&
       [

@@ -2,6 +2,8 @@
 
 import { Fragment } from "react";
 import {
+  checkScreen,
+  place,
   quantity,
   rupees,
   say,
@@ -11,6 +13,8 @@ import {
   type LineFigure,
   type Unread,
 } from "@bill-check/core";
+import { Explained } from "@/components/explained";
+import { Button } from "@/components/ui/button";
 import { Row } from "./overview";
 
 const { lines: words, notRead, pageNotRead } = wording.firstLook;
@@ -22,21 +26,34 @@ const figures: Record<LineFigure, string> = {
 };
 
 /** Every line, page by page, as it is printed. What could not be read is named in its place. */
-export function Lines({ pages }: { pages: BillPage[] }) {
+export function Lines({
+  pages,
+  onCorrect,
+}: {
+  pages: BillPage[];
+  /** Left out while the bill is still being read. */
+  onCorrect?: (line: Line) => void;
+}) {
   return (
     <section className="grid gap-4">
       <h2 className="text-xl font-bold">{words.heading}</h2>
       {pages.map((page) => (
         <section key={page.number} className="grid gap-2">
           <h3 className="text-lg font-bold">{say.page(page.number)}</h3>
-          <Page page={page} />
+          <Page page={page} onCorrect={onCorrect} />
         </section>
       ))}
     </section>
   );
 }
 
-function Page({ page }: { page: BillPage }) {
+function Page({
+  page,
+  onCorrect,
+}: {
+  page: BillPage;
+  onCorrect?: (line: Line) => void;
+}) {
   const { number, status, lines, unread, hasTotals } = page;
   if (!lines.length && !unread.length) {
     if (status !== "read") return <p>{pageNotRead}</p>;
@@ -59,10 +76,26 @@ function Page({ page }: { page: BillPage }) {
             <li className="pt-1 font-semibold wrap-anywhere">{line.section}</li>
           )}
           <li className="border-b pb-3">
-            <Row label={nameOf(line)}>
+            <Row label={<Explained text={nameOf(line)} />}>
               {line.amountPaise === null ? notRead : rupees(line.amountPaise)}
             </Row>
-            <Details line={line} />
+            <div className="flex items-center justify-between gap-4">
+              <Details line={line} />
+              {onCorrect && (
+                <Button
+                  size="touch"
+                  variant="ghost"
+                  className="ml-auto underline underline-offset-4"
+                  onClick={() => onCorrect(line)}
+                >
+                  {checkScreen.correctShort}
+                  <span className="sr-only">
+                    {" "}
+                    {place(line.page, line.serial, line.place)}
+                  </span>
+                </Button>
+              )}
+            </div>
           </li>
           {missing(i + 1)}
         </Fragment>
@@ -91,10 +124,15 @@ function sumOf(qtyMilli: number | null, ratePaise: number | null) {
 }
 
 /** 2 × ₹12.00, amount not clear */
-function Details({ line: { qtyMilli, ratePaise, notClear } }: { line: Line }) {
+function Details({
+  line: { qtyMilli, ratePaise, notClear, corrected },
+}: {
+  line: Line;
+}) {
   const text = [
     sumOf(qtyMilli, ratePaise),
     ...notClear.map((name) => say.notClear(figures[name])),
+    corrected ? checkScreen.correctedByYou : "",
   ]
     .filter(Boolean)
     .join(", ");

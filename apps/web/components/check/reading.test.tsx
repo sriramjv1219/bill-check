@@ -396,7 +396,11 @@ test("S33.3 a bill that prints only discounts and what is to be paid shows both"
 
 test("S33.5 S33.6 a photo bill and a PDF each have their own sentence", () => {
   expect(show("first_look", [good])).toContain(firstLook.photos);
-  const text = show("first_look", [{ ...good, handledAs: "pdf" }]);
+  // A PDF bill says this while it is read. Once read, F3 checks it and shows "Bill check".
+  const pdf = [{ ...good, handledAs: "pdf" as const }];
+  const text = show("first_look", pdf, {
+    now: { stage: "device", page: 1, longer: false },
+  });
   expect(text).toContain(firstLook.pdf);
   for (const page of [text, show("first_look", [good])])
     expect(page).not.toMatch(/nothing found|no (possible )?(issues|errors)/i);

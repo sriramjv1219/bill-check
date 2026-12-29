@@ -31,22 +31,30 @@ export const canCheck = (pages: PageRecord[]) =>
   pages.length > 0 && pages.every(({ handledAs }) => handledAs === "pdf");
 
 /** The rows that can be this line. A row number that nobody read is filled in on the line, so it can be empty here. */
-const rowsOfLine = (line: Line, read: ReadPage | null) =>
-  read?.rows.filter(
-    ({ serial, text, amount }) =>
-      (serial === null || serial === line.serial) &&
-      text === line.text &&
-      toMoney(amount) === line.amountPaise,
-  ) ?? [];
+const rowsOfLine = (line: Line, read: ReadPage | null) => {
+  // A line that the family set right is found by what was read.
+  const was = line.corrected ?? line;
+  return (
+    read?.rows.filter(
+      ({ serial, text, amount }) =>
+        (serial === null || serial === line.serial) &&
+        text === was.text &&
+        toMoney(amount) === was.amountPaise,
+    ) ?? []
+  );
+};
 
 /** A quantity or rate that is printed on the row of this line, and is no number. */
 function unreadOnRow(line: Line, read: ReadPage | null): ("qty" | "rate")[] {
   const rows = rowsOfLine(line, read);
+  // A figure that the family typed is no longer unread.
+  const typed = (value: number | null) => !!line.corrected && value !== null;
   return [
-    ...(rows.some(({ qty }) => qty && !toQuantity(qty))
+    ...(!typed(line.qtyMilli) && rows.some(({ qty }) => qty && !toQuantity(qty))
       ? (["qty"] as const)
       : []),
-    ...(rows.some(({ rate }) => rate && toMoney(rate) === null)
+    ...(!typed(line.ratePaise) &&
+    rows.some(({ rate }) => rate && toMoney(rate) === null)
       ? (["rate"] as const)
       : []),
   ];
@@ -96,7 +104,7 @@ function checkLine(
       ...unreadOnRow(line, read),
       ...(printed?.mrp && mrpPaise === null ? (["mrp"] as const) : []),
     ],
-    corrected: false,
+    corrected: !!line.corrected,
   };
 }
 

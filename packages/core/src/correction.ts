@@ -1,0 +1,97 @@
+import type { Line } from "./bill";
+import { toMoney, toQuantity } from "./device-reading/figures";
+import type { LineEdit, PageRecord } from "./reading";
+import { sourceOf } from "./reading";
+
+// What the family types to set a line right. Nothing here chooses a figure for them.
+
+/** Q14: assumed. These four can be set right. */
+export const editFields = ["text", "qty", "rate", "amount"] as const;
+export type EditField = (typeof editFields)[number];
+export type TypedLine = Record<EditField, string>;
+
+const sign = (value: number) => (value < 0 ? "-" : "");
+const money = (paise: number | null) =>
+  paise === null
+    ? ""
+    : `${sign(paise)}${Math.trunc(Math.abs(paise) / 100)}.${String(Math.abs(paise) % 100).padStart(2, "0")}`;
+const count = (milli: number | null) => {
+  if (milli === null) return "";
+  const part = String(Math.abs(milli) % 1000)
+    .padStart(3, "0")
+    .replace(/0+$/, "");
+  return `${sign(milli)}${Math.trunc(Math.abs(milli) / 1000)}${part && `.${part}`}`;
+};
+
+/** What the boxes hold before the family types. */
+export const typedOf = ({
+  text,
+  qtyMilli,
+  ratePaise,
+  amountPaise,
+}: Line): TypedLine => ({
+  text,
+  qty: count(qtyMilli),
+  rate: money(ratePaise),
+  amount: money(amountPaise),
+});
+
+/** A quantity, which can be negative for a return. Null if it is no number. */
+function toCount(text: string) {
+  const found = toQuantity(text.replace(/^-/, ""));
+  if (!found || found.unit) return null;
+  return text.startsWith("-") ? -found.milli : found.milli;
+}
+
+/** The line that was typed, or the first box that cannot be taken. A box that was empty can stay empty. */
+export function lineEdit(
+  page: PageRecord,
+  line: Line,
+  typed: TypedLine,
+): { edit: LineEdit } | { wrong: EditField } {
+  const text = typed.text.trim();
+  if (!text || text.length > 200) return { wrong: "text" };
+  const before = typedOf(line);
+  const figure = (
+    field: "qty" | "rate" | "amount",
+    was: number | null,
+    read: (text: string) => number | null,
+  ) => {
+    const value = typed[field].trim();
+    if (value === before[field]) return was;
+    if (!value) return was === null ? null : undefined;
+    return read(value) ?? undefined;
+  };
+  const qtyMilli = figure("qty", line.qtyMilli, toCount);
+  if (qtyMilli === undefined) return { wrong: "qty" };
+  const ratePaise = figure("rate", line.ratePaise, toMoney);
+  if (ratePaise === undefined) return { wrong: "rate" };
+  const amountPaise = figure("amount", line.amountPaise, toMoney);
+  if (amountPaise === undefined) return { wrong: "amount" };
+  const read = line.corrected ?? line;
+  return {
+    edit: {
+      file: page.file,
+      at: page.at,
+      line: line.place,
+      was: {
+        source: sourceOf(page),
+        text: read.text,
+        amountPaise: read.amountPaise,
+      },
+      text,
+      qtyMilli,
+      ratePaise,
+      amountPaise,
+    },
+  };
+}
+
+/** The new edit takes the place of an older one of the same line. */
+export const withEdit = (edits: LineEdit[], edit: LineEdit): LineEdit[] => [
+  ...edits.filter(
+    ({ file, at, line }) =>
+      file !== edit.file || at !== edit.at || line !== edit.line,
+  ),
+  edit,
+];

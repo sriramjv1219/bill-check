@@ -124,6 +124,25 @@ Further questions are added below as they come up.
 - **With (b):** a family would be asked about more price differences, many of them normal.
 - **To change:** `checks/rx-03.ts`. Small.
 
+## Q18. After a correction, which points become "Worth asking"?
+
+- **Options:** (a) a point on a corrected line, and any point about a total or one that counts over several rows (room days, two rooms, daily charges, rate changes) once any line is corrected; (b) every point after any correction; (c) only points on the corrected line.
+- **Built:** (a).
+- **With (b):** fewer "Likely error" points. **With (c):** a total could be called a likely error although it rests on a figure you typed.
+- **To change:** the function `restsOnCorrection` in `checks/run.ts`, and its S44.3 test. Small.
+
+## Q19. Are the words of the new screens right?
+
+The mockup's sentences are used as they are. These are new: the reason for each check that could not run, a short name for each check, the titles of points about totals, "corrected by you", the four messages on the correction screen, and "Top thing to do now" for a single point. "Bill check" is the heading of the F3 stories; the screen itself starts with the number of points, as the mockup does.
+
+- **To change:** `packages/core/src/wording/check.ts`. Small.
+
+## Q20. What do "Add more pages" and the billing words look like?
+
+- **"Add more pages"** was not on the F2 screen. It opens the upload screen, and "Read my bill" reads only the new pages.
+- **Billing words** can be tapped in line names, in the sentences of a point and in the paper to ask for. Section headings stay exactly as printed.
+- **To change:** the two screens. Small.
+
 ## Drafted wording
 
 All of it is a draft. Sentences from the approved mockup or design are marked "approved". The rest need your yes. `{...}` is a blank that is filled from the bill.
@@ -160,4 +179,48 @@ Miscellaneous, Miscellaneous Charges, Misc Charges, Misc, Sundry, Sundries, Sund
 
 ### Billing words (Q9)
 
-The list is in `packages/core/src/data/terms.json` once it is built, and is copied here then.
+Copied from `packages/core/src/data/terms.json`.
+
+- **MRP:** The highest price printed on a pack, taxes included.
+- **Advance, Deposit:** Money paid to the hospital before the final bill.
+- **Discount, Concession:** An amount taken off the price.
+- **Gross total, Gross amount:** The full amount before any discount or advance is taken off.
+- **Net amount, Net total, Net payable:** The amount to pay after discounts and taxes.
+- **Balance:** What is still to be paid after the advance.
+- **Subtotal, Sub total:** The total of one part of the bill.
+- **Round off, Round-off:** A few paise added or taken off to make a whole figure.
+- **GST:** A tax that is added to some charges.
+- **HSN, SAC:** A code used for tax on an item or a service.
+- **Interim bill:** A bill for part of the stay, given before the final one.
+- **Final bill:** The bill for the whole stay, given at the end.
+- **Itemised bill:** A bill that lists every charge on its own line, with quantity and rate.
+- **Qty:** Quantity: how many, or how many times.
+- **Batch:** The number that shows which lot of a product a pack came from.
+- **Expiry:** The date after which a product should not be used.
+- **Consumables:** Items used once during care, such as gloves, syringes and dressings.
+- **Disposable, Disposables:** An item that is used once and then thrown away.
+- **Pharmacy:** The hospital's medicine counter, or what was supplied from it.
+- **ICU:** Intensive care unit: a ward with closer watch and more staff.
+- **ICCU, CCU:** Intensive care unit for heart patients.
+- **NICU:** Intensive care unit for newborn babies.
+- **PICU:** Intensive care unit for children.
+- **HDU:** High dependency unit: more care than a ward, less than intensive care.
+- **OT, Operation theatre:** The room where operations are done.
+- **General ward:** A room that many patients share.
+- **Semi private, Semi-private:** A room shared by a small number of patients, often two.
+- **Deluxe:** The hospital's name for a costlier room.
+- **Attendant:** A person who stays with the patient.
+- **Consultation, Consultant:** A doctor seeing and advising a patient, or the doctor who does so.
+- **Professional fee, Professional fees, Professional charges:** The fee for a doctor's own work.
+- **Visit charges, Doctor visit:** A charge for a doctor coming to see the patient.
+- **Anaesthetist, Anaesthesia:** Medicine that stops pain during a procedure, and the doctor who gives it.
+- **Nursing:** Care given by nurses.
+- **Investigation, Investigations:** A test or a scan.
+- **Radiology:** The department that does scans and X-rays.
+- **Implant, Implants:** A part that is placed inside the body and stays there.
+- **Procedure, Procedures:** Something a doctor or nurse does as treatment or testing.
+- **Package:** One fixed price for a set of charges.
+- **Registration, Admission fee, Admission charges:** A one-time charge for opening the hospital record.
+- **MRD, Medical records:** The hospital's records department.
+- **Sundries, Sundry, Miscellaneous, Misc:** Small charges grouped under one name.
+- **Day care:** Treatment that does not need a night in hospital.

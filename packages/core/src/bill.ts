@@ -13,8 +13,10 @@ import type { Items } from "./items";
 import {
   pageOf,
   photoOf,
+  sourceOf,
   statusOf,
   type BillRecord,
+  type LineEdit,
   type PageRecord,
   type PageStatus,
   type Stay,
@@ -49,6 +51,10 @@ export type Line = {
   notClear: LineFigure[];
   /** What else is printed on the row, for the checks. Not kept for a photo, which is not checked. */
   printed?: Pick<ReadRow, "from" | "to" | "mrp" | "discount" | "tax">;
+  /** Its place on the page, from 1. */
+  place: number;
+  /** Only for a line that the family set right: what had been read. */
+  corrected?: { text: string; amountPaise: number | null };
 };
 
 /** Something on a page that nobody could read. It is in no sum. */
@@ -89,7 +95,7 @@ const plain = (value: string) =>
   value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 type Rows = {
-  lines: Omit<Line, "page">[];
+  lines: Omit<Line, "page" | "place">[];
   unread: Unread[];
   /** The section that goes on after the page. */
   section: string | null;
@@ -467,6 +473,36 @@ function numberRows(lines: Line[]): Line[] {
 }
 
 /** Everything that is known of the bill. What the family corrected counts before what was read. */
+/** The line with what the family typed, if they set this one right and it is still read as it was then. */
+function edited(
+  line: Line,
+  page: PageRecord,
+  edits: LineEdit[],
+  items: Items,
+): Line {
+  const edit = edits.find(
+    (one) =>
+      one.file === page.file &&
+      one.at === page.at &&
+      one.line === line.place &&
+      one.was.source === sourceOf(page) &&
+      one.was.text === line.text &&
+      one.was.amountPaise === line.amountPaise,
+  );
+  if (!edit) return line;
+  const { text, qtyMilli, ratePaise, amountPaise } = edit;
+  return {
+    ...line,
+    ...(text === line.text ? {} : itemOf([text], line.section, items)),
+    text,
+    qtyMilli,
+    ratePaise,
+    amountPaise,
+    notClear: [],
+    corrected: { text: line.text, amountPaise: line.amountPaise },
+  };
+}
+
 export function toBill(
   record: BillRecord,
   records: PageRecord[],
@@ -479,7 +515,14 @@ export function toBill(
     return {
       number: i + 1,
       status: statusOf(record, page, i + 1),
-      lines: lines.map((line) => ({ ...line, page: i + 1 })),
+      lines: lines.map((line, at) =>
+        edited(
+          { ...line, page: i + 1, place: at + 1 },
+          page,
+          record.edits ?? [],
+          items,
+        ),
+      ),
       unread,
       ...totalsOnPage(page),
     };

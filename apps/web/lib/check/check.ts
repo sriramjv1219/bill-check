@@ -1,4 +1,12 @@
-import { stayProblem, type Items, type Stay } from "@bill-check/core";
+import {
+  stayProblem,
+  type Items,
+  type Stay,
+  type BillRecord,
+  type LineEdit,
+  type Mark,
+  withEdit,
+} from "@bill-check/core";
 import {
   addFiles,
   type Ask,
@@ -580,6 +588,29 @@ export function createCheck(vault: Vault, browser: Browser) {
     lastPassword = null;
   };
 
+  /** Changes what the family set on the result, while it is open and nothing is being read. */
+  const keepOnResult = async (
+    changes: (bill: BillRecord) => Partial<BillRecord>,
+  ) => {
+    const { screen, reading: view } = state;
+    if (saving || changing || left || screen !== "first_look" || view?.now)
+      return false;
+    const mine = visit;
+    saving = true;
+    set({ problem: null });
+    try {
+      await changeBill(changes(view!.bill));
+      return true;
+    } catch (error) {
+      if (mine !== visit || left) return false;
+      if (error instanceof Gone) await reportGone();
+      else set({ problem: { field: "failed" } });
+      return false;
+    } finally {
+      saving = false;
+    }
+  };
+
   /** Adds files, and says which were refused. With "instead", a photo takes the place of a page. */
   const add = async (chosen: Chosen[], instead?: BillFile["instead"]) => {
     const mine = visit;
@@ -846,6 +877,22 @@ export function createCheck(vault: Vault, browser: Browser) {
         saving = false;
       }
       if (mine === visit) set(changes);
+    },
+
+    /** Sets one line right. It stays on this phone, and the checks run on it. False if it was not kept. */
+    saveLine: (edit: LineEdit) =>
+      keepOnResult(({ edits }) => ({ edits: withEdit(edits ?? [], edit) })),
+
+    /** "Will ask" or "Not pursuing" for one point. */
+    mark: (key: string, mark: Mark) =>
+      keepOnResult(({ marks }) => ({ marks: { ...marks, [key]: mark } })),
+
+    /** "Add more pages". The result stays until the bill is read again. */
+    async addMorePages() {
+      const { screen, reading: view } = state;
+      if (saving || changing || left || screen !== "first_look" || view?.now)
+        return;
+      await saveAndOpen("upload", state.answers, vault.save, "failed");
     },
 
     /** The password of the PDF that is asked about, or null to go on without that file. */

@@ -1,22 +1,30 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
+  checkScreen,
   hasRows,
+  rulesFile,
+  runChecks,
+  toCheckBill,
   say,
   statusOf,
   toBill,
   wording,
   type Bill,
   type Items,
+  type Line,
   type NoHelp,
   type PageStatus,
 } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import type { ReadingView } from "@/lib/check/reading";
+import { BillCheck } from "./bill-check";
 import { Choose } from "./choose";
 import { Correct } from "./correct";
+import { CorrectLine } from "./correct-line";
+import { FindingScreen } from "./finding";
 import { Info } from "./info";
 import { Lines } from "./lines";
 import { Money } from "./money";
@@ -28,7 +36,14 @@ import { check, useCheck } from "./use-check";
 
 const words = wording.firstLook;
 
-/** Everything that was read. It stays while a page is read again. */
+/** Which screen of the result is open. "key" is that of a point, and "line" is "page.place". */
+type Open =
+  | { at: "result" }
+  | { at: "lines" }
+  | { at: "point"; key: string }
+  | { at: "line"; line: string; from: Open };
+
+/** Everything that was read, and for a bill from a PDF, its check. It stays while a page is read again. */
 export function FirstLook({
   reading,
   items,
@@ -43,7 +58,88 @@ export function FirstLook({
     () => items && toBill(record, pages, items),
     [record, pages, items],
   );
+  // Null for a bill with a photo page, and while anything is being read, so that no point is shown from half a bill.
+  const checked = useMemo(() => {
+    const checkBill = !now && items && toCheckBill(record, pages, items);
+    return checkBill ? { checkBill, ...runChecks(checkBill) } : null;
+  }, [now, record, pages, items]);
+  const [open, setOpen] = useState<Open>({ at: "result" });
+  const result = () => setOpen({ at: "result" });
   if (bill && correcting) return <Correct bill={bill} />;
+  const correct = (line: string, from: Open) =>
+    setOpen({ at: "line", line, from });
+  const onCorrect = now
+    ? undefined
+    : (line: Line) => correct(`${line.page}.${line.place}`, open);
+  if (bill && !now && open.at === "line") {
+    const [page, at] = open.line.split(".").map(Number);
+    const line = bill.pages[page! - 1]?.lines[at! - 1];
+    if (line)
+      return (
+        <CorrectLine
+          line={line}
+          page={pages[page! - 1]!}
+          onDone={() => setOpen(open.from)}
+        />
+      );
+  }
+  if (bill && !now && open.at === "lines")
+    return (
+      <Screen
+        heading={words.lines.heading}
+        selectOnLoad
+        step={3}
+        onBack={result}
+        actions={
+          <Button size="touch" onClick={result}>
+            {checkScreen.backToCheck}
+          </Button>
+        }
+      >
+        <Problems />
+        <p>{checkScreen.linesNote}</p>
+        <Lines pages={bill.pages} onCorrect={onCorrect} />
+      </Screen>
+    );
+  if (bill && checked) {
+    // A point that no longer holds is gone, and the list is shown.
+    const finding =
+      open.at === "point" &&
+      checked.findings.find(({ key }) => key === open.key);
+    if (finding)
+      return (
+        <FindingScreen
+          finding={finding}
+          bill={checked.checkBill}
+          version={rulesFile.version}
+          mark={record.marks?.[finding.key]}
+          onBack={result}
+          onCorrect={({ page, at }) => correct(`${page}.${at}`, open)}
+        />
+      );
+    return (
+      <BillCheck
+        bill={bill}
+        checkBill={checked.checkBill}
+        checked={checked}
+        marks={record.marks ?? {}}
+        problem={
+          <>
+            <Problems />
+            <Refusals />
+            {problem && (
+              <Button size="touch" onClick={check.tryAgain}>
+                {words.notChecked.again}
+              </Button>
+            )}
+          </>
+        }
+        notRead={<NotChecked reading={reading} bill={bill} />}
+        onOpen={({ key }) => setOpen({ at: "point", key })}
+        onLines={() => setOpen({ at: "lines" })}
+      />
+    );
+  }
   const photos = pages.some(({ handledAs }) => handledAs === "photo");
   return (
     <Screen
@@ -72,7 +168,7 @@ export function FirstLook({
         <>
           <Overview bill={bill} still={!!now} />
           <Money bill={bill} />
-          <Lines pages={bill.pages} />
+          <Lines pages={bill.pages} onCorrect={onCorrect} />
         </>
       )}
     </Screen>

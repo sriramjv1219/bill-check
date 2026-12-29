@@ -1,0 +1,37 @@
+import list from "./data/terms.json" with { type: "json" };
+
+// The billing words that can be tapped. Q9: assumed. The words and their sentences are in data/terms.json.
+
+export type Explained = { name: string; meaning: string };
+export type Part = string | Explained;
+
+const meanings = new Map(
+  list.terms.flatMap(({ words, meaning }) =>
+    words.map((word) => [word.toLowerCase(), meaning] as const),
+  ),
+);
+const found = new RegExp(
+  `(?<![\\p{L}\\p{N}])(${list.terms
+    .flatMap(({ words }) => words)
+    // The longer name first, so that "Gross total" is not cut short.
+    .sort((a, b) => b.length - a.length)
+    .join("|")})(?![\\p{L}\\p{N}])`,
+  "giu",
+);
+/** "OT" is the theatre, and "ot" is nothing. */
+const isShort = (word: string) => word.length <= 3;
+
+/** The text in pieces, with each billing word apart from the rest. */
+export function withTerms(text: string): Part[] {
+  const parts: Part[] = [];
+  let done = 0;
+  for (const match of text.matchAll(found)) {
+    const [name] = match;
+    if (isShort(name) && name !== name.toUpperCase()) continue;
+    if (match.index > done) parts.push(text.slice(done, match.index));
+    parts.push({ name, meaning: meanings.get(name.toLowerCase())! });
+    done = match.index + name.length;
+  }
+  if (done < text.length) parts.push(text.slice(done));
+  return parts;
+}
