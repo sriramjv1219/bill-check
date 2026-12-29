@@ -95,6 +95,16 @@ function checkLine(
   };
 }
 
+/** A printed page number that is out of step shows that a page is missing, whatever else looks whole. */
+const skipsPages = (records: PageRecord[]) =>
+  records
+    .map(pageOf)
+    .some(
+      (page, i) =>
+        (page?.printedPage && page.printedPage !== i + 1) ||
+        (page?.printedPages && page.printedPages !== records.length),
+    );
+
 /**
  * Whether every page of the bill is proven to be here: printed page numbers with none missing, row numbers unbroken
  * from 1, or one whole PDF file that holds the final total.
@@ -105,15 +115,7 @@ function isProven(
   hasTotal: boolean,
 ) {
   const printed = records.map((page) => pageOf(page));
-  // A printed page number that is out of step shows that a page is missing, whatever else looks whole.
-  if (
-    printed.some(
-      (page, i) =>
-        (page?.printedPage && page.printedPage !== i + 1) ||
-        (page?.printedPages && page.printedPages !== records.length),
-    )
-  )
-    return false;
+  if (skipsPages(records)) return false;
   const of = printed[0]?.printedPages;
   const numbers = new Set(printed.map((page) => page?.printedPage));
   if (
@@ -159,6 +161,34 @@ function unreadRows(bill: Bill, lines: CheckLine[]) {
   return rows;
 }
 
+/**
+ * The subtotals, each under the section of its lines: a heading is in capitals where the summary is not. A bill often
+ * lists them again in a summary, and the same figure again is the same subtotal.
+ */
+function subtotalsOf(
+  pages: { number: number; page: ReadPage | null }[],
+  lines: CheckLine[],
+) {
+  const sections = new Map(
+    lines.flatMap(({ section }) =>
+      section ? [[section.toLowerCase(), section]] : [],
+    ),
+  );
+  const found = new Map<string, CheckBill["subtotals"][number]>();
+  for (const { number, page } of pages)
+    for (const { section, amount } of page?.subtotals ?? []) {
+      const paise = toMoney(amount);
+      if (paise === null) continue;
+      const name = section
+        ? (sections.get(section.toLowerCase()) ?? section)
+        : null;
+      const key = `${name?.toLowerCase()} ${paise}`;
+      if (!found.has(key))
+        found.set(key, { section: name, paise, page: number });
+    }
+  return [...found.values()];
+}
+
 /** Null if the bill cannot be checked. */
 export function toCheckBill(
   record: BillRecord,
@@ -199,14 +229,7 @@ export function toCheckBill(
   const header = pages.flatMap(({ page }) => page?.header ?? []);
   return {
     lines,
-    subtotals: pages.flatMap(({ number, page }) =>
-      (page?.subtotals ?? []).flatMap(({ section, amount }) => {
-        const paise = toMoney(amount);
-        return paise === null
-          ? []
-          : [{ section: section || null, paise, page: number }];
-      }),
-    ),
+    subtotals: subtotalsOf(pages, lines),
     totals,
     discountBasisPoints:
       percents.size === 1 && percent ? Math.round(Number(percent) * 100) : null,
@@ -232,6 +255,7 @@ export function toCheckBill(
     datesCorrected:
       record.corrected?.admitted !== undefined ||
       record.corrected?.discharged !== undefined,
+    pageNumbersSkip: skipsPages(records),
     gapPages,
     unreadRows: unreadRows(bill, lines),
     pagesProven:

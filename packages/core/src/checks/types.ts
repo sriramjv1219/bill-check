@@ -111,6 +111,8 @@ export type CheckBill = {
   billType: "interim" | "final" | null;
   /** The family changed the admission or discharge date. */
   datesCorrected: boolean;
+  /** The printed page numbers show that a page is not here. */
+  pageNumbersSkip: boolean;
   /** Pages that are not read, or only in part. */
   gapPages: number[];
   /** Places where a row is known to be, and nobody could read it. */
@@ -129,7 +131,7 @@ export type Reason =
   | "hours"
   | "figure_not_read"
   | "nested_subtotals"
-  | "payments_listed"
+  | "payments_unclear"
   | "switched_off";
 
 export type NotRun = {

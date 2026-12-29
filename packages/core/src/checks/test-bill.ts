@@ -47,6 +47,7 @@ export function emptyBill(changes: Partial<CheckBill> = {}): CheckBill {
     billDate: null,
     billType: "final",
     datesCorrected: false,
+    pageNumbersSkip: false,
     gapPages: [],
     unreadRows: [],
     pagesProven: true,

@@ -81,6 +81,7 @@ export function billOfKey(key: Answers): CheckBill {
     billDate: null,
     billType: "final",
     datesCorrected: false,
+    pageNumbersSkip: false,
     gapPages: [],
     unreadRows: [],
     pagesProven: true,
@@ -162,7 +163,7 @@ export function scoreSheet(
           ? lines[at]!.includes(line)
           : // A check with several points about totals names which one in its group.
             !["CAL-02", "CAL-07"].includes(id) ||
-            points[at]!.key === `${id} ${where}`;
+            points[at]!.key.toLowerCase() === `${id} ${where}`.toLowerCase();
       for (const one of wanted) {
         const stronger = {
           "Worth asking": "worth_asking",
@@ -183,10 +184,18 @@ export function scoreSheet(
       // "CAL-02 Pharmacy" is one section, and "CAL-07 balance" a part of a check.
       for (const name of key.expected_not_run ?? []) {
         const [check, ...part] = name.split(" ");
-        const section = id === "CAL-02" ? part.join(" ") : "";
+        const section =
+          id === "CAL-02"
+            ? part.join(" ")
+            : part[0] === "balance"
+              ? "Balance"
+              : "";
         if (
           check === id &&
-          !rows.some((row) => !section || row.section === section)
+          !rows.some(
+            (row) =>
+              !section || row.section?.toLowerCase() === section.toLowerCase(),
+          )
         )
           score.missed.push(`${key.bill}: ${name} not listed as not run`);
       }
