@@ -195,3 +195,154 @@ describe("the totals of a correct bill", () => {
     expect(points(emptyBill({ totals }), "CAL-07")).toEqual([]);
   });
 });
+
+describe("found by the second review", () => {
+  test("S37.5 an amount to pay that is printed after the advance", () => {
+    const totals = {
+      gross: 1_700_000,
+      net: 1_200_000,
+      credited: 500_000,
+      balance: 1_200_000,
+    };
+    expect(points(emptyBill({ totals }), "CAL-07")).toEqual([]);
+  });
+
+  test("S37.1 but an advance that is not taken off the balance is a point", () => {
+    const totals = {
+      gross: 1_700_000,
+      net: 1_700_000,
+      credited: 500_000,
+      balance: 1_700_000,
+    };
+    expect(points(emptyBill({ totals }), "CAL-07")).toHaveLength(1);
+  });
+
+  test("S37.4 a total with tax of which only one line was read", () => {
+    const bill = emptyBill({
+      lines: [row(1_000_000)],
+      subtotals: [{ section: "Pharmacy", paise: 1_110_000, page: 1 }],
+      totals: { gross: 1_110_000, tax: 50_000 },
+      taxUnclear: true,
+    });
+    expect(points(bill, "CAL-02")).toEqual([]);
+    expect(points({ ...bill, subtotals: [] }, "CAL-03")).toEqual([]);
+  });
+
+  test("S37.5 a subtotal of the whole bill, with a room above any heading", () => {
+    const bill = emptyBill({
+      lines: [{ ...row(500_000), section: null }, row(100_000, 2)],
+      subtotals: [{ section: "Pharmacy", paise: 600_000, page: 1 }],
+    });
+    expect(points(bill, "CAL-02")).toEqual([]);
+  });
+
+  test("S37.5 a subtotal of the whole bill, before the discounts of the lines", () => {
+    const bill = emptyBill({
+      lines: [
+        row(500_000, 1, "Room Charges"),
+        {
+          ...row(100_000, 2),
+          amountPaise: 90_000,
+          discount: { paise: 10_000 },
+        },
+      ],
+      subtotals: [
+        { section: "Room Charges", paise: 500_000, page: 1 },
+        { section: "Pharmacy", paise: 600_000, page: 1 },
+      ],
+    });
+    expect(points(bill, "CAL-02")).toEqual([]);
+  });
+
+  test("S37.5 a discount on the total is of the lines before their tax", () => {
+    const bill = emptyBill({
+      lines: [
+        row(900_000),
+        {
+          ...row(100_000, 2),
+          amountPaise: 112_000,
+          tax: { basisPoints: 1200 },
+        },
+      ],
+      totals: { gross: 1_012_000, discount: 100_000 },
+      discountBasisPoints: 1000,
+    });
+    expect(points(bill, "CAL-04")).toEqual([]);
+  });
+
+  test("S37.6 no more is at stake than was charged above the MRP", () => {
+    const bill = emptyBill({
+      lines: [
+        line({
+          qtyMilli: 10_000,
+          ratePaise: 1200,
+          mrpPaise: 1000,
+          amountPaise: 10_500,
+          discount: { paise: 1500 },
+        }),
+      ],
+    });
+    expect(points(bill, "RX-01")[0]!.atStakePaise).toBe(500);
+  });
+
+  test("S37.1 a small discount in rupees does not hide a total that is too high", () => {
+    const bill = emptyBill({
+      lines: [
+        {
+          ...row(905_000),
+          amountPaise: 900_000,
+          discount: { paise: 5000, basisPoints: 5000 },
+        },
+      ],
+      totals: { gross: 1_200_000 },
+    });
+    expect(points(bill, "CAL-03")).toHaveLength(1);
+  });
+});
+
+describe("what the phone marks for CAL-06 and the tax", () => {
+  const bill = [stay, total("Gross Total", "17000.00")];
+  const less = total("Less Advance", "5000.00");
+  const first = ["Advance Receipts", paid("R101", "5000.00")];
+
+  test("S37.4 a receipt for money that was given back", () => {
+    const found = read(
+      ...bill,
+      total("Advance Adjusted", "8000.00"),
+      "Advance Receipts",
+      paid("Advance RCP-101", "10000.00"),
+      paid("Advance Refund RCP-102", "2000.00"),
+    );
+    expect(points(found, "CAL-06")).toEqual([]);
+  });
+
+  test("S37.4 the same receipt with no number, listed twice", () => {
+    const found = read(
+      ...bill,
+      less,
+      "Advance Receipts",
+      paid("Advance", "5000.00"),
+      "Advance Receipts",
+      paid("Advance", "5000.00"),
+    );
+    expect(points(found, "CAL-06")).toEqual([]);
+  });
+
+  test("S37.1 a refund of nothing does not stop CAL-06", () => {
+    const found = read(
+      ...bill,
+      less,
+      total("Refund", "0.00"),
+      ...first,
+      paid("R102", "3000.00"),
+    );
+    expect(points(found, "CAL-06")).toHaveLength(1);
+  });
+
+  test("S37.1 a line about tax that has no amount of money marks nothing", () => {
+    for (const note of ["Tax Invoice No 4521", "GST Reg No 4521"]) {
+      const found = read(note, ...bill, total("Net Payable", "19000.00"));
+      expect(found.taxUnclear, note).toBe(false);
+    }
+  });
+});

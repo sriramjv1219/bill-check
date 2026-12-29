@@ -965,7 +965,8 @@ export function toPage(
     layout.lines.some(
       (line) =>
         !used.has(line) &&
-        line.pieces.some(({ text }) => toMoney(text) !== null) &&
+        // Money, with paise: "Tax Invoice No 4521" is no tax.
+        line.pieces.some(({ text }) => hasPaise(text)) &&
         /\b([csiu]?gst|tax)\b/i.test(labelOf(line, onlyAmount(line, false))),
     )
   )
@@ -1015,14 +1016,18 @@ export function toPage(
       const text = refund
         ? `-${amount.text.replace(/\/-|[()−–—-]/g, "")}`
         : amount.text;
-      if (refund) page.advanceUnclear = true;
+      if (refund && toMoney(amount.text)) page.advanceUnclear = true;
       if (totals.some((one) => one.name === name)) {
         if (name === "tax") page.taxUnclear = true;
         if (name === "credited") page.advanceUnclear = true;
       }
       totals.push({ name, value: text, ...(part && { part }) });
     } else {
-      if (!entry.listed) page.advanceUnclear = true;
+      if (
+        !entry.listed ||
+        /refund|return|cancel/i.test(textOf(entry.line.pieces))
+      )
+        page.advanceUnclear = true;
       page.receipts.push({
         ref: entry.ref,
         date: entry.date,

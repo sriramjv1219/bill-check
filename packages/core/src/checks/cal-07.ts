@@ -72,6 +72,14 @@ function balanceDue(
   // Q11: assumed. Somebody else pays a part, and that amount is not read.
   if (otherPayments) return "payments_unclear";
   const due = net - Math.abs(credited);
+  // "Net Payable" printed after the advance is what is left to pay: the advance is off it already.
+  const { gross, discount = 0 } = totals;
+  if (
+    gross !== undefined &&
+    Math.abs(balance - net) <= allowance &&
+    Math.abs(gross - Math.abs(discount) - Math.abs(credited) - net) <= allowance
+  )
+    return "totals_unclear";
   // More was paid than the bill comes to. A balance can then be what is to be given back.
   if (due < 0) return "payments_unclear";
   return againstFamily(balance, due, allowance)

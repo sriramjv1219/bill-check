@@ -18,7 +18,7 @@ function lessOf(text: string | null | undefined): Less | null {
   if (money === null) return "unread";
   const paise = Math.abs(money);
   // Under "GST %" or "Disc %" the sign is in the heading, so a small bare figure can be either.
-  return /^\d{1,2}(\.\d{1,2})?$/.test(text.trim())
+  return /^\d{1,2}(\.\d{1,2})?$/.test(text.trim()) && paise <= 3000
     ? { paise, basisPoints: paise }
     : { paise };
 }
@@ -255,9 +255,9 @@ export function toCheckBill(
       toBreakdown(bill).discountInLines ||
       lines.some(({ discount }) => discount !== null),
     receipts: pages.flatMap(({ page }) =>
-      (page?.receipts ?? []).flatMap(({ ref, amount }) => {
+      (page?.receipts ?? []).flatMap(({ ref, date, amount }) => {
         const paise = toMoney(amount);
-        return paise === null ? [] : [{ ref, paise }];
+        return paise === null ? [] : [{ ref, date, paise }];
       }),
     ),
     // AI does not say that it left a payment out, so nobody knows for a page that it read.

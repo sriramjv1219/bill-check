@@ -43,11 +43,18 @@ export const overMrp =
       )
         continue;
       const pack = rate >= 3 * mrp;
+      // No more is at stake than what is charged above the MRP, after a discount on the line.
+      const over = Math.min(
+        times(rate - mrp),
+        amountPaise !== null && qtyMilli !== null
+          ? amountPaise - times(mrp)
+          : Infinity,
+      );
       result.found.push({
         group: line.itemId ?? line.text,
         lineIds: [line.id],
-        perLine: { [line.id]: times(rate - mrp) },
-        atStakePaise: times(rate - mrp),
+        perLine: { [line.id]: over },
+        atStakePaise: over,
         template: pack ? "overMrpPack" : "overMrp",
         values: { place: placeOf(line), rate: rupees(rate), mrp: rupees(mrp) },
         soft: pack,

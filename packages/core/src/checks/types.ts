@@ -106,7 +106,7 @@ export type CheckBill = {
   partDiscount: boolean;
   /** The lines are printed with the discount already taken off. */
   discountInLines: boolean;
-  receipts: { ref: string; paise: number }[];
+  receipts: { ref: string; date?: IsoDate | null; paise: number }[];
   /** A line says that somebody pays or has paid, and its amount is not among the totals or receipts. */
   otherPayments: boolean;
   /** A refund, a second line of advance, or a receipt outside a list of advances: the advances cannot be added up. */

@@ -35,7 +35,8 @@ function inGroupTotal({ lines, subtotals }: CheckBill) {
 
 /**
  * Whether a subtotal can be of more than its own section: of it and those before it that have none, or a run of
- * sections that ends here, or the whole bill. A line that only says "Sub Total" is filed under the last heading.
+ * sections that ends here, or the whole bill. A line that only says "Sub Total" is filed under the last heading. Rows
+ * above the first heading count too.
  */
 function coversMore(
   { lines, subtotals }: CheckBill,
@@ -43,24 +44,23 @@ function coversMore(
   paise: number,
   allowance: number,
 ) {
-  const sections = [...new Set(lines.flatMap((line) => line.section ?? []))];
+  const sections = [...new Set(lines.map((line) => line.section))];
   const at = sections.indexOf(section);
   const rowsFrom = (from: number) =>
-    amountsOf(
-      lines.filter((line) =>
-        sections.slice(from, at + 1).includes(line.section!),
-      ),
-    );
+    lines.filter((line) => sections.slice(from, at + 1).includes(line.section));
   let bare = at;
   while (
     bare > 0 &&
     !subtotals.some((one) => one.section === sections[bare - 1])
   )
     bare--;
-  if (bare < at && paise >= rowsFrom(bare) - allowance) return true;
-  return sections
-    .slice(0, at)
-    .some((_, from) => Math.abs(paise - rowsFrom(from)) <= allowance);
+  if (bare < at && paise >= amountsOf(rowsFrom(bare)) - allowance) return true;
+  // The whole can be of the amounts, or of what they come to before the discounts of the lines.
+  return sections.slice(0, at).some((_, from) => {
+    const rows = rowsFrom(from);
+    const full = sum(rows.map((line) => fullOf(line) ?? 0));
+    return paise >= amountsOf(rows) - allowance && paise <= full + allowance;
+  });
 }
 
 /** Why the rows of a section cannot be added up, or null. */
@@ -111,6 +111,7 @@ export const cal02: Check = (bill, { allowancePaise }) => {
       (higher && coversMore(bill, section, subtotal.paise, allowancePaise)
         ? "nested_subtotals"
         : null) ??
+      (higher && bill.taxUnclear ? "totals_unclear" : null) ??
       (higher && !bill.pagesProven ? "pages_unproven" : null);
     if (why)
       result.notRun.push({

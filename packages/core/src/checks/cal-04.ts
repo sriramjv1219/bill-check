@@ -1,6 +1,18 @@
 import { rupees } from "../show";
-import { amountsOf, cannot, nothing } from "./shared";
-import type { Check } from "./types";
+import { cannot, nothing, sum } from "./shared";
+import type { Check, CheckLine } from "./types";
+
+/** The amount of a line without its tax. */
+function beforeTax({ amountPaise, tax }: CheckLine) {
+  const amount = amountPaise ?? 0;
+  if (!tax || tax === "unread" || amount < 0) return amount;
+  return Math.min(
+    ...(tax.paise === undefined ? [amount] : [amount - tax.paise]),
+    ...(tax.basisPoints === undefined
+      ? [amount]
+      : [Math.round((amount * 10_000) / (10_000 + tax.basisPoints))]),
+  );
+}
 
 /** CAL-04: the stated percentage of the gross against the discount given. Only a shortfall is a point. */
 export const cal04: Check = (bill, { allowancePaise }) => {
@@ -18,7 +30,9 @@ export const cal04: Check = (bill, { allowancePaise }) => {
   )
     return cannot("not_printed");
   // A "grand total" can have the discount taken off and the tax added already. The lines do not.
-  const of = bill.lines.length ? Math.min(gross, amountsOf(bill.lines)) : gross;
+  const of = bill.lines.length
+    ? Math.min(gross, sum(bill.lines.map(beforeTax)))
+    : gross;
   const due = Math.round((of * discountBasisPoints) / 10_000);
   const short = due - Math.abs(discount);
   if (short <= allowancePaise) return nothing();

@@ -27,6 +27,8 @@ export const cal03: Check = (bill, { allowancePaise }) => {
   if (!againstFamily(gross, rows, allowancePaise)) return nothing();
   if (fulls.includes(null)) return cannot("figure_not_read");
   if (!bill.pagesProven) return cannot("pages_unproven");
+  // A tax of which only a part was read can be in the total.
+  if (bill.taxUnclear) return cannot("totals_unclear");
 
   const covered =
     subtotals.length > 0 &&
