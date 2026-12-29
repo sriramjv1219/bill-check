@@ -254,3 +254,81 @@ describe("found by review", () => {
     );
   });
 });
+
+describe("found by the second review", () => {
+  test("S40.2 a return is known by any way of naming it", () => {
+    const back = (text: string) => test_(3, { text, amountPaise: -28_000 });
+    for (const text of [
+      "Serum Creatinine (Sales Return)",
+      "Serum Creatinine - RTN",
+      "Serum Creatinine Refund",
+      "Serum. Creatinine Return.",
+    ])
+      expect(
+        of({ lines: [test_(1), test_(2), back(text)] }, "DUP-01"),
+        text,
+      ).toEqual([]);
+  });
+
+  test("S40.1 a brand name with a form or a strength is compared", () => {
+    const brand = (at: number, rate: number) =>
+      medicine(at, rate, { drug: null, itemId: null, text: "Inj Monocef 1g" });
+    expect(
+      of({ lines: [brand(1, 6000), brand(2, 9000)] }, "RX-03"),
+    ).toHaveLength(1);
+  });
+
+  test("S37.6 no more is at stake than was paid more", () => {
+    const lines = [
+      medicine(1, 1000, { qtyMilli: 10_000, amountPaise: 10_000 }),
+      medicine(2, 1200, {
+        qtyMilli: 10_000,
+        amountPaise: 10_800,
+        discount: { basisPoints: 1000 },
+      }),
+    ];
+    expect(of({ lines }, "RX-03")[0]!.atStakePaise).toBe(800);
+  });
+
+  test("S40.1 rows are compared with the cheapest of the same MRP", () => {
+    const lines = [
+      medicine(1, 800, { mrpPaise: 1000 }),
+      medicine(2, 1000, { mrpPaise: 1500 }),
+      medicine(3, 1400, { mrpPaise: 1500 }),
+    ];
+    expect(of({ lines }, "RX-03")[0]!.atStakePaise).toBe(800);
+  });
+
+  test("S41.1 two rows with the same row number are told apart by their line", () => {
+    const lines = [test_(1), test_(2, { serial: 1 })];
+    const { place, other } = of({ lines }, "DUP-01")[0]!.cases[0]!.values;
+    expect(place).not.toBe(other);
+  });
+
+  test("S41.2 money of two different kinds is added", () => {
+    const lines = [test_(1, { amountPaise: 600_000 }), test_(2)];
+    const point = (checkId: CheckId, id: string, paise: number) => ({
+      ...run({ lines: [test_(1), test_(2)] }).findings[0]!,
+      checkId,
+      lineIds: ["1.1"],
+      perLine: { [id]: paise },
+      atStakePaise: paise,
+    });
+    expect(
+      amountInQuestion(
+        [point("RM-02", "1.1", 300_000), point("LOS-01", "1.1", 200_000)],
+        lines,
+      ),
+    ).toBe(500_000);
+  });
+
+  test("S41.6 a rate that could not be read is said so", () => {
+    const lines = [
+      medicine(1, 1000),
+      medicine(2, 1000, { ratePaise: null, unreadFigures: ["rate"] }),
+    ];
+    expect(run({ lines }).notRun).toContainEqual(
+      expect.objectContaining({ checkId: "RX-03", reason: "figure_not_read" }),
+    );
+  });
+});

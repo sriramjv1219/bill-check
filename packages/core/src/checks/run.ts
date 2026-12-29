@@ -116,32 +116,42 @@ export function amountInQuestion(
   const amounts = new Map(
     lines.map(({ id, amountPaise }) => [id, amountPaise ?? 0]),
   );
-  // These count days, and no particular row: a row that another point has counted already can be the extra day.
-  const days: CheckId[][] = [["LOS-01", "ROOM-OVERLAP"], ["DAILY-EXCESS"]];
+  // These count days, and no particular row. A repeated row can be the extra day itself.
+  const nights: CheckId[] = ["LOS-01", "ROOM-OVERLAP"];
+  const days: CheckId[] = [...nights, "DAILY-EXCESS"];
   const counted = new Map<string, number>();
+  const repeated = new Map<string, number>();
   for (const { checkId, perLine } of findings)
-    if (!days.flat().includes(checkId))
-      for (const [id, paise] of Object.entries(perLine))
+    if (!days.includes(checkId))
+      for (const [id, paise] of Object.entries(perLine)) {
         counted.set(id, Math.max(counted.get(id) ?? 0, paise));
+        if (checkId === "DUP-01") repeated.set(id, paise);
+      }
   const upTo = (id: string, paise: number) =>
     Math.min(paise, Math.max(amounts.get(id) ?? 0, 0));
+  const more = (finding: Finding) => {
+    const stake = Object.entries(finding.perLine).reduce(
+      (sum, [id, paise]) => sum + upTo(id, paise),
+      0,
+    );
+    const twice = finding.lineIds.reduce(
+      (sum, id) => sum + upTo(id, repeated.get(id) ?? 0),
+      0,
+    );
+    return Math.max(stake - twice, 0);
+  };
+  const of = (checkId: CheckId) =>
+    findings
+      .filter((finding) => finding.checkId === checkId)
+      .reduce((sum, finding) => sum + more(finding), 0);
   let total = 0;
   for (const [id, paise] of counted) total += upTo(id, paise);
-  for (const pool of days) {
-    // The two checks on room nights share their nights, so only the larger counts.
-    const more = pool.map((checkId) => {
-      let stake = 0;
-      let already = 0;
-      for (const finding of findings) {
-        if (finding.checkId !== checkId) continue;
-        for (const [id, paise] of Object.entries(finding.perLine))
-          stake += upTo(id, paise);
-        for (const id of finding.lineIds)
-          already += upTo(id, counted.get(id) ?? 0);
-      }
-      return Math.max(stake - already, 0);
-    });
-    total += Math.max(...more);
-  }
-  return total;
+  // The two checks on room nights share their nights, so only the larger counts.
+  total += Math.max(...nights.map(of)) + of("DAILY-EXCESS");
+  // Never more than the rows that are asked about come to.
+  const asked = new Set(findings.flatMap(({ lineIds }) => lineIds));
+  return Math.min(
+    total,
+    [...asked].reduce((sum, id) => sum + Math.max(amounts.get(id) ?? 0, 0), 0),
+  );
 }

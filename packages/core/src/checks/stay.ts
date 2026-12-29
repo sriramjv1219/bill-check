@@ -94,9 +94,11 @@ export const isReturn = ({ amountPaise, qtyMilli }: CheckLine) =>
 export function unchecked(rows: [Reason, CheckLine][]) {
   const reasons = [...new Set(rows.map(([reason]) => reason))];
   return reasons.map((reason) => {
-    const lines = rows
-      .filter(([one]) => one === reason)
-      .map(([, line]) => line);
+    const lines = [
+      ...new Set(
+        rows.filter(([one]) => one === reason).map(([, line]) => line),
+      ),
+    ];
     return {
       reason,
       pages: [...new Set(lines.map(({ page }) => page))],

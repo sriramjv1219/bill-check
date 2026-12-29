@@ -1,6 +1,6 @@
 import words from "../data/words.json" with { type: "json" };
 import { rupees } from "../show";
-import { nameOf, nothing, placeOf, returnedNames } from "./shared";
+import { nameOf, nothing, placeOf, returnedOn } from "./shared";
 import type { Check } from "./types";
 
 // "Misc." and "Misc" are the same name.
@@ -10,12 +10,11 @@ const vague = new Set(words.vague.map(bare));
 /** UNEXPLAINED: a charge whose whole name says nothing about it. */
 export const unexplained: Check = (bill) => {
   const result = nothing();
-  const returned = returnedNames(bill.lines);
+  const returned = returnedOn(bill.lines);
   for (const line of bill.lines) {
     const name = nameOf(line);
     const amount = line.amountPaise ?? 0;
-    if (!vague.has(bare(line.text)) || amount <= 0 || returned.has(name))
-      continue;
+    if (!vague.has(bare(line.text)) || amount <= 0 || returned(line)) continue;
     result.found.push({
       group: name,
       lineIds: [line.id],

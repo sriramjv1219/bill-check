@@ -1,12 +1,12 @@
 import { day } from "../show";
-import { nameOf, nothing, placeOf, returnedNames } from "./shared";
+import { nameOf, nothing, placeOf, returnedOn } from "./shared";
 import { unchecked } from "./stay";
 import type { Check, CheckLine, Reason } from "./types";
 
 /** DUP-01: the same item, date, quantity and rate on two rows. */
 export const dup01: Check = (bill) => {
   const result = nothing();
-  const returned = returnedNames(bill.lines);
+  const returned = returnedOn(bill.lines);
   const first = new Map<string, CheckLine>();
   const undated = new Map<string, CheckLine>();
   const left: [Reason, CheckLine][] = [];
@@ -17,7 +17,7 @@ export const dup01: Check = (bill) => {
       qtyMilli === null ||
       ratePaise === null ||
       (amountPaise ?? 0) <= 0 ||
-      returned.has(name)
+      returned(line)
     )
       continue;
     // A row with no date is never a repeat. Where it looks like one, it is listed.
@@ -48,6 +48,7 @@ export const dup01: Check = (bill) => {
       other.serial !== null &&
       line.serial !== null &&
       other.serial !== line.serial;
+    const twins = other.page === line.page && other.serial === line.serial;
     result.found.push({
       group: name,
       lineIds: [other.id, line.id],
@@ -58,8 +59,9 @@ export const dup01: Check = (bill) => {
         page: String(line.page),
         a: String(other.serial),
         b: String(line.serial),
-        place: placeOf(other),
-        other: placeOf(line),
+        // Row numbers can start again on a page. Then the line says which is which.
+        place: placeOf(twins ? { ...other, serial: null } : other),
+        other: placeOf(twins ? { ...line, serial: null } : line),
         item: line.text,
         date: day(from),
       },

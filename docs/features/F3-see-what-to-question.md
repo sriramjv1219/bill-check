@@ -192,8 +192,8 @@ Each shows a family less where two readings were possible. The number in bracket
 - DUP-01 compares the whole printed name, so two doctors are not a repeat. A line with no date is never a repeat.
 - RX-03 compares rows with the same printed name (Q17), and not across another MRP or a pack size.
 - DUP-01, RX-03 and UNEXPLAINED say nothing about an item that has a return on the bill.
-- DUP-01 does not compare rows under two headings. RX-03 compares only rows that the item list knows as a medicine, and needs the price after any discount to differ too.
-- A day that LOS-01, ROOM-OVERLAP or DAILY-EXCESS counts is not added again where another point has counted one of its rows.
+- DUP-01 does not compare rows under two headings. RX-03 compares only rows that name a medicine (in the item list, or with a form or a strength in the name), of the same MRP, and needs the price after any discount to differ too.
+- A day that LOS-01, ROOM-OVERLAP or DAILY-EXCESS counts is not added again where DUP-01 has counted one of its rows. The amount in question is never more than the rows asked about come to.
 - UNEXPLAINED flags a line only if its whole name is one of the vague names (Q8).
 - RX-01 and CON-04 give nothing when the discount on the line brings the amount to quantity × MRP or less.
 
