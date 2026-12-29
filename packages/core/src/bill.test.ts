@@ -540,6 +540,74 @@ describe("S33 the breakdown", () => {
     expect(only(total("Discount", "50.00"), net)).toBeNull();
   });
 
+  test("S33.3 two discounts and what is to be paid, on a page of their own", () => {
+    const last = [
+      total("Sponsor Discount :", "30.00"),
+      total("Hospital Discount :", "20.00"),
+      total("Total Net Amount :", "350.00"),
+    ];
+    const wanted = {
+      total: null,
+      linesPaise: 40_000,
+      after: { discount: { value: 5000 }, net: { value: 35_000 } },
+    };
+    const pages = pdf(plain, last);
+    expect(pages[1]!.pdf!.why).toBeNull();
+    expect(money(pages)).toMatchObject(wanted);
+    // On the page with the lines, they are no charges.
+    expect(money(pdf([...plain, ...last]))).toMatchObject(wanted);
+    expect(money([photo(pageOf([...plain, ...last]))])).toMatchObject(wanted);
+    // With a page missing, nobody knows what they were taken from.
+    expect(money([...pages, lost]).after).toEqual({});
+  });
+
+  test("S33.3 discounts that are taken off in the lines already are not taken off again", () => {
+    const after = (net: string) =>
+      money(
+        pdf(plain, [
+          total("Sponsor Discount", "30.00"),
+          total("Hospital Discount", "20.00"),
+          total("Total Net Amount", net),
+        ]),
+      ).after;
+    // The lines come to 400.00. The hospital can round what is to be paid.
+    for (const net of ["400.00", "400.60", "399.50"]) {
+      expect(after(net).discount).toBeUndefined();
+      expect(after(net).net).toBeDefined();
+    }
+    expect(after("350.00").discount?.value).toBe(5000);
+    expect(after("398.00").discount?.value).toBe(5000);
+    // A discount of one rupee is no rounding.
+    const small = [total("Discount", "1.00"), total("Net Amount", "399.00")];
+    expect(money(pdf(plain, small)).after.discount?.value).toBe(100);
+  });
+
+  test("S33.3 the total of all discounts counts before its parts", () => {
+    const parts = [
+      total("Gross Total", "400.00"),
+      total("Sponsor Discount", "30.00"),
+      total("Hospital Discount", "20.00"),
+    ];
+    const discount = (...more: Cells[]) =>
+      money(pdf([...plain, ...parts, ...more])).after.discount?.value;
+    expect(discount()).toBe(5000);
+    expect(discount(total("Total Discount", "50.00"))).toBe(5000);
+  });
+
+  test("a discount below zero among the lines is still a line", () => {
+    const lines = [...plain, total("Pharmacy Discount", "-50.00")];
+    expect(
+      money(pdf([...lines, total("Gross Total", "350.00")])),
+    ).toMatchObject({ linesPaise: 35_000, gapPaise: 0 });
+  });
+
+  test("a rate of 8.5 is shown as 8.50", () => {
+    const line = { ...row(1, "Urine Bag", "17.00"), qty: "2", rate: "8.5" };
+    expect(bill(pdf([headings, line])).pages[0]!.lines[0]).toMatchObject({
+      ratePaise: 850,
+    });
+  });
+
   test("S33.4 without the page with the total, there is no advance and no balance", () => {
     expect(money([...pdf(plain), lost])).toMatchObject({
       total: null,

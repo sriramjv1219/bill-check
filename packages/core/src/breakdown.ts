@@ -16,7 +16,7 @@ export type Breakdown = {
   total: Shown<number> | null;
   /** The total without the lines. Below zero if the lines come to more. */
   gapPaise: number | null;
-  /** What is printed below the total. */
+  /** What is printed below the total. Without a total, only if the bill was read completely and prints what is to be paid. */
   after: Partial<Record<Exclude<TotalName, "gross">, Shown<number>>>;
 };
 
@@ -27,8 +27,16 @@ export function toBreakdown({ pages, total, totals }: Bill): Breakdown {
       sums.set(category, (sums.get(category) ?? 0) + amountPaise);
   const linesPaise = [...sums.values()].reduce((a, b) => a + b, 0);
   const whole = total?.value || linesPaise;
+  const allRead = pages.every(({ status }) => status === "read");
   const after = { ...totals };
   delete after.gross;
+  // Then the lines are printed without the discount. Below them, it would look as if it is taken off twice.
+  const { net, discount } = after;
+  if (!total && net && discount) {
+    const away = Math.abs(net.value - linesPaise);
+    const less = linesPaise - Math.abs(discount.value);
+    if (away <= 100 && away < Math.abs(net.value - less)) delete after.discount;
+  }
   return {
     groups: categories
       .flatMap((category) => {
@@ -43,6 +51,6 @@ export function toBreakdown({ pages, total, totals }: Bill): Breakdown {
     linesPaise,
     total,
     gapPaise: total && total.value - linesPaise,
-    after: total ? after : {},
+    after: total || (allRead && after.net) ? after : {},
   };
 }

@@ -790,6 +790,9 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **The total of a group can stand above its rows,** on one or two levels. It is one only if the rows below it add up to it to the paisa. If a page has proved that it is made this way, other bold lines like it count too. It is never a charge. The rows go under the name that is in our list: "Consultation Charges" and not "CARDIOLOGY".
 - **Names under a heading that we do not know are still shown.** Before, the lines had no name, and a photo said that they were in a regional language. A page where no line has a name counts as not complete.
 - **Headings that are printed without a space between them are taken apart,** such as "Service CodeServices".
+- **Money with one decimal is read in a column for money** (S19.2): a rate of 8.5 is ₹8.50. Before, the rate was left out and nothing said so. In a photo it stays "not clear", because a reader can lose the last digit. A rate with three or more decimals is still left out, because money is whole paise.
+- **A bill can print several discounts,** such as "Hospital Discount". They are added up, unless the bill prints one for all. A discount below zero among the lines stays a line.
+- **A bill can print discounts and what is to be paid, but no full total** (S33.3). Both are shown below "Total of the lines read", if every page was read. "Total on the bill" stays "Not read". If the lines come to what is to be paid, to within ₹1, the discount is already in them. Then it is not shown again, because it would look as if it is taken off twice. A sentence that says so is still to be approved.
 - **These rules were changed before the 20 photos were read.** The founder decided that on 29 December 2026, because wrong figures were shown as sure. They were tested only with invented bills, and the 60 made-up bills still pass. None of the 20 photos was used.
 
 ## Where each requirement is covered

@@ -1,7 +1,7 @@
 import { categoryOfSection, type Category } from "./categories";
 import { alike } from "./device-reading/columns";
 import { isForeign, shown, shownName } from "./device-reading/compare";
-import { toDate, toPaise, toQuantity } from "./device-reading/figures";
+import { toDate, toMoney, toPaise, toQuantity } from "./device-reading/figures";
 import { saysHospital } from "./device-reading/header";
 import { settle, type Totals } from "./device-reading/settle";
 import type { Items } from "./items";
@@ -98,8 +98,8 @@ const fromRow = (row: ReadRow, section: string | null, items: Items) => ({
   text: row.text,
   qtyMilli: toQuantity(row.qty)?.milli ?? null,
   unit: row.unit,
-  ratePaise: toPaise(row.rate),
-  amountPaise: toPaise(row.amount),
+  ratePaise: toMoney(row.rate),
+  amountPaise: toMoney(row.amount),
   notClear: [],
 });
 
@@ -257,14 +257,26 @@ function totalsOnPage(page: PageRecord): Totals<Shown<number>> {
   return { ...Object.fromEntries(sure), ...found };
 }
 
+const together = (a: Shown<number>, b: Shown<number>): Shown<number> => ({
+  value: a.value + b.value,
+  clear: a.clear && b.clear,
+});
+
 function phoneTotals(photo: PageRecord["photo"]): Totals<Shown<number>> {
   return settle(
-    (photo?.totals ?? []).flatMap(({ name, votes, clear }) => {
+    (photo?.totals ?? []).flatMap(({ name, votes, clear, part }) => {
       const value = shown(votes);
       return totalNames.includes(name) && value !== null
-        ? [{ name: name as TotalName, value: { value, clear } }]
+        ? [
+            {
+              name: name as TotalName,
+              value: { value, clear },
+              ...(part && { part }),
+            },
+          ]
         : [];
     }),
+    together,
   );
 }
 
@@ -287,6 +299,7 @@ function totalsOfBill(
         value,
       })),
     ),
+    together,
   );
   if (found.gross) return found;
   const earlier = pages.findLast(({ totals }) => totals.gross)?.totals;

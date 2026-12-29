@@ -1,12 +1,12 @@
 import { alike } from "./device-reading/columns";
-import { toPaise } from "./device-reading/figures";
+import { toMoney } from "./device-reading/figures";
 import { simple } from "./device-reading/labels";
 import type { ReadPage, ReadRow } from "./schema";
 
 // A long page is read by AI in two halves that share some rows. Each of those rows is kept once.
 
 const isSame = (a: ReadRow, b: ReadRow) =>
-  toPaise(a.amount) === toPaise(b.amount) &&
+  toMoney(a.amount) === toMoney(b.amount) &&
   (a.serial === null || b.serial === null || a.serial === b.serial) &&
   alike(simple(a.text), simple(b.text)) >= 0.8;
 
@@ -16,7 +16,7 @@ type Receipt = ReadPage["receipts"][number];
 function isSameReceipt(a: Receipt, b: Receipt) {
   const [x, y] = [simple(a.ref), simple(b.ref)];
   if (x || y) return x === y;
-  const amount = ({ amount }: Receipt) => toPaise(amount) ?? amount;
+  const amount = ({ amount }: Receipt) => toMoney(amount) ?? amount;
   return amount(a) === amount(b) && (!a.date || !b.date || a.date === b.date);
 }
 

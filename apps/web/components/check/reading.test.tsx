@@ -372,6 +372,16 @@ test("S33.4 without the page with the total, only the lines are added up", () =>
   expect(show("first_look", [good])).not.toContain(money.totalNotRead);
 });
 
+test("S33.3 a bill that prints only discounts and what is to be paid shows both", () => {
+  const paid = readAs([{ amount: "6.00" }], {
+    totals: { discount: "1.00", net: "5.00" },
+  });
+  expect(show("first_look", [paid])).toContain(
+    `${money.linesTotal}|₹6.00|${money.discount}|−₹1.00|${money.net}|₹5.00`,
+  );
+  expect(show("first_look", [paid, failed])).not.toContain(money.net);
+});
+
 test("S33.5 S33.6 a photo bill and a PDF each have their own sentence", () => {
   expect(show("first_look", [good])).toContain(firstLook.photos);
   const text = show("first_look", [{ ...good, handledAs: "pdf" }]);

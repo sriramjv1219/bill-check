@@ -106,6 +106,8 @@ export type VotedRow = {
 
 export type VotedTotal = {
   name: TotalName | "subtotal" | "receipt";
+  /** One discount of several. */
+  part?: true;
   /** The section of a subtotal, or the number of a receipt. */
   of: string | null;
   date: IsoDate | null;

@@ -26,6 +26,12 @@ export function toPaise(text: string | null): number | null {
   return before || after ? -value || 0 : value;
 }
 
+/** Money in a column for money: "8.5" is 8.50 there. In any other place, it can be a quantity. */
+export const toMoney = (text: string | null): number | null =>
+  text !== null && /\.\d\)?-?$/.test(plain(text))
+    ? toPaise(plain(text).replace(/\.\d/, "$&0"))
+    : toPaise(text);
+
 /** Whether it has the two decimals that only money has. */
 export const hasPaise = (text: string) =>
   /\.\d{2}\)?-?$/.test(plain(text)) && toPaise(text) !== null;

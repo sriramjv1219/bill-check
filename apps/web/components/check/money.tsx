@@ -61,34 +61,6 @@ export function Money({ bill }: { bill: Bill }) {
             >
               {shownAs(total, rupees)}
             </Row>
-            {discount && (
-              <Row label={words.discount}>{shownAs(discount, less)}</Row>
-            )}
-            {tax && <Row label={words.tax}>{shownAs(tax, rupees)}</Row>}
-            {roundOff && (
-              <Row label={words.roundOff}>{shownAs(roundOff, rupees)}</Row>
-            )}
-            {net && net.value !== total.value && (
-              <Row strong label={words.net}>
-                {shownAs(net, rupees)}
-              </Row>
-            )}
-            {credited && (
-              <Row
-                label={
-                  <>
-                    <Term {...advance} /> {words.paid}
-                  </>
-                }
-              >
-                {shownAs(credited, less)}
-              </Row>
-            )}
-            {balance && (
-              <Row strong label={refund ? words.refund : words.balance}>
-                {shownAs(balance, (paise) => rupees(Math.abs(paise)))}
-              </Row>
-            )}
           </>
         ) : (
           <>
@@ -99,6 +71,34 @@ export function Money({ bill }: { bill: Bill }) {
               <p className="text-muted-foreground">{words.totalNotRead}</p>
             )}
           </>
+        )}
+        {discount && (
+          <Row label={words.discount}>{shownAs(discount, less)}</Row>
+        )}
+        {tax && <Row label={words.tax}>{shownAs(tax, rupees)}</Row>}
+        {roundOff && (
+          <Row label={words.roundOff}>{shownAs(roundOff, rupees)}</Row>
+        )}
+        {net && net.value !== total?.value && (
+          <Row strong label={words.net}>
+            {shownAs(net, rupees)}
+          </Row>
+        )}
+        {credited && (
+          <Row
+            label={
+              <>
+                <Term {...advance} /> {words.paid}
+              </>
+            }
+          >
+            {shownAs(credited, less)}
+          </Row>
+        )}
+        {balance && (
+          <Row strong label={refund ? words.refund : words.balance}>
+            {shownAs(balance, (paise) => rupees(Math.abs(paise)))}
+          </Row>
         )}
       </div>
     </section>

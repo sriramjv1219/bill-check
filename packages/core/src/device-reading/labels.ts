@@ -42,7 +42,12 @@ const labels = Object.entries(totals).flatMap(([name, texts]) =>
 export function totalOf(
   text: string,
   loose: boolean,
-): { name: TotalName; percent: string | null; refund: boolean } | null {
+): {
+  name: TotalName;
+  percent: string | null;
+  refund: boolean;
+  part?: true;
+} | null {
   const percent = /(\d{1,2}(?:\.\d{1,2})?)\s*%/.exec(text)?.[1] ?? null;
   const found = simple(text.replace(/\(?\s*\d{1,2}(\.\d{1,2})?\s*%\s*\)?/, " "))
     .replace(/^(less|add|plus|minus) /, "")
@@ -54,7 +59,12 @@ export function totalOf(
   const hit =
     labels.find((label) => same(found, label.text, false)) ??
     labels.find((label) => same(found, label.text, loose));
-  return hit ? { name: hit.name, percent, refund } : null;
+  if (hit) return { name: hit.name, percent, refund };
+  // Who gives it stands before it: "Hospital Discount". There can be several.
+  const last = /^(?:[a-z]+ ){1,3}([a-z]+)$/.exec(found)?.[1];
+  return last && same(last, "discount", loose)
+    ? { name: "discount", percent, refund, part: true }
+    : null;
 }
 
 /**

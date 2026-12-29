@@ -266,6 +266,43 @@ describe("S19.2 headings that are hard to read", () => {
   });
 });
 
+describe("S19.2 money with one decimal", () => {
+  const half = [8.5, 12.5, 3.5].map((rate) => row("Tablet", rate, 4));
+
+  test("a rate of 8.5 is 8.50", () => {
+    const { why, page } = read([headings, ...half, ...drugs]);
+    expect(why).toBeNull();
+    // As it is printed.
+    expect(figures(page.rows).slice(0, 3)).toEqual([
+      ["4", "8.5"],
+      ["4", "12.5"],
+      ["4", "3.5"],
+    ]);
+    expect(page.rows[0]!.text).toBe("Tablet");
+  });
+
+  test("so are a discount and an amount", () => {
+    const less = { ...row("Tablet", 10, 4, 0.5), amount: "39.5" };
+    const { why, page } = read([headings, less, ...drugs]);
+    expect(why).toBeNull();
+    expect(page.rows[0]).toMatchObject({ discount: "0.5", amount: "39.5" });
+  });
+
+  test("and its sum is checked", () => {
+    const wrong = half.map((cells) => ({ ...cells, amount: "999.00" }));
+    expect(read([headings, ...wrong]).why).toBe("incomplete_text");
+  });
+
+  test("in a photo, the reader can have lost a digit, so it is not clear", () => {
+    const { rows } = photo([headings, ...half, ...drugs]);
+    expect(rows[0]!.numbers.rate!.map(({ value }) => value)).toEqual([
+      null,
+      null,
+    ]);
+    expect(rows[0]!.clear).not.toContain("rate");
+  });
+});
+
 describe("S19.4 a discount in the row", () => {
   test("many rows with a discount are no wrong sums", () => {
     const { why, page } = read([

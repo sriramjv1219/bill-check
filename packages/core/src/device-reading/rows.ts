@@ -10,6 +10,7 @@ import {
   hasPaise,
   nameAndDates,
   toDates,
+  toMoney,
   toPaise,
   toQuantity,
 } from "./figures";
@@ -65,6 +66,8 @@ export type Entry = { line: Line } & (
       amount: Piece;
       percent: string | null;
       refund: boolean;
+      /** One discount of several, such as "Hospital Discount". */
+      part?: true;
     }
   | { is: "receipt"; ref: string; date: string | null; amount: Piece }
 );
@@ -129,6 +132,12 @@ function onlyAmount(line: Line): Piece | null {
   const numbers = line.pieces.filter(({ text }) => isNumber(text));
   const [last] = numbers;
   return numbers.length === 1 && last === line.pieces.at(-1) ? last! : null;
+}
+
+/** The total on a line. "Pharmacy Discount" below zero is a line that the hospital took off, and no total. */
+function totalOn(label: string, amount: Piece, loose: boolean) {
+  const total = totalOf(label, loose);
+  return total?.part && toPaise(amount.text)! < 0 ? null : total;
 }
 
 /** "Page 2 of 6" at the top or bottom of a page, also with a note beside it, or a small number alone at its edge. */
@@ -388,7 +397,17 @@ function readRow(
           (amount || (name === "qty" ? counted : percent))
         )
           row.figures[name] = piece;
-        else if (name === "text") row.text.push(piece);
+        // In a photo, the reader can have lost the last digit.
+        else if (
+          !loose &&
+          isFigure(name) &&
+          name !== "qty" &&
+          !row.figures[name] &&
+          toMoney(piece.text) !== null
+        ) {
+          row.figures[name] = piece;
+          continue;
+        } else if (name === "text") row.text.push(piece);
       }
       if (
         amount ||
@@ -456,7 +475,7 @@ function headsOf(
     if (amount && !dated && /[a-z]{2}/i.test(label)) {
       const paise = toPaise(amount.text)!;
       const one = { line, paise, marked: false, bold };
-      if (totalOf(label, loose)) return [{ ...one, is: "end" }];
+      if (totalOn(label, amount, loose)) return [{ ...one, is: "end" }];
       if (
         subtotalOf(label, carry.sections, loose) !== null ||
         receiptOf(label, loose) !== null
@@ -465,7 +484,7 @@ function headsOf(
       return [{ ...one, is: "maybe" }];
     }
     const row = readRow(line, columns, layout.height, null, loose);
-    const paise = toPaise(row?.figures.amount?.text ?? null);
+    const paise = toMoney(row?.figures.amount?.text ?? null);
     if (!row || paise === null) return [];
     const marked = !!row.dates || row.serial !== null;
     return [{ line, paise, is: "row", marked, bold }];
@@ -577,7 +596,7 @@ export function readEntries(
         });
         continue;
       }
-      const total = totalOf(label, loose);
+      const total = totalOn(label, amount, loose);
       if (total) {
         entries.push({ is: "total", line, amount, ...total });
         continue;
@@ -679,7 +698,7 @@ export function toPage(
     receipts: [],
     unread: [],
   };
-  const totals: { name: TotalName; value: string }[] = [];
+  const totals: { name: TotalName; value: string; part?: true }[] = [];
   for (const entry of entries) {
     if (entry.is === "row") {
       const { figures, serial, section, line, more } = entry;
@@ -713,10 +732,10 @@ export function toPage(
         amount: entry.amount.text,
       });
     else if (entry.is === "total") {
-      const { name, percent, refund, amount } = entry;
+      const { name, percent, refund, amount, part } = entry;
       if (name === "discount" && percent) page.discountPercent = percent;
       const text = refund ? `-${amount.text.replace(/^-/, "")}` : amount.text;
-      totals.push({ name, value: text });
+      totals.push({ name, value: text, ...(part && { part }) });
     } else
       page.receipts.push({
         ref: entry.ref,
@@ -724,6 +743,8 @@ export function toPage(
         amount: entry.amount.text,
       });
   }
-  page.totals = settle(totals);
+  page.totals = settle(totals, (a, b) =>
+    ((toPaise(a)! + toPaise(b)!) / 100).toFixed(2),
+  );
   return page;
 }

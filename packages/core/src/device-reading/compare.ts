@@ -290,6 +290,7 @@ export function compareTotals(readings: Readings): VotedTotal[] {
     ];
     return {
       name: entry.is === "total" ? entry.name : entry.is,
+      ...(entry.is === "total" && entry.part && { part: entry.part }),
       of:
         entry.is === "subtotal"
           ? entry.section
