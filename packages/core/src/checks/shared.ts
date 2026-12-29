@@ -87,5 +87,13 @@ export const returnedNames = (lines: CheckLine[]) =>
         ({ amountPaise, qtyMilli }) =>
           (amountPaise ?? 0) < 0 || (qtyMilli ?? 0) < 0,
       )
-      .map(nameOf),
+      // "Inj Ceftriaxone (Return)" gives back "Inj Ceftriaxone".
+      .map(({ text }) =>
+        nameOf({
+          text: text.replace(
+            /[([]?\b(returns?|returned|reversal|cancel\w*|credit)\b[)\]]?/gi,
+            "",
+          ),
+        }),
+      ),
   );

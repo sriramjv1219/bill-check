@@ -24,6 +24,8 @@ const test_ = (at: number, changes = {}) =>
 const medicine = (at: number, ratePaise: number, changes = {}) =>
   line({
     at,
+    itemId: "paracetamol-650",
+    drug: "paracetamol|650mg|tablet",
     from: `2026-03-0${at}`,
     qtyMilli: 2000,
     ratePaise,
@@ -167,5 +169,88 @@ describe("one clear list", () => {
 
   test("S41.7 the same bill and rules give the same findings", () => {
     expect(run({ lines })).toEqual(run({ lines }));
+  });
+});
+
+describe("found by review", () => {
+  test("S41.2 a room day that is also a repeated row is counted once", () => {
+    const day = (at: number, from: number) =>
+      line({
+        at,
+        section: "Room charges",
+        category: "room",
+        itemId: "general-ward-bed",
+        perDay: true,
+        text: "General Ward Bed Charges",
+        from: `2026-03-0${from}`,
+        to: `2026-03-0${from}`,
+        qtyMilli: 1000,
+        ratePaise: 300_000,
+        amountPaise: 300_000,
+      });
+    const lines = [1, 2, 3, 3, 4, 5].map((from, i) => day(i + 1, from));
+    const { findings } = run({
+      lines,
+      admitted: "2026-03-01",
+      discharged: "2026-03-05",
+    });
+    expect(findings.map(({ checkId }) => checkId).sort()).toEqual([
+      "DUP-01",
+      "LOS-01",
+    ]);
+    expect(amountInQuestion(findings, lines)).toBe(300_000);
+  });
+
+  test("S40.2 rows that are no named medicine are not compared", () => {
+    const summary = (at: number, rate: number) =>
+      medicine(at, rate, {
+        drug: null,
+        itemId: null,
+        text: "Pharmacy Charges",
+      });
+    expect(
+      of({ lines: [summary(1, 80_000), summary(2, 110_000)] }, "RX-03"),
+    ).toEqual([]);
+  });
+
+  test("S40.2 a discount that brings two rows to the same price gives nothing", () => {
+    const lines = [
+      medicine(1, 5000),
+      medicine(2, 6000, { discount: { paise: 2000 }, amountPaise: 10_000 }),
+    ];
+    expect(of({ lines }, "RX-03")).toEqual([]);
+  });
+
+  test("S41.3 each higher rate has its own sentence in one point", () => {
+    const lines = [medicine(1, 800), medicine(2, 900), medicine(3, 1200)];
+    const [point] = of({ lines }, "RX-03");
+    expect(point!.cases.map(({ values }) => values.high)).toEqual([
+      "₹9.00",
+      "₹12.00",
+    ]);
+  });
+
+  test("S40.2 the same visit under two doctors, or a return named as one, gives nothing", () => {
+    const visit = (at: number, section: string) => test_(at, { section });
+    expect(
+      of({ lines: [visit(1, "Dr. Rao"), visit(2, "Dr. Iyer")] }, "DUP-01"),
+    ).toEqual([]);
+    const back = test_(3, {
+      text: "Serum Creatinine (Return)",
+      amountPaise: -28_000,
+    });
+    expect(of({ lines: [test_(1), test_(2), back] }, "DUP-01")).toEqual([]);
+  });
+
+  test("S41.1 two rows with one row number are named apart", () => {
+    const lines = [test_(1), test_(2, { serial: 1 })];
+    expect(of({ lines }, "DUP-01")[0]!.cases[0]!.template).toBe("repeatApart");
+  });
+
+  test("S41.6 rows that look repeated and have no date are listed", () => {
+    const lines = [test_(1, { from: null }), test_(2, { from: null })];
+    expect(run({ lines }).notRun).toContainEqual(
+      expect.objectContaining({ checkId: "DUP-01", reason: "dates_unknown" }),
+    );
   });
 });

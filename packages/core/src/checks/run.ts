@@ -116,23 +116,32 @@ export function amountInQuestion(
   const amounts = new Map(
     lines.map(({ id, amountPaise }) => [id, amountPaise ?? 0]),
   );
-  const nights: CheckId[] = ["LOS-01", "ROOM-OVERLAP"];
-  const perLine = new Map<string, number>();
-  const pool = nights.map(() => new Map<string, number>());
-  for (const { checkId, perLine: stakes } of findings)
-    for (const [id, paise] of Object.entries(stakes)) {
-      const into = pool[nights.indexOf(checkId)] ?? perLine;
-      into.set(id, Math.max(into.get(id) ?? 0, paise));
-    }
-  const total = (map: Map<string, number>) =>
-    [...map.values()].reduce((a, b) => a + b, 0);
-  // Only the larger of the two counts for the room nights.
-  const room = pool.reduce((a, b) => (total(b) > total(a) ? b : a));
-  for (const [id, paise] of room)
-    perLine.set(id, Math.max(perLine.get(id) ?? 0, paise));
-  return [...perLine].reduce(
-    (sum, [id, paise]) =>
-      sum + Math.min(paise, Math.max(amounts.get(id) ?? 0, 0)),
-    0,
-  );
+  // These count days, and no particular row: a row that another point has counted already can be the extra day.
+  const days: CheckId[][] = [["LOS-01", "ROOM-OVERLAP"], ["DAILY-EXCESS"]];
+  const counted = new Map<string, number>();
+  for (const { checkId, perLine } of findings)
+    if (!days.flat().includes(checkId))
+      for (const [id, paise] of Object.entries(perLine))
+        counted.set(id, Math.max(counted.get(id) ?? 0, paise));
+  const upTo = (id: string, paise: number) =>
+    Math.min(paise, Math.max(amounts.get(id) ?? 0, 0));
+  let total = 0;
+  for (const [id, paise] of counted) total += upTo(id, paise);
+  for (const pool of days) {
+    // The two checks on room nights share their nights, so only the larger counts.
+    const more = pool.map((checkId) => {
+      let stake = 0;
+      let already = 0;
+      for (const finding of findings) {
+        if (finding.checkId !== checkId) continue;
+        for (const [id, paise] of Object.entries(finding.perLine))
+          stake += upTo(id, paise);
+        for (const id of finding.lineIds)
+          already += upTo(id, counted.get(id) ?? 0);
+      }
+      return Math.max(stake - already, 0);
+    });
+    total += Math.max(...more);
+  }
+  return total;
 }

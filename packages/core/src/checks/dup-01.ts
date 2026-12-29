@@ -1,32 +1,53 @@
 import { day } from "../show";
 import { nameOf, nothing, placeOf, returnedNames } from "./shared";
-import type { Check, CheckLine } from "./types";
+import { unchecked } from "./stay";
+import type { Check, CheckLine, Reason } from "./types";
 
 /** DUP-01: the same item, date, quantity and rate on two rows. */
 export const dup01: Check = (bill) => {
   const result = nothing();
   const returned = returnedNames(bill.lines);
   const first = new Map<string, CheckLine>();
+  const undated = new Map<string, CheckLine>();
+  const left: [Reason, CheckLine][] = [];
   for (const line of bill.lines) {
     const { from, to, qtyMilli, ratePaise, amountPaise } = line;
     const name = nameOf(line);
-    // A row with no date is never a repeat.
     if (
-      !from ||
       qtyMilli === null ||
       ratePaise === null ||
       (amountPaise ?? 0) <= 0 ||
       returned.has(name)
     )
       continue;
-    const key = [name, from, to, qtyMilli, ratePaise, amountPaise].join("|");
+    // A row with no date is never a repeat. Where it looks like one, it is listed.
+    if (!from) {
+      const same = [line.section, name, qtyMilli, ratePaise].join("|");
+      const before = undated.get(same);
+      if (before) left.push(["dates_unknown", before], ["dates_unknown", line]);
+      else undated.set(same, line);
+      continue;
+    }
+    // Under another heading it can be another doctor or place.
+    const key = [
+      line.section,
+      name,
+      from,
+      to,
+      qtyMilli,
+      ratePaise,
+      amountPaise,
+    ].join("|");
     const other = first.get(key);
     if (!other) {
       first.set(key, line);
       continue;
     }
     const together =
-      other.page === line.page && other.serial !== null && line.serial !== null;
+      other.page === line.page &&
+      other.serial !== null &&
+      line.serial !== null &&
+      other.serial !== line.serial;
     result.found.push({
       group: name,
       lineIds: [other.id, line.id],
@@ -44,5 +65,6 @@ export const dup01: Check = (bill) => {
       },
     });
   }
+  result.notRun.push(...unchecked(left));
   return result;
 };

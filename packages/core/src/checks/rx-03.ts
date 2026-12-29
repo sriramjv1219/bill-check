@@ -1,5 +1,5 @@
 import { rupees } from "../show";
-import { nameOf, nothing, placeOf, returnedNames, sum } from "./shared";
+import { nameOf, nothing, placeOf, returnedNames } from "./shared";
 import type { Check, CheckLine, Reason } from "./types";
 import { unchecked } from "./stay";
 
@@ -10,7 +10,13 @@ import { unchecked } from "./stay";
 export const rx03: Check = (bill, { allowancePercent }) => {
   const result = nothing();
   const returned = returnedNames(bill.lines);
-  const medicines = bill.lines.filter((line) => line.category === "medicines");
+  // Only a row that names a medicine: "Pharmacy Charges" on two days is two different things.
+  const medicines = bill.lines.filter(
+    (line) =>
+      line.category === "medicines" &&
+      line.drug !== null &&
+      line.amountPaise !== 0,
+  );
   const left: [Reason, CheckLine][] = [];
   for (const name of new Set(medicines.map(nameOf))) {
     const lines = medicines.filter((line) => nameOf(line) === name);
@@ -20,34 +26,42 @@ export const rx03: Check = (bill, { allowancePercent }) => {
     const rated = lines.filter((line) => (line.ratePaise ?? 0) > 0);
     if (!rated.length) continue;
     const low = rated.reduce((a, b) => (b.ratePaise! < a.ratePaise! ? b : a));
+    const above = (one: number, other: number) =>
+      one * 100 > other * (100 + allowancePercent);
+    // What one unit came to, after any discount on the row.
+    const paid = ({ amountPaise, qtyMilli, ratePaise }: CheckLine) =>
+      amountPaise !== null && qtyMilli
+        ? (amountPaise * 1000) / qtyMilli
+        : ratePaise!;
     const higher = rated.filter(
       (line) =>
-        line.ratePaise! * 100 > low.ratePaise! * (100 + allowancePercent) &&
+        above(line.ratePaise!, low.ratePaise!) &&
+        above(paid(line), paid(low)) &&
         // Three times the rate is another pack. Another MRP is another batch or pack.
         line.ratePaise! < low.ratePaise! * 3 &&
         (line.mrpPaise === null ||
           low.mrpPaise === null ||
           line.mrpPaise === low.mrpPaise),
     );
-    if (!higher.length) continue;
-    const stake = (line: CheckLine) =>
-      Math.round(
+    for (const line of higher) {
+      const stake = Math.round(
         ((line.qtyMilli ?? 1000) * (line.ratePaise! - low.ratePaise!)) / 1000,
       );
-    result.found.push({
-      group: name,
-      lineIds: [low.id, ...higher.map(({ id }) => id)],
-      perLine: Object.fromEntries(higher.map((line) => [line.id, stake(line)])),
-      atStakePaise: sum(higher.map(stake)),
-      template: "medicineRates",
-      values: {
-        place: placeOf(higher[0]!),
-        item: higher[0]!.text,
-        high: rupees(higher[0]!.ratePaise!),
-        low: rupees(low.ratePaise!),
-        other: placeOf(low),
-      },
-    });
+      result.found.push({
+        group: name,
+        lineIds: [low.id, line.id],
+        perLine: { [line.id]: stake },
+        atStakePaise: stake,
+        template: "medicineRates",
+        values: {
+          place: placeOf(line),
+          item: line.text,
+          high: rupees(line.ratePaise!),
+          low: rupees(low.ratePaise!),
+          other: placeOf(low),
+        },
+      });
+    }
   }
   result.notRun.push(...unchecked(left));
   return result;
