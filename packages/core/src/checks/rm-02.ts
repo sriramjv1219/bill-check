@@ -1,6 +1,13 @@
 import { rupees } from "../show";
 import { nothing, placeOf, sum } from "./shared";
-import { daysOf, isReturn, isRoom, namesRoom, unchecked } from "./stay";
+import {
+  daysOf,
+  hasTwoNames,
+  isReturn,
+  isRoom,
+  namesRoom,
+  unchecked,
+} from "./stay";
 import type { Check, CheckLine, Reason } from "./types";
 
 /** RM-02: the same kind of room at two rates. */
@@ -18,20 +25,36 @@ export const rm02: Check = (bill) => {
       );
       continue;
     }
-    for (const line of lines)
-      if (line.ratePaise === null) left.push(["not_printed", line]);
-    const rated = lines.filter(({ ratePaise }) => ratePaise !== null);
-    const rates = rated.map(({ ratePaise }) => ratePaise!);
-    const low = Math.min(...rates);
-    const higher = rated.flatMap((line) => {
+    // One room under two names on the same day: one of the two can be a fee.
+    if (hasTwoNames(lines)) {
+      left.push(
+        ...lines.map((line): [Reason, CheckLine] => ["totals_unclear", line]),
+      );
+      continue;
+    }
+    // A free day is no rate, and an hourly row has no rate for a day.
+    const rated: { line: CheckLine; days: number }[] = [];
+    for (const line of lines) {
       const days = daysOf(line, Infinity);
-      return line.ratePaise! > low && typeof days === "number"
+      if (line.ratePaise === 0 || line.amountPaise === 0) continue;
+      if (line.ratePaise === null) left.push(["not_printed", line]);
+      else if (typeof days !== "number") left.push([days, line]);
+      else rated.push({ line, days });
+    }
+    const low = Math.min(...rated.map(({ line }) => line.ratePaise!));
+    // One day at half the rate or less can be a part of a day.
+    const isPartDay = ({ line, days }: (typeof rated)[number]) =>
+      days === 1 &&
+      rated.some((one) => line.ratePaise! * 2 <= one.line.ratePaise!);
+    if (rated.some(isPartDay)) continue;
+    const higher = rated.flatMap(({ line, days }) =>
+      line.ratePaise! > low
         ? [{ line, stake: days * (line.ratePaise! - low) }]
-        : [];
-    });
+        : [],
+    );
     if (!higher.length) continue;
     const first = higher[0]!.line;
-    const other = rated.find(({ ratePaise }) => ratePaise === low)!;
+    const other = rated.find(({ line }) => line.ratePaise === low)!.line;
     result.found.push({
       group: kind,
       lineIds: [other.id, ...higher.map(({ line }) => line.id)],

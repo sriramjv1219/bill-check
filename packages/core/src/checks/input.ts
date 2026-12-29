@@ -203,6 +203,18 @@ function subtotalsOf(
   return [...found.values()];
 }
 
+/** Whether two pages have the same rows: a page that is here twice would be counted twice. */
+function repeats(lines: CheckLine[]) {
+  const pages = new Map<number, unknown[]>();
+  for (const { page, serial, text, from, qtyMilli, amountPaise } of lines) {
+    const rows = pages.get(page) ?? [];
+    pages.set(page, rows);
+    rows.push([serial, text, from, qtyMilli, amountPaise]);
+  }
+  const all = [...pages.values()].map((rows) => JSON.stringify(rows));
+  return new Set(all).size < all.length;
+}
+
 /** Null if the bill cannot be checked. */
 export function toCheckBill(
   record: BillRecord,
@@ -280,6 +292,7 @@ export function toCheckBill(
     pageNumbersSkip: skipsPages(records),
     gapPages,
     unreadRows: unreadRows(bill, lines),
+    repeatedPages: repeats(lines),
     pagesProven:
       !gapPages.length &&
       isProven(

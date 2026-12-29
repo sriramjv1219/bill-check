@@ -56,6 +56,8 @@ export function alike(a: string, b: string): number {
 /** The column that a heading names. On a photo, most of its letters are enough. */
 export function headingOf(text: string, loose: boolean): ColumnName | null {
   const found = tidy(text);
+  // "Exp Date" is when a medicine expires, and no date of a charge.
+  if (/^exp(iry)?\W*(date|dt)/.test(found)) return "expiry";
   const exact = known.get(found);
   if (exact || !loose || found.length < 3) return exact ?? null;
   let best: ColumnName | null = null;

@@ -40,7 +40,16 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
     const days = sum(counted.map((one) => one.days));
     const extra = days - (stay.nights + 1);
     const rates = counted.flatMap(({ line }) => line.ratePaise ?? []);
-    if (extra <= 0 || !rates.length) continue;
+    if (extra <= 0) continue;
+    if (!rates.length) {
+      left.push(
+        ...counted.map(({ line }): [Reason, CheckLine] => [
+          "not_printed",
+          line,
+        ]),
+      );
+      continue;
+    }
     const of = counted.map(({ line }) => line);
     const atStakePaise = extra * Math.min(...rates);
     result.found.push({

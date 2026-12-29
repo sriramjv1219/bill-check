@@ -65,6 +65,7 @@ export const roomOverlap: Check = (bill) => {
   const lines = [...new Set(shared.flatMap(([, lines]) => lines))].sort(
     (a, b) => a.page - b.page || a.at - b.at,
   );
+  const first = shared[0]![1][0]!;
   return {
     ...result,
     found: [
@@ -75,8 +76,10 @@ export const roomOverlap: Check = (bill) => {
         atStakePaise,
         template: "twoRooms",
         values: {
-          place: placeOf(lines[0]!),
-          other: placeOf(lines[1]!),
+          place: placeOf(first),
+          other: placeOf(
+            shared[0]![1].find(({ itemId }) => itemId !== first.itemId)!,
+          ),
           date: day(shared[0]![0]),
         },
         soft: bill.datesCorrected,

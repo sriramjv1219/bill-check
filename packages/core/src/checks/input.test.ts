@@ -229,3 +229,8 @@ test("S41.1 a subtotal that a summary lists first is named on the page of its ro
     { section: "Pharmacy", paise: 1000, page: 2 },
   ]);
 });
+
+test("S41.6 two pages with the same rows are marked", () => {
+  expect(bill(page([row(1)]), page([row(1)])).repeatedPages).toBe(true);
+  expect(bill(page([row(1)]), page([row(2)])).repeatedPages).toBe(false);
+});

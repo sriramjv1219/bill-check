@@ -180,3 +180,86 @@ describe("DAILY-EXCESS", () => {
     expect(run("DAILY-EXCESS", { lines: [meals] }).found).toEqual([]);
   });
 });
+
+describe("found by review", () => {
+  test("S39.1 a date far from the stay, such as an expiry date, is no charge date", () => {
+    const lines = [
+      line({ from: date(2), to: null }),
+      line({ at: 2, from: date(3), to: null }),
+      line({ at: 3, from: "2027-08-31", to: null }),
+    ];
+    expect(run("LOS-03", { lines })).toEqual({
+      found: [],
+      reasons: ["dates_unknown"],
+    });
+  });
+
+  test("S39.1 a free day, a part day at half rate or an hourly row is no second rate", () => {
+    const full = room(1, ward, 4, 1, 4);
+    for (const other of [
+      room(2, ward, 1, 5, 5, 0),
+      room(2, ward, 1, 5, 5, 250_000),
+      { ...room(2, ward, 6, 5, 5, 20_000), unit: "hrs" },
+    ]) {
+      const lines = [full, other];
+      expect(run("RM-02", { lines }).found).toEqual([]);
+    }
+    const free = [room(1, ward, 6, 1, 6), room(2, ward, 1, 6, 6, 0)];
+    expect(run("LOS-01", { lines: free }).found).toEqual([]);
+  });
+
+  test("S39.1 a second name of a room, on the same days, is not compared", () => {
+    const lines = [
+      { ...room(1, "icu-bed", 3, 1, 3, 800_000), text: "ICU Bed Charges" },
+      { ...room(2, "icu-bed", 3, 1, 3, 150_000), text: "ICU Charges" },
+      room(3, ward, 3, 4, 6, 200_000),
+    ];
+    expect(run("RM-02", { lines }).found).toEqual([]);
+    expect(run("LOS-01", { lines })).toEqual({
+      found: [],
+      reasons: ["totals_unclear"],
+    });
+  });
+
+  test("S39.4 shifts and visits are not days", () => {
+    for (const unit of ["shifts", "visits"])
+      expect(run("DAILY-EXCESS", { lines: [nursing(12, { unit })] })).toEqual({
+        found: [],
+        reasons: ["hours"],
+      });
+  });
+
+  test("S39.1 the two rows that are named are of two rooms", () => {
+    const lines = [
+      room(1, ward, 1, 1, 1, 200_000),
+      room(2, ward, 1, 2, 2, 200_000),
+      room(3, ward, 1, 5, 5, 200_000),
+      room(4, ward, 1, 6, 6, 200_000),
+      room(5, "icu-bed", 1, 2, 2),
+      room(6, "icu-bed", 1, 3, 3),
+      room(7, "icu-bed", 1, 4, 4),
+      room(8, "icu-bed", 1, 5, 5),
+    ];
+    const [point] = run("ROOM-OVERLAP", { lines }).found;
+    expect(point!.cases[0]!.values).toMatchObject({
+      place: "Page 1, row 2",
+      other: "Page 1, row 5",
+    });
+  });
+
+  test("S41.6 room days with no rate are listed, not dropped", () => {
+    const lines = [{ ...room(1, ward, 9, 1, 6), ratePaise: null }];
+    expect(run("LOS-01", { lines }).reasons).toEqual(["not_printed"]);
+    expect(
+      run("DAILY-EXCESS", { lines: [nursing(9, { ratePaise: null })] }).reasons,
+    ).toEqual(["not_printed"]);
+  });
+
+  test("S41.6 the same page twice stops every check", () => {
+    const changes = { repeatedPages: true, lines: [room(1, ward, 9, 1, 6)] };
+    expect(run("LOS-01", changes)).toEqual({
+      found: [],
+      reasons: ["repeated_page"],
+    });
+  });
+});

@@ -39,8 +39,6 @@ export const byTheDay = ({ itemId, text }: CheckLine) =>
   !words.notPerDay.includes(itemId ?? "") &&
   !new RegExp(words.byMeal, "i").test(text);
 
-const hours = /half|hour|hr/i;
-
 /**
  * The days a line is charged for, or why they cannot be counted. A figure above twice the stay can be hours, and no
  * number of days is read from it.
@@ -49,13 +47,30 @@ export function daysOf(
   { qtyMilli, unit, unreadFigures }: CheckLine,
   nights: number,
 ): number | Reason {
-  if (unit && hours.test(unit)) return "hours";
+  // Hours, shifts and visits are not days.
+  if (unit && !/^(days?|nights?|nos?\.?)$/i.test(unit.trim())) return "hours";
   if (qtyMilli === null)
     return unreadFigures.includes("qty") ? "figure_not_read" : "not_printed";
   if (qtyMilli % 1000 !== 0 || qtyMilli > 2 * (nights + 1) * 1000)
     return "hours";
   return qtyMilli / 1000;
 }
+
+/**
+ * Whether one named room is charged under two names for the same day. One of the two can be a fee, and no bed.
+ */
+export const hasTwoNames = (rooms: CheckLine[]) =>
+  rooms
+    .filter(namesRoom)
+    .some((a) =>
+      rooms.some(
+        (b) =>
+          a.itemId === b.itemId &&
+          a.from !== null &&
+          a.from === b.from &&
+          a.text.toLowerCase() !== b.text.toLowerCase(),
+      ),
+    );
 
 /** Money or days given back. */
 export const isReturn = ({ amountPaise, qtyMilli }: CheckLine) =>

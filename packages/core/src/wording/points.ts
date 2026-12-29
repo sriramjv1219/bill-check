@@ -9,6 +9,7 @@ const finalAgree = "The final figures of the bill should agree.";
 const checkThis = "Could you please check this?";
 const total = (v: Values, what: string) =>
   `The ${what} add up to ${v.sum}, but the total of the bill is ${v.printed}.`;
+const nights = (v: Values) => `${v.nights} night${v.nights === "1" ? "" : "s"}`;
 const rate = (v: Values) =>
   `${v.place}: the rate is ${v.rate}, and the MRP printed on the bill is ${v.mrp}.`;
 
@@ -81,7 +82,7 @@ export const points = {
   },
   roomDays: {
     what: (v) =>
-      `${v.place}: the bill lists ${v.days} room days for a stay of ${v.nights} nights.`,
+      `${v.place}: the bill lists ${v.days} room days for a stay of ${nights(v)}.`,
     why: "Hospitals count days in different ways, so this may have a simple explanation.",
     ask: "Could you explain how the days were counted?",
   },
@@ -111,7 +112,7 @@ export const points = {
   },
   dailyExcess: {
     what: (v) =>
-      `${v.place}: ${v.item} is charged for ${v.days} days for a stay of ${v.nights} nights.`,
+      `${v.place}: ${v.item} is charged for ${v.days} days for a stay of ${nights(v)}.`,
     why: "A daily charge is usually for no more days than the stay.",
     ask: "Could you explain how the days were counted?",
   },

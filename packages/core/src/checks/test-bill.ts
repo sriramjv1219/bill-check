@@ -52,6 +52,7 @@ export function emptyBill(changes: Partial<CheckBill> = {}): CheckBill {
     pageNumbersSkip: false,
     gapPages: [],
     unreadRows: [],
+    repeatedPages: false,
     pagesProven: true,
     ...changes,
   };

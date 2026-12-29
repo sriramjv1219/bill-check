@@ -1,6 +1,7 @@
 import type { Category } from "../categories";
 import { registry } from "./registry";
 import { rulesFile } from "./rules";
+import { cannot } from "./shared";
 import {
   type Check,
   type CheckBill,
@@ -89,7 +90,9 @@ export function runChecks(
       });
       continue;
     }
-    const result = check(bill, rule);
+    const result = bill.repeatedPages
+      ? cannot("repeated_page")
+      : check(bill, rule);
     const groups = new Map<string, Raw[]>();
     for (const raw of result.found)
       groups.set(raw.group, [...(groups.get(raw.group) ?? []), raw]);

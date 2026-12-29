@@ -1,3 +1,4 @@
+import { nightsBetween } from "../bill";
 import { day } from "../show";
 import { cannot, nothing, placeOf } from "./shared";
 import { stayOf } from "./stay";
@@ -23,7 +24,19 @@ export const los03: Check = (bill) => {
   // Where most charges stand outside the stay, it is the dates of the stay that were misread.
   if (outside.length > 1 && outside.length * 2 > dated.length)
     return cannot("dates_unknown");
-  for (const { line, date } of outside)
+  // A date months from the stay is no day of a charge: it can be when a medicine expires, or a misread year.
+  const far = outside.filter(
+    ({ date }) =>
+      (nightsBetween(stay.to, date) ?? 0) > 60 ||
+      (nightsBetween(date, stay.from) ?? 0) > 60,
+  );
+  if (far.length)
+    result.notRun.push({
+      reason: "dates_unknown",
+      pages: [...new Set(far.map(({ line }) => line.page))],
+      lineIds: far.map(({ line }) => line.id),
+    });
+  for (const { line, date } of outside.filter((one) => !far.includes(one)))
     result.found.push({
       group: line.itemId ?? line.text,
       lineIds: [line.id],

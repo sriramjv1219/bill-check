@@ -86,6 +86,7 @@ export function billOfKey(key: Answers): CheckBill {
     pageNumbersSkip: false,
     gapPages: [],
     unreadRows: [],
+    repeatedPages: false,
     pagesProven: true,
   };
 }

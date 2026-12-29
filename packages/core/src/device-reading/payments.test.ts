@@ -3,6 +3,7 @@ import { toBill } from "../bill";
 import { items } from "../items";
 import { newBill, newPage, type PageRecord } from "../reading";
 import type { PageText, Word } from "../schema";
+import { headingOf } from "./columns";
 import { readPdfPage } from "./read-pdf";
 import { readPhotoPage } from "./read-photo";
 import { firstPage } from "./rows";
@@ -148,4 +149,9 @@ describe("S37 the mark that somebody else pays", () => {
       marked(charge, ["Gross Total", "500.00"], ["Paid by TPA", "200.00"]),
     ).toBe(true);
   });
+});
+
+test("S39.1 a column of expiry dates is no column of charge dates", () => {
+  for (const heading of ["Exp Date", "Exp. Date", "Exp Dt", "Expiry Dt"])
+    expect(headingOf(heading, true), heading).toBe("expiry");
 });

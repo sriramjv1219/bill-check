@@ -178,6 +178,11 @@ Each shows a family less where two readings were possible. The number in bracket
 - Meals, food and feeds are not charges by the day.
 - LOS-01 and ROOM-OVERLAP do not run when a room line is a return. RM-02 and DAILY-EXCESS leave that item out.
 - LOS-03 does not run when most dated charges are outside the stay: then the dates of the stay are doubted.
+- LOS-03 says nothing about a date more than 60 days from the stay, such as when a medicine expires.
+- A free day is no room day and no rate. A single day at half the rate or less can be a part of a day, so RM-02 says nothing about that room.
+- One named room under two names on the same day can be a bed and a fee: LOS-01 and RM-02 do not run.
+- A quantity counted in anything but days or nights, such as shifts or visits, is not counted.
+- Two pages with the same rows can be one page added twice: then no check runs.
 - Only a bill that says it is interim uses the bill date. A final bill with no discharge date is "dates unknown".
 
 **Lines.**

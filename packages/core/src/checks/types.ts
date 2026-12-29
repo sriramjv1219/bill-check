@@ -125,6 +125,8 @@ export type CheckBill = {
   gapPages: number[];
   /** Places where a row is known to be, and nobody could read it. */
   unreadRows: { page: number; section: string | null }[];
+  /** Two pages have the same rows, such as one that was added twice. */
+  repeatedPages: boolean;
   /** Every page of the bill is proven to be here. */
   pagesProven: boolean;
 };
@@ -141,6 +143,7 @@ export type Reason =
   | "nested_subtotals"
   | "payments_unclear"
   | "totals_unclear"
+  | "repeated_page"
   | "switched_off";
 
 export type NotRun = {

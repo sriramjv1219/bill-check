@@ -1,15 +1,27 @@
 import { cannot, nothing, placeOf, sum } from "./shared";
-import { daysOf, isReturn, isRoom, overLines, stayOf, unchecked } from "./stay";
+import {
+  daysOf,
+  hasTwoNames,
+  isReturn,
+  isRoom,
+  overLines,
+  stayOf,
+  unchecked,
+} from "./stay";
 import type { Check, CheckLine, Reason } from "./types";
 
 /** LOS-01: more room days than the nights of the stay and one. */
 export const los01: Check = (bill) => {
-  const rooms = bill.lines.filter(isRoom);
+  // A day that costs nothing is no day that is charged.
+  const rooms = bill.lines.filter(
+    (line) => isRoom(line) && line.amountPaise !== 0,
+  );
   if (!rooms.length) return nothing();
   const stay = stayOf(bill);
   if (!stay) return cannot("dates_unknown");
   // Days that were given back can be taken off in a way that cannot be told.
-  if (rooms.some(isReturn)) return cannot("totals_unclear");
+  if (rooms.some(isReturn) || hasTwoNames(rooms))
+    return cannot("totals_unclear");
   const counted: { line: CheckLine; days: number }[] = [];
   const left: [Reason, CheckLine][] = [];
   for (const line of rooms) {
@@ -21,7 +33,8 @@ export const los01: Check = (bill) => {
   const extra = days - (stay.nights + 1);
   const rates = counted.flatMap(({ line }) => line.ratePaise ?? []);
   const result = { found: [], notRun: unchecked(left) };
-  if (extra <= 0 || !rates.length) return result;
+  if (extra <= 0) return result;
+  if (!rates.length) return cannot("not_printed");
   const atStakePaise = extra * Math.min(...rates);
   const lines = counted.map(({ line }) => line);
   return {
