@@ -16,7 +16,7 @@ import {
 } from "./figures";
 import { hospitalOf, readHeader } from "./header";
 import {
-  isCarried,
+  isNoCharge,
   isNamed,
   isSection,
   receiptOf,
@@ -44,7 +44,11 @@ const isFigure = (name: string): name is FigureName =>
   (figureNames as readonly string[]).includes(name);
 
 /** What a line was read as. The pieces stay with it, so a test can see that no number was lost or moved. */
-export type Entry = { line: Line } & (
+export type Entry = {
+  line: Line;
+  /** What a total prints beside its amount, such as the sum of the quantities. */
+  beside?: Piece[];
+} & (
   | {
       is: "row";
       section: string | null;
@@ -178,6 +182,33 @@ function totalOn(label: string, amount: Piece, loose: boolean) {
   return total?.part && toMoney(amount.text)! < 0 ? null : total;
 }
 
+/**
+ * A line that was read as a row, but has the words of a total: "Total 4 7,000.00" adds up the quantities too. Only
+ * without a day or a row number, which a charge can have. Null if it is a row.
+ */
+function sumLine(
+  { line, figures, serial, dates, section }: Row,
+  loose: boolean,
+): Entry | null {
+  const { amount } = figures;
+  if (!amount || serial !== null || dates) return null;
+  const beside = Object.values(figures).filter((piece) => piece !== amount);
+  const label = labelOf(line);
+  const named = subtotalOf(label, [], loose);
+  if (named !== null)
+    return {
+      is: "subtotal",
+      line,
+      amount,
+      beside,
+      section: named || (section ?? ""),
+    };
+  const total = totalOf(label, loose);
+  return total && !total.part && ["gross", "net"].includes(total.name)
+    ? { is: "total", line, amount, beside, ...total }
+    : null;
+}
+
 /** "Page 2 of 6" at the top or bottom of a page, also with a note beside it, or a small number alone at its edge. */
 const isPageNumber = ({ pieces, top, bottom }: Line) =>
   ((top < 12 || bottom > 88) &&
@@ -202,7 +233,7 @@ export function layOut(
         isPageNumber(line) ||
         isPayment(line, loose) ||
         (line.pieces.some(({ text }) => toMoney(text) !== null) &&
-          isCarried(labelOf(line, onlyAmount(line, false)), loose)) ||
+          isNoCharge(labelOf(line, onlyAmount(line, false)), loose)) ||
         (above.has(simple(textOf(line.pieces))) &&
           !line.pieces.some(({ text }) => hasPaise(text))),
     ),
@@ -225,6 +256,13 @@ export function layOut(
       const own = lines.slice(table.from, end && end.from - end.heading);
       table.columns = withNames(table.columns, own, height);
     }
+  /** A total that adds up only the quantities or the rates, such as "Total 4", says nothing of the money. */
+  const setCountsAside = () => {
+    for (const [at, line] of lines.entries()) {
+      const columns = columnsAt({ tables } as Layout, at);
+      if (isCount(line, columns, height, loose)) aside.add(line);
+    }
+  };
   if (tables.length) {
     // Above the first heading, the table of the page before can still go on.
     if (carry.columns)
@@ -233,6 +271,7 @@ export function layOut(
         heading: 0,
         columns: carry.columns.columns,
       });
+    setCountsAside();
     return { lines, height, tables, by: "words", aside };
   }
   const table = lines.filter((line) => {
@@ -259,6 +298,7 @@ export function layOut(
     carry.columns ??
     columnsByTotal(table, height, totals);
   if (found) tables.push({ from: 0, heading: 0, columns: found.columns });
+  setCountsAside();
   return {
     lines,
     height,
@@ -267,6 +307,23 @@ export function layOut(
     ...(found?.unsure && { unsure: found.unsure }),
     aside,
   };
+}
+
+/** Whether a line has the words of a total, and its last figure stands under the quantities or the rates. */
+function isCount(
+  line: Line,
+  columns: Column[],
+  height: number,
+  loose: boolean,
+) {
+  const last = onlyAmount(line, loose);
+  // Without a column for the amounts, the figures under "Rate" can be the amounts.
+  if (!last || !columns.some(({ name }) => name === "amount")) return false;
+  const column = columnOf(last, columns, height);
+  if (!column || column === "two" || !["qty", "rate"].includes(column.name))
+    return false;
+  const label = labelOf(line, last);
+  return !!totalOf(label, loose) || subtotalOf(label, [], loose) !== null;
 }
 
 export const columnsAt = ({ tables }: Layout, line: number): Column[] =>
@@ -545,6 +602,11 @@ function headsOf(
     const row = readRow(line, columns, layout.height, null, loose);
     const paise = toMoney(row?.figures.amount?.text ?? null);
     if (!row || paise === null) return [];
+    const sum = sumLine(row, loose);
+    if (sum)
+      return sum.is === "total"
+        ? [{ line, paise, is: "end", total: sum.name, marked: false, bold }]
+        : [];
     const marked = !!row.dates || row.serial !== null;
     return [{ line, paise, is: "row", marked, bold }];
   });
@@ -774,7 +836,7 @@ export function readEntries(
     if (!columns.length) continue;
     const row = readRow(line, columns, height, section, loose);
     if (row) {
-      entries.push(row);
+      entries.push(sumLine(row, loose) ?? row);
       continue;
     }
     // A line that lost its amount is no heading, and no more of the name above it.
@@ -821,7 +883,9 @@ export function readEntries(
 
 /** The numbers that a reading used, each one as often as it used it. */
 export const piecesOf = (entry: Entry): Piece[] =>
-  entry.is === "row" ? Object.values(entry.figures) : [entry.amount];
+  entry.is === "row"
+    ? Object.values(entry.figures)
+    : [entry.amount, ...(entry.beside ?? [])];
 
 /** Turns the lines of a page into the form that every reader gives. */
 export function toPage(
@@ -878,7 +942,10 @@ export function toPage(
     else if (entry.is === "total") {
       const { name, percent, refund, amount, part } = entry;
       if (name === "discount" && percent) page.discountPercent = percent;
-      const text = refund ? `-${amount.text.replace(/^-/, "")}` : amount.text;
+      // Money back is below zero, however it is printed: "500.00", "(500.00)" or "500.00-".
+      const text = refund
+        ? `-${amount.text.replace(/\/-|[()−–—-]/g, "")}`
+        : amount.text;
       totals.push({ name, value: text, ...(part && { part }) });
     } else
       page.receipts.push({

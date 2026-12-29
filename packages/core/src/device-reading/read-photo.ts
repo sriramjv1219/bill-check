@@ -13,7 +13,7 @@ import {
 import { hasPaise } from "./figures";
 import { readHeader } from "./header";
 import {
-  isCarried,
+  isNoCharge,
   isNamed,
   isSection,
   receiptOf,
@@ -246,7 +246,7 @@ function lostAmounts(
         !totalOf(label, true) &&
         subtotalOf(label, sections, true) === null &&
         receiptOf(label, true) === null &&
-        !isCarried(label, true);
+        !isNoCharge(label, true);
       const middle = line.top + line.bottom;
       return isCharge
         ? [rows.filter(({ top, bottom }) => top + bottom < middle).length]

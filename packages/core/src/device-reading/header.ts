@@ -38,8 +38,12 @@ function valueOf(rest: string, line: Line, at: number, below?: Line) {
   );
 }
 
+/** Where the time begins behind a date: "02-10-2026 (10:30 AM)", "- 10:30", "at 10.30". A second date is no time. */
+const timeBehind =
+  /\s*[,(]|\s+(?:(?:[-–—|@]|at)\s*)?(?=\d{1,2}(?::\d{2}|\.\d{2}(?!\.|\d))).*/i;
+
 const justDate = (text: string) =>
-  toDate(text) ?? toDate(text.split(/\s+(?=\d{1,2}:)|,/)[0]!);
+  toDate(text) ?? toDate(text.split(timeBehind)[0]!);
 
 /** What a hospital calls itself. */
 const isHospital =

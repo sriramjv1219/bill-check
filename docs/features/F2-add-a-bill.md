@@ -828,6 +828,11 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **On a photo of a bill with only amounts, dropped zeros are known too,** and an amount that lost its last digit leaves a gap (S31.4).
 - **A photo row keeps a mark if one more figure in it fits no column** (`leftOver`). Nothing uses it yet. F5 decides what is doubtful.
 - **These rules were changed before the 20 photos were read.** The founder decided that on 29 December 2026, because wrong figures were shown as sure. They were tested only with invented bills, and the 60 made-up bills still pass. None of the 20 photos was used.
+- **A second review found 5 faults, and all are fixed** (29 December 2026, `footer.test.ts`). The next four points say what was decided.
+- **A total can print more than its amount,** such as "Total 4 7,000.00" with the sum of the quantities. It is a total if its words are those of the full total, what is to be paid or a subtotal, and it has no date and no row number. One that prints only the sum of the quantities or rates is left out.
+- **"Total Deposit" is the advance, and "Total Due", "Total Balance" and "Net Due" are the balance.** A refund is below zero, however it is printed.
+- **A line that says who pays is no charge,** such as "Paid by Patient", "Patient Payable" or "Insurance Approved Amount". It is not shown, because "Advance paid" and "Balance on the bill" would not be true of all of them.
+- **A quantity can have commas, and a time can stand behind a date** in brackets, after a dash or after "at".
 
 ## Where each requirement is covered
 

@@ -151,9 +151,29 @@ const carried = [
   "b f",
 ];
 
-export function isCarried(text: string, loose: boolean): boolean {
+/**
+ * How a bill splits its total between those who pay. None of these is a charge. Who pays what is not one of the totals
+ * that are shown: "Advance paid" and "Balance" would not be true of all of them.
+ */
+const payers = [
+  "paid by patient",
+  "paid by tpa",
+  "paid by insurance",
+  "patient payable",
+  "payable by patient",
+  "patient share",
+  "tpa payable",
+  "payable by tpa",
+  "insurance payable",
+  "insurance approved amount",
+  "tpa approved amount",
+  "approved amount",
+];
+
+/** A line that has an amount, but is no charge: it is counted already, or says who pays. */
+export function isNoCharge(text: string, loose: boolean): boolean {
   const found = simple(text).replace(/ (rs|inr)$/, "");
-  return carried.some((label) => same(found, label, loose));
+  return [...carried, ...payers].some((label) => same(found, label, loose));
 }
 
 /** A receipt number such as R0121, RCP-2291 or 004512/26. */

@@ -40,12 +40,16 @@ export const hasPaise = (text: string) =>
 export function toQuantity(
   text: string | null,
 ): { milli: number; unit: string | null } | null {
-  const found = /^(\d{1,6})(?:\.(\d{1,3}))?\s*([a-z][a-z.]{0,9})?$/i.exec(
-    text?.trim() ?? "",
-  );
+  const found =
+    /^(\d{1,6}|\d{1,3}(?:,\d{2,3})+)(?:\.(\d{1,3}))?\s*([a-z][a-z.]{0,9})?$/i.exec(
+      text?.trim() ?? "",
+    );
   if (!found) return null;
-  const [, whole, part = "", unit = null] = found;
-  return { milli: Number(whole + part.padEnd(3, "0")), unit };
+  const [, whole = "", part = "", unit = null] = found;
+  if (whole.includes(",") && !western.test(whole) && !indian.test(whole))
+    return null;
+  const milli = Number(whole.replaceAll(",", "") + part.padEnd(3, "0"));
+  return { milli, unit };
 }
 
 const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");

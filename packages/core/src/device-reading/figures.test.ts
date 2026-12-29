@@ -109,3 +109,13 @@ test("S22 a date with one misread letter in its month is still a date, whose day
   for (const name of ["3-Way-10 cm Extension", "10-Fr-2000 Catheter"])
     expect(nameAndDates(name, null).name).toBe(name);
 });
+
+test("S19.2 a quantity of a thousand or more can have commas", () => {
+  expect(toQuantity("1,000")?.milli).toBe(1_000_000);
+  expect(toQuantity("1,00,000.5 ml")).toEqual({
+    milli: 100_000_500,
+    unit: "ml",
+  });
+  // Commas that no number is printed with.
+  for (const text of ["12,50", "1,0000"]) expect(toQuantity(text)).toBeNull();
+});
