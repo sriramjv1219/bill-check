@@ -188,4 +188,27 @@ describe("S44 correct a line and check again", () => {
     };
     expect(amount([again])).toBe(1200);
   });
+
+  test("S44.3 saving with nothing changed is no correction, and typing the old figure back ends one", () => {
+    expect(correct(newBill("t"), wrong, 1, {}).edits).toEqual([]);
+    const changed = correct(newBill("t"), wrong, 1, { amount: "10.00" });
+    expect(changed.edits).toHaveLength(1);
+    expect(correct(changed, wrong, 1, { amount: "12.00" }).edits).toEqual([]);
+  });
+
+  test("S41.9 correcting one row does not hide that a page is here twice", () => {
+    const sheet = page([row(1), row(2)]);
+    const twice = records(sheet, sheet);
+    const record = correct(newBill("t"), twice, 1, { qty: "3" });
+    expect(toCheckBill(record, twice, items)!.repeatedPages).toBe(true);
+  });
+
+  test("S44 a figure of a photo stays doubtful until the family changes it", () => {
+    const [read] = records(page([row(1)]));
+    const line = toBill(newBill("t"), [read!], items).pages[0]!.lines[0]!;
+    const doubted = { ...line, notClear: ["amount" as const] };
+    const made = lineEdit(read!, doubted, { ...typedOf(line), text: "Other" });
+    if (!("edit" in made)) throw new Error(made.wrong);
+    expect(made.edit.amountPaise).toBe(made.edit.was.amountPaise);
+  });
 });

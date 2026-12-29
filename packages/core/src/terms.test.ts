@@ -29,6 +29,9 @@ describe("S43 understand a billing word", () => {
     expect(withTerms("Gross total")).toEqual([
       expect.objectContaining({ name: "Gross total" }),
     ]);
+    expect(withTerms("Qty")).toEqual([
+      expect.objectContaining({ name: "Qty" }),
+    ]);
     // Inside another word, or a short name in small letters, is not the word.
     expect(withTerms("Nursingham ot")).toEqual(["Nursingham ot"]);
   });

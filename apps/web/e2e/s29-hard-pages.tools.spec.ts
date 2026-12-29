@@ -1,4 +1,4 @@
-import { say, wording } from "@bill-check/core";
+import { say, wording, checkScreen } from "@bill-check/core";
 import type { MadeUp } from "./made-up-files";
 import {
   atFirstLook,
@@ -139,11 +139,12 @@ test("S23.4 S23.5 the family can stop, and read the rest later", async ({
   takeSent(watch, baseURL!);
 });
 
-test("S29.2 a PDF bill says what is shown, and that it was not checked yet", async ({
+test("S29.2 S42.1 a PDF bill says what was found, and not that photos are unchecked", async ({
   page,
 }) => {
   await readBill(page, [billFile("bill-011.pdf")]);
   await atFirstLook(page);
-  await expect(page.getByText(firstLook.pdf)).toBeVisible();
+  // Since F3 a bill from a PDF is checked, and the screen shows what was found.
+  await expect(page.getByText(checkScreen.totalAtStake)).toBeVisible();
   await expect(page.getByText(firstLook.photos)).toBeHidden();
 });

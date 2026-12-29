@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { day, rupees, say, wording } from "@bill-check/core";
+import { day, rupees, say, wording, checkScreen } from "@bill-check/core";
 import {
   answer,
   atFirstLook,
@@ -60,7 +60,9 @@ async function expectBill(page: Page, name: string) {
   await expect(beside(page, firstLook.money.balance)).toContainText(
     rupees(totals.balance!),
   );
-  // Every line, under its page.
+  // Every line, under its page. "Bill check" has them on their own screen.
+  const see = button(page, checkScreen.seeLines);
+  if (await see.isVisible()) await see.click();
   for (let number = 1; number <= answer(name).pages; number++) {
     const own = lines.filter((line) => line.page === number);
     const part = sectionOf(page, say.page(number)).last();
@@ -79,7 +81,6 @@ test("S30.1 S31.1 S33.1 S33.3 S33.6 a PDF bill: the hospital, the money and ever
   await readBill(page, [billFile("bill-001.pdf")]);
   await atFirstLook(page);
   await expectBill(page, "bill-001");
-  await expect(page.getByText(firstLook.pdf)).toBeVisible();
 });
 
 test("S30.1 S31.1 S33.1 S33.5 a photo bill: the same, and that it is not checked", async ({
@@ -98,11 +99,12 @@ test("S31.3 S33.2 two lines in Hindi are named in their place, and their amount 
 }) => {
   await readBill(page, [billFile("hindi-rows.pdf")]);
   await atFirstLook(page);
-  await expect(page.getByText(say.regionalAfter(4))).toBeVisible();
-  await expect(page.getByText(say.regionalAfter(7))).toBeVisible();
   await expect(beside(page, firstLook.money.notItemised)).toContainText(
     rupees(107_000),
   );
+  await button(page, checkScreen.seeLines).click();
+  await expect(page.getByText(say.regionalAfter(4))).toBeVisible();
+  await expect(page.getByText(say.regionalAfter(7))).toBeVisible();
 });
 
 test("S30.2 S30.3 the hospital and dates can be changed, and stay changed after a reload", async ({

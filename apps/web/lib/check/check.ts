@@ -597,7 +597,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       return false;
     const mine = visit;
     saving = true;
-    set({ problem: null });
+    // A message about the reading stays, with its "Try again".
     try {
       await changeBill(changes(view!.bill));
       return true;
@@ -883,9 +883,15 @@ export function createCheck(vault: Vault, browser: Browser) {
     saveLine: (edit: LineEdit) =>
       keepOnResult(({ edits }) => ({ edits: withEdit(edits ?? [], edit) })),
 
-    /** "Will ask" or "Not pursuing" for one point. */
-    mark: (key: string, mark: Mark) =>
-      keepOnResult(({ marks }) => ({ marks: { ...marks, [key]: mark } })),
+    /** "Will ask" or "Not pursuing" for one point, or null to take the mark away. */
+    mark: (keys: string[], mark: Mark | null) =>
+      keepOnResult(({ marks }) => {
+        const next = { ...marks };
+        for (const key of keys)
+          if (mark) next[key] = mark;
+          else delete next[key];
+        return { marks: next };
+      }),
 
     /** "Add more pages". The result stays until the bill is read again. */
     async addMorePages() {

@@ -14,7 +14,7 @@ import {
 } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
-import { sentencesOf, Tags, titleOf } from "./finding";
+import { markOf, sentencesOf, Tags, titleOf } from "./finding";
 import { Money } from "./money";
 import { NotCheckedList, notCheckedItems } from "./not-checked-list";
 import { Overview, Row } from "./overview";
@@ -53,7 +53,11 @@ export function BillCheck({
   onOpen: (finding: Finding) => void;
   onLines: () => void;
 }) {
-  const part = checkBill.gapPages.length > 0 || checkBill.unreadRows.length > 0;
+  const part =
+    checkBill.gapPages.length > 0 ||
+    checkBill.unreadRows.length > 0 ||
+    checkBill.repeatedPages ||
+    checkBill.pageNumbersSkip;
   const not = notCheckedItems(notRun, checkBill);
   const cards = (some: Finding[]) => (
     <ul className="grid gap-3">
@@ -69,9 +73,9 @@ export function BillCheck({
               {rupees(finding.atStakePaise)}
             </Row>
             <span className="wrap-anywhere">{sentencesOf(finding)[0]}</span>
-            {marks[finding.key] && (
+            {markOf(marks, finding) && (
               <span className="font-semibold">
-                {marks[finding.key] === "ask"
+                {markOf(marks, finding) === "ask"
                   ? words.willAsk
                   : words.notPursuing}
               </span>

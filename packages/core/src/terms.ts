@@ -19,7 +19,11 @@ const found = new RegExp(
   "giu",
 );
 /** "OT" is the theatre, and "ot" is nothing. */
-const isShort = (word: string) => word.length <= 3;
+const abbreviations = new Set(
+  list.terms
+    .flatMap(({ words }) => words)
+    .filter((word) => word === word.toUpperCase()),
+);
 
 /** The text in pieces, with each billing word apart from the rest. */
 export function withTerms(text: string): Part[] {
@@ -27,7 +31,8 @@ export function withTerms(text: string): Part[] {
   let done = 0;
   for (const match of text.matchAll(found)) {
     const [name] = match;
-    if (isShort(name) && name !== name.toUpperCase()) continue;
+    if (abbreviations.has(name.toUpperCase()) && name !== name.toUpperCase())
+      continue;
     if (match.index > done) parts.push(text.slice(done, match.index));
     parts.push({ name, meaning: meanings.get(name.toLowerCase())! });
     done = match.index + name.length;

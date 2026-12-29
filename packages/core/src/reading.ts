@@ -76,7 +76,13 @@ export type LineEdit = {
   file: number;
   at: number;
   line: number;
-  was: { source: PageSource; text: string; amountPaise: number | null };
+  was: {
+    source: PageSource;
+    text: string;
+    qtyMilli: number | null;
+    ratePaise: number | null;
+    amountPaise: number | null;
+  };
   text: string;
   qtyMilli: number | null;
   ratePaise: number | null;

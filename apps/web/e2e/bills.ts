@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { wording } from "@bill-check/core";
+import { checkScreen, wording } from "@bill-check/core";
 import { answer, billPath } from "../lib/test-tools/bills";
 import type { Forced, MadeUpReading } from "../lib/test-tools/forced";
 import { loadReadings } from "../lib/test-tools/readings";
@@ -63,8 +63,15 @@ export async function readBill(page: Page, files: MadeUp[]) {
   await button(page, wording.upload.read).click();
 }
 
+/**
+ * The heading of a result. A bill from a PDF opens "Bill check", whose heading says what was found. Any other bill
+ * opens the first look.
+ */
+export const resultHeading = new RegExp(
+  `^(${wording.firstLook.heading}|\\d+ points? you may want to ask about|${checkScreen.none}|${checkScreen.nonePart})$`,
+);
 export const atFirstLook = (page: Page, timeout = 10_000) =>
-  expect(heading(page)).toHaveText(wording.firstLook.heading, { timeout });
+  expect(heading(page)).toHaveText(resultHeading, { timeout });
 
 /** What was asked of our own server. A test that expects it calls this, and any other call still fails the test. */
 export function takeSent(

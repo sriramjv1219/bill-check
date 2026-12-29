@@ -211,15 +211,21 @@ function subtotalsOf(
   return [...found.values()];
 }
 
-/** Whether two pages have the same rows: a page that is here twice would be counted twice. */
-function repeats(lines: CheckLine[]) {
-  const pages = new Map<number, unknown[]>();
-  for (const { page, serial, text, from, qtyMilli, amountPaise } of lines) {
-    const rows = pages.get(page) ?? [];
-    pages.set(page, rows);
-    rows.push([serial, text, from, qtyMilli, amountPaise]);
-  }
-  const all = [...pages.values()].map((rows) => JSON.stringify(rows));
+/**
+ * Whether two pages have the same rows: a page that is here twice would be counted twice. The rows are compared as they
+ * were read, so that setting one copy right does not hide the other.
+ */
+function repeats({ pages }: Bill) {
+  const all = pages
+    .filter(({ lines }) => lines.length > 0)
+    .map(({ lines }) =>
+      JSON.stringify(
+        lines.map((line) => {
+          const { text, qtyMilli, amountPaise } = line.corrected ?? line;
+          return [line.serial, text, line.printed?.from, qtyMilli, amountPaise];
+        }),
+      ),
+    );
   return new Set(all).size < all.length;
 }
 
@@ -300,7 +306,7 @@ export function toCheckBill(
     pageNumbersSkip: skipsPages(records),
     gapPages,
     unreadRows: unreadRows(bill, lines),
-    repeatedPages: repeats(lines),
+    repeatedPages: repeats(bill),
     pagesProven:
       !gapPages.length &&
       isProven(

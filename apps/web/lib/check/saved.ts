@@ -81,7 +81,8 @@ const isEdit = (edit: Partial<LineEdit> | null) =>
   typeof edit.text === "string" &&
   [edit.qtyMilli, edit.ratePaise, edit.amountPaise].every(isFigure) &&
   typeof edit.was === "object" &&
-  typeof edit.was?.text === "string";
+  typeof edit.was?.text === "string" &&
+  [edit.was.qtyMilli, edit.was.ratePaise, edit.was.amountPaise].every(isFigure);
 
 const isBill = (bill: BillRecord) =>
   (bill.edits === undefined ||

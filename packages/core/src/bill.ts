@@ -54,7 +54,7 @@ export type Line = {
   /** Its place on the page, from 1. */
   place: number;
   /** Only for a line that the family set right: what had been read. */
-  corrected?: { text: string; amountPaise: number | null };
+  corrected?: Pick<Line, "text" | "qtyMilli" | "ratePaise" | "amountPaise">;
 };
 
 /** Something on a page that nobody could read. It is in no sum. */
@@ -473,6 +473,12 @@ function numberRows(lines: Line[]): Line[] {
 }
 
 /** Everything that is known of the bill. What the family corrected counts before what was read. */
+const figureKeys = {
+  qty: "qtyMilli",
+  rate: "ratePaise",
+  amount: "amountPaise",
+} as const;
+
 /** The line with what the family typed, if they set this one right and it is still read as it was then. */
 function edited(
   line: Line,
@@ -498,8 +504,17 @@ function edited(
     qtyMilli,
     ratePaise,
     amountPaise,
-    notClear: [],
-    corrected: { text: line.text, amountPaise: line.amountPaise },
+    // A figure that the family did not change is as doubtful as it was.
+    notClear: line.notClear.filter((figure) => {
+      const key = figureKeys[figure];
+      return edit[key] === line[key];
+    }),
+    corrected: {
+      text: line.text,
+      qtyMilli: line.qtyMilli,
+      ratePaise: line.ratePaise,
+      amountPaise: line.amountPaise,
+    },
   };
 }
 

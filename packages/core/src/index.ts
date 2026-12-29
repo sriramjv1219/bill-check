@@ -37,7 +37,12 @@ export * from "./api";
 export { toReadPage } from "./read-page-shape";
 export * from "./checks/types";
 export { canCheck, toCheckBill } from "./checks/input";
-export { amountInQuestion, runChecks, type Checked } from "./checks/run";
+export {
+  amountInQuestion,
+  markKeys,
+  runChecks,
+  type Checked,
+} from "./checks/run";
 export { rulesFile } from "./checks/rules";
 export { checkScreen, sayCheck } from "./wording/check";
 export {

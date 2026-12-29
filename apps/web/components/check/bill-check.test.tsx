@@ -15,11 +15,13 @@ import {
   type PageRecord,
   type ReadPage,
   type ReadRow,
+  markKeys,
 } from "@bill-check/core";
 import { items } from "@bill-check/core/items";
 import { opening, type State } from "@/lib/check/check";
 import { CorrectLine } from "./correct-line";
 import { FindingScreen } from "./finding";
+import { notCheckedItems } from "./not-checked-list";
 import { CheckScreens } from "./screens";
 
 let state: State = opening;
@@ -231,5 +233,98 @@ describe("S44 correct a line", () => {
       "5.00",
       "20.00",
     ]);
+  });
+});
+
+describe("found by the Stage 6 review", () => {
+  test("S42.2 a bill with a page twice says only part could be checked", () => {
+    const sheet = pdfPage([row(1)]);
+    state = {
+      ...opening,
+      screen: "first_look",
+      items,
+      reading: {
+        pages: [sheet, { ...sheet, at: 2 }],
+        now: null,
+        carriedOn: null,
+        bill: newBill("r"),
+      },
+    };
+    expect(text(renderToStaticMarkup(<CheckScreens />))).toContain(
+      checkScreen.nonePart,
+    );
+  });
+
+  test("S42.4 a check is not shown to have skipped the rows of another", () => {
+    const { bill } = checked(pdfPage([row(1), row(2)]));
+    const found = notCheckedItems(
+      [
+        {
+          checkId: "RX-01",
+          reason: "figure_not_read",
+          pages: [],
+          lineIds: ["1.1"],
+        },
+        {
+          checkId: "CAL-01",
+          reason: "figure_not_read",
+          pages: [],
+          lineIds: ["1.2"],
+        },
+      ],
+      bill,
+    );
+    expect(found.map(({ checks, detail }) => [checks, detail])).toEqual([
+      [checkScreen.checkNames["RX-01"], sayCheck.where("Page 1, row 1")],
+      [checkScreen.checkNames["CAL-01"], sayCheck.where("Page 1, row 2")],
+    ]);
+  });
+
+  test("S42.5 a mark stays when the name of its line is set right", () => {
+    const page = pdfPage(wrong(1), { totals: { gross: "20.00" } });
+    const [finding] = checked(page).findings;
+    const shown = show(page, {
+      marks: Object.fromEntries(markKeys(finding!).map((key) => [key, "ask"])),
+      edits: [
+        {
+          file: 1,
+          at: 1,
+          line: 1,
+          was: {
+            source: "pdf",
+            text: "Item 1",
+            qtyMilli: 2000,
+            ratePaise: 500,
+            amountPaise: 2000,
+          },
+          text: "Another name",
+          qtyMilli: 2000,
+          ratePaise: 500,
+          amountPaise: 2000,
+        },
+      ],
+    });
+    expect(shown).toContain("Another name");
+    expect(shown).toContain(checkScreen.willAsk);
+  });
+
+  test("S44 a corrected line says so on the point", () => {
+    const { bill, findings } = checked(
+      pdfPage(wrong(1), { totals: { gross: "20.00" } }),
+    );
+    const html = renderToStaticMarkup(
+      <FindingScreen
+        finding={findings[0]!}
+        bill={{
+          ...bill,
+          lines: bill.lines.map((line) => ({ ...line, corrected: true })),
+        }}
+        version={rulesFile.version}
+        mark={undefined}
+        onBack={() => {}}
+        onCorrect={() => {}}
+      />,
+    );
+    expect(html).toContain(checkScreen.correctedByYou);
   });
 });

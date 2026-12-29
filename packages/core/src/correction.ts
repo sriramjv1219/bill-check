@@ -77,6 +77,8 @@ export function lineEdit(
       was: {
         source: sourceOf(page),
         text: read.text,
+        qtyMilli: read.qtyMilli,
+        ratePaise: read.ratePaise,
         amountPaise: read.amountPaise,
       },
       text,
@@ -87,11 +89,18 @@ export function lineEdit(
   };
 }
 
-/** The new edit takes the place of an older one of the same line. */
+/** Whether the family left, or put back, everything as it was read. */
+const isAsRead = ({ was, ...typed }: LineEdit) =>
+  typed.text === was.text &&
+  typed.qtyMilli === was.qtyMilli &&
+  typed.ratePaise === was.ratePaise &&
+  typed.amountPaise === was.amountPaise;
+
+/** The new edit takes the place of an older one of the same line. One that changes nothing is not kept. */
 export const withEdit = (edits: LineEdit[], edit: LineEdit): LineEdit[] => [
   ...edits.filter(
     ({ file, at, line }) =>
       file !== edit.file || at !== edit.at || line !== edit.line,
   ),
-  edit,
+  ...(isAsRead(edit) ? [] : [edit]),
 ];

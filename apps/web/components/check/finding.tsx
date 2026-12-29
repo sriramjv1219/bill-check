@@ -3,6 +3,7 @@
 import {
   checkScreen as words,
   papers,
+  markKeys,
   place,
   points,
   quantity,
@@ -32,17 +33,25 @@ export const sentencesOf = ({ cases }: Finding) =>
     points[template as Template].what(values),
   );
 
+export const markOf = (
+  marks: Record<string, Mark>,
+  finding: Finding,
+): Mark | undefined =>
+  markKeys(finding)
+    .map((key) => marks[key])
+    .find(Boolean);
+
 /** The class in words, never as a colour alone. */
 export function Tags({ finding }: { finding: Finding }) {
   return (
-    <p className="flex flex-wrap gap-2 font-semibold">
+    <span className="flex flex-wrap gap-2 font-semibold">
       <span className="rounded-md border px-2">
         {words.classes[finding.class]}
       </span>
       {finding.complex && (
         <span className="rounded-md border px-2">{words.complex}</span>
       )}
-    </p>
+    </span>
   );
 }
 
@@ -72,9 +81,13 @@ export function FindingScreen({
     <Button
       size="touch"
       variant={mark === value ? "default" : "outline"}
-      className="border-input"
+      // No fade: halfway through it the words are too faint to read.
+      className="border-input transition-none"
       aria-pressed={mark === value}
-      onClick={() => void check.mark(finding.key, value)}
+      // A second tap takes the mark away.
+      onClick={() =>
+        void check.mark(markKeys(finding), mark === value ? null : value)
+      }
     >
       {mark === value && <span aria-hidden>✓&nbsp;</span>}
       {label}
@@ -108,6 +121,7 @@ export function FindingScreen({
                 <li key={line.id} className="grid gap-1 border-b pb-3">
                   <p className="font-semibold">
                     {place(line.page, line.serial, line.at)}
+                    {line.corrected && `, ${words.correctedByYou}`}
                   </p>
                   <Row label={<Explained text={line.text} />}>
                     {line.amountPaise === null

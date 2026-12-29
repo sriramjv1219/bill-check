@@ -78,6 +78,13 @@ function toFinding(
   };
 }
 
+/**
+ * What a mark is kept under. The key of a point can hold the name of its item, which the family can set right, so it
+ * is also kept under the lines of the point.
+ */
+export const markKeys = ({ key, checkId, lineIds }: Finding) =>
+  lineIds.length ? [key, `${checkId}@${lineIds.join(",")}`] : [key];
+
 /** "Likely error" first, then the larger amount, then the order on the bill. */
 function inOrder(a: Finding, b: Finding) {
   const [one, two] = [a, b].map(

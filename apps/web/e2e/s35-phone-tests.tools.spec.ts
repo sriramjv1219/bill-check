@@ -2,6 +2,7 @@ import { wording } from "@bill-check/core";
 import type { Page } from "@playwright/test";
 import type { Results } from "@/lib/phone-tests/storage";
 import { addPages, button, expect, heading, test } from "./support";
+import { resultHeading } from "./bills";
 import { png } from "./made-up-files";
 
 // The page for the tests on a real phone. Here it only has to work: the figures that count come from phones.
@@ -75,7 +76,7 @@ for (const [name, pages, asPhoto] of [
       timeout: 30_000,
     });
     await button(page, upload.read).click();
-    await expect(heading(page)).toHaveText(firstLook.heading, {
+    await expect(heading(page)).toHaveText(resultHeading, {
       timeout: 60_000,
     });
     await expect(page.getByText("Made-up Test Hospital")).toBeVisible();

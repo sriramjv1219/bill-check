@@ -24,7 +24,7 @@ import { BillCheck } from "./bill-check";
 import { Choose } from "./choose";
 import { Correct } from "./correct";
 import { CorrectLine } from "./correct-line";
-import { FindingScreen } from "./finding";
+import { FindingScreen, markOf } from "./finding";
 import { Info } from "./info";
 import { Lines } from "./lines";
 import { Money } from "./money";
@@ -112,7 +112,7 @@ export function FirstLook({
           finding={finding}
           bill={checked.checkBill}
           version={rulesFile.version}
-          mark={record.marks?.[finding.key]}
+          mark={markOf(record.marks ?? {}, finding)}
           onBack={result}
           onCorrect={({ page, at }) => correct(`${page}.${at}`, open)}
         />

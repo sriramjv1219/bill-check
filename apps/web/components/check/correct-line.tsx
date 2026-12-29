@@ -85,6 +85,8 @@ export function CorrectLine({
             }
             maxLength={field === "text" ? 200 : 20}
             autoComplete="off"
+            // Some spell checkers send what is typed away.
+            spellCheck={false}
             className="h-12 border-input text-base md:text-base"
             aria-invalid={wrong === field || undefined}
             aria-describedby={wrong === field ? `${id}-wrong` : undefined}
