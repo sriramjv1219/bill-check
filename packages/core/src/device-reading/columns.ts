@@ -57,7 +57,7 @@ export function alike(a: string, b: string): number {
 export function headingOf(text: string, loose: boolean): ColumnName | null {
   const found = tidy(text);
   // "Exp Date" is when a medicine expires, and no date of a charge.
-  if (/^exp(iry)?\W*(date|dt)/.test(found)) return "expiry";
+  if (/^exp(iry)?(date|dt)$/.test(found)) return "expiry";
   const exact = known.get(found);
   if (exact || !loose || found.length < 3) return exact ?? null;
   let best: ColumnName | null = null;

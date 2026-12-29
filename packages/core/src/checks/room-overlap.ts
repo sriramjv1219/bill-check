@@ -3,6 +3,8 @@ import { day } from "../show";
 import { cannot, nothing, placeOf, sum } from "./shared";
 import {
   daysOf,
+  hasTwoNames,
+  isCharged,
   isReturn,
   isRoom,
   namesRoom,
@@ -28,12 +30,13 @@ export function nightsOf({ from, to }: CheckLine, days: number) {
 
 /** ROOM-OVERLAP: two rooms on one night, and more room days than nights. */
 export const roomOverlap: Check = (bill) => {
-  const rooms = bill.lines.filter(isRoom);
+  const rooms = bill.lines.filter((line) => isRoom(line) && isCharged(line));
   if (new Set(rooms.filter(namesRoom).map(({ itemId }) => itemId)).size < 2)
     return nothing();
   const stay = stayOf(bill);
   if (!stay) return cannot("dates_unknown");
-  if (rooms.some(isReturn)) return cannot("totals_unclear");
+  if (rooms.some(isReturn) || hasTwoNames(rooms))
+    return cannot("totals_unclear");
   const left: [Reason, CheckLine][] = [];
   const at = new Map<string, CheckLine[]>();
   let days = 0;

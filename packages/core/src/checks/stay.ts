@@ -48,7 +48,7 @@ export function daysOf(
   nights: number,
 ): number | Reason {
   // Hours, shifts and visits are not days.
-  if (unit && !/^(days?|nights?|nos?\.?)$/i.test(unit.trim())) return "hours";
+  if (unit && !/^(days?|nights?|nos?)\.?$/i.test(unit.trim())) return "hours";
   if (qtyMilli === null)
     return unreadFigures.includes("qty") ? "figure_not_read" : "not_printed";
   if (qtyMilli % 1000 !== 0 || qtyMilli > 2 * (nights + 1) * 1000)
@@ -57,7 +57,8 @@ export function daysOf(
 }
 
 /**
- * Whether one named room is charged under two names for the same day. One of the two can be a fee, and no bed.
+ * Whether one named room is charged under two names, such as "ICU Bed Charges" and "ICU Charges". One of the two can be
+ * a fee, and no bed.
  */
 export const hasTwoNames = (rooms: CheckLine[]) =>
   rooms
@@ -66,11 +67,13 @@ export const hasTwoNames = (rooms: CheckLine[]) =>
       rooms.some(
         (b) =>
           a.itemId === b.itemId &&
-          a.from !== null &&
-          a.from === b.from &&
           a.text.toLowerCase() !== b.text.toLowerCase(),
       ),
     );
+
+/** A row that costs nothing is no day that is charged. */
+export const isCharged = ({ amountPaise, ratePaise }: CheckLine) =>
+  amountPaise !== 0 && ratePaise !== 0;
 
 /** Money or days given back. */
 export const isReturn = ({ amountPaise, qtyMilli }: CheckLine) =>

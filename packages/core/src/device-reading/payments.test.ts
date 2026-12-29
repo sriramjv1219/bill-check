@@ -155,3 +155,7 @@ test("S39.1 a column of expiry dates is no column of charge dates", () => {
   for (const heading of ["Exp Date", "Exp. Date", "Exp Dt", "Expiry Dt"])
     expect(headingOf(heading, true), heading).toBe("expiry");
 });
+
+test("S39.1 an expiry date and a quantity in one heading keep the quantity", () => {
+  expect(headingOf("Exp Date Qty", false)).not.toBe("expiry");
+});

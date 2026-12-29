@@ -2,6 +2,7 @@ import { cannot, nothing, placeOf, sum } from "./shared";
 import {
   daysOf,
   hasTwoNames,
+  isCharged,
   isReturn,
   isRoom,
   overLines,
@@ -12,10 +13,7 @@ import type { Check, CheckLine, Reason } from "./types";
 
 /** LOS-01: more room days than the nights of the stay and one. */
 export const los01: Check = (bill) => {
-  // A day that costs nothing is no day that is charged.
-  const rooms = bill.lines.filter(
-    (line) => isRoom(line) && line.amountPaise !== 0,
-  );
+  const rooms = bill.lines.filter((line) => isRoom(line) && isCharged(line));
   if (!rooms.length) return nothing();
   const stay = stayOf(bill);
   if (!stay) return cannot("dates_unknown");

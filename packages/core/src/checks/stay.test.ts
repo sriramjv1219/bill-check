@@ -263,3 +263,53 @@ describe("found by review", () => {
     });
   });
 });
+
+describe("found by the second review", () => {
+  const named = (line: CheckLine, text: string) => ({ ...line, text });
+  const fee = [
+    named(room(1, "icu-bed", 3, 1, 3, 800_000), "ICU Bed Charges"),
+    named(room(2, "icu-bed", 2, 2, 3, 150_000), "ICU Charges"),
+    room(3, ward, 3, 3, 5, 200_000),
+  ];
+
+  test("S39.1 a room under two names is compared by none of the room checks", () => {
+    for (const lines of [fee, fee.map((one) => ({ ...one, from: null }))])
+      for (const id of ["LOS-01", "RM-02", "ROOM-OVERLAP"] as const)
+        expect(run(id, { lines }).found, id).toEqual([]);
+  });
+
+  test("S39.4 an hourly row with no unit is no day rate", () => {
+    const lines = [
+      room(1, "icu-bed", 3, 1, 3, 800_000),
+      room(2, "icu-bed", 48, 4, 5, 40_000),
+    ];
+    expect(run("RM-02", { lines }).found).toEqual([]);
+  });
+
+  test("S39.1 a free row is no day that is charged", () => {
+    for (const free of [{ amountPaise: 0 }, { amountPaise: 0, ratePaise: 0 }])
+      expect(
+        run("DAILY-EXCESS", {
+          lines: [nursing(6), nursing(1, { at: 10, ...free })],
+        }).found,
+      ).toEqual([]);
+    const lines = [
+      room(1, "icu-bed", 3, 1, 3),
+      room(2, ward, 3, 4, 6),
+      { ...room(3, ward, 1, 2, 2), amountPaise: 0 },
+    ];
+    expect(run("ROOM-OVERLAP", { lines }).found).toEqual([]);
+  });
+
+  test("S39.1 one dear day among usual days is still a change of rate", () => {
+    const lines = [1, 2, 3, 4, 5].map((at) =>
+      room(at, ward, 1, at, at, at === 4 ? 400_000 : 200_000),
+    );
+    expect(run("RM-02", { lines }).found).toHaveLength(1);
+  });
+
+  test("S39.4 a unit of days with a full stop is days", () => {
+    const lines = [{ ...room(1, ward, 9, 1, 6), unit: "Days." }];
+    expect(run("LOS-01", { lines }).found).toHaveLength(1);
+  });
+});

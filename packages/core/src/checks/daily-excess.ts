@@ -2,6 +2,7 @@ import { cannot, nothing, placeOf, sum } from "./shared";
 import {
   byTheDay,
   daysOf,
+  isCharged,
   isReturn,
   overLines,
   stayOf,
@@ -17,7 +18,8 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
       line.perDay &&
       line.itemId !== null &&
       categories.includes(line.category) &&
-      byTheDay(line),
+      byTheDay(line) &&
+      isCharged(line),
   );
   if (!daily.length) return result;
   const stay = stayOf(bill);

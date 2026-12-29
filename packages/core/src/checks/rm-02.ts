@@ -3,9 +3,11 @@ import { nothing, placeOf, sum } from "./shared";
 import {
   daysOf,
   hasTwoNames,
+  isCharged,
   isReturn,
   isRoom,
   namesRoom,
+  stayOf,
   unchecked,
 } from "./stay";
 import type { Check, CheckLine, Reason } from "./types";
@@ -35,18 +37,39 @@ export const rm02: Check = (bill) => {
     // A free day is no rate, and an hourly row has no rate for a day.
     const rated: { line: CheckLine; days: number }[] = [];
     for (const line of lines) {
-      const days = daysOf(line, Infinity);
-      if (line.ratePaise === 0 || line.amountPaise === 0) continue;
+      if (!isCharged(line)) continue;
+      // With no dates for the stay, a month is taken as the longest that a row can be.
+      const days = daysOf(line, stayOf(bill)?.nights ?? 30);
       if (line.ratePaise === null) left.push(["not_printed", line]);
       else if (typeof days !== "number") left.push([days, line]);
       else rated.push({ line, days });
     }
     const low = Math.min(...rated.map(({ line }) => line.ratePaise!));
-    // One day at half the rate or less can be a part of a day.
-    const isPartDay = ({ line, days }: (typeof rated)[number]) =>
-      days === 1 &&
-      rated.some((one) => line.ratePaise! * 2 <= one.line.ratePaise!);
-    if (rated.some(isPartDay)) continue;
+    // One single day at half the usual rate or less can be a part of a day.
+    const daysAt = (rate: number) =>
+      sum(
+        rated
+          .filter(({ line }) => line.ratePaise === rate)
+          .map(({ days }) => days),
+      );
+    const partDay = rated.some(
+      ({ line }) =>
+        daysAt(line.ratePaise!) === 1 &&
+        rated.some(
+          (one) =>
+            line.ratePaise! * 2 <= one.line.ratePaise! &&
+            daysAt(one.line.ratePaise!) > 1,
+        ),
+    );
+    if (partDay) {
+      left.push(
+        ...rated.map(({ line }): [Reason, CheckLine] => [
+          "totals_unclear",
+          line,
+        ]),
+      );
+      continue;
+    }
     const higher = rated.flatMap(({ line, days }) =>
       line.ratePaise! > low
         ? [{ line, stake: days * (line.ratePaise! - low) }]
