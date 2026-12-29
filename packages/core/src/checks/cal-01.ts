@@ -2,6 +2,9 @@ import { quantity, rupees } from "../show";
 import { lessOptions, nothing, placeOf } from "./shared";
 import type { Check, CheckLine, Reason } from "./types";
 
+/** Q21: assumed. No tax on a bill is above this share, so more than it cannot be tax. */
+const mostTax = 28;
+
 /** CAL-01: quantity x rate, less the discount of the line, plus its tax, against the amount. */
 export const cal01: Check = (bill, { allowancePaise }) => {
   const result = nothing();
@@ -38,7 +41,7 @@ export const cal01: Check = (bill, { allowancePaise }) => {
     const most = Math.max(...ways);
     if (amountPaise - most <= allowancePaise) continue;
     // Q21: assumed. Where the bill has tax that is not read, what stands above the sum can be tax.
-    if (bill.taxUnclear) {
+    if (bill.taxUnclear && amountPaise - most <= (most * mostTax) / 100) {
       skip("totals_unclear", line);
       continue;
     }

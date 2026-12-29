@@ -24,7 +24,8 @@ export const overMrp =
     const skip = (reason: Reason, line: CheckLine) =>
       unchecked.set(reason, [...(unchecked.get(reason) ?? []), line]);
     // What was given back is taken off elsewhere, so nothing is claimed for a medicine or item with a return.
-    const named = returnedOn(lines);
+    // A return can stand under a heading of its own, such as "Sales Return".
+    const named = returnedOn(bill.lines);
     const returnedIds = new Set(
       lines
         .filter(({ amountPaise }) => (amountPaise ?? 0) < 0)

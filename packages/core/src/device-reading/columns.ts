@@ -71,6 +71,15 @@ export function headingOf(text: string, loose: boolean): ColumnName | null {
   return best;
 }
 
+/** Dots are left out, for "C.G.S.T". */
+const namesTax = (text: string) =>
+  /(gst|tax|cess|vat)(?![a-z])|(gst|tax|cess|vat)(amt|amount|rate)/i.test(
+    text.replaceAll(".", ""),
+  );
+
+/** "GST Rate" is one heading of a tax, and not "GST" beside "Rate". */
+const isTaxRate = (text: string) => /(gst|tax|cess|vat)\W*rate\W*$/i.test(text);
+
 /** The texts of two or more headings that came as one, or null. "Service CodeServices" is without a space between them. */
 function headingsIn(text: string, loose: boolean): string[] | null {
   const cuts = [...text.matchAll(/\s+|(?<=[a-z])(?=[A-Z])/g)].map(
@@ -89,7 +98,7 @@ function headingsIn(text: string, loose: boolean): string[] | null {
 
 /** Headings that stand so close that they came as one text, such as "Sl No Date". */
 function apart(piece: Piece, loose: boolean): Piece[] {
-  if (headingOf(piece.text, false)) return [piece];
+  if (headingOf(piece.text, false) || isTaxRate(piece.text)) return [piece];
   // Headings that are right to the letter count before those that are only much alike.
   const found =
     headingsIn(piece.text, false) ??
@@ -132,7 +141,7 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
     }
     const { left, text } = pieces[at]!;
     const { right } = pieces[at + taken - 1]!;
-    const isTax = !name && /(gst|tax|cess|vat)(?![a-z])/i.test(text);
+    const isTax = !name && namesTax(text);
     at += taken;
     const last = found.at(-1);
     // "Service Description" is one heading, although each of its words is one too.

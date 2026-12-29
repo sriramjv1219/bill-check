@@ -22,53 +22,88 @@ const of = (id: CheckId, changes: Partial<CheckBill>) => {
   };
 };
 
-test.each([
-  ["CGST %", "SGST %"],
-  ["CGST", "SGST"],
-  ["IGST%", "Cess %"],
-])("S37.1 Q21 a row with tax under %s and %s is no point", (one, two) => {
-  const rows: Cells[] = Array.from({ length: 12 }, (_, i) => {
-    const taxed = i === 0;
-    return {
-      no: String(i + 1),
-      date: "07-10-26",
-      name: `Item ${String.fromCharCode(65 + i)}`,
-      qty: "1",
-      rate: "6000.00",
-      mrp: taxed ? "2.5%" : "0%",
-      extra: taxed ? "2.5%" : "0%",
-      amount: taxed ? "6300.00" : "6000.00",
-    };
-  });
-  const { page, why, carry } = readPdfPage(
-    pageOf([
-      {
-        no: "#",
-        date: "Date",
-        name: "Particulars",
-        qty: "Qty",
-        rate: "Rate",
-        mrp: one,
-        extra: two,
-        amount: "Amount",
-      },
-      ...rows,
-    ]),
-    firstPage,
-  );
-  expect(why).toBe(null);
-  expect(page.taxUnclear).toBe(true);
+/** Twelve rows, the first with tax of 5% under the headings given, read from the text of a PDF page. */
+function taxed(headings: Cells) {
+  const extra = Object.keys(headings);
+  const rows: Cells[] = Array.from({ length: 12 }, (_, i) => ({
+    no: String(i + 1),
+    date: "07-10-26",
+    name: `Item ${String.fromCharCode(65 + i)}`,
+    qty: "1",
+    rate: "6000.00",
+    ...Object.fromEntries(
+      extra.map((key) => [key, i ? "0%" : `${5 / extra.length}%`]),
+    ),
+    amount: i ? "6000.00" : "6300.00",
+  }));
+  const top = {
+    no: "#",
+    date: "Date",
+    name: "Particulars",
+    qty: "Qty",
+    rate: "Rate",
+    ...headings,
+    amount: "Amount",
+  };
+  const { page, why, carry } = readPdfPage(pageOf([top, ...rows]), firstPage);
   const record: PageRecord = {
     ...newPage(1, 1, "pdf"),
     pdf: { why, page, noMoney: false, carry },
     results: { P1: { ok: true, why: null } },
   };
-  const bill = toCheckBill(newBill("t"), [record], items)!;
+  return { page, why, bill: toCheckBill(newBill("t"), [record], items)! };
+}
+
+test.each<Cells>([
+  { mrp: "CGST %", extra: "SGST %" },
+  { mrp: "CGST", extra: "SGST" },
+  { mrp: "IGST%", extra: "Cess %" },
+  { mrp: "GST Rate" },
+  { mrp: "Tax Rate" },
+  { mrp: "C.G.S.T", extra: "S.G.S.T" },
+  { mrp: "CGSTAmt%", extra: "SGSTAmt%" },
+])("S37.1 Q21 a row with tax under %o is no point", (headings) => {
+  const { page, why, bill } = taxed(headings);
+  expect(why).toBe(null);
+  expect(page.taxUnclear).toBe(true);
   const { findings, notRun } = runChecks(bill);
   expect(findings.filter(({ checkId }) => checkId === "CAL-01")).toEqual([]);
   expect(notRun).toContainEqual(
     expect.objectContaining({ checkId: "CAL-01", reason: "totals_unclear" }),
   );
+});
+
+test("S37.1 Q21 with tax that is not read, a row far above any tax is still a point", () => {
+  const { found } = of("CAL-01", {
+    lines: [line({ amountPaise: 2000 })],
+    taxUnclear: true,
+  });
+  expect(found).toHaveLength(1);
+});
+
+test("S38.2 an item returned under a heading of its own is not asked about", () => {
+  const item = {
+    category: "consumables" as const,
+    text: "Zed Cannula",
+    mrpPaise: 1000,
+    ratePaise: 1500,
+    amountPaise: 3000,
+  };
+  const result = of("CON-04", {
+    lines: [
+      line({ ...item, at: 1 }),
+      line({
+        ...item,
+        at: 2,
+        section: "Sales Return",
+        category: "admin_other",
+        text: "Zed Cannula Return",
+        mrpPaise: null,
+        amountPaise: -3000,
+      }),
+    ],
+  });
+  expect(result.found).toEqual([]);
 });
 
 test("S37.2 rows whose discount nobody read are not added up as nothing", () => {
