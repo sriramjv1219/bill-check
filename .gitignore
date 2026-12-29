@@ -24,3 +24,11 @@ real-bills/
 CLAUDE.local.md
 test-results/
 playwright-report/
+
+# made-up bills: made again with npm run test-bills
+test-bills/bills/
+test-bills/more/
+__pycache__/
+
+# the photo readers' files: copied from their packages when the site is built
+apps/web/public/readers/

@@ -1,6 +1,6 @@
 # Bill Check
 
-A free web app that helps families in India check a hospital bill. It is at the skeleton stage: nothing is built yet.
+A free web app that helps families in India check a hospital bill. It is being built: a family can add a bill, and the phone reads it.
 
 ## Run it
 

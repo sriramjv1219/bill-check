@@ -1,0 +1,66 @@
+{
+  "gross": [
+    "gross",
+    "gross total",
+    "gross amount",
+    "gross bill amount",
+    "total amount",
+    "total bill amount",
+    "bill amount",
+    "total",
+    "bill total"
+  ],
+  "discount": [
+    "discount",
+    "total discount",
+    "discount amount",
+    "concession",
+    "discount given",
+    "overall discount",
+    "final discount",
+    "bill discount",
+    "discount total",
+    "grand total discount"
+  ],
+  "tax": ["tax", "gst", "total tax", "tax amount", "total gst"],
+  "roundOff": ["round off", "rounding", "rounded off", "rounding off"],
+  "net": [
+    "net",
+    "net amount",
+    "net total",
+    "total net",
+    "total net amount",
+    "total net payable",
+    "net payable",
+    "net bill amount",
+    "amount payable",
+    "total payable",
+    "net amount payable"
+  ],
+  "credited": [
+    "advance",
+    "advance paid",
+    "total advance",
+    "advance received",
+    "total deposit",
+    "advance adjusted",
+    "deposit",
+    "paid",
+    "amount paid",
+    "amount received"
+  ],
+  "balance": [
+    "balance",
+    "balance due",
+    "balance amount",
+    "balance payable",
+    "total balance",
+    "total due",
+    "net due",
+    "due",
+    "amount due",
+    "refund",
+    "refund due",
+    "refund amount"
+  ]
+}

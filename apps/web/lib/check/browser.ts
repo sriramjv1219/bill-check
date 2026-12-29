@@ -1,5 +1,9 @@
+import { browserPhone } from "../readers/browser-phone";
 import { createCheck } from "./check";
 import { indexedDbStore } from "./indexed-db";
+import { loadItems } from "./load-items";
+import { countPages, preparePdf } from "./pdf";
+import { redraw } from "./picture";
 import { browserTab, type Why } from "./tab";
 import { createVault } from "./vault";
 
@@ -12,10 +16,29 @@ type Message = { why: Why; at: number };
 export const vault = createVault(indexedDbStore, browserTab, now);
 export const check = createCheck(vault, {
   tab: browserTab,
+  phone: browserPhone,
+  opener: {
+    redraw,
+    countPages,
+    prepare() {
+      void preparePdf();
+      loadItems().catch(() => {}); // it is tried again when the bill is read
+    },
+  },
+  loadItems,
   go: (address) => location.replace(address),
   path: () => location.pathname,
   now,
   wait: (milliseconds) => new Promise((done) => setTimeout(done, milliseconds)),
+  trail: {
+    read: () => {
+      const id: unknown = history.state?.billCheck;
+      return typeof id === "string" ? id : null;
+    },
+    // Next.js keeps its own notes there, so those stay.
+    write: (billCheck) =>
+      history.replaceState({ ...history.state, billCheck }, ""),
+  },
   tellOthers: (why) =>
     channel?.postMessage({ why, at: now() } satisfies Message),
 });
@@ -39,6 +62,7 @@ export function startCheck() {
     const first = { capture: true, passive: true };
     for (const event of ["pointerdown", "click", "keydown", "input", "scroll"])
       addEventListener(event, () => check.noticed(true), first);
+    addEventListener("online", () => check.online());
     addEventListener("focus", () => check.noticed(false));
     document.addEventListener("visibilitychange", () => check.noticed(false));
   }

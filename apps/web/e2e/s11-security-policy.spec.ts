@@ -1,15 +1,29 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
 import { expect, pages, test } from "./support";
 
+const openCv = createRequire(`${process.cwd()}/`).resolve(
+  "@techstark/opencv-js",
+);
 const isTestBuild = (baseURL: string) => baseURL.endsWith(":4311");
 const builtFiles = (baseURL: string) =>
   readdirSync(`${isTestBuild(baseURL) ? ".next-test" : ".next"}/static`, {
     recursive: true,
     encoding: "utf8",
   });
+
+/** The built scripts that contain a word. */
+const filesWith = (baseURL: string, word: string) => {
+  const folder = `${isTestBuild(baseURL) ? ".next-test" : ".next"}/static`;
+  return builtFiles(baseURL).filter(
+    (file) =>
+      file.endsWith(".js") &&
+      readFileSync(`${folder}/${file}`, "utf8").includes(word),
+  );
+};
 
 /** True once React has taken over the page, so its own scripts really ran. */
 const pageIsRunning = (page: Page) =>
@@ -137,6 +151,8 @@ for (const path of pages) {
     );
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("no-referrer");
+    expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(headers["cross-origin-embedder-policy"]).toBe("require-corp");
   });
 }
 
@@ -150,11 +166,12 @@ test("S11.6 every script is sent with its own protection rules", async ({
     scripts.map(async (file) => {
       const response = await request.get(`/_next/static/${file}`);
       expect(response.status(), file).toBe(200);
-      return response.headers()["content-security-policy"] ?? `none: ${file}`;
+      const headers = response.headers();
+      return `${headers["content-security-policy"] ?? `none: ${file}`} | ${headers["cross-origin-embedder-policy"]}`;
     }),
   );
   expect([...new Set(policies)]).toEqual([
-    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'",
+    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' | require-corp",
   ]);
 });
 
@@ -212,10 +229,37 @@ test("S11.6 the live build does not contain the test tools", async ({
   page,
   baseURL,
 }) => {
-  test.skip(isTestBuild(baseURL!), "this is about the live build");
+  const testBuild = isTestBuild(baseURL!);
   await page.goto("/", { waitUntil: "networkidle" });
-  expect(await page.evaluate(() => "testTools" in window)).toBe(false);
-  expect(builtFiles(baseURL!).filter((f) => f.includes("worker"))).toEqual([]);
+  expect(await page.evaluate(() => "testTools" in window)).toBe(testBuild);
+  expect(filesWith(baseURL!, "testTools").length > 0).toBe(testBuild);
+});
+
+test("S34.6 the viewer and the script sandbox of pdf.js are not on the site", ({
+  baseURL,
+}) => {
+  // Its core is there, which shows that this looks in the right place.
+  expect(filesWith(baseURL!, "GetDocRequest")).not.toEqual([]);
+  for (const word of ["quickjs", "pdf.sandbox", "PDFViewerApplication"])
+    expect(filesWith(baseURL!, word), word).toEqual([]);
+});
+
+test("S34.6 OpenCV and the native picture program are not on the site", ({
+  baseURL,
+}) => {
+  // Our packages name them, but the programs are not there. This is a function that only OpenCV itself has.
+  expect(readFileSync(openCv, "utf8")).toContain("findContours");
+  expect(filesWith(baseURL!, "findContours")).toEqual([]);
+  const published = readdirSync("public", {
+    recursive: true,
+    encoding: "utf8",
+  });
+  expect(published).not.toEqual([]);
+  expect(
+    [...builtFiles(baseURL!), ...published].filter((file) =>
+      /\.node$|opencv|napi|skia/i.test(file),
+    ),
+  ).toEqual([]);
 });
 
 test("S11.4 Reload works on the page Next.js shows when the server crashes", async ({

@@ -1,1 +1,35 @@
-export { wording } from "./wording";
+export * from "./schema";
+export { toPaise, toQuantity } from "./device-reading/figures";
+export {
+  finishPdfPage,
+  readPdfPage,
+  type PdfReading,
+} from "./device-reading/read-pdf";
+export {
+  firstPage,
+  layOut,
+  readEntries,
+  type Carry,
+  type Entry,
+} from "./device-reading/rows";
+export { looksRead } from "./device-reading/labels";
+export { say, wording } from "./wording";
+import settings from "./data/reading.json" with { type: "json" };
+/** The numbers that are tuned on real photos and phones. */
+export { settings };
+export { shown, shownName } from "./device-reading/compare";
+export {
+  readPhotoPage,
+  type Ink,
+  type PhotoReading,
+} from "./device-reading/read-photo";
+export * from "./device-reading/ladder";
+export * from "./reading";
+export * from "./bill";
+export * from "./breakdown";
+export { categories, type Category } from "./categories";
+export type { CatalogueItem, Items } from "./items";
+export { day, quantity, rupees } from "./show";
+export { joinHalves } from "./halves";
+export * from "./api";
+export { toReadPage } from "./read-page-shape";

@@ -88,12 +88,10 @@ test("S4.4 when the saved check is gone, Start says that it was erased", async (
   await expect(page.getByText(wording.erased)).toBeInViewport({ ratio: 1 });
 });
 
-test("S4.5 Add the bill says it is not ready, and offers nothing that does nothing", async ({
+test("S17.3 without a page, Add the bill says what is needed, and there is nothing to start", async ({
   page,
 }) => {
   await openUpload(page);
-  await expect(page.getByText(upload.notReady)).toBeVisible();
-  await expect(page.getByRole("main").locator("button, a, input")).toHaveText([
-    /Back$/,
-  ]);
+  await expect(page.getByText(upload.none)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: /read/i })).toHaveCount(0);
 });

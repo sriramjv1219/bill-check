@@ -1,12 +1,23 @@
 import { check, vault } from "../check/browser";
+import { redraw } from "../check/picture";
 import { Stopped } from "../check/work";
+import { browserPhone } from "../readers/browser-phone";
+import { getTools } from "../readers/download";
+import type { Seen } from "../readers/messages";
+import { startReader, type Reader, type ReaderName } from "../readers/readers";
+import "./forced";
+import { scorePhoto } from "./photo-test";
 
 // Tools for the browser tests. Only the test build contains them (see next.config.ts).
 
+const running: Partial<Record<ReaderName, Reader>> = {};
+
 const testTools = {
-  /** The locked storage of this tab's check. F1 has no screen that adds pages. */
+  /** The locked storage of this tab's check. */
   vault,
   check,
+  /** Makes a picture ready to be sent (S13.6). */
+  redraw,
 
   /**
    * Stands in for reading, which comes in F2: a worker that never ends, and a request to our own site. The
@@ -24,6 +35,36 @@ const testTools = {
       error instanceof Stopped ? "stopped" : String(error),
     );
   },
+
+  /** Reads a picture with one of the real readers, or with both, and says how long each took. */
+  async readPhoto(address: string, names: ReaderName[], restart = false) {
+    const picture = await (await fetch(address)).blob();
+    const found: Record<string, unknown> = {};
+    let pose: Seen["pose"] | undefined;
+    for (const name of names) {
+      if (restart || !running[name]) {
+        running[name]?.stop();
+        const files = await getTools(() => {}, new AbortController().signal);
+        const { reader, ready } = startReader(
+          name,
+          files,
+          // As the app does it.
+          name === "paddle" ? browserPhone.threads() : 1,
+        );
+        await ready;
+        running[name] = reader;
+      }
+      const start = performance.now();
+      const seen = await running[name]!.read(picture, pose);
+      ({ pose } = seen);
+      found[name] = seen;
+      found[`${name}Ms`] = performance.now() - start;
+    }
+    return found;
+  },
+
+  /** Compares what the readers saw with the answers of the printed test pages (S35.8). */
+  scorePhoto,
 
   /** Starts the WebAssembly worker and returns what it could and could not do. */
   runWasmWorker: (outside: string) =>

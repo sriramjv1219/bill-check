@@ -32,9 +32,17 @@ const scriptPolicy = [
   "connect-src 'self'",
 ].join("; ");
 
+// These two keep our pages apart from every other website, and only then a browser allows a reader several threads. A
+// file from another website is refused, unless that website allows it. A worker needs them with its own script.
+const isolated = [
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
+];
+
 const rule = (source: string, policy: string) => ({
   source,
   headers: [
+    ...isolated,
     { key: "Content-Security-Policy", value: policy },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "no-referrer" },

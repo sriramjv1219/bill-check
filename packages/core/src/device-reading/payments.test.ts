@@ -1,0 +1,121 @@
+import { describe, expect, test } from "vitest";
+import { toBill } from "../bill";
+import { items } from "../items";
+import { newBill, newPage, type PageRecord } from "../reading";
+import type { PageText, Word } from "../schema";
+import { readPdfPage } from "./read-pdf";
+import { readPhotoPage } from "./read-photo";
+import { firstPage } from "./rows";
+
+// S22 on a page behind a bill that was not read on 29 December 2026: a list of advances with several amounts on each
+// line. Everything here is invented.
+
+/** Texts from left to right, at these places. */
+const line = (texts: string[], row: number): Word[] =>
+  texts.map((text, i) => {
+    const left = [7, 20, 34, 46, 56, 66, 76][i]!;
+    const top = 10 + row * 2;
+    return {
+      text,
+      left,
+      right: left + text.length * 0.7,
+      top,
+      bottom: top + 1,
+      score: null,
+      bold: false,
+    };
+  });
+const page = (...lines: string[][]): PageText => ({
+  shape: 0.7,
+  words: [
+    ["LANTERN HILL HOSPITAL"],
+    ["Patient Name", "Invented Person"],
+    ["Bill No", "LH0001"],
+    ...lines,
+    ["Prepared By", "Invented Clerk"],
+  ].flatMap(line),
+});
+const paid = (last = "Advance") => [
+  "Counter",
+  "07-10-2026",
+  "5000",
+  "0.00",
+  "0.00",
+  "0.00",
+  last,
+];
+const total = ["Total", "0.00"];
+const pdf = (text: PageText) => readPdfPage(text, firstPage).why;
+const photo = (text: PageText) =>
+  readPhotoPage({ paddle: text, tesseract: text }, null, firstPage);
+
+describe("a page with a list of advances", () => {
+  test("S19.2 S22.1 is read, and its payments are no charges", () => {
+    for (const last of [
+      "Advance",
+      "Advance Receipt",
+      "Deposit",
+      "12345 IP Advance",
+    ]) {
+      const text = page(paid(last), paid(last), total);
+      expect(pdf(text), last).toBeNull();
+      const { why, rows } = photo(text);
+      expect(why, last).toBeNull();
+      expect(rows).toEqual([]);
+    }
+  });
+
+  test("S22.1 a time that is read as 10.55 behind a date is no money", () => {
+    const text = page(paid(), total);
+    const at = (row: string, left: number): Word => ({
+      ...line([row], 9)[0]!,
+      left,
+      right: left + row.length * 0.7,
+    });
+    text.words.push(at("Printed On", 30), at("07-10-2026", 44));
+    expect(
+      photo({ ...text, words: [...text.words, at("10.55", 51.5)] }).why,
+    ).toBeNull();
+    // Further away, or more than a clock can show, it can be money.
+    for (const money of [at("10.55", 70), at("30.55", 51.5)])
+      expect(photo({ ...text, words: [...text.words, money] }).why).toBe(
+        "no_columns",
+      );
+  });
+
+  test("S31.1 nothing of it is among the lines of the bill", () => {
+    const record: PageRecord = {
+      ...newPage(1, 1, "photo"),
+      photo: photo(page(paid(), paid(), total)),
+      results: { O1: { ok: true, why: null } },
+    };
+    const { pages } = toBill(newBill("r"), [record], items);
+    expect(pages[0]).toMatchObject({
+      status: "read",
+      lines: [],
+      unread: [],
+      hasTotals: true,
+    });
+  });
+
+  test("S19.2 zeros that add up to a total of zero do not say where the amounts are", () => {
+    const text = page(paid("Ambulance"), paid("Oxygen"), total);
+    expect(readPdfPage(text, firstPage)).toMatchObject({
+      why: "no_columns",
+      page: { rows: [] },
+    });
+    expect(photo(text)).toMatchObject({ why: "no_columns", rows: [] });
+  });
+
+  test("a charge is never taken for a payment", () => {
+    for (const charge of [
+      paid("Advance Life Support"),
+      paid("Ambulance"),
+      ["Counter", "Advance", "5000.00", "0.00"], // no date
+    ]) {
+      const text = page(paid(), charge, total);
+      expect(pdf(text), charge.join()).not.toBeNull();
+      expect(photo(text).why, charge.join()).toBe("no_columns");
+    }
+  });
+});

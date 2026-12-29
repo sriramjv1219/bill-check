@@ -1,0 +1,204 @@
+{
+ "bill": "upside-down-photo",
+ "synthetic": true,
+ "kind": "good-photo",
+ "files": [
+  "upside-down-photo-page-01.jpg"
+ ],
+ "pages": 1,
+ "amounts_in": "paise",
+ "header": {
+  "hospital": "Lantern Hill Test Hospital",
+  "admitted": "2026-02-24",
+  "discharged": "2026-03-06",
+  "nights": 10,
+  "mrp_printed": false
+ },
+ "lines": [
+  {
+   "section": "Room charges",
+   "item": "Private Ward Bed",
+   "qty": 10,
+   "rate": 620000,
+   "amount": 6200000,
+   "date": "2026-02-24",
+   "end_date": "2026-03-05",
+   "mrp": null,
+   "no": 1,
+   "page": 1
+  },
+  {
+   "section": "Nursing and daily care",
+   "item": "Nursing Charge per day",
+   "qty": 10,
+   "rate": 85000,
+   "amount": 850000,
+   "date": "2026-02-24",
+   "end_date": "2026-03-05",
+   "mrp": null,
+   "no": 2,
+   "page": 1
+  },
+  {
+   "section": "Nursing and daily care",
+   "item": "Diet Charge per day",
+   "qty": 10,
+   "rate": 48000,
+   "amount": 480000,
+   "date": "2026-02-24",
+   "end_date": "2026-03-05",
+   "mrp": null,
+   "no": 3,
+   "page": 1
+  },
+  {
+   "section": "Professional fees",
+   "item": "Consultant Visit - Dr Test One",
+   "qty": 1,
+   "rate": 90000,
+   "amount": 90000,
+   "date": "2026-02-24",
+   "end_date": "2026-02-24",
+   "mrp": null,
+   "no": 4,
+   "page": 1
+  },
+  {
+   "section": "Professional fees",
+   "item": "Consultant Visit - Dr Test One",
+   "qty": 1,
+   "rate": 90000,
+   "amount": 90000,
+   "date": "2026-02-25",
+   "end_date": "2026-02-25",
+   "mrp": null,
+   "no": 5,
+   "page": 1
+  },
+  {
+   "section": "Professional fees",
+   "item": "Physiotherapy Session",
+   "qty": 1,
+   "rate": 60000,
+   "amount": 60000,
+   "date": "2026-02-25",
+   "end_date": "2026-02-25",
+   "mrp": null,
+   "no": 6,
+   "page": 1
+  },
+  {
+   "section": "Investigations",
+   "item": "Chest X-ray",
+   "qty": 1,
+   "rate": 55000,
+   "amount": 55000,
+   "date": "2026-02-26",
+   "end_date": "2026-02-26",
+   "mrp": null,
+   "no": 7,
+   "page": 1
+  },
+  {
+   "section": "Investigations",
+   "item": "Liver Function Test",
+   "qty": 1,
+   "rate": 95000,
+   "amount": 95000,
+   "date": "2026-02-27",
+   "end_date": "2026-02-27",
+   "mrp": null,
+   "no": 8,
+   "page": 1
+  },
+  {
+   "section": "Investigations",
+   "item": "ECG",
+   "qty": 1,
+   "rate": 35000,
+   "amount": 35000,
+   "date": "2026-02-28",
+   "end_date": "2026-02-28",
+   "mrp": null,
+   "no": 9,
+   "page": 1
+  },
+  {
+   "section": "Pharmacy",
+   "item": "Metronidazole 100ml Inf",
+   "qty": 2,
+   "rate": 2230,
+   "amount": 4460,
+   "date": "2026-02-24",
+   "end_date": "2026-02-24",
+   "mrp": null,
+   "no": 10,
+   "page": 1
+  },
+  {
+   "section": "Pharmacy",
+   "item": "Tramadol 50mg Inj",
+   "qty": 6,
+   "rate": 2475,
+   "amount": 14850,
+   "date": "2026-02-24",
+   "end_date": "2026-02-24",
+   "mrp": null,
+   "no": 11,
+   "page": 1
+  },
+  {
+   "section": "Consumables",
+   "item": "Micropore Tape 1in",
+   "qty": 4,
+   "rate": 5400,
+   "amount": 21600,
+   "date": "2026-02-27",
+   "end_date": "2026-02-27",
+   "mrp": null,
+   "no": 12,
+   "page": 1
+  },
+  {
+   "section": "Consumables",
+   "item": "IV Infusion Set",
+   "qty": 2,
+   "rate": 11800,
+   "amount": 23600,
+   "date": "2026-02-27",
+   "end_date": "2026-02-27",
+   "mrp": null,
+   "no": 13,
+   "page": 1
+  },
+  {
+   "section": "Consumables",
+   "item": "Gauze Swab Pack",
+   "qty": 4,
+   "rate": 7600,
+   "amount": 30400,
+   "date": "2026-02-27",
+   "end_date": "2026-02-27",
+   "mrp": null,
+   "no": 14,
+   "page": 1
+  }
+ ],
+ "subtotals": {
+  "Room charges": 6200000,
+  "Nursing and daily care": 1330000,
+  "Professional fees": 240000,
+  "Investigations": 185000,
+  "Pharmacy": 19310,
+  "Consumables": 75600
+ },
+ "totals": {
+  "gross": 8049910,
+  "discount": 402496,
+  "net": 7647414,
+  "advance": 1500000,
+  "balance": 6147414,
+  "discount_percent": 5
+ },
+ "unread": []
+}

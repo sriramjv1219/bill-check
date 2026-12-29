@@ -1,0 +1,47 @@
+{
+ "bill": "summary-page-photo",
+ "synthetic": true,
+ "kind": "good-photo",
+ "files": [
+  "summary-page-photo-page-01.jpg"
+ ],
+ "pages": 1,
+ "amounts_in": "paise",
+ "header": {
+  "hospital": "Lantern Hill Test Hospital",
+  "admitted": "2026-06-03",
+  "discharged": "2026-06-11",
+  "nights": 8,
+  "mrp_printed": false
+ },
+ "lines": [],
+ "subtotals": {
+  "Room charges": 4960000,
+  "Nursing and daily care": 1064000,
+  "Professional fees": 1350000,
+  "Investigations": 1189000,
+  "Pharmacy": 2017450,
+  "Consumables": 962300
+ },
+ "totals": {
+  "gross": 11542750,
+  "discount": 577138,
+  "net": 10965612,
+  "advance": 1500000,
+  "balance": 9465612,
+  "discount_percent": 5,
+  "receipts": [
+   {
+    "no": "R0711",
+    "date": "2026-06-03",
+    "amount": 1000000
+   },
+   {
+    "no": "R0745",
+    "date": "2026-06-06",
+    "amount": 500000
+   }
+  ]
+ },
+ "unread": []
+}

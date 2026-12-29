@@ -17,6 +17,8 @@ export function createWork(onProgress: () => void) {
      */
     async run<T>(
       job: (signal: AbortSignal, progress: () => void) => Promise<T>,
+      /** The app began it by itself, so only what it really gets done counts. Its start and end do not. */
+      { byItself = false } = {},
     ): Promise<T> {
       const controller = new AbortController();
       const { signal } = controller;
@@ -27,11 +29,11 @@ export function createWork(onProgress: () => void) {
         if (running.has(controller)) onProgress();
       };
       running.add(controller);
-      progress();
+      if (!byItself) progress();
       try {
         return await Promise.race([job(signal, progress), stopped]);
       } finally {
-        progress();
+        if (!byItself) progress();
         running.delete(controller);
       }
     },
@@ -44,3 +46,5 @@ export function createWork(onProgress: () => void) {
     },
   };
 }
+
+export type Work = ReturnType<typeof createWork>;

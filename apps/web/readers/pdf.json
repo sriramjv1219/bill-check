@@ -1,0 +1,9 @@
+{
+  "version": "6.5.438",
+  "folders": {
+    "cmaps": "cmaps",
+    "standard_fonts": "fonts",
+    "wasm": "wasm",
+    "iccs": "colours"
+  }
+}

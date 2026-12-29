@@ -9,7 +9,13 @@
     },
     "build": {
       "dependsOn": ["^build", "typecheck"],
-      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"]
+      "env": ["VERCEL_ENV", "BILL_CHECK_TEST_BUILD"],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "!.next/dev/**",
+        "public/readers/**"
+      ]
     },
     "lint": {
       "dependsOn": ["^lint"]
@@ -18,7 +24,8 @@
       "dependsOn": ["^typecheck"]
     },
     "test": {
-      "dependsOn": ["^test"]
+      "dependsOn": ["^test"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/test-bills/**/*.{json,py,gz}"]
     },
     "e2e": {
       "dependsOn": ["build", "build:test"],
@@ -26,7 +33,7 @@
     },
     "build:test": {
       "dependsOn": ["build"],
-      "outputs": [".next-test/**", "!.next-test/cache/**"]
+      "outputs": [".next-test/**", "!.next-test/cache/**", "public/readers/**"]
     }
   }
 }

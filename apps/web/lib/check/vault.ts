@@ -4,8 +4,23 @@ import type { Tab, TabNote } from "./tab";
 
 // Locks a check with AES-GCM before it is stored, and opens it again with the key this tab holds.
 
-type Bytes = Uint8Array<ArrayBuffer>;
-export type Page = { name: string; type: string; bytes: Bytes };
+export type Bytes = Uint8Array<ArrayBuffer>;
+
+/** A photo or PDF the family added, without the file itself. */
+export type BillFile = {
+  /** Names the file, and gives the order the family added them in. */
+  place: number;
+  name: string;
+  type: string;
+  /** A photo is one page. */
+  pages: number;
+  /** A PDF that needs a password. The password itself is never kept. */
+  password: boolean;
+  /** A small picture of it as a JPEG, or null for a PDF. */
+  small: Bytes | null;
+  /** The page that this photo replaces, because it could not be read: its file, and its number in that file. */
+  instead?: { file: number; at: number };
+};
 
 /** The saved check is no longer there, or this tab has no key for it. */
 export class Gone extends Error {}
@@ -47,20 +62,23 @@ const toBytes = (value: unknown): Bytes =>
 const fromBytes = (bytes: Bytes): unknown =>
   JSON.parse(new TextDecoder().decode(bytes));
 
-/** A page is locked in one piece: the length of its description, the description, then the file. */
-function packPage({ name, type, bytes }: Page): Bytes {
-  const about = toBytes({ name, type });
-  const all = new Uint8Array(4 + about.length + bytes.length);
+/** The description of a file is locked in one piece: its length, the description, then the small picture. */
+function pack({ small, ...rest }: Omit<BillFile, "place">): Bytes {
+  const about = toBytes({ ...rest, small: small !== null });
+  const all = new Uint8Array(4 + about.length + (small?.length ?? 0));
   new DataView(all.buffer).setUint32(0, about.length);
   all.set(about, 4);
-  all.set(bytes, 4 + about.length);
+  if (small) all.set(small, 4 + about.length);
   return all;
 }
 
-function unpackPage(all: Bytes): Page {
+function unpack(all: Bytes): Omit<BillFile, "place"> {
   const end = 4 + new DataView(all.buffer).getUint32(0);
-  const about = fromBytes(all.slice(4, end)) as { name: string; type: string };
-  return { ...about, bytes: all.slice(end) };
+  const { small, ...rest } = fromBytes(all.slice(4, end)) as Omit<
+    BillFile,
+    "place" | "small"
+  > & { small: boolean };
+  return { ...rest, small: small ? all.slice(end) : null };
 }
 
 export function createVault(store: Store, tab: Tab, now: () => number) {
@@ -82,9 +100,9 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
   const vault = {
     /**
      * Locks a new check. It is read back and compared before the family is told that it worked.
-     * If anything fails, nothing is left behind.
+     * If anything fails or it is cancelled, nothing is left behind.
      */
-    async begin(value: unknown) {
+    async begin(value: unknown, signal?: AbortSignal) {
       const mine = {
         id: crypto.randomUUID(),
         key: await newKey(),
@@ -94,23 +112,27 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
         await vault.erase(); // an earlier check in this tab
         const locked = await lock(await openKey(mine), toBytes(value));
         const times = { made: mine.seen, seen: mine.seen };
-        await store.add({ id: mine.id, ...times, ...locked });
+        await store.add({ id: mine.id, ...times, ...locked }, signal);
+        signal?.throwIfAborted(); // it may have been too late to cancel
         tab.write(mine);
         if (JSON.stringify(await open()) !== JSON.stringify(value))
           throw new Error("the saved check came back different");
+        signal?.throwIfAborted();
       } catch (error) {
-        tab.clear();
-        await store.erase(mine.id).catch(() => {});
+        // Meanwhile, the family may have begun another one.
+        if (tab.read()?.id === mine.id) tab.clear();
+        // If this fails, the next erase() tries again and says so.
+        await store.erase(mine.id).catch(() => left.add(mine.id));
         throw error;
       }
     },
 
     /** Saves with the time of the last use(), because a phone can sleep before this ends. */
-    async save(value: unknown) {
+    async save(value: unknown, signal?: AbortSignal) {
       const mine = note();
       const locked = await lock(await openKey(mine), toBytes(value));
-      if (!(await store.update(mine.id, { ...locked, seen: mine.seen })))
-        throw new Gone();
+      const changes = { ...locked, seen: mine.seen };
+      if (!(await store.update(mine.id, changes, signal))) throw new Gone();
     },
 
     /** When this tab's check was last used, or null if the tab has none. */
@@ -131,21 +153,81 @@ export function createVault(store: Store, tab: Tab, now: () => number) {
     /** What was saved, or null if there is nothing or this tab has no key. Throws if it cannot be opened. */
     open,
 
-    async addPage(page: Page) {
-      const mine = note();
-      const locked = await lock(await openKey(mine), packPage(page));
-      if (!(await store.addPage({ check: mine.id, ...locked })))
-        throw new Gone();
-    },
-
-    async pages(): Promise<Page[]> {
+    /** Locks a file and its description. Returns its place. */
+    async addFile(
+      about: Omit<BillFile, "place">,
+      original: Bytes,
+      signal?: AbortSignal,
+    ) {
       const mine = note();
       const key = await openKey(mine);
-      const locked = await store.pages(mine.id);
+      const place = await store.addFile(
+        mine.id,
+        await lock(key, pack(about)),
+        await lock(key, original),
+        signal,
+      );
+      if (place === null) throw new Gone();
+      return place;
+    },
+
+    /** The files of this check, in order. This does not open the files themselves. */
+    async files(): Promise<BillFile[]> {
+      const mine = note();
+      const key = await openKey(mine);
+      const locked = await store.files(mine.id);
       return Promise.all(
-        locked.map(async (page) => unpackPage(await unlock(key, page))),
+        locked.map(async (file) => ({
+          place: file.place,
+          ...unpack(await unlock(key, file)),
+        })),
       );
     },
+
+    /** One file as the family added it. It can be 25 MB, so ask for one at a time and let it go. */
+    async original(place: number): Promise<Bytes> {
+      const mine = note();
+      const key = await openKey(mine);
+      const locked = await store.original(place);
+      if (!locked || locked.check !== mine.id) throw new Gone();
+      return unlock(key, locked);
+    },
+
+    /** Locks what was read on one page. The value names its file and its number in it. */
+    async savePage(value: { file: number; at: number }, signal?: AbortSignal) {
+      const mine = note();
+      const { file, at } = value;
+      const locked = await lock(await openKey(mine), toBytes(value));
+      const reading = { ...locked, id: `${file}/${at}`, check: mine.id, file };
+      if (!(await store.saveReading(reading, signal))) throw new Gone();
+    },
+
+    /** What was read so far, one value for each page. */
+    async readPages(): Promise<unknown[]> {
+      const mine = note();
+      const key = await openKey(mine);
+      const locked = await store.readings(mine.id);
+      return Promise.all(
+        locked.map(async (one) => fromBytes(await unlock(key, one))),
+      );
+    },
+
+    /** Erases one file of this check. */
+    removeFile: (place: number) => store.removeFile(place),
+
+    /**
+     * Erases a check that this tab had, but has no key for any more. Returns how many files it had, or null if
+     * it was not there.
+     */
+    async eraseLost(id: string) {
+      if (!(await store.get(id))) return null;
+      const { length } = await store.files(id);
+      await store.erase(id);
+      return length;
+    },
+
+    /** Whether the phone still has a check, such as one of another tab. */
+    anyLeft: () => store.any(),
 
     /** Forgets this tab's key at once, so what is left cannot be read. The rest still has to be erased. */
     forget() {

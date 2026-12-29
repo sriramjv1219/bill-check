@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import type { Locator } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { wording } from "@bill-check/core";
+import { fitsAndIsAccessible, isLargeEnough } from "./screen-checks";
 import { expect, heading, pages, screens, test } from "./support";
 
 for (const [name, open] of Object.entries(screens))
@@ -8,15 +10,7 @@ for (const [name, open] of Object.entries(screens))
     await open(page);
     await expect(heading(page)).toBeVisible();
 
-    const sideways = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(sideways, "page scrolls sideways").toBe(false);
-
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-      .analyze();
-    expect(violations).toEqual([]);
+    await fitsAndIsAccessible(page);
   });
 
 for (const [name, open] of Object.entries(screens))
@@ -25,48 +19,52 @@ for (const [name, open] of Object.entries(screens))
   }) => {
     await open(page);
     await expect(heading(page)).toBeVisible();
-    const tooSmall = await page.evaluate(() => {
-      const found: string[] = [];
-      for (const element of document.body.querySelectorAll<HTMLElement>("*")) {
-        const box = element.getBoundingClientRect();
-        if (!box.width || element.matches("script, style")) continue;
-        const ownText = [...element.childNodes].some(
-          (node) => node.nodeType === Node.TEXT_NODE && node.nodeValue?.trim(),
-        );
-        const size = parseFloat(getComputedStyle(element).fontSize);
-        if (ownText && size < 16)
-          found.push(`text ${size}: ${element.innerText}`);
-        // A radio button or tick box is tapped by its whole row.
-        const target = element.matches("[role=radio], [role=checkbox]")
-          ? element.closest("label")
-          : element.matches("a, button")
-            ? element
-            : null;
-        // A word inside a sentence is larger to tap than it looks: "after" adds to it, above and below.
-        const { top, bottom } = getComputedStyle(element, "::after");
-        const extra = element.matches("button")
-          ? Math.max(0, -parseFloat(top) || 0) +
-            Math.max(0, -parseFloat(bottom) || 0)
-          : 0;
-        const height = (target?.getBoundingClientRect().height ?? 44) + extra;
-        if (height < 44) found.push(`button ${height}: ${element.innerText}`);
-      }
-      return found;
-    });
-    expect(tooSmall).toEqual([]);
+    await isLargeEnough(page);
   });
 
+/** A word that only this part has, also after the build has made its code short. */
+const parts = {
+  "pdf.js": "annotationEditorUIManager",
+  PaddleOCR: "PaddleOcrService",
+  "onnxruntime-web": "InferenceSession",
+  "tesseract.js": "tessedit_pageseg_mode",
+  "the item list": "pantoprazole-40mg-inj",
+};
+
+test("S34.4 the PDF and photo readers and the item list are built apart from the pages", ({}, {
+  annotations,
+}) => {
+  const folder = ".next/static/chunks";
+  const chunks = readdirSync(folder)
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => readFileSync(`${folder}/${name}`));
+  for (const [part, word] of Object.entries(parts)) {
+    const own = chunks.filter((chunk) => chunk.includes(word));
+    expect(own.length, part).toBeGreaterThan(0);
+    const size = own.reduce((sum, chunk) => sum + gzipSync(chunk).length, 0);
+    const description = `${part}: ${Math.round(size / 1024)} KB, only when it is needed`;
+    annotations.push({ type: "size", description });
+  }
+});
+
 for (const path of pages)
-  test(`${path} downloads at most 300 KB of JavaScript`, async ({ page }) => {
+  test(`S34.4 ${path} downloads at most 300 KB of JavaScript, no reader and no item list`, async ({
+    page,
+  }) => {
     const sizes: Promise<number>[] = [];
+    const texts: Promise<string>[] = [];
     page.on("requestfinished", (request) => {
-      if (request.resourceType() === "script")
-        sizes.push(request.sizes().then((size) => size.responseBodySize));
+      if (request.resourceType() !== "script") return;
+      sizes.push(request.sizes().then((size) => size.responseBodySize));
+      texts.push(request.response().then((response) => response!.text()));
     });
     await page.goto(path, { waitUntil: "networkidle" });
     const total = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
     expect(total).toBeGreaterThan(50_000);
     expect(total).toBeLessThan(300 * 1024);
+    const all = (await Promise.all(texts)).join("\n");
+    for (const [part, word] of Object.entries(parts))
+      expect(all.includes(word), part).toBe(false);
   });
 
 test("every page has its own title", async ({ page }) => {

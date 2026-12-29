@@ -9,7 +9,11 @@ export default defineConfig({
       enabled: true,
       include: ["{app,components,lib,scripts}/**/*.{ts,mts,tsx,mjs}"],
       // Test tools are test code. They run only in the browser tests.
-      exclude: ["lib/test-tools/**", "**/*.test.{ts,tsx}"],
+      exclude: [
+        "lib/test-tools/**",
+        "{app,components,lib}/phone-test*/**",
+        "**/*.test.{ts,tsx}",
+      ],
       reporter: ["text"],
       thresholds: { lines: 80 },
     },

@@ -1,0 +1,101 @@
+{
+ "bill": "sideways-photo",
+ "synthetic": true,
+ "kind": "good-photo",
+ "files": [
+  "sideways-photo-page-01.jpg"
+ ],
+ "pages": 1,
+ "amounts_in": "paise",
+ "header": {
+  "hospital": "Lantern Hill Test Hospital",
+  "admitted": "2026-08-10",
+  "discharged": "2026-08-22",
+  "nights": 12,
+  "mrp_printed": true
+ },
+ "lines": [
+  {
+   "section": "Room charges",
+   "item": "Private Ward Bed",
+   "qty": 12,
+   "rate": 450000,
+   "amount": 5400000,
+   "date": "2026-08-10",
+   "end_date": "2026-08-21",
+   "mrp": null,
+   "no": 1,
+   "page": 1
+  },
+  {
+   "section": "Nursing and daily care",
+   "item": "Nursing Charge per day",
+   "qty": 12,
+   "rate": 85000,
+   "amount": 1020000,
+   "date": "2026-08-10",
+   "end_date": "2026-08-21",
+   "mrp": null,
+   "no": 2,
+   "page": 1
+  },
+  {
+   "section": "Professional fees",
+   "item": "Consultant Visit - Dr Test Two",
+   "qty": 1,
+   "rate": 120000,
+   "amount": 120000,
+   "date": "2026-08-22",
+   "end_date": "2026-08-22",
+   "mrp": null,
+   "no": 3,
+   "page": 1
+  },
+  {
+   "section": "Investigations",
+   "item": "Ultrasound Abdomen",
+   "qty": 1,
+   "rate": 180000,
+   "amount": 180000,
+   "date": "2026-08-18",
+   "end_date": "2026-08-18",
+   "mrp": null,
+   "no": 4,
+   "page": 1
+  },
+  {
+   "section": "Pharmacy",
+   "item": "Ringer Lactate 500ml",
+   "qty": 2,
+   "rate": 5120,
+   "amount": 10240,
+   "date": "2026-08-11",
+   "end_date": "2026-08-11",
+   "mrp": 5734,
+   "no": 5,
+   "page": 1
+  },
+  {
+   "section": "Consumables",
+   "item": "IV Cannula 20G",
+   "qty": 3,
+   "rate": 9400,
+   "amount": 28200,
+   "date": "2026-08-12",
+   "end_date": "2026-08-12",
+   "mrp": 11280,
+   "no": 6,
+   "page": 1
+  }
+ ],
+ "subtotals": {
+  "Room charges": 5400000,
+  "Nursing and daily care": 1020000,
+  "Professional fees": 120000,
+  "Investigations": 180000,
+  "Pharmacy": 10240,
+  "Consumables": 28200
+ },
+ "totals": {},
+ "unread": []
+}

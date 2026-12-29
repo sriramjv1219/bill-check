@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { wording } from ".";
+import { say, wording } from ".";
 
 // Words that accuse, or that promise something. See docs/PRODUCT.md, "Never".
 const blocked =
@@ -11,9 +11,17 @@ const sentences = (part: unknown): string[] =>
     : Object.values(part as Record<string, unknown>).flatMap(sentences);
 
 test("no sentence contains a blocked word or an exclamation mark", () => {
-  const all = sentences(wording);
+  const numbered = Object.values(say).flatMap((say) => [
+    (say as (n: number) => string)(1),
+    (say as (n: number) => string)(2),
+  ]);
+  const all = [...sentences(wording), ...numbered];
   expect(all.length).toBeGreaterThan(0);
-  expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
+  // A label for what the hospital printed itself. It promises nothing.
+  const printed: string = wording.firstLook.money.refund;
+  expect(
+    all.filter((sentence) => blocked.test(sentence) && sentence !== printed),
+  ).toEqual([]);
 });
 
 test("the guard catches the words it is for", () => {
@@ -52,7 +60,7 @@ test("S2.1 S2.2 Consent has exactly the approved sentences", () => {
     heading: "Before you add the bill",
     handlingHeading: "What happens to the bill",
     handling: [
-      "Your phone reads the bill first. For photos, it may first download about 19 MB of reading tools. This uses your mobile data if you are not on Wi-Fi.",
+      "Your phone reads the bill first. For photos, it may first download about 20 MB of reading tools. This uses your mobile data if you are not on Wi-Fi.",
       "If your phone cannot read something clearly, that page or part of it is sent through Vercel to an AI service on Amazon Web Services (AWS). This can be the whole bill.",
       "What is sent can include names and medical details printed there.",
       "The AI and all storage are in India. A page may briefly pass through another country on the way.",
@@ -131,9 +139,263 @@ test("S4.1 S4.2 S4.3 S4.5 Moment and Add the bill have exactly the approved sent
     },
   });
   expect(wording.upload).toEqual({
-    heading: "Add the bill",
-    notReady:
-      "Adding a bill is not ready yet. This is as far as you can go for now.",
+    heading: "Add every page of the bill",
+    takePhotos: "Take photos",
+    choosePhotos: "Choose photos",
+    choosePdf: "Choose a PDF",
+    limits:
+      "Photos, screenshots, scans and PDFs. Up to 20 files, 25 MB each and 60 pages in all.",
+    tips: {
+      title: "Tips for clear photos",
+      list: [
+        "Lay the page flat, in good light.",
+        "Keep all four edges in the picture.",
+        "Take one page in each photo.",
+      ],
+    },
+    whatsApp: {
+      title: "The bill is on WhatsApp",
+      text: "Open the photo or PDF in WhatsApp, save it to your phone, then come back and choose it here.",
+    },
+    adding: "Adding your pages. Please wait.",
+    refused: {
+      open: "We could not open this file. You can add photos or screenshots of the bill instead.",
+      files: "You can add up to 20 files. We did not add the extra ones.",
+      size: "This file is larger than 25 MB. Please add a smaller one, or a screenshot.",
+      pages: "You can add up to 60 pages. We did not add this file.",
+      pixels:
+        "This photo is too large to open. Please add a smaller one, or a screenshot.",
+      kind: "We can read only photos and PDFs. Please add one of those.",
+      space: "There is not enough space on your phone to add this page.",
+      failed: "Something went wrong. Please try again.",
+    },
+    remove: "Remove",
+    none: "Add at least one page to continue.",
+    read: "Read my bill",
+  });
+});
+
+test("S21.2 S23.4 S24.1 S24.3 S26.4 S27.1 reading has exactly the approved sentences", () => {
+  expect(wording.reading).toEqual({
+    heading: "Reading your bill",
+    tools: "Reading tools",
+    long: "This can take a few minutes. You can leave this page open.",
+    longer: "This is taking longer than usual.",
+    stop: "Stop and see what we have",
+    helps: "An AI service is helping to read this bill.",
+    signal: {
+      heading: "The signal dropped",
+      again: "Try again",
+      without: "Continue without it",
+    },
+    download: {
+      text: "The AI service is not available right now. Your phone can read this bill itself, but it needs to download about 20 MB first. This uses your mobile data.",
+      agree: "Download and read",
+      without: "Continue without it",
+    },
+    page: {
+      read: "✓ Read",
+      reading: "Reading",
+      waiting: "Waiting",
+      needsHelp: "Needs AI help",
+      helping: "AI is helping",
+      noSignal: "Waiting for signal",
+      notRead: "Not read",
+    },
+  });
+  expect([
+    say.gettingTools(60),
+    say.readingPage(3, 8),
+    say.helpNeeded(6, 8, 2),
+    say.helpingWith(4),
+    say.helpingWith(9, 10, 11, 12),
+    say.sentAgain(4),
+    say.carriedOn(5),
+  ]).toEqual([
+    "Getting your phone ready to read the bill: 60% of about 20 MB. This is usually needed only once.",
+    "Reading page 3 of 8 on your phone.",
+    "Your phone has read 6 of 8 pages. An AI service is helping to read 2 pages.",
+    "An AI service is helping to read page 4.",
+    "An AI service is helping to read pages 9 to 12.",
+    "Pages already read are safe. Only page 4 will be sent again.",
+    "We carried on from page 5.",
+  ]);
+});
+
+test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the approved sentences", () => {
+  expect([
+    say.hardToRead(4),
+    say.clearerHelps(4, true),
+    say.clearerHelps(1, false),
+    say.takeAgain(4),
+    say.withoutPage(4),
+    say.couldNotRead(4),
+    say.partlyRead(4),
+    say.partlyRead(4, 5),
+    say.notRead(5, 6),
+    say.clearerPhoto(4),
+    say.monthLimit("1 January"),
+    say.helpingWith(1, 2, 7),
+  ]).toEqual([
+    "Page 4 is hard to read",
+    "The other pages are fine. A clearer photo of page 4 will let us check it.",
+    "A clearer photo of page 1 will let us check it.",
+    "Take page 4 again",
+    "Continue without page 4",
+    "Page 4 could not be read, so some checks are not complete.",
+    "Some of page 4 could not be read, so some checks are not complete.",
+    "Some of pages 4 and 5 could not be read, so some checks are not complete.",
+    "Pages 5 and 6 were not read, so some checks are not complete.",
+    "Add a clearer photo of page 4",
+    "The AI service has reached its limit for this month. It is available again from 1 January. We have checked everything your phone could read, and listed the rest below.",
+    "An AI service is helping to read pages 1, 2 and 7.",
+  ]);
+  expect(wording.nothingRead).toEqual({
+    heading: "We could not read this bill today",
+    calm: "This does not mean anything is wrong with the bill.",
+    ask: {
+      before: "You can try again later, or ask the hospital for an ",
+      after: ".",
+    },
+    back: "Back to my pages",
+  });
+  expect(wording.firstLook).toEqual({
+    heading: "First look at your bill",
+    notChecked: {
+      heading: "Part of the bill was not checked",
+      day: "The AI service has reached its limit for today. It is available again after midnight. We have checked everything your phone could read, and listed the rest below.",
+      busy: "The AI service is not available right now. We have checked everything your phone could read, and listed the rest below.",
+      again: "Try again",
+      rest: "Read the remaining pages",
+    },
+    photos: "Findings from photos are not checked yet.",
+    pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
+    pageNotRead: "This page was not read.",
+    notRead: "Not read",
+    leftEmpty: "Left empty",
+    notClear: "not clear",
+    total: "Total on the bill",
+    change: "Change the hospital or dates",
+    money: {
+      heading: "Where the money went",
+      categories: {
+        room: "Room",
+        icu: "ICU",
+        nursing: "Nursing",
+        diet: "Diet",
+        doctor_visits: "Doctor visits",
+        surgeon: "Surgeon",
+        anaesthesia: "Anaesthesia",
+        operation_theatre: "Operation theatre",
+        procedures: "Procedures",
+        laboratory: "Laboratory",
+        imaging: "Imaging",
+        medicines: "Medicines",
+        consumables: "Consumables",
+        implants: "Implants",
+        blood: "Blood",
+        oxygen_ventilator: "Oxygen and ventilator",
+        equipment: "Equipment",
+        physiotherapy: "Physiotherapy",
+        emergency_ambulance: "Emergency and ambulance",
+        package: "Package",
+        admin_other: "Administration or other",
+      },
+      notItemised: "Not itemised or not read",
+      discount: "Discount",
+      tax: "Tax",
+      roundOff: "Round-off",
+      net: "Net total",
+      paid: "paid",
+      balance: "Balance on the bill",
+      refund: "Refund on the bill",
+      linesTotal: "Total of the lines read",
+      discountInLines:
+        "The discounts on the bill are already taken off in these amounts.",
+      totalNotRead: "The page with the bill's own total was not read.",
+    },
+    lines: {
+      heading: "Every line of the bill",
+      quantity: "quantity",
+      rate: "rate",
+      amount: "amount",
+      regionalHere:
+        "One line here is in a regional language. We listed it as not read and left it out.",
+      unreadHere:
+        "Something here could not be read. We listed it as not read and left it out.",
+    },
+  });
+});
+
+test("S30.2 S30.3 the correction of the hospital and dates has exactly the approved sentences", () => {
+  expect(wording.stay).toEqual({
+    heading: "Change the hospital or dates",
+    text: "A hospital name you type is never saved by us.",
+    hospital: "Hospital",
+    admitted: "Admitted",
+    discharged: "Discharged",
+    problems: {
+      hospital: "Please enter the hospital's name.",
+      date: "Please enter the full date, or leave it empty.",
+      order: "Please enter a discharge date on or after the admission date.",
+      future: "Please enter a date that is not after today.",
+    },
+    save: "Save",
+    cancel: "Cancel",
+  });
+});
+
+test("S30.1 S31.2 S31.3 S31.4 S33.2 the numbers of the result are in the approved sentences", () => {
+  expect([
+    say.stay("10 Dec 2026", "14 Dec 2026", 4),
+    say.stay("10 Dec 2026", "11 Dec 2026", 1),
+    say.stay("10 Dec 2026", "9 Dec 2026", null),
+    say.more("₹12.00"),
+    say.notClear("quantity"),
+    say.regionalAfter(19),
+    say.unreadAfter(19),
+    say.totalsOnly(6),
+    say.quantityOnly("2"),
+    say.rateOnly("₹12.00"),
+  ]).toEqual([
+    "10 Dec 2026 to 14 Dec 2026, 4 nights",
+    "10 Dec 2026 to 11 Dec 2026, 1 night",
+    "10 Dec 2026 to 9 Dec 2026",
+    "Lines come to ₹12.00 more than the total.",
+    "quantity not clear",
+    "One line after row 19 is in a regional language. We listed it as not read and left it out.",
+    "Something after row 19 could not be read. We listed it as not read and left it out.",
+    "Page 6 has the totals only.",
+    "Quantity 2",
+    "Rate ₹12.00",
+  ]);
+  const { consumables, advance, grossTotal } = wording.terms;
+  expect([consumables, advance, grossTotal]).toEqual([
+    {
+      name: "Consumables",
+      meaning:
+        "Items used once during care, such as gloves, syringes and dressings.",
+    },
+    {
+      name: "Advance",
+      meaning: "Money paid to the hospital before the final bill.",
+    },
+    {
+      name: "Gross total",
+      meaning: "The full amount before any discount or advance is taken off.",
+    },
+  ]);
+});
+
+test("S16.1 S16.3 a protected PDF has exactly the approved sentences", () => {
+  expect(wording.password).toEqual({
+    heading: "This PDF needs a password",
+    text: "It is often in the message or email that came with the bill. We use it once to open the file, and never keep it.",
+    label: "PDF password",
+    open: "Open the PDF",
+    other: "Use another file",
+    wrong: "That password did not open the PDF. Please try again.",
+    empty: "Please enter the password.",
   });
 });
 
@@ -142,6 +404,7 @@ test("S5.1 S5.2 S5.3 S5.4 S8.1 progress, the Menu and its boxes have exactly the
     steps: 5,
     before: "Step 1 of 5: Before you start",
     upload: "Step 2 of 5: Add the bill",
+    check: "Step 3 of 5: Check",
   });
   expect([wording.close, wording.back]).toEqual(["Close", "Back"]);
   expect(wording.menu).toEqual({
@@ -176,4 +439,30 @@ test("S9.1 S9.2 the warning has exactly the approved sentences", () => {
     text: "To keep the bill private, it will be erased from this phone in 5 minutes if nothing happens.",
     keep: "Keep going",
   });
+});
+
+test("S17.1 the number of pages reads right for one and for many", () => {
+  expect([say.pagesAdded(1), say.pagesAdded(6)]).toEqual([
+    "1 page added",
+    "6 pages added",
+  ]);
+  expect([say.pdfAdded(1), say.pdfAdded(6)]).toEqual([
+    "1 PDF, 1 page",
+    "1 PDF, 6 pages",
+  ]);
+  expect([say.pages(1), say.pages(6), say.page(4)]).toEqual([
+    "1 page",
+    "6 pages",
+    "Page 4",
+  ]);
+});
+
+test("S17.3 S17.6 the sentences about added pages are the approved ones", () => {
+  expect(wording.upload.heading).toBe("Add every page of the bill");
+  expect(wording.upload.none).toBe("Add at least one page to continue.");
+  expect(wording.closed).toBe(
+    "Your phone closed this page. Please add the pages again.",
+  );
+  expect(wording.checkErased).toBe("This check was erased from this phone.");
+  expect(wording.updated).toBe("The app was updated. Tap to reload.");
 });

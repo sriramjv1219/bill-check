@@ -1,3 +1,11 @@
+import { stayProblem, type Items, type Stay } from "@bill-check/core";
+import {
+  addFiles,
+  type Ask,
+  type Chosen,
+  type Opener,
+  type Refused,
+} from "./adding";
 import {
   change,
   firstProblem,
@@ -7,16 +15,34 @@ import {
   type Problem,
 } from "./answers";
 import { eraseAfter, judge, warnAfter } from "./idle";
-import { readSaved, type Saved, type SavedScreen } from "./saved";
+import { createLane } from "./lane";
+import type { Phone } from "../readers/phone";
+import {
+  billFiles,
+  createReading,
+  hardPages,
+  isAnyRead,
+  originalOf,
+  type ReadingView,
+} from "./reading";
+import {
+  isAfterUpload,
+  readPages,
+  readSaved,
+  toSave,
+  type Saved,
+  type SavedScreen,
+} from "./saved";
 import type { Leaving, Tab, Why } from "./tab";
-import { Gone, type Vault } from "./vault";
+import { Updated } from "./updated";
+import { Gone, type BillFile, type Bytes, type Vault } from "./vault";
 import { createWork } from "./work";
 
 // One check, from the notice to the end. It is kept outside React, so drawing a screen twice changes nothing.
 
 export type State = {
   /** "opening" shows only the app's name, until the right screen is known. */
-  screen: "opening" | "consent" | "declined" | "moment" | "upload" | "ended";
+  screen: "opening" | "declined" | "ended" | SavedScreen;
   answers: Answers;
   /**
    * Why the family is still on this screen: a missing answer, a browser that cannot lock the check, one
@@ -25,7 +51,27 @@ export type State = {
    */
   problem: { field: Problem | "lock" | "erase" | "failed" } | null;
   /** Said once above a fresh Start or Consent: what happened to the check before. */
-  notice: "erased" | "notErased" | "notOpened" | null;
+  notice:
+    "erased" | "checkErased" | "notErased" | "notOpened" | "closed" | null;
+  /** The photos and PDFs added so far, in order. */
+  files: BillFile[];
+  /** What was read so far, from "Read my bill" on. */
+  reading: ReadingView | null;
+  /** The list that names the items of a bill. It is loaded only when a bill is read. */
+  items: Items | null;
+  /** The family is changing the hospital or the dates. */
+  correcting: boolean;
+  /** Files are being opened, locked and saved. No more can be chosen until that is done. */
+  adding: boolean;
+  /** The files that could not be added the last time, and why. */
+  refused: Refused[];
+  /**
+   * The PDF that needs a password. "wrong" is true after one that did not open it, and "trying" while one is
+   * tried. The password itself is never here. A new object each time it is asked.
+   */
+  asking: { name: string; wrong: boolean; trying: boolean } | null;
+  /** A part of the app is gone, because a newer version was published. Only a reload helps. */
+  updated: boolean;
   /** The check will be erased in 5 minutes if nothing happens. */
   warning: boolean;
   /** Why the session ended, for the ended screen. */
@@ -37,6 +83,14 @@ export const opening: State = {
   answers: noAnswers,
   problem: null,
   notice: null,
+  files: [],
+  reading: null,
+  items: null,
+  correcting: false,
+  adding: false,
+  refused: [],
+  asking: null,
+  updated: false,
   warning: false,
   ended: "idle",
 };
@@ -46,12 +100,20 @@ const fresh: State = { ...opening, screen: "consent" };
 /** What a check needs from the browser. */
 export type Browser = {
   tab: Tab;
+  opener: Opener;
+  phone: Phone;
+  loadItems: () => Promise<Items>;
   /** Opens an address with a full page load, so nothing of the check stays in memory or behind Back. */
   go: (address: string) => void;
   /** The address of this page, without the website's name. */
   path: () => string;
   now: () => number;
   wait: (milliseconds: number) => Promise<unknown>;
+  /**
+   * The number of this tab's check, kept with the page's place in the browser's history. If a phone closes the
+   * tab and brings it back without its key, this still says which check was lost. It opens nothing.
+   */
+  trail: { read: () => string | null; write: (id: string | null) => void };
   /** Tells the other tabs that everything is being erased. */
   tellOthers: (why: Why) => void;
 };
@@ -61,16 +123,28 @@ const eraseLimit = 5000;
 /** The same for saving. Opening may take longer, because giving up loses the check. */
 const saveLimit = 5000;
 const openLimit = 10_000;
+/** A file can be 25 MB, and a cheap phone is slow to write that. */
+const fileLimit = 30_000;
+/** The item list is small, and is usually there long before. */
+const itemsLimit = 15_000;
 /** A phone that slept does not run its timers in time, so the clock is read again at least this often. */
 const lookEvery = 10_000;
 /** While the family scrolls or types, the saved check is told at most this often. */
 const touchEvery = 1000;
 
-/** The storage did not answer in time. */
-class Late extends Error {}
-
 export function createCheck(vault: Vault, browser: Browser) {
-  const { tab, go, path, now, wait, tellOthers } = browser;
+  const {
+    tab,
+    opener,
+    phone,
+    loadItems,
+    go,
+    path,
+    now,
+    wait,
+    trail,
+    tellOthers,
+  } = browser;
   const work = createWork(() => {
     if (look()) used();
   });
@@ -85,13 +159,17 @@ export function createCheck(vault: Vault, browser: Browser) {
   let saving = false;
   let timing = false;
   let touched = 0;
-  // Storage work runs one at a time and in order, so erasing always comes after an earlier save.
-  let queue: Promise<unknown> = Promise.resolve();
-  const inOrder = <T>(step: () => Promise<T>) => {
-    const done = queue.then(step);
-    queue = done.catch(() => {});
-    return done;
-  };
+  const lane = createLane(wait);
+  // What the phone holds now, as far as the family has been told.
+  let kept: Saved | null = null;
+  // A tap is being saved, before reading goes on. A second tap would write over it.
+  let changing = false;
+  // Files that are being erased. Until they are, the bill would still be read with them.
+  let removing = 0;
+  // Gives the password to the job that asked for it.
+  let answerPassword: ((password: string | null) => void) | undefined;
+  // The one that opened the PDF that is being added. It is never saved.
+  let lastPassword: string | null = null;
   const listeners = new Set<() => void>();
 
   const set = (changes: Partial<State>) => {
@@ -99,24 +177,64 @@ export function createCheck(vault: Vault, browser: Browser) {
     for (const listener of listeners) listener();
   };
 
-  /** Storage work that may be stuck. After the limit it fails here, but it can still end later. */
-  const inTime = <T>(step: () => Promise<T>, limit: number) =>
-    Promise.race([
-      inOrder(step),
-      wait(limit).then((): never => {
-        throw new Late();
-      }),
-    ]);
+  /**
+   * Saves what was saved last once more, after a save that was given up. It is read only when its turn comes, so a
+   * newer save that was waiting meanwhile is not replaced by an older one.
+   */
+  const putBack = () =>
+    void lane
+      .run(async (signal) => {
+        if (kept) await vault.save(kept, signal);
+      }, saveLimit)
+      .catch(() => {});
+
+  /** Saves a check. If that takes too long it is cancelled, and what was saved before stays. */
+  const keep = (saved: Saved, save: Vault["save"] = vault.save) =>
+    lane.run(
+      async (signal) => {
+        await save(saved, signal);
+        if (!signal.aborted) kept = saved;
+      },
+      saveLimit,
+      {
+        // It could not be cancelled any more, although the family was told that it failed.
+        undo: putBack,
+      },
+    );
+
+  const reading = createReading({
+    vault,
+    phone,
+    work,
+    files: () => state.files,
+    view: () => state.reading,
+    show: (changes) => {
+      if (state.reading) set({ reading: { ...state.reading, ...changes } });
+    },
+    keepPage: (page) =>
+      lane.run((signal) => vault.savePage(page, signal), saveLimit),
+    keepBill: (bill) => {
+      const { screen, answers } = state;
+      return keep(toSave({ screen: screen as SavedScreen, answers, bill }));
+    },
+    ask: (name, wrong) => askPassword(name, wrong),
+    opened: () => {
+      if (state.asking) set({ asking: null });
+    },
+  });
 
   /** Returns whether erasing is known to have worked. */
   const erased = (erase: () => Promise<void>) =>
-    Promise.race([
-      inOrder(erase).then(
-        () => true,
-        () => false,
-      ),
-      wait(eraseLimit).then(() => false),
-    ]);
+    lane.run(erase, eraseLimit, { keepGoing: true }).then(
+      () => true,
+      () => false,
+    );
+
+  /** Another tab may have begun a newer check since. Then only this one was erased. */
+  const sayErased = async () => {
+    const more = lane.run(vault.anyLeft, saveLimit).catch(() => true);
+    return (await more) ? "checkErased" : "erased";
+  };
 
   /** For a saved check that is damaged. The family has to start again, and is told why. */
   const startAgain = async (): Promise<State> => ({
@@ -134,10 +252,27 @@ export function createCheck(vault: Vault, browser: Browser) {
     const done = await erased(vault.erase);
     if (mine !== visit) return;
     if (!done) return set({ ...fresh, notice: "notErased" });
-    if (path() === "/") return set({ ...fresh, notice: "erased" });
+    if (path() === "/") {
+      const notice = await sayErased();
+      if (mine === visit) set({ ...fresh, notice });
+      return;
+    }
     left = true;
     tab.leave({ why: "discarded", done: true });
     go("/");
+  };
+
+  /** For a tab without a key. If its check is still there, the phone closed the page, and the family is told. */
+  const findLost = async (id: string): Promise<State> => {
+    let notice: State["notice"] = null;
+    try {
+      const files = await lane.run(() => vault.eraseLost(id), openLimit);
+      if (files !== null) notice = files ? "closed" : "notOpened";
+      trail.write(null);
+    } catch {
+      // Nothing can be read without the key, and the next page tries again.
+    }
+    return { ...fresh, notice };
   };
 
   /** Erases for every tab. With a time, it leaves checks that were begun after it alone: see Leaving. */
@@ -165,6 +300,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     visit++;
     begun = false;
     work.stop();
+    lane.cancel();
     const unfinished = {
       why,
       done: false as const,
@@ -210,7 +346,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     if (now() - touched >= touchEvery) {
       touched = now();
       // If this fails, the note in this tab is still right.
-      void inOrder(vault.touch).catch(() => {});
+      void lane.run(vault.touch, saveLimit).catch(() => {});
     }
     if (state.warning) look();
   };
@@ -232,8 +368,13 @@ export function createCheck(vault: Vault, browser: Browser) {
       return;
     }
     tab.leave(null);
-    if (why !== "discarded" && path() === "/check") go("/");
-    else set({ ...fresh, notice: why === "discarded" ? "erased" : null });
+    if (why !== "discarded") {
+      if (path() === "/check") go("/");
+      else set(fresh);
+      return;
+    }
+    const notice = await sayErased();
+    if (mine === visit) set({ ...fresh, notice });
   };
 
   /** Brings back this tab's check, if it is not too old. */
@@ -243,28 +384,41 @@ export function createCheck(vault: Vault, browser: Browser) {
     vault.use();
     const mine = visit;
     let next: State;
-    let kept = false;
+    let open = false;
     try {
-      const found = await inTime(vault.open, openLimit);
+      const found = await lane.run(vault.open, openLimit);
       if (mine !== visit) return;
       if (found === null) return await foundErased();
       const saved = readSaved(found);
       if (!saved) throw new Error("the saved check is damaged");
       // The check is open. A phone too full to note the time is no reason to lose it.
-      await inTime(vault.touch, saveLimit).catch((error) => {
+      await lane.run(vault.touch, saveLimit).catch((error) => {
         if (error instanceof Gone) throw error;
       });
-      kept = true;
-      next = { ...fresh, screen: saved.screen, answers: saved.answers };
+      const files = await lane.run(vault.files, openLimit);
+      const { screen, answers, bill } = saved;
+      next = { ...fresh, screen, answers, files };
+      if (bill) {
+        const pages = readPages(await lane.run(vault.readPages, openLimit));
+        if (!pages) throw new Error("a saved page is damaged");
+        kept = saved; // coming back can save the bill again
+        state = next; // the pages are put in the order of these files
+        next = { ...next, reading: await reading.comeBack(bill, pages) };
+      }
+      open = true;
+      kept ??= saved;
+      trail.write(tab.read()?.id ?? null);
     } catch (error) {
       if (mine !== visit) return;
       if (error instanceof Gone) return await foundErased();
       next = await startAgain();
     }
     if (mine !== visit) return;
-    begun = kept;
+    begun = open;
+    if (open) opener.prepare();
     set(next);
-    look();
+    // On an earlier screen, only "Read my bill" starts it.
+    if (look() && next.reading && isAfterUpload(next.screen)) void read();
   };
 
   /** Saves the answers, then opens the next screen. If saving fails, the family stays and is told. */
@@ -273,49 +427,205 @@ export function createCheck(vault: Vault, browser: Browser) {
     answers: Answers,
     save: Vault["save"],
     field: "lock" | "failed",
+    changed: Pick<Partial<State>, "reading"> = {},
   ) => {
     const mine = visit;
     saving = true;
     vault.use();
     set({ problem: null });
     let changes: Partial<State> = {};
-    let kept = begun;
+    let open = begun;
     try {
-      const saved: Saved = { version: 1, screen, answers };
-      await inTime(() => save(saved), saveLimit);
-      kept = true;
-      changes = { screen, answers, notice: null };
+      const bill = (changed.reading ?? state.reading)?.bill ?? null;
+      await keep(toSave({ screen, answers, bill }), save);
+      if (!open) opener.prepare();
+      open = true;
+      trail.write(tab.read()?.id ?? null);
+      changes = { screen, answers, notice: null, ...changed };
     } catch (error) {
       if (error instanceof Gone && mine === visit) {
-        begun = kept = false;
+        begun = open = false;
         await foundErased(); // it says what happened by itself
       } else changes = { problem: { field } };
-      // The family is told that nothing began, so a check that is saved after all has to go.
-      if (error instanceof Late && !kept)
-        void inOrder(vault.erase).catch(() => {});
     }
     saving = false;
     if (mine !== visit) return; // the family left this check meanwhile
-    begun = kept;
+    begun = open;
     set(changes);
     look();
+  };
+
+  /** The saved check turned out to be gone. Nothing else is saved while the family is told. */
+  const reportGone = async () => {
+    begun = false;
+    saving = true;
+    await foundErased();
+    saving = false;
   };
 
   /** Saves a change on Consent, once there is a check. Otherwise a reload would bring the old answer back. */
   const saveChange = async (answers: Answers) => {
     const mine = visit;
-    const saved: Saved = { version: 1, screen: "consent", answers };
     try {
-      await inTime(() => vault.save(saved), saveLimit);
+      const bill = state.reading?.bill ?? null;
+      await keep(toSave({ screen: "consent", answers, bill }));
     } catch (error) {
       // Not if the family has left, changed something again, or gone on. That is saved and checked by itself.
       if (mine !== visit || saving || state.answers !== answers) return;
       if (!(error instanceof Gone))
         return set({ problem: { field: "failed" } });
-      begun = false;
-      saving = true;
-      await foundErased();
-      saving = false;
+      await reportGone();
+    }
+  };
+
+  const askPassword: Ask = (name, wrong) => {
+    set({ asking: { name, wrong, trying: false } });
+    return new Promise((done) => (answerPassword = done));
+  };
+
+  /** Opens the screen that fits what was read. A result that is already open stays, and only changes. */
+  const showResult = async () => {
+    const view = state.reading!;
+    if (state.screen === "first_look") return;
+    const screen = hardPages(view).length
+      ? "unreadable"
+      : isAnyRead(view)
+        ? "first_look"
+        : "nothing_read";
+    await saveAndOpen(screen, state.answers, vault.save, "failed");
+  };
+
+  /** Without its item list, the result would put some lines in other groups. So it is waited for. */
+  const getItems = async () => {
+    if (state.items) return;
+    const late = wait(itemsLimit).then(() => null);
+    const items = await Promise.race([loadItems(), late]);
+    if (!items) throw new Error("the item list did not load");
+    set({ items });
+  };
+
+  /** Reads what is left of the bill, then shows the result. */
+  const read = async (byItself = false) => {
+    if (reading.isRunning() || !state.reading) return;
+    const mine = visit;
+    set({ problem: null });
+    // A result that is open already can be shown while the rest is read. If this fails, it is tried again below.
+    getItems().catch(() => {});
+    try {
+      const outcome = await reading.run({ byItself });
+      if (mine !== visit || left || outcome === null) return;
+      set({ asking: null });
+      // Otherwise the family is asked something, on the same screen.
+      if (outcome !== "done") return;
+      await getItems();
+      if (mine !== visit || left) return;
+      set({ reading: { ...state.reading!, now: null } });
+      await showResult();
+    } catch (error) {
+      if (mine !== visit || left) return;
+      set({ asking: null, reading: { ...state.reading!, now: null } });
+      if (error instanceof Gone) await reportGone();
+      else if (error instanceof Updated) set({ updated: true });
+      else set({ problem: { field: "failed" } });
+    }
+  };
+
+  /** Changes something about the reading, then goes on with it. */
+  const readAfter = async (
+    change: () => Promise<unknown> | void,
+    byItself = false,
+  ) => {
+    if (saving || changing || left || reading.isRunning() || !state.reading)
+      return;
+    const mine = visit;
+    changing = true;
+    try {
+      await change();
+    } catch (error) {
+      if (mine !== visit || left) return;
+      if (error instanceof Gone) return await reportGone();
+      return set({ problem: { field: "failed" } });
+    } finally {
+      changing = false;
+    }
+    if (mine === visit) await read(byItself);
+  };
+
+  const changeBill = async (changes: Partial<ReadingView["bill"]>) => {
+    const bill = { ...state.reading!.bill, ...changes };
+    const { screen, answers } = state;
+    await keep(toSave({ screen: screen as SavedScreen, answers, bill }));
+    set({ reading: { ...state.reading!, bill } });
+  };
+
+  /** Locks and saves one file, then shows it. */
+  const addFile = async (about: Omit<BillFile, "place">, original: Bytes) => {
+    const mine = visit;
+    let place: number | undefined;
+    const added = await lane.run(
+      async (signal) => (place = await vault.addFile(about, original, signal)),
+      fileLimit,
+      {
+        // The family was told that it failed.
+        undo: () => {
+          if (place !== undefined) void vault.removeFile(place).catch(() => {});
+        },
+      },
+    );
+    if (mine !== visit) return;
+    set({ files: [...state.files, { ...about, place: added }] });
+    // It is asked for once, unless the page is loaded again.
+    if (about.password && lastPassword !== null)
+      reading.notePassword(added, lastPassword);
+    lastPassword = null;
+  };
+
+  /** Adds files, and says which were refused. With "instead", a photo takes the place of a page. */
+  const add = async (chosen: Chosen[], instead?: BillFile["instead"]) => {
+    const mine = visit;
+    set({ adding: true, refused: [], problem: null });
+    const changes: Partial<State> = { adding: false, asking: null };
+    // Filled while files are added, so it is complete also when adding stops with an error.
+    const refused: Refused[] = [];
+    changes.refused = refused;
+    try {
+      await work.run((signal, progress) =>
+        addFiles(
+          chosen,
+          {
+            opener,
+            wait,
+            files: () => (instead ? [] : billFiles(state.files)),
+            save: (about, original) =>
+              addFile(instead ? { ...about, instead } : about, original),
+            ask: async (name, wrong) =>
+              (lastPassword = await askPassword(name, wrong)),
+            photosOnly: !!instead,
+          },
+          signal,
+          () => {
+            if (state.asking) set({ asking: null });
+            progress();
+          },
+          refused,
+        ),
+      );
+    } catch (error) {
+      if (mine !== visit || left) return;
+      if (error instanceof Gone) return await reportGone();
+      // The files that were not added are named in "refused", with what happened.
+      if (error instanceof Updated) changes.updated = true;
+    }
+    if (mine === visit) set(changes);
+  };
+
+  const removeFiles = async (gone: BillFile[]) => {
+    const mine = visit;
+    // Each one leaves the list at once, because the next can fail.
+    for (const file of gone) {
+      await lane.run(() => vault.removeFile(file.place), saveLimit);
+      if (mine !== visit) return;
+      set({ files: state.files.filter((one) => one !== file) });
     }
   };
 
@@ -337,13 +647,21 @@ export function createCheck(vault: Vault, browser: Browser) {
     async start() {
       if (started) return;
       started = true;
-      // What is left here has no key any more. If this fails, the next page tries again.
-      void inOrder(vault.eraseOld).catch(() => {});
       const leaving = tab.leaving();
       const lastUsed = vault.lastUsed();
+      const lost = trail.read();
+      // Before old checks are erased, because the lost one can be old too, and the family has to be told.
+      const found =
+        !leaving && lastUsed === null && lost ? findLost(lost) : null;
+      // What is left here has no key any more. If this fails, the next page tries again.
+      void erased(vault.eraseOld);
       if (leaving) await arrive(leaving);
       else if (lastUsed !== null) await comeBack(lastUsed);
-      else set(fresh);
+      else if (found) {
+        const mine = visit;
+        const next = await found;
+        if (mine === visit) set(next);
+      } else set(fresh);
     },
 
     /** "Check a bill", or "Read the notice again". An unfinished check stays as it is. */
@@ -389,6 +707,184 @@ export function createCheck(vault: Vault, browser: Browser) {
       await saveAndOpen("upload", answers, vault.save, "failed");
     },
 
+    /** Adds photos and PDFs, in this order. What was added stays, whatever happens to the next one. */
+    async addFiles(chosen: Chosen[]) {
+      if (saving || left || !begun || state.adding || !chosen.length) return;
+      const mine = visit;
+      await add(chosen);
+      if (mine === visit && !left && begun) void reading.prepare();
+    },
+
+    /** "Read my bill". Pages that were read before are not read again. */
+    async read() {
+      if (saving || removing || left || !begun || state.adding) return;
+      if (!state.files.length) return;
+      const mine = visit;
+      let view: ReadingView;
+      saving = true; // a second tap, or a page that is removed now, would not fit what is being saved
+      try {
+        view = await reading.begin({ takeRest: true });
+      } catch (error) {
+        if (mine !== visit || left) return;
+        if (error instanceof Gone) return await reportGone();
+        return set({ problem: { field: "failed" } });
+      } finally {
+        saving = false;
+      }
+      if (mine !== visit || left) return;
+      await saveAndOpen("reading", state.answers, vault.save, "failed", {
+        reading: view,
+      });
+      if (mine === visit && state.screen === "reading") await read();
+    },
+
+    /** "Try again", after AI or the phone could not go on. */
+    tryAgain: () =>
+      readAfter(() => {
+        const { deviceUnfit } = state.reading!.bill;
+        // A download that failed can work now. What this phone lacks does not change.
+        const again = deviceUnfit === "load_failed";
+        return changeBill({
+          noHelp: null,
+          deviceUnfit: again ? null : deviceUnfit,
+        });
+      }),
+
+    /** The connection is back. */
+    online() {
+      if (state.reading?.now?.stage === "signal")
+        void readAfter(() => {}, true);
+    },
+
+    /** "Continue without it", while pages wait for a signal. */
+    skipSignal: () =>
+      readAfter(() =>
+        changeBill({ noHelp: { code: "BUSY", from: null, all: true } }),
+      ),
+
+    /** "Download and read", or "Continue without it". */
+    chooseDownload: (agreed: boolean) =>
+      readAfter(() =>
+        changeBill(
+          agreed
+            ? { download: "agreed", deviceUnfit: null }
+            : { download: "declined" },
+        ),
+      ),
+
+    /** "Stop and see what we have". */
+    async stopReading() {
+      if (left || !reading.isRunning()) return;
+      const mine = visit;
+      work.stop();
+      try {
+        await reading.leaveRest();
+        await getItems();
+      } catch (error) {
+        if (mine !== visit || left) return;
+        if (error instanceof Gone) return await reportGone();
+        if (error instanceof Updated) return set({ updated: true });
+        return set({ problem: { field: "failed" } });
+      }
+      if (mine === visit && !left) await showResult();
+    },
+
+    /** "Read the remaining pages". */
+    readRest: () => readAfter(() => reading.takeRest()),
+
+    /** "Continue without page 4". The question comes again for the next page that is hard to read. */
+    continueWithout: (page: number) => readAfter(() => reading.leaveOut(page)),
+
+    /** A clearer photo of one page. Only that page is read, and the result stays meanwhile. */
+    async retake(page: number, chosen: Chosen[]) {
+      if (saving || left || state.adding || reading.isRunning()) return;
+      const { file, at } = originalOf(state.files, page);
+      const mine = visit;
+      const before = state.files.filter(
+        ({ instead }) => instead?.file === file && instead.at === at,
+      );
+      const count = state.files.length;
+      await add(chosen.slice(0, 1), { file, at });
+      if (mine !== visit || left || !begun || state.files.length === count)
+        return;
+      await readAfter(async () => {
+        const view = await reading.begin();
+        set({ reading: view });
+        // The newest photo of a page counts, so one that cannot be erased does no harm.
+        await removeFiles(before).catch(() => {});
+        if (state.screen !== "first_look")
+          await saveAndOpen("reading", state.answers, vault.save, "failed");
+      });
+    },
+
+    /** "Change the hospital or dates". Not while the bill is read, because that saves the bill too. */
+    beginCorrection() {
+      const { screen, reading: view } = state;
+      if (saving || changing || left || screen !== "first_look" || view?.now)
+        return;
+      set({ correcting: true, problem: null });
+    },
+
+    endCorrection() {
+      if (!saving) set({ correcting: false, problem: null });
+    },
+
+    /** Keeps what the family changed. It stays on this phone, and counts before what was read. */
+    async correct(typed: Stay, changed: Partial<Stay>) {
+      if (saving || left || !state.correcting || stayProblem(typed)) return;
+      const mine = visit;
+      saving = true;
+      let changes: Partial<State> = { correcting: false, problem: null };
+      try {
+        const before = state.reading!.bill.corrected;
+        await changeBill({ corrected: { ...before, ...changed } });
+      } catch (error) {
+        if (mine !== visit || left) return;
+        if (error instanceof Gone) return await reportGone();
+        changes = { problem: { field: "failed" } };
+      } finally {
+        saving = false;
+      }
+      if (mine === visit) set(changes);
+    },
+
+    /** The password of the PDF that is asked about, or null to go on without that file. */
+    givePassword(password: string | null) {
+      const { asking } = state;
+      if (!asking || asking.trying) return;
+      const trying = { ...asking, wrong: false, trying: true };
+      set({ asking: password === null ? null : trying });
+      answerPassword?.(password);
+    },
+
+    /** Opens the page again, with the newest version of the app. What is locked on the phone stays. */
+    reload: () => go(path()),
+
+    /** Erases one added file. */
+    async removeFile(place: number) {
+      if (saving || left) return;
+      const mine = visit;
+      set({ problem: null, refused: [] });
+      removing++;
+      try {
+        // The photos that replaced one of its pages go too.
+        const gone = state.files.filter(
+          (file) => file.place === place || file.instead?.file === place,
+        );
+        await removeFiles(gone);
+      } catch {
+        if (mine === visit) set({ problem: { field: "failed" } });
+      } finally {
+        removing--;
+      }
+    },
+
+    /** "Back to my pages", after nothing could be read. */
+    backToPages: () =>
+      saving
+        ? undefined
+        : saveAndOpen("upload", state.answers, vault.save, "failed"),
+
     /** "← Back". Everything answered so far stays. */
     async back() {
       const { screen, answers } = state;
@@ -403,6 +899,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       const mine = ++visit;
       begun = false;
       work.stop();
+      lane.cancel();
       // Declined says that nothing was kept, so it opens only when that is true, also for a check that was
       // discarded before but could not be erased.
       const leaving = tab.leaving();
@@ -411,6 +908,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       const done = (!unfinished || (await eraseAgain(leaving))) && (await own);
       if (mine !== visit) return;
       if (done && unfinished) tab.leave(null);
+      if (done) trail.write(null);
       set(
         done
           ? { ...fresh, screen: "declined" }

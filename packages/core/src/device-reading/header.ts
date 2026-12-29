@@ -1,0 +1,165 @@
+import type { Header, ReadPage } from "../schema";
+import { toDate } from "./figures";
+import { median, type Line, type Piece } from "./lines";
+import type { Layout } from "./rows";
+
+// Reads the stay dates, the bill's number and type, the page number and the hospital. Nothing here knows a field for
+// a patient's name, number, phone or address, so they are never kept.
+
+type Field = "admitted" | "discharged" | "billDate" | "billType" | "billNumber";
+
+const labels: [Field, RegExp][] = [
+  [
+    "admitted",
+    /^(?:date of admission|admission date|admitted(?: on)?|admission|d\.?o\.?a\.?)\b[\s.:-]*/i,
+  ],
+  [
+    "discharged",
+    /^(?:date of discharge|discharge date|discharged(?: on)?|discharge|d\.?o\.?d\.?)\b[\s.:-]*/i,
+  ],
+  ["billDate", /^(?:bill date|invoice date|date of bill)\b[\s.:-]*/i],
+  ["billType", /^(?:bill type|type of bill)\b[\s.:-]*/i],
+  ["billNumber", /^(?:bill|invoice) (?:no|number|#)\b[\s.:-]*/i],
+];
+
+const dateFields: Field[] = ["admitted", "discharged", "billDate"];
+
+/** The value to the right of a label, otherwise directly below it. */
+function valueOf(rest: string, line: Line, at: number, below?: Line) {
+  if (rest) return rest;
+  const right = line.pieces[at + 1];
+  if (right && !labels.some(([, label]) => label.test(right.text)))
+    return right.text.replace(/^[\s:.-]+/, "");
+  const piece = line.pieces[at]!;
+  return (
+    below?.pieces.find(
+      ({ left, right }) => left < piece.right && right > piece.left,
+    )?.text ?? ""
+  );
+}
+
+/** Where the time begins behind a date: "02-10-2026 (10:30 AM)", "- 10:30", "at 10.30". A second date is no time. */
+const timeBehind =
+  /\s*[,(]|\s+(?:(?:[-–—|@]|at)\s*)?(?=\d{1,2}(?::\d{2}|\.\d{2}(?!\.|\d))).*/i;
+
+const justDate = (text: string) =>
+  toDate(text) ?? toDate(text.split(timeBehind)[0]!);
+
+/** What a hospital calls itself. */
+const isHospital =
+  /\b(?:hospitals?|clinic|nursing home|medical (?:centre|center|college|institute)|health ?care|medicity)\b/i;
+/** Texts with these words are about a bill, also if they are printed large. */
+const isAboutBill =
+  /\b(?:bill|invoice|receipt|estimate|statement|summary|charges?|no|number|copy)\b|^(?:patient|name)\b/i;
+/** How the name of a person begins. A hospital can be named after one: "Dr. Mehta Hospital". */
+const isPerson = /^(?:mr|mrs|ms|miss|master|baby|smt|shri|dr)\b/i;
+
+const tall = ({ top, bottom }: Piece) => bottom - top;
+
+const isOther = (text: string) => /[\d:]/.test(text) || isAboutBill.test(text);
+
+/** Large letters have wide spaces, so the words of a name can still be apart. The title of the bill is no part of it. */
+function joinWords(pieces: Piece[]): Piece[] {
+  const joined: Piece[] = [];
+  for (const piece of pieces) {
+    const last = joined.at(-1);
+    if (
+      last &&
+      piece.left - last.right < 1.2 * tall(last) &&
+      !isOther(last.text) &&
+      !isOther(piece.text)
+    )
+      joined[joined.length - 1] = {
+        ...last,
+        text: `${last.text} ${piece.text}`,
+        right: piece.right,
+      };
+    else joined.push(piece);
+  }
+  return joined;
+}
+
+/**
+ * The name of the hospital: the first text above the table that says it is one. Otherwise the largest text there. The
+ * height of a text on a photo is not exact, so there this second way is only trusted if both readers find the same.
+ */
+export function hospitalOf({ lines, tables }: Layout): string | null {
+  const table = tables.find(({ from }) => from > 0);
+  const end = table ? table.from - table.heading : lines.length;
+  const top = lines
+    .slice(0, Math.min(end, 8))
+    .flatMap(({ pieces }) => joinWords(pieces))
+    .filter(
+      ({ top, text }) =>
+        top < 25 &&
+        /^[^\d:]*[a-z]{3}[^\d:]*$/i.test(text) &&
+        !isAboutBill.test(text),
+    );
+  const named = top.find(({ text }) => isHospital.test(text));
+  if (named) return named.text;
+  let best: Piece | undefined;
+  for (const piece of top.filter(({ text }) => !isPerson.test(text)))
+    if (tall(piece) > 1.15 * (best ? tall(best) : 0)) best = piece;
+  const usual = median(lines.flatMap(({ pieces }) => pieces.map(tall)));
+  return best && tall(best) > 1.2 * usual ? best.text : null;
+}
+
+/** Whether a name says by itself that it is a hospital. */
+export const saysHospital = (name: string) => isHospital.test(name);
+
+/** "Page 2 of 6", "Page 2" or "2/6", at the top or bottom edge. */
+function pageNumber(lines: Line[]) {
+  for (const { pieces, top, bottom } of lines) {
+    if (top > 12 && bottom < 88) continue;
+    for (const { text } of pieces) {
+      const found =
+        /^page\s*(?:no\.?)?\s*:?\s*(\d{1,3})(?:\s*(?:of|\/)\s*(\d{1,3}))?$/i.exec(
+          text,
+        ) ?? /^(\d{1,3})\s*(?:of|\/)\s*(\d{1,3})$/i.exec(text);
+      if (found)
+        return {
+          printedPage: Number(found[1]),
+          printedPages: found[2] ? Number(found[2]) : null,
+        };
+    }
+  }
+  return { printedPage: null, printedPages: null };
+}
+
+export function readHeader(
+  layout: Layout,
+): Pick<ReadPage, "header" | "billNumber" | "printedPage" | "printedPages"> {
+  const { lines } = layout;
+  const found: Partial<Record<Field, string>> = {};
+  for (const [i, line] of lines.entries())
+    for (const [at, { text }] of line.pieces.entries())
+      for (const [field, label] of labels) {
+        const start = label.exec(text)?.[0];
+        if (start === undefined || found[field]) continue;
+        const rest = text.slice(start.length).trim();
+        const value = valueOf(rest, line, at, lines[i + 1]);
+        // "Admission No" begins like the date of admission. The date itself can come later.
+        const fits = !dateFields.includes(field) || justDate(value) !== null;
+        if (value && fits) found[field] = value;
+        break;
+      }
+  const type = found.billType?.toLowerCase();
+  const header: Header = {
+    hospital: hospitalOf(layout),
+    city: null,
+    admitted: found.admitted ? justDate(found.admitted) : null,
+    discharged: found.discharged ? justDate(found.discharged) : null,
+    billDate: found.billDate ? justDate(found.billDate) : null,
+    billType: type?.includes("interim")
+      ? "interim"
+      : type?.includes("final")
+        ? "final"
+        : null,
+  };
+  const known = Object.values(header).some(Boolean);
+  return {
+    header: known ? header : null,
+    billNumber: found.billNumber ?? null,
+    ...pageNumber(lines),
+  };
+}

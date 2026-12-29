@@ -1,0 +1,76 @@
+{
+  "room": [
+    "room charges",
+    "room rent",
+    "room and board",
+    "bed charges",
+    "ward charges",
+    "accommodation"
+  ],
+  "icu": ["icu charges", "intensive care"],
+  "nursing": [
+    "nursing",
+    "nursing charges",
+    "nursing and daily care",
+    "daily care"
+  ],
+  "diet": ["diet", "diet charges", "food and beverages"],
+  "doctor_visits": [
+    "professional fees",
+    "professional charges",
+    "doctor fees",
+    "doctor charges",
+    "doctor visits",
+    "consultation",
+    "consultation charges",
+    "consultant fees",
+    "visit charges"
+  ],
+  "surgeon": ["surgeon fees", "surgeon charges", "surgery charges"],
+  "anaesthesia": ["anaesthesia", "anaesthesia charges", "anaesthetist fees"],
+  "operation_theatre": ["operation theatre", "ot charges", "theatre charges"],
+  "procedures": ["procedure charges", "procedures"],
+  "laboratory": [
+    "investigations",
+    "investigation charges",
+    "laboratory",
+    "laboratory charges",
+    "lab charges",
+    "pathology",
+    "diagnostics"
+  ],
+  "imaging": ["radiology", "imaging"],
+  "medicines": [
+    "pharmacy",
+    "pharmacy charges",
+    "medicines",
+    "drugs",
+    "medicines and consumables"
+  ],
+  "consumables": [
+    "consumables",
+    "medical consumables",
+    "surgical consumables",
+    "disposables"
+  ],
+  "implants": ["implants", "implant charges"],
+  "blood": ["blood bank", "blood charges"],
+  "oxygen_ventilator": ["oxygen", "oxygen charges", "ventilator charges"],
+  "equipment": ["equipment charges", "monitor charges"],
+  "physiotherapy": ["physiotherapy", "physiotherapy charges"],
+  "emergency_ambulance": [
+    "emergency charges",
+    "ambulance",
+    "ambulance charges"
+  ],
+  "package": ["package charges"],
+  "admin_other": [
+    "administrative charges",
+    "admission charges",
+    "registration charges",
+    "miscellaneous",
+    "other",
+    "others",
+    "other charges"
+  ]
+}

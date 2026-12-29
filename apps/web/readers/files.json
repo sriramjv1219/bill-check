@@ -1,0 +1,115 @@
+{
+  "files": [
+    {
+      "name": "ort.wasm",
+      "source": "onnxruntime-web@1.31.1",
+      "file": "dist/ort-wasm-simd-threaded.wasm",
+      "licence": "MIT",
+      "size": 14848852,
+      "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+    },
+    {
+      "name": "ort-threads.mjs",
+      "source": "onnxruntime-web@1.31.1",
+      "file": "dist/ort-wasm-simd-threaded.mjs",
+      "licence": "MIT",
+      "size": 24738,
+      "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"
+    },
+    {
+      "name": "find-text.onnx",
+      "source": "paddle-ocr-onnx-models@0.2.0",
+      "file": "models/ch_PP-OCRv4_det_infer.onnx",
+      "licence": "Apache-2.0",
+      "size": 4745517,
+      "sha256": "d2a7720d45a54257208b1e13e36a8479894cb74155a5efe29462512d42f49da9"
+    },
+    {
+      "name": "read-text.onnx",
+      "source": "paddle-ocr-onnx-models@0.2.0",
+      "file": "models/en_PP-OCRv4_rec.onnx",
+      "licence": "Apache-2.0",
+      "size": 7666529,
+      "sha256": "870d81b658bb0ba59ae4a2aecf21f879e4921002be29d208cdcdb977af6e0959"
+    },
+    {
+      "name": "letters.txt",
+      "source": "readers",
+      "file": "en_dict.txt",
+      "licence": "Apache-2.0",
+      "size": 190,
+      "sha256": "5662df9d2d03f0e8ca0d3b0649d6acbab904b6a14b3d3521463c71c37c668ce3"
+    },
+    {
+      "name": "tesseract-worker.js",
+      "source": "tesseract.js@7.0.0",
+      "file": "dist/worker.min.js",
+      "licence": "Apache-2.0",
+      "size": 111307,
+      "sha256": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d"
+    },
+    {
+      "name": "tesseract-core.js",
+      "source": "tesseract.js-core@7.0.0",
+      "file": "tesseract-core-simd-lstm.wasm.js",
+      "licence": "Apache-2.0",
+      "size": 3899472,
+      "sha256": "c58b46a4c796c0b8afccf77591d5b875b6896b45d402bbce8caa6f5362447b38"
+    },
+    {
+      "name": "eng.traineddata.gz",
+      "source": "@tesseract.js-data/eng@1.0.0",
+      "file": "4.0.0_best_int/eng.traineddata.gz",
+      "licence": "MIT, original data Apache-2.0",
+      "size": 2952873,
+      "sha256": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91"
+    }
+  ],
+  "licences": [
+    {
+      "for": [
+        "PP-OCRv4 models and their list of letters, by PaddlePaddle, converted by RapidOCR"
+      ],
+      "licence": "Apache-2.0",
+      "source": "paddle-ocr-onnx-models@0.2.0",
+      "file": "LICENSE"
+    },
+    {
+      "for": ["onnxruntime-web"],
+      "licence": "MIT",
+      "source": "readers",
+      "file": "licences/onnxruntime-web.txt"
+    },
+    {
+      "for": ["ppu-paddle-ocr"],
+      "licence": "MIT",
+      "source": "ppu-paddle-ocr@6.12.0",
+      "file": "LICENSE"
+    },
+    {
+      "for": ["ppu-ocv"],
+      "licence": "MIT",
+      "source": "ppu-ocv@4.0.1",
+      "file": "LICENSE"
+    },
+    {
+      "for": ["tesseract.js"],
+      "licence": "Apache-2.0",
+      "source": "tesseract.js@7.0.0",
+      "file": "LICENSE.md"
+    },
+    {
+      "for": ["parts of tesseract.js"],
+      "licence": "MIT and others",
+      "source": "tesseract.js@7.0.0",
+      "file": "dist/worker.min.js.LICENSE.txt"
+    },
+    {
+      "for": ["tesseract.js-core", "English data of Tesseract"],
+      "licence": "Apache-2.0",
+      "source": "tesseract.js-core@7.0.0",
+      "file": "LICENSE"
+    }
+  ],
+  "version": "ce1f32a51b7345d9"
+}

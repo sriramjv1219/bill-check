@@ -34,7 +34,9 @@ test("S6.2 S6.6 saved answers cannot be read, and nothing identifies the family 
     "sessionStorage",
     "caches",
     "bill-check checks",
+    "bill-check files",
     "bill-check pages",
+    "bill-check readings",
   ]);
   const text = JSON.stringify(all);
   for (const word of ["minor", "relationship", "guardian", "agreement"])
@@ -60,11 +62,18 @@ test("S6.2 S6.6 saved answers cannot be read, and nothing identifies the family 
   });
 
   expect(await context.cookies()).toEqual([]);
-  expect({ ...all, "bill-check checks": 0, "bill-check pages": 0 }).toEqual({
+  expect({
+    ...all,
+    "bill-check checks": 0,
+    "bill-check files": 0,
+    "bill-check pages": 0,
+  }).toEqual({
     ...nothingStored,
     sessionStorage: all.sessionStorage,
     "bill-check checks": 0,
+    "bill-check files": 0,
     "bill-check pages": 0,
+    "bill-check readings": [],
   });
   expect(watch.sent).toEqual([]);
 });

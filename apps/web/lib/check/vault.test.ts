@@ -1,13 +1,14 @@
 import { expect, test, vi } from "vitest";
-import { memoryStore, memoryTab } from "./memory";
-import { createVault, Gone, type Page } from "./vault";
+import { madeUpFile, memoryStore, memoryTab } from "./memory";
+import { createVault, Gone } from "./vault";
 
 const answers = { relationship: "minor", note: "made-up answer" };
-const page: Page = {
-  name: "made-up bill.pdf",
+const page = {
+  ...madeUpFile("made-up bill.pdf"),
   type: "application/pdf",
-  bytes: Uint8Array.from({ length: 2000 }, (_, i) => i % 256),
+  small: new TextEncoder().encode("small made-up picture"),
 };
+const bytes = Uint8Array.from({ length: 2000 }, (_, i) => i % 256);
 
 const setUp = () => {
   const store = memoryStore();
@@ -27,10 +28,10 @@ const readable = (value: unknown) =>
 test("S6.2 S6.3 stored answers, pages and file names cannot be read", async () => {
   const { store, vault } = setUp();
   await vault.begin(answers);
-  await vault.addPage(page);
-  const { checks, pages } = store.all();
-  expect([checks.length, pages.length]).toEqual([1, 1]);
-  const text = readable([checks, pages]);
+  await vault.addFile(page, bytes);
+  const { checks, files, pages } = store.all();
+  expect([checks.length, files.length, pages.length]).toEqual([1, 1, 1]);
+  const text = readable([checks, files, pages]);
   for (const secret of ["minor", "made-up", "relationship", "pdf", " !\\"])
     expect(text).not.toContain(secret);
   expect(Object.keys(checks[0]!).sort()).toEqual([
@@ -40,17 +41,29 @@ test("S6.2 S6.3 stored answers, pages and file names cannot be read", async () =
     "made",
     "seen",
   ]);
-  expect(Object.keys(pages[0]!).sort()).toEqual(["check", "data", "iv"]);
+  for (const kept of [files[0]!, pages[0]!])
+    expect(Object.keys(kept).sort()).toEqual(["check", "data", "iv", "place"]);
 });
 
 test("S6.4 answers and pages come back exactly, in order", async () => {
   const { vault } = setUp();
-  const empty = { name: "", type: "", bytes: new Uint8Array() };
-  const hindi = { ...page, name: "बिल 1.pdf" };
+  const empty = { ...madeUpFile(""), type: "", small: null };
+  const hindi = { ...page, name: "बिल 1.pdf", pages: 3, password: true };
   await vault.begin(answers);
-  for (const each of [page, empty, hindi]) await vault.addPage(each);
+  await vault.addFile(page, bytes);
+  await vault.addFile(empty, new Uint8Array());
+  await vault.addFile(hindi, bytes.slice(1));
   expect(await vault.open()).toEqual(answers);
-  expect(await vault.pages()).toEqual([page, empty, hindi]);
+  const files = await vault.files();
+  expect(files).toEqual(
+    [page, empty, hindi].map((file) => ({
+      ...file,
+      place: expect.any(Number),
+    })),
+  );
+  const originals = [];
+  for (const { place } of files) originals.push(await vault.original(place));
+  expect(originals).toEqual([bytes, new Uint8Array(), bytes.slice(1)]);
   await vault.save({ ...answers, note: "changed" });
   expect(await vault.open()).toEqual({ ...answers, note: "changed" });
 });
@@ -61,7 +74,7 @@ test("S6.5 another tab, or a wrong key, cannot open it", async () => {
   const other = memoryTab();
   const elsewhere = createVault(store, other, () => 1000);
   expect(await elsewhere.open()).toBeNull();
-  await expect(elsewhere.pages()).rejects.toThrow(Gone);
+  await expect(elsewhere.files()).rejects.toThrow(Gone);
 
   const { id, key } = tab.read()!;
   other.write({
@@ -96,7 +109,12 @@ test.each<[string, (s: ReturnType<typeof setUp>) => void]>([
   const parts = setUp();
   breakIt(parts);
   await expect(parts.vault.begin(answers)).rejects.not.toBeInstanceOf(Gone);
-  expect(parts.store.all()).toEqual({ checks: [], pages: [] });
+  expect(parts.store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
   expect(parts.tab.read()).toBeNull();
 });
 
@@ -111,8 +129,13 @@ test("a late write cannot bring back an erased check", async () => {
   // Work that had already read the key before everything was erased.
   tab.write(note);
   await expect(vault.save(answers)).rejects.toThrow(Gone);
-  await expect(vault.addPage(page)).rejects.toThrow(Gone);
-  expect(store.all()).toEqual({ checks: [], pages: [] });
+  await expect(vault.addFile(page, bytes)).rejects.toThrow(Gone);
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
 });
 
 test("the key is forgotten even when erasing the rest fails", async () => {
@@ -126,7 +149,7 @@ test("the key is forgotten even when erasing the rest fails", async () => {
 test("a second check in the same tab replaces the first", async () => {
   const { store, vault } = setUp();
   await vault.begin(answers);
-  await vault.addPage(page);
+  await vault.addFile(page, bytes);
   await vault.begin({ ...answers, note: "second" });
   expect(store.all().checks).toHaveLength(1);
   expect(store.all().pages).toEqual([]);
@@ -156,9 +179,14 @@ test("S8.3 S8.5 erasing everything erases the checks of every tab", async () => 
   const other = createVault(store, memoryTab(), () => 1000);
   await vault.begin(answers);
   await other.begin(answers);
-  await other.addPage(page);
+  await other.addFile(page, bytes);
   await vault.eraseAll();
-  expect(store.all()).toEqual({ checks: [], pages: [] });
+  expect(store.all()).toEqual({
+    checks: [],
+    files: [],
+    pages: [],
+    readings: [],
+  });
   expect(tab.read()).toBeNull();
   await expect(other.save(answers)).rejects.toThrow(Gone);
 });
@@ -180,7 +208,7 @@ test("S10.3 what other tabs left is erased at 30:00, or when it is from the futu
   const leave = async (seen: number) => {
     const closed = createVault(store, memoryTab(), () => seen);
     await closed.begin(answers);
-    await closed.addPage(page);
+    await closed.addFile(page, bytes);
   };
   await leave(100 * minute); // exactly 30 minutes old below
   await leave(100 * minute + 1000); // 29:59
@@ -210,4 +238,43 @@ test("a check that another tab uses at that very moment is not from the future",
   };
   await vault.eraseOld();
   expect(store.all().checks).toHaveLength(1);
+});
+
+test("S17.2 removing a file erases that one, and leaves the others in order", async () => {
+  const { store, vault } = setUp();
+  await vault.begin(answers);
+  for (const name of ["one", "two", "three"])
+    await vault.addFile(madeUpFile(name), bytes);
+  const [, two] = await vault.files();
+  await vault.removeFile(two!.place);
+  expect((await vault.files()).map(({ name }) => name)).toEqual([
+    "one",
+    "three",
+  ]);
+  expect(store.all().pages).toHaveLength(2);
+  await expect(vault.original(two!.place)).rejects.toThrow(Gone);
+  await vault.addFile(madeUpFile("four"), bytes);
+  expect((await vault.files()).map(({ name }) => name)).toEqual([
+    "one",
+    "three",
+    "four",
+  ]);
+});
+
+test("S17.7 the list of files is read without opening any of them", async () => {
+  const { store, vault } = setUp();
+  await vault.begin(answers);
+  await vault.addFile(page, bytes);
+  const original = vi.spyOn(store, "original");
+  await vault.files();
+  expect(original).not.toHaveBeenCalled();
+});
+
+test("S17.5 a file of another check cannot be opened by its place", async () => {
+  const { store, vault } = setUp();
+  const other = createVault(store, memoryTab(), () => 1000);
+  await vault.begin(answers);
+  await other.begin(answers);
+  const place = await other.addFile(page, bytes);
+  await expect(vault.original(place)).rejects.toThrow(Gone);
 });

@@ -64,11 +64,18 @@ for (const [name, open] of Object.entries(screens))
       await expect(heading(page)).toHaveText(start.heading);
       await expect(page.getByText(wording.erased)).toBeInViewport();
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      expect(await stored(page)).toEqual({
+      const { caches, ...left } = await stored(page);
+      // The reading tools stay for the next visit, because they hold nothing about the bill (S21.6). Only a photo
+      // brings them.
+      const tools = name.includes("with pages") ? ["bill-check-readers"] : [];
+      expect(caches).toEqual(tools);
+      expect({ ...left, caches: [] }).toEqual({
         ...nothingStored,
         ...(!beforeAgreeing.includes(name) && {
           "bill-check checks": [],
+          "bill-check files": [],
           "bill-check pages": [],
+          "bill-check readings": [],
         }),
       });
     });
@@ -123,6 +130,7 @@ test("S8.5 a check in another tab is erased too, and that tab returns to Start",
     expect(await stored(tab)).toMatchObject({
       sessionStorage: {},
       "bill-check checks": [],
+      "bill-check files": [],
       "bill-check pages": [],
     });
   }
@@ -170,7 +178,7 @@ test("S3.2 S8.6 after a failed discard, saying no does not claim that nothing wa
   expect((await stored(page))["bill-check checks"]).toEqual([]);
 });
 
-test("S8.5 a tab that hears of it late does not erase a newer check", async ({
+test("S8.5 S12.4 a tab that hears of it late does not erase a newer check, and says so", async ({
   page,
   context,
 }) => {
@@ -192,13 +200,13 @@ test("S8.5 a tab that hears of it late does not erase a newer check", async ({
   await openMoment(other);
   await page.waitForFunction(() => "wake" in window);
   await page.evaluate(() => (window as unknown as { wake(): void }).wake());
-  await expect(page.getByText(wording.erased)).toBeVisible();
+  await expect(page.getByText(wording.checkErased)).toBeVisible();
   expect((await stored(other))["bill-check checks"]).toHaveLength(1);
   await button(other, moment.choices.paid).click();
   await expect(heading(other)).toHaveText(upload.heading);
 });
 
-test("S8.5 trying again after a failed discard leaves a newer check alone", async ({
+test("S8.5 S12.4 trying again after a failed discard leaves a newer check alone, and says so", async ({
   page,
   context,
 }) => {
@@ -210,7 +218,7 @@ test("S8.5 trying again after a failed discard leaves a newer check alone", asyn
   await openMoment(other);
   await page.evaluate(() => localStorage.setItem("allow", "yes"));
   await page.reload();
-  await expect(page.getByText(wording.erased)).toBeVisible();
+  await expect(page.getByText(wording.checkErased)).toBeVisible();
   expect((await stored(other))["bill-check checks"]).toHaveLength(1);
   await button(other, moment.choices.paid).click();
   await expect(heading(other)).toHaveText(upload.heading);

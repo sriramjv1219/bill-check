@@ -1,0 +1,18 @@
+{
+  "route": "device_first",
+  "pdfRules": true,
+  "pageLimitSeconds": 45,
+  "billLimitSeconds": 240,
+  "startLimitSeconds": 60,
+  "downloadLimitSeconds": 120,
+  "pdfLimitSeconds": 15,
+  "readReplySeconds": 95,
+  "allowanceReplySeconds": 10,
+  "doubtLimit": 0.4,
+  "misColumned": 0.2,
+  "bySums": 0.6,
+  "lowMemoryGb": 2,
+  "restartAfterPages": 10,
+  "timeoutsInBill": 2,
+  "headingAlike": 0.74
+}

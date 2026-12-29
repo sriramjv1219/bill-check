@@ -2,21 +2,43 @@
 
 import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
-import { Failed } from "./failed";
+import { Button } from "@/components/ui/button";
+import { billFiles } from "@/lib/check/reading";
+import { AddFiles } from "./add-files";
+import { FileList } from "./file-list";
+import { Problems } from "./problems";
 import { check, useCheck } from "./use-check";
 
-// F2 adds the photos and PDFs.
+const words = wording.upload;
+
 export function Upload() {
-  const { problem } = useCheck();
+  const { files, adding } = useCheck();
+  const pages = billFiles(files);
   return (
     <Screen
-      heading={wording.upload.heading}
+      heading={words.heading}
       selectOnLoad
       step={2}
       onBack={check.back}
+      actions={
+        pages.length ? (
+          <Button
+            size="touch"
+            className="data-disabled:opacity-50"
+            disabled={adding}
+            focusableWhenDisabled
+            onClick={check.read}
+          >
+            {words.read}
+          </Button>
+        ) : (
+          !adding && <p>{words.none}</p>
+        )
+      }
     >
-      {problem && <Failed />}
-      <p>{wording.upload.notReady}</p>
+      <Problems />
+      <AddFiles />
+      <FileList files={pages} onRemove={check.removeFile} />
     </Screen>
   );
 }

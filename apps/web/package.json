@@ -3,26 +3,34 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "NEXT_TELEMETRY_DISABLED=1 next dev",
-    "build": "NEXT_TELEMETRY_DISABLED=1 next build && node scripts/add-security-policy.mjs .next",
-    "build:test": "BILL_CHECK_TEST_BUILD=1 NEXT_TELEMETRY_DISABLED=1 next build && node scripts/add-security-policy.mjs .next-test",
+    "dev": "npm run readers && NEXT_TELEMETRY_DISABLED=1 next dev",
+    "build": "npm run readers && NEXT_TELEMETRY_DISABLED=1 next build && node scripts/add-security-policy.mjs .next",
+    "build:test": "BILL_CHECK_TEST_BUILD=1 npm run readers && BILL_CHECK_TEST_BUILD=1 NEXT_TELEMETRY_DISABLED=1 next build && node scripts/add-security-policy.mjs .next-test",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start",
     "lint": "eslint .",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "readers": "node scripts/copy-readers.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "@bill-check/core": "*",
     "@bill-check/server": "*",
+    "@tesseract.js-data/eng": "1.0.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
+    "onnxruntime-web": "1.31.1",
+    "paddle-ocr-onnx-models": "0.2.0",
+    "pdfjs-dist": "6.5.438",
+    "ppu-paddle-ocr": "6.12.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.24.1",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0",
     "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {

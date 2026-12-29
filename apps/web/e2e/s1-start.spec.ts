@@ -64,7 +64,7 @@ for (const [name, open] of Object.entries(screens)) {
     // Only choices are ever asked for: nothing to type in, on any F1 screen.
     await expect(
       page.locator(
-        "textarea, select, [contenteditable], input:not([type=radio]):not([type=checkbox])",
+        "textarea, select, [contenteditable], input:not([type=radio]):not([type=checkbox]):not([type=file]):not([type=password])",
       ),
     ).toHaveCount(0);
     const addresses = await page

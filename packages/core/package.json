@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./items": "./src/items.ts",
+    "./made-up-page": "./src/device-reading/made-up-page.ts"
   },
   "scripts": {
     "lint": "eslint .",

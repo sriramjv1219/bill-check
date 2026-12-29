@@ -1,4 +1,10 @@
-import type { LockedCheck, LockedPage, Store } from "./store";
+import type {
+  LockedCheck,
+  LockedFile,
+  LockedOriginal,
+  LockedReading,
+  Store,
+} from "./store";
 
 // The store in the browser's IndexedDB. Each function is one transaction: it happens completely or not at all.
 
@@ -11,7 +17,9 @@ const result = <T>(request: IDBRequest<T>) =>
 const finished = (transaction: IDBTransaction) =>
   new Promise<void>((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error);
+    // There is no error if we cancelled it ourselves.
+    transaction.onabort = () =>
+      reject(transaction.error ?? new DOMException("cancelled", "AbortError"));
   });
 
 const databaseName = "bill-check";
@@ -19,12 +27,22 @@ let opened: Promise<IDBDatabase> | undefined;
 
 function open() {
   opened ??= (async () => {
-    const request = indexedDB.open(databaseName, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("checks", { keyPath: "id" });
-      request.result
-        .createObjectStore("pages", { autoIncrement: true })
-        .createIndex("check", "check");
+    const request = indexedDB.open(databaseName, 3);
+    request.onupgradeneeded = ({ oldVersion }) => {
+      const db = request.result;
+      if (oldVersion < 1) db.createObjectStore("checks", { keyPath: "id" });
+      if (oldVersion < 2) {
+        // The first version had a place for pages, but no screen that added any.
+        if (oldVersion === 1) db.deleteObjectStore("pages");
+        db.createObjectStore("files", {
+          keyPath: "place",
+          autoIncrement: true,
+        }).createIndex("check", "check");
+        db.createObjectStore("pages", { keyPath: "place" });
+      }
+      const readings = db.createObjectStore("readings", { keyPath: "id" });
+      readings.createIndex("check", "check");
+      readings.createIndex("file", "file");
     };
     const db = await result(request);
     // The browser can close it, such as when a family clears the site's data. Then open it again next time.
@@ -39,16 +57,35 @@ function open() {
   return opened;
 }
 
+const names = ["checks", "files", "pages", "readings"] as const;
+type Stores = Record<(typeof names)[number], IDBObjectStore>;
+
 async function run<T>(
   mode: IDBTransactionMode,
-  work: (checks: IDBObjectStore, pages: IDBObjectStore) => Promise<T>,
+  work: (stores: Stores) => Promise<T>,
+  signal?: AbortSignal,
 ) {
   const db = await open();
+  signal?.throwIfAborted();
+  let cancel: (() => void) | undefined;
   try {
-    const transaction = db.transaction(["checks", "pages"], mode);
+    const transaction = db.transaction(names, mode);
     const done = finished(transaction);
+    cancel = () => {
+      try {
+        transaction.abort();
+      } catch {
+        // It is already being written, so it cannot be cancelled. Then it ends as it would have.
+      }
+    };
+    signal?.addEventListener("abort", cancel);
     const [value] = await Promise.all([
-      work(transaction.objectStore("checks"), transaction.objectStore("pages")),
+      work({
+        checks: transaction.objectStore("checks"),
+        files: transaction.objectStore("files"),
+        pages: transaction.objectStore("pages"),
+        readings: transaction.objectStore("readings"),
+      }),
       done,
     ]);
     return value;
@@ -58,6 +95,8 @@ async function run<T>(
     opened = undefined;
     db.close();
     throw error;
+  } finally {
+    if (cancel) signal?.removeEventListener("abort", cancel);
   }
 }
 
@@ -70,64 +109,115 @@ async function mayExist() {
   return !all || all.some(({ name }) => name === databaseName);
 }
 
+async function eraseReadings(index: IDBIndex, key: IDBValidKey) {
+  const { objectStore } = index;
+  for (const id of await result(index.getAllKeys(key))) objectStore.delete(id);
+}
+
 async function eraseCheck(
   id: string,
-  checks: IDBObjectStore,
-  pages: IDBObjectStore,
+  { checks, files, pages, readings }: Stores,
 ) {
   checks.delete(id);
-  for (const key of await result(pages.index("check").getAllKeys(id)))
-    pages.delete(key);
+  await eraseReadings(readings.index("check"), id);
+  for (const place of await result(files.index("check").getAllKeys(id))) {
+    files.delete(place);
+    pages.delete(place);
+  }
 }
 
 export const indexedDbStore: Store = {
-  add: (check) =>
-    run("readwrite", async (checks) => void (await result(checks.add(check)))),
+  add: (check, signal) =>
+    run(
+      "readwrite",
+      async ({ checks }) => void (await result(checks.add(check))),
+      signal,
+    ),
 
   get: (id) =>
-    run("readonly", (checks) =>
+    run("readonly", ({ checks }) =>
       result<LockedCheck | undefined>(checks.get(id)),
     ),
 
-  update: (id, changes) =>
-    run("readwrite", async (checks) => {
-      const check = await result<LockedCheck | undefined>(checks.get(id));
-      if (!check) return false;
-      checks.put({ ...check, ...changes });
-      return true;
-    }),
-
-  addPage: (page) =>
-    run("readwrite", async (checks, pages) => {
-      if (!(await result(checks.getKey(page.check)))) return false;
-      pages.add(page);
-      return true;
-    }),
-
-  pages: (check) =>
-    run("readonly", (_, pages) =>
-      result<LockedPage[]>(pages.index("check").getAll(check)),
+  update: (id, changes, signal) =>
+    run(
+      "readwrite",
+      async ({ checks }) => {
+        const check = await result<LockedCheck | undefined>(checks.get(id));
+        if (!check) return false;
+        checks.put({ ...check, ...changes });
+        return true;
+      },
+      signal,
     ),
 
-  erase: (id) =>
-    run("readwrite", (checks, pages) => eraseCheck(id, checks, pages)),
+  addFile: (check, file, original, signal) =>
+    run(
+      "readwrite",
+      async ({ checks, files, pages }) => {
+        if (!(await result(checks.getKey(check)))) return null;
+        const place = Number(await result(files.add({ ...file, check })));
+        pages.add({ ...original, check, place });
+        return place;
+      },
+      signal,
+    ),
+
+  files: (check) =>
+    run("readonly", ({ files }) =>
+      result<LockedFile[]>(files.index("check").getAll(check)),
+    ),
+
+  original: (place) =>
+    run("readonly", ({ pages }) =>
+      result<LockedOriginal | undefined>(pages.get(place)),
+    ),
+
+  removeFile: (place) =>
+    run("readwrite", async ({ files, pages, readings }) => {
+      files.delete(place);
+      pages.delete(place);
+      await eraseReadings(readings.index("file"), place);
+    }),
+
+  saveReading: (reading, signal) =>
+    run(
+      "readwrite",
+      async ({ checks, readings }) => {
+        if (!(await result(checks.getKey(reading.check)))) return false;
+        readings.put(reading);
+        return true;
+      },
+      signal,
+    ),
+
+  readings: (check) =>
+    run("readonly", ({ readings }) =>
+      result<LockedReading[]>(readings.index("check").getAll(check)),
+    ),
+
+  async any() {
+    if (!(await mayExist())) return false;
+    return (await run("readonly", ({ checks }) => result(checks.count()))) > 0;
+  },
+
+  erase: (id) => run("readwrite", (stores) => eraseCheck(id, stores)),
 
   async eraseOld(tooOld) {
     if (!(await mayExist())) return;
-    await run("readwrite", async (checks, pages) => {
-      for (const check of await result<LockedCheck[]>(checks.getAll()))
-        if (tooOld(check)) await eraseCheck(check.id, checks, pages);
+    await run("readwrite", async (stores) => {
+      for (const check of await result<LockedCheck[]>(stores.checks.getAll()))
+        if (tooOld(check)) await eraseCheck(check.id, stores);
     });
   },
 
   async eraseAll() {
     if (!(await mayExist())) return;
-    await run("readwrite", async (checks, pages) => {
-      checks.clear();
-      pages.clear();
+    await run("readwrite", async (stores) => {
+      for (const name of names) stores[name].clear();
     });
-    const left = await run("readonly", (checks, pages) =>
-      Promise.all([result(checks.count()), result(pages.count())]),
+    const left = await run("readonly", (stores) =>
+      Promise.all(names.map((name) => result(stores[name].count()))),
     );
     if (left.some(Boolean)) throw new Error("something was not erased");
   },

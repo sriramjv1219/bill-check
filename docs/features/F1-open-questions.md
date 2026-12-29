@@ -13,13 +13,16 @@ Written on 28 December 2026, while the founder was away. Nothing here stopped th
 
 ## Checks that need a person or a device
 
-| Check                                                       | Why it is open                                                                                                                                                                          |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Opening the camera on a real Android phone                  | Needs a phone and a USB cable. It can close the tab and lose the key. Must be settled before F2 is finished                                                                             |
-| Bringing back a closed tab in a real browser                | Tested with a tab that has a copy of the key. Not tested with the browser's own "reopen closed tab"                                                                                     |
-| Safari on iPhone, Firefox and a real screen reader          | All browser tests run in Chrome. Automated accessibility checks pass, and headings and messages receive focus or are marked as alerts                                                   |
-| The protection rules on Vercel                              | The first deploy failed, because Vercel builds through an adapter. The rules are now filled in for it, tried here with a stand-in. Whether Vercel sends them can be seen only on Vercel |
-| Someone new says what the app does after reading Start once | The founder's own check under S1                                                                                                                                                        |
+| Check                                                       | Why it is open                                                                                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Opening the camera on a real Android phone                  | Needs a phone and a USB cable. It can close the tab and lose the key. Must be settled before F2 is finished                           |
+| Bringing back a closed tab in a real browser                | Tested with a tab that has a copy of the key. Not tested with the browser's own "reopen closed tab"                                   |
+| Safari on iPhone, Firefox and a real screen reader          | All browser tests run in Chrome. Automated accessibility checks pass, and headings and messages receive focus or are marked as alerts |
+| Someone new says what the app does after reading Start once | The founder's own check under S1                                                                                                      |
+
+## Checked since
+
+- **The protection rules on Vercel**, on 28 December 2026. The first deploy failed, because Vercel builds through an adapter, and that was fixed. On the live site the rules arrive with the list of the pages' own scripts, a script added to a page is refused, and the steps from Start to "Discard everything" work.
 
 ## Known gaps in the code
 

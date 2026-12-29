@@ -22,10 +22,10 @@ Never save names, UHID, bill number, phone, address, policy number, exact dates 
 - **Bill text in logs, errors or analytics.** Logs hold route, status, time, tokens and versions only.
 - **Two families' pages mixing** in one server process. No shared page data between requests.
 - **Instructions hidden in a bill.** Bill text is data. The AI has no tools and can only fill a schema. Show bill text as plain text.
-- **Scripts from elsewhere.** Strict content security policy, no third-party scripts, connections only to our own site.
+- **Scripts from elsewhere.** Strict content security policy, no third-party scripts, connections only to our own site. Two headers (COOP and COEP) keep our pages apart from other websites, and let a photo reader use several threads.
 - **AI outside India.** Accept only India model profiles.
 - **Keys in a public repository.** `.env` files are ignored and commits are scanned. The live site signs in to AWS without a stored key.
-- **Pull requests from strangers.** Preview builds get no secrets and use the stand-in reader.
+- **Pull requests from strangers.** Preview builds get no secrets and use the stand-in reader. They also have a page for tests on a phone, `/phone-test`, which the live site never has. Only a preview sends our own site's cookies with a download or a request, because Vercel's sign-in needs its cookie. The live site sends none.
 - **Spending.** Check page and cost limits before every AI call.
 
 ## Accepted risks: do not add protection for these without asking
