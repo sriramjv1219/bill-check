@@ -709,3 +709,27 @@ test("S17 'Read my bill' waits until a removed file is erased", async () => {
   expect(state().reading!.pages).toHaveLength(1);
   expect(state().screen).toBe("first_look");
 });
+
+test("S42.5 S44.5 marks are kept and taken away, a message stays, and more pages can be added", async () => {
+  const opened = await readingCheck([madeUpPdf("a.pdf", "2 pages")]);
+  const { check, state, store } = opened;
+  await check.read();
+  expect(await check.mark(["a", "b"], "ask")).toBe(true);
+  expect(state().reading!.bill.marks).toEqual({ a: "ask", b: "ask" });
+
+  const { update } = store;
+  store.update = () => Promise.reject(new Error("full"));
+  expect(await check.mark(["a"], "not_pursuing")).toBe(false);
+  expect(state().problem).toEqual({ field: "failed" });
+  store.update = update;
+  // A message stays, with its "Try again".
+  expect(await check.mark(["b"], null)).toBe(true);
+  expect(state().reading!.bill.marks).toEqual({ a: "ask" });
+  expect(state().problem).toEqual({ field: "failed" });
+
+  await check.addMorePages();
+  expect(state().screen).toBe("upload");
+  expect(state().reading!.bill.marks).toEqual({ a: "ask" });
+  const again = await openAgain(opened);
+  expect(again.state().reading!.bill.marks).toEqual({ a: "ask" });
+});
