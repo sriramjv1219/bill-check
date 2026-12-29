@@ -766,6 +766,7 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **A date or name that the two readers see differently is shown with "not clear",** like a figure.
 - **A bill that prints only what has to be paid:** that is the total, if the bill names no discount or tax, and if it is not what is left after an advance.
 - **Receipts of advances are read, but not shown yet.** "Advance paid" is the total that the bill prints itself. Comparing the two is a check of F5.
+- **A total of zero does not count as the total of a bill that has charges** (S30.1, S33.2). It is often on a page behind the bill, such as a receipt. The total printed before it is shown. If there is none, the family reads "Not read". What has to be paid can still be zero. Found on 29 December 2026 with a scanned bill.
 - **The hospital and dates can be changed when nothing is being read.** A date can be left empty, because a family may not know it. The hospital cannot (S30.3).
 - **Only what the family changes is kept as their correction.** The rest can still be filled by a page that is read later, such as a clearer photo.
 - **A section heading that is not in our list gives "Administration or other",** also if it looks like another one: "CT Charges" is not "OT Charges". Only a long word can have a wrong letter.

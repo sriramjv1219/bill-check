@@ -293,6 +293,16 @@ function totalsOfBill(
   return { ...earlier, ...found };
 }
 
+/** A total of nothing, such as on a receipt behind the bill, must not stand in the way of the real one. */
+const withoutZero = <T extends { totals: Totals<Shown<number>> }>(
+  page: T,
+): T => {
+  if (page.totals.gross?.value !== 0) return page;
+  const totals = { ...page.totals };
+  delete totals.gross;
+  return { ...page, totals };
+};
+
 /**
  * The full amount of the bill. A bill can print only what has to be paid. That is the full amount if it says nothing of
  * a discount or tax, and if it is not what is left after an advance.
@@ -422,7 +432,10 @@ export function toBill(
     return value ? { value, clear: true } : null;
   };
   const [admitted, discharged] = [stay("admitted"), stay("discharged")];
-  const totals = totalsOfBill(pages);
+  // A bill that charges something cannot come to nothing. What has to be paid still can.
+  const isCharged = numbered.some(({ amountPaise }) => amountPaise);
+  const totals = totalsOfBill(isCharged ? pages.map(withoutZero) : pages);
+  const total = fullAmount(totals);
   return {
     hospital: stay("hospital"),
     admitted,
@@ -439,7 +452,7 @@ export function toBill(
       lines: numbered.filter((line) => line.page === page.number),
       hasTotals: Object.keys(totals).length > 0,
     })),
-    total: fullAmount(totals),
+    total: isCharged && total?.value === 0 ? null : total,
     totals,
   };
 }

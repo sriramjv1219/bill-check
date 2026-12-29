@@ -551,6 +551,62 @@ describe("S33 the breakdown", () => {
     expect(money(pdf(plain, below)).after).toEqual({});
   });
 
+  describe("S30.1 S33.2 a zero is not the total of a bill that has charges", () => {
+    const real = [
+      total("Gross Total", "400.00"),
+      total("Advance Paid", "300.00"),
+      total("Balance", "100.00"),
+    ];
+    /** Behind the bill, as on a receipt. */
+    const behind = [headings, total("Total", "0.00")];
+    const isRight = (pages: PageRecord[]) => {
+      const found = bill(pages);
+      expect(found.total).toEqual({ value: 40_000, clear: true });
+      expect(found.totals.credited?.value).toBe(30_000);
+      expect(found.totals.balance?.value).toBe(10_000);
+      expect(toBreakdown(found).gapPaise).toBe(0);
+    };
+
+    test("on a page behind the real total, in a PDF and in photos", () => {
+      const pages = [[...plain, ...real], behind];
+      isRight(pdf(...pages));
+      isRight(pages.map((page) => photo(pageOf(page))));
+    });
+
+    test("on a page behind the real total that has a row without an amount", () => {
+      const last = byAi([aiRow("Urine Bag", { amount: null })], {
+        totals: { gross: "0.00" },
+      });
+      const pages = [...pdf([...plain, ...real]), last];
+      expect(bill(pages).pages[1]!.lines).toMatchObject([
+        { amountPaise: null },
+      ]);
+      isRight(pages);
+    });
+
+    test("on the page of the real total, above it", () => {
+      const page = [...plain, total("Total", "0.00"), ...real];
+      for (const read of [pdf(page), [photo(pageOf(page))]])
+        expect(bill(read).total?.value).toBe(40_000);
+    });
+
+    test("without another total, it is not read, and what has to be paid can still be zero", () => {
+      expect(bill(pdf(plain, behind)).total).toBeNull();
+      const paid = bill(pdf([...plain, total("Net Amount", "0.00")]));
+      expect(paid.total).toBeNull();
+      expect(paid.totals.net?.value).toBe(0);
+    });
+
+    test("a bill on which nothing is charged keeps its zero", () => {
+      const free = [
+        headings,
+        row(1, "Urine Bag", "0.00"),
+        total("Gross Total", "0.00"),
+      ];
+      expect(bill(pdf(free)).total?.value).toBe(0);
+    });
+  });
+
   test("a list added behind the totals does not hide them", () => {
     const pages = pdf([...plain, total("Gross Total", "400.00")], plain);
     expect(bill(pages).total?.value).toBe(40_000);
