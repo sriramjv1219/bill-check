@@ -203,12 +203,9 @@ describe("S44 correct a line and check again", () => {
     expect(toCheckBill(record, twice, items)!.repeatedPages).toBe(true);
   });
 
-  test("S44 a figure of a photo stays doubtful until the family changes it", () => {
-    const [read] = records(page([row(1)]));
-    const line = toBill(newBill("t"), [read!], items).pages[0]!.lines[0]!;
-    const doubted = { ...line, notClear: ["amount" as const] };
-    const made = lineEdit(read!, doubted, { ...typedOf(line), text: "Other" });
-    if (!("edit" in made)) throw new Error(made.wrong);
-    expect(made.edit.amountPaise).toBe(made.edit.was.amountPaise);
+  test("S44.1 a box that was empty as read can be emptied again", () => {
+    const pages = records(page([row(1, "Pharmacy", { rate: null })]));
+    const typed = correct(newBill("t"), pages, 1, { rate: "5" });
+    expect(correct(typed, pages, 1, { rate: "" }).edits).toEqual([]);
   });
 });

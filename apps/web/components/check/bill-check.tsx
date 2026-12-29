@@ -99,6 +99,8 @@ export function BillCheck({
     >
       {problem}
       {notRead}
+      {/* Then nothing at all was checked, which must not be folded away. */}
+      {checkBill.repeatedPages && <p>{words.reasons.repeated_page}</p>}
       {!findings.length && <p>{words.notConfirm}</p>}
       <Overview bill={bill} still={false} />
       {findings.length > 0 && (

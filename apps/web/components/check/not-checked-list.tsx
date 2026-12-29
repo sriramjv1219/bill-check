@@ -46,7 +46,7 @@ export function notCheckedItems(notRun: NotRun[], { lines }: CheckBill) {
       item.section &&
         (item.checkId === "CAL-02"
           ? sayCheck.section(item.section)
-          : item.section),
+          : (checkScreen.finalParts[item.section] ?? item.section)),
       item.lines.size
         ? sayCheck.where([...item.lines].join("; "))
         : [...item.pages]

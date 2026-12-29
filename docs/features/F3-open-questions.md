@@ -38,6 +38,8 @@ The mockup has sentences for only some checks. All new ones are listed under "Dr
 - **With (b):** the two buttons are not on the point's screen.
 - **To change:** the finding screen. Small.
 
+Marks are also cleared when a file is removed: a point of the next file could stand in the same place as a marked one. A mark on a point about several rows can be lost if one of its rows is renamed and the point splits.
+
 ## Q6. Pages that are not proven complete
 
 - **Options:** (a) ask nothing, list the check as not run; (b) ask "Is every page of the bill here?" now.

@@ -35,15 +35,20 @@ for (const key of pdfs)
     const cards = page.locator("li > button:not([aria-haspopup])");
     await expect(cards).toHaveCount(findings.length);
     const shown = await cards.allInnerTexts();
-    for (const { atStakePaise, cases } of findings) {
-      const [{ template, values }] = cases as [(typeof cases)[number]];
-      const sentence = points[template as Template].what(values);
-      // A PDF prints its section headings in capitals, and names the page that has the rows of a subtotal. A key
-      // does neither.
-      const plain = (text: string) =>
-        text.toLowerCase().replace(/page \d+: the rows/, "the rows");
-      const card = shown.find((text) => plain(text).includes(plain(sentence)));
-      expect(card, sentence).toContain(rupees(atStakePaise));
+    // A PDF prints its section headings in capitals, and names the page that has the rows of a subtotal. A key
+    // does neither.
+    const plain = (text: string) =>
+      text.toLowerCase().replace(/page \d+: the rows/, "the rows");
+    // In the order of the list, so that the class and the order are compared too.
+    for (const [i, finding] of findings.entries()) {
+      const [{ template, values }] = finding.cases as [
+        (typeof finding.cases)[number],
+      ];
+      expect(plain(shown[i]!)).toContain(
+        plain(points[template as Template].what(values)),
+      );
+      expect(shown[i]).toContain(rupees(finding.atStakePaise));
+      expect(shown[i]).toContain(checkScreen.classes[finding.class]);
     }
     if (findings.length)
       await expect(

@@ -52,23 +52,29 @@ export function lineEdit(
   const text = typed.text.trim();
   if (!text || text.length > 200) return { wrong: "text" };
   const before = typedOf(line);
+  const read = line.corrected ?? line;
   const figure = (
     field: "qty" | "rate" | "amount",
     was: number | null,
-    read: (text: string) => number | null,
+    asRead: number | null,
+    parse: (text: string) => number | null,
   ) => {
     const value = typed[field].trim();
     if (value === before[field]) return was;
-    if (!value) return was === null ? null : undefined;
-    return read(value) ?? undefined;
+    if (!value) return was === null || asRead === null ? null : undefined;
+    return parse(value) ?? undefined;
   };
-  const qtyMilli = figure("qty", line.qtyMilli, toCount);
+  const qtyMilli = figure("qty", line.qtyMilli, read.qtyMilli, toCount);
   if (qtyMilli === undefined) return { wrong: "qty" };
-  const ratePaise = figure("rate", line.ratePaise, toMoney);
+  const ratePaise = figure("rate", line.ratePaise, read.ratePaise, toMoney);
   if (ratePaise === undefined) return { wrong: "rate" };
-  const amountPaise = figure("amount", line.amountPaise, toMoney);
+  const amountPaise = figure(
+    "amount",
+    line.amountPaise,
+    read.amountPaise,
+    toMoney,
+  );
   if (amountPaise === undefined) return { wrong: "amount" };
-  const read = line.corrected ?? line;
   return {
     edit: {
       file: page.file,

@@ -22,7 +22,7 @@ const found = new RegExp(
 const abbreviations = new Set(
   list.terms
     .flatMap(({ words }) => words)
-    .filter((word) => word === word.toUpperCase()),
+    .filter((word) => word.length <= 3 && word === word.toUpperCase()),
 );
 
 /** The text in pieces, with each billing word apart from the rest. */

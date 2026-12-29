@@ -52,6 +52,11 @@ export const checkScreen = {
   } satisfies Record<EditField, string>,
   save: "Save and check again",
   cancel: "Cancel",
+  /** The parts of the final figures that CAL-07 names. */
+  finalParts: {
+    "Amount to pay": "Amount to pay",
+    Balance: "Balance",
+  } as Partial<Record<string, string>>,
   /** A point about a total has no item to be named after. */
   totalTitles: {
     "CAL-02": "A subtotal",

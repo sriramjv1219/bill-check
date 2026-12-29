@@ -76,9 +76,12 @@ for (const [name, pages, asPhoto] of [
       timeout: 30_000,
     });
     await button(page, upload.read).click();
-    await expect(heading(page)).toHaveText(resultHeading, {
-      timeout: 60_000,
-    });
+    await expect(heading(page)).toHaveText(
+      asPhoto ? firstLook.heading : resultHeading,
+      {
+        timeout: 60_000,
+      },
+    );
     await expect(page.getByText("Made-up Test Hospital")).toBeVisible();
     await finish(page);
     for (const line of [

@@ -588,6 +588,9 @@ export function createCheck(vault: Vault, browser: Browser) {
     lastPassword = null;
   };
 
+  // The message of a save of this kind that failed. It goes once one works.
+  let unsaved: State["problem"] = null;
+
   /** Changes what the family set on the result, while it is open and nothing is being read. */
   const keepOnResult = async (
     changes: (bill: BillRecord) => Partial<BillRecord>,
@@ -600,11 +603,15 @@ export function createCheck(vault: Vault, browser: Browser) {
     // A message about the reading stays, with its "Try again".
     try {
       await changeBill(changes(view!.bill));
+      if (unsaved && state.problem === unsaved) set({ problem: null });
       return true;
     } catch (error) {
       if (mine !== visit || left) return false;
       if (error instanceof Gone) await reportGone();
-      else set({ problem: { field: "failed" } });
+      else {
+        unsaved = { field: "failed" };
+        set({ problem: unsaved });
+      }
       return false;
     } finally {
       saving = false;
@@ -925,6 +932,9 @@ export function createCheck(vault: Vault, browser: Browser) {
           (file) => file.place === place || file.instead?.file === place,
         );
         await removeFiles(gone);
+        // A point of another file can stand where a marked one stood.
+        if (mine === visit && state.reading?.bill.marks)
+          await changeBill({ marks: {} });
       } catch {
         if (mine === visit) set({ problem: { field: "failed" } });
       } finally {

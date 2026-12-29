@@ -286,6 +286,37 @@ describe("S31 the lines", () => {
     const [first, second] = bill([photo(seen, other)]).pages[0]!.lines;
     expect(first!.notClear).toEqual([]);
     expect(second).toMatchObject({ amountPaise: 30_000, notClear: ["amount"] });
+
+    // Setting the name right says nothing about the figure.
+    const corrected = toBill(
+      {
+        ...newBill("r"),
+        edits: [
+          {
+            file: 1,
+            at: 1,
+            line: 2,
+            was: {
+              source: "photo",
+              text: second!.text,
+              qtyMilli: second!.qtyMilli,
+              ratePaise: second!.ratePaise,
+              amountPaise: second!.amountPaise,
+            },
+            text: "Another name",
+            qtyMilli: second!.qtyMilli,
+            ratePaise: second!.ratePaise,
+            amountPaise: second!.amountPaise,
+          },
+        ],
+      },
+      [photo(seen, other)],
+      items,
+    ).pages[0]!.lines[1];
+    expect(corrected).toMatchObject({
+      text: "Another name",
+      notClear: ["amount"],
+    });
   });
 
   test("S31.2 what AI read is shown before what the phone read", () => {
