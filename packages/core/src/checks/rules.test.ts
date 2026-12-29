@@ -6,7 +6,8 @@ import { emptyBill, line } from "./test-bill";
 import { checkIds, type Check, type RulesFile } from "./types";
 
 const copy = () =>
-  structuredClone(rulesFile) as unknown as Record<string, unknown> & RulesFile;
+  JSON.parse(JSON.stringify(rulesFile)) as unknown as Record<string, unknown> &
+    RulesFile;
 const fields = [
   "setting",
   "owner",
