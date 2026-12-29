@@ -144,17 +144,19 @@ Each shows a family less where two readings were possible. The number in bracket
 
 **Subtotals and totals.**
 
+- CAL-02 compares a subtotal only when exactly one subtotal belongs to one unbroken block of lines with that section name, and no subtotal stands inside another. Otherwise it does not run for that section.
 - CAL-03 compares the subtotals only if they cover every line exactly once. With no subtotals it compares the lines. Where only some lines are under a subtotal, or subtotals stand inside subtotals, it gives a point only if the lines and the subtotals both differ from the total in the same way, otherwise it does not run.
 - CAL-04 and CAL-07 use printed totals only. With several discounts, or a discount already taken off in the lines, CAL-04 does not run (`part_discount`). The amount to pay is right if it comes out with or without the tax, and with the round-off added or taken off.
-- If a line says that an insurer, the patient or someone else pays or has paid, the balance part of CAL-07 does not run (Q11).
+- When a discount is already taken off in the lines, the amount to pay is also right if it equals the total without taking the discount off again.
+- If a line says that an insurer, the patient or someone else pays or has paid, the balance part of CAL-07 does not run (Q11). The reader drops such lines, so it has to keep a mark that it saw one, and a test starts from a PDF.
 
 **CAL-06 (Q3, Q4).** Only receipts in a list headed as advances or deposits, with no refund, no repeated number and a printed line of credit. Otherwise it does not run.
 
 **Rooms and days (Q12, Q13).**
 
-- A room line is a bed in the room or ICU group. An attendant's bed is not a room day.
+- A room line is one whose name is a room or bed in the item list, in the room or ICU group. An attendant's bed is not a room day. Another line under a room heading, such as linen, is not a room line.
 - The nights of a line are read from its quantity: if it equals the days from the first date to the last, the last date is the day of leaving; if one more, it is the last night. If it is neither, the dates of that line are unknown, so two rooms on one night cannot be checked.
-- RM-02 compares only lines that name the same kind of room. "Room Rent", "Room Charges" and "Bed Charges" do not say which room.
+- "Room Rent", "Room Charges" and "Bed Charges" do not say which room. RM-02 compares only lines that name the same kind of room, and ROOM-OVERLAP counts two rooms only when both names say which room.
 - DAILY-EXCESS covers only per-day nursing and diet charges. Rows of one item are added up. Oxygen, pumps and monitors can be charged by the hour or by the machine, so they are not covered.
 - A quantity in hours or half days: LOS-01 and DAILY-EXCESS do not run on that line.
 - Only a bill that says it is interim uses the bill date. A final bill with no discharge date is "dates unknown".

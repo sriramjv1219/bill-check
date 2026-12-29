@@ -76,7 +76,7 @@ The list and its sentences are a draft for you and the billing expert. A word is
 - **Options:** (a) do not check the balance when the bill names an insurer's or patient's payment; (b) take those payments off too.
 - **Built:** (a), because which lines are payments is not read reliably.
 - **With (b):** more bills have their balance checked.
-- **To change:** `checks/cal-07.ts`, and the reader would have to keep those amounts. Medium.
+- **To change:** `checks/cal-07.ts`. The reader now keeps only a mark that such a line was there; for (b) it would keep the amounts too. Medium.
 
 ## Q12. Room days and daily charges
 
@@ -129,7 +129,7 @@ All of it is a draft. Sentences from the approved mockup or design are marked "a
 | UNEXPLAINED                                 | {place}: {item}, {amount}, has no further detail. (approved)                                                                                | The bill does not say what this charge covers. (approved)                                 | Could you tell us what it is for? (approved)               |
 | Grouped points                              | ... The same applies to {n} more: {places}.                                                                                                 |                                                                                           |                                                            |
 
-Paper to ask for: the 13 fixed sentences of `02-code-and-types.md` (approved). Who to ask: "Ask the hospital." (approved) and "Complex: consider professional advice. You can also ask the hospital about this charge." (shortened from the mockup, which says "about how this charge was dated").
+Paper to ask for: the 14 fixed sentences of `02-code-and-types.md` (approved). Who to ask: "Ask the hospital." (approved) and "Complex: consider professional advice. You can also ask the hospital about this charge." (shortened from the mockup, which says "about how this charge was dated").
 
 ### Names with "no detail" (Q8)
 
