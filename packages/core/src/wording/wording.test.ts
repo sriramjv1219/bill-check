@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { say, wording } from ".";
+import { place, points } from "./points";
 
 // Words that accuse, or that promise something. See docs/PRODUCT.md, "Never".
 const blocked =
@@ -22,6 +23,21 @@ test("no sentence contains a blocked word or an exclamation mark", () => {
   expect(
     all.filter((sentence) => blocked.test(sentence) && sentence !== printed),
   ).toEqual([]);
+});
+
+test("S37.1 no sentence of a point contains a blocked word or an exclamation mark", () => {
+  // Every blank is filled with its own name.
+  const values = new Proxy({}, { get: (_, name) => String(name) });
+  const all = [
+    place(2, 14, 1),
+    place(2, null, 3),
+    ...Object.values(points).flatMap(({ what, why, ask }) => [
+      what(values),
+      why,
+      ask,
+    ]),
+  ];
+  expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
 });
 
 test("the guard catches the words it is for", () => {

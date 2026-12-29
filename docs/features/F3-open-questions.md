@@ -15,7 +15,7 @@ Status of every question: **assumed, waiting for the founder**.
 
 The mockup has sentences for only some checks. All new ones are listed under "Drafted wording" below.
 
-- **To change:** `wording/index.ts` only. Small.
+- **To change:** `packages/core/src/wording/points.ts` only. Small.
 
 ## Q3. CAL-06, advance receipts
 
@@ -49,7 +49,7 @@ The mockup has sentences for only some checks. All new ones are listed under "Dr
 
 - **Options:** (a) "Page 2, line 14", counted on the page; (b) show the item name only.
 - **Built:** (a). The word "line" tells it apart from a printed row number.
-- **To change:** one function in `wording/index.ts`. Small.
+- **To change:** the function `place` in `packages/core/src/wording/points.ts`. Small.
 
 ## Q8. Which charges have "no detail"?
 
@@ -98,6 +98,13 @@ The list and its sentences are a draft for you and the billing expert. A word is
 - **Built:** (a). A misread MRP or line date cannot be corrected.
 - **With (b):** longer correction screen.
 - **To change:** the correction screen and record. Medium.
+
+## Q15. Who signs off the rules?
+
+- **Options:** (a) the history of each rule says "founder" and that it waits for approval; (b) you name a reviewer.
+- **Built:** (a). No person's name is written.
+- **With (b):** nothing on the screen changes.
+- **To change:** `history` and `reviewedOn` in `data/rules.json`, then `rules.lock.json`. Small.
 
 ## Q16. When does a rule apply?
 

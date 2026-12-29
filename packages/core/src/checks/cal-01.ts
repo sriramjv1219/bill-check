@@ -1,0 +1,60 @@
+import { quantity, rupees } from "../show";
+import { lessPaise, nothing, placeOf } from "./shared";
+import type { Check, CheckLine, Reason } from "./types";
+
+/** CAL-01: quantity x rate, less the discount of the line, plus its tax, against the amount. */
+export const cal01: Check = (bill, { allowancePaise }) => {
+  const result = nothing();
+  const unchecked = new Map<Reason, CheckLine[]>();
+  const skip = (reason: Reason, line: CheckLine) =>
+    unchecked.set(reason, [...(unchecked.get(reason) ?? []), line]);
+  for (const line of bill.lines) {
+    const { qtyMilli, ratePaise, amountPaise } = line;
+    if (qtyMilli === null || ratePaise === null || amountPaise === null) {
+      const printed =
+        amountPaise === null ||
+        line.unreadFigures.some((name) => name !== "mrp");
+      skip(printed ? "figure_not_read" : "not_printed", line);
+      continue;
+    }
+    const due = Math.round((qtyMilli * ratePaise) / 1000);
+    // Q10: assumed. Nothing is asked about a return. It is money given back, and the sentence speaks of a charge.
+    if (amountPaise < 0 || due < 0) continue;
+    const off = lessPaise(line.discount, due);
+    const after = due - (off ?? 0);
+    const tax = lessPaise(line.tax, after);
+    // Every way in which the row can add up. With a discount on the total, a line discount may not be taken off yet.
+    const ways = [after, after + (tax ?? 0)];
+    if (line.discount && bill.totals.discount !== undefined)
+      ways.push(due, due + (lessPaise(line.tax, due) ?? 0));
+    if (ways.some((way) => Math.abs(amountPaise - way) <= allowancePaise))
+      continue;
+    if (off === null || tax === null) {
+      skip("figure_not_read", line);
+      continue;
+    }
+    const most = Math.max(...ways);
+    if (amountPaise - most <= allowancePaise) continue;
+    result.found.push({
+      group: line.itemId ?? line.text,
+      lineIds: [line.id],
+      perLine: { [line.id]: amountPaise - most },
+      atStakePaise: amountPaise - most,
+      template: line.discount || line.tax ? "quantityRateLess" : "quantityRate",
+      values: {
+        place: placeOf(line),
+        qty: quantity(qtyMilli),
+        rate: rupees(ratePaise),
+        due: rupees(most),
+        amount: rupees(amountPaise),
+      },
+    });
+  }
+  for (const [reason, lines] of unchecked)
+    result.notRun.push({
+      reason,
+      pages: [...new Set(lines.map(({ page }) => page))],
+      lineIds: lines.map(({ id }) => id),
+    });
+  return result;
+};

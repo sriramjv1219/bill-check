@@ -138,7 +138,7 @@ The table "Finished means" of [F1](F1-start-a-private-check.md) holds for every 
 
 Each shows a family less where two readings were possible. The number in brackets is the question.
 
-**Which differences are points (Q10).** CAL-01, CAL-02, CAL-03, CAL-04, CAL-06 and CAL-07 give a point only when the difference is against the family: they are charged more, or credited less, than the bill's own figures give.
+**Which differences are points (Q10).** CAL-01, CAL-02, CAL-03, CAL-04, CAL-06 and CAL-07 give a point only when the difference is against the family: they are charged more, or credited less, than the bill's own figures give. CAL-01 says nothing about a return (a row with a negative quantity or amount).
 
 **Page numbers.** A printed page number that is out of step with the pages here means that the pages are not proven, also when the rows or the file look whole. That includes numbers that start again in an annexure.
 
