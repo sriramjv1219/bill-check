@@ -40,16 +40,18 @@ Each story has criteria (S36.1) that a test names. "Bill" always means a made-up
 - **S36.2** A missing entry or field, a live check with no `passedOn`, or a changed rule without a new version and a history line fails `npm run check`.
 - **S36.3** The owner of all 16 is "founder". No person's name is in the file.
 - **S36.4** A check set to "shadow" or "off" shows the family nothing as a finding. "Off" is listed as not run.
+- **S36.5** `test-bills/verify.py` follows the current rules and shares no code with the app. The harder bills of `08-tests-and-build.md` that F3 needs, and a bill for each rule under "Rules where the design is silent", have their own answer keys.
 
 ## S37. Have the arithmetic of the bill checked
 
 CAL-01, CAL-02, CAL-03, CAL-04, CAL-06, CAL-07, as in the table of `04-checks.md`.
 
-- **S37.1** Each finds every expected error on the 60 answer keys and nothing extra.
+- **S37.1** Each finds every expected error on the 60 answer keys and nothing extra. A check that a key lists as `may_also_flag` may flag that bill.
 - **S37.2** Each passes on at least 10 bills with the error and 30 without.
 - **S37.3** 1,000 random correct bills give no arithmetic findings.
 - **S37.4** Each "could not check" case of `04-checks.md` that applies to a PDF has a bill: missing or unread page, unread row, no rate or quantity, unread tax or discount, part discount, two percentages, pages not proven complete.
 - **S37.5** Line tax and discount, in rupees or %, a discount on the total, tax, round-off and a refund on correct bills give nothing.
+- **S37.6** No finding is stronger than the class in the table of `04-checks.md`, and its amount is the one that table gives (FR8.18).
 
 ## S38. Have the price checked against the printed MRP
 
@@ -85,15 +87,17 @@ DUP-01, RX-03, UNEXPLAINED.
 - **S41.7** The same bill and rules always give the same findings.
 - **S41.8** No finding is shown for a bill with a photo page.
 - **S41.9** Pages count as complete only if proven: printed page numbers with none missing and a known count, or row numbers unbroken from 1 to the last row before the totals, or one whole PDF file with its own text that holds the final total.
+- **S41.10** A column that is printed but could not be read blocks the checks that need it. They are listed as not run.
 
 ## S42. See the bill check
 
 - **S42.1** A PDF bill opens "Bill check" with the points, the amount in question, the top 3 and the other points.
 - **S42.2** With no point, I read "We found nothing to question in the checks we could run" and "This does not confirm that every charge is correct." If part of the bill was not read: "in the part we could check". Never that the bill is correct.
-- **S42.3** A point opens its detail, and Back returns to the list.
+- **S42.3** A point opens its detail: the row from the bill, what we saw, why we noticed it, what to ask, the amount, the paper to ask for, and who to ask ("Ask the hospital." or "Complex: consider professional advice"). Questions go only to the hospital. Back returns to the list.
 - **S42.4** "What we could not check" lists every reason in plain words.
 - **S42.5** "Will ask" and "Not pursuing" are kept after a reload and after checking again.
 - **S42.6** All 30 PDF bills give their expected findings in the browser, with no AI.
+- **S42.7** As on the F2 screen, part of the bill not being checked is said once with its reason, with "Try again", "Read the remaining pages" or "Add a clearer photo of page 4". "Where the money went", every line, "Change the hospital or dates" and "Add more pages" stay.
 
 ## S43. Understand a billing word
 
@@ -129,6 +133,37 @@ The table "Finished means" of [F1](F1-start-a-private-check.md) holds for every 
 | 5     | The other checks and all 16 together           | S40, S41, S45 |
 | 6     | Screens                                        | S42, S43, S44 |
 | 7     | Final tests                                    | S42.6         |
+
+## Rules where the design is silent
+
+Each shows a family less where two readings were possible. The number in brackets is the question.
+
+**Which differences are points (Q10).** CAL-01, CAL-02, CAL-03, CAL-04, CAL-06 and CAL-07 give a point only when the difference is against the family: they are charged more, or credited less, than the bill's own figures give.
+
+**What a missing part blocks.** A page that is missing, unread, skipped or only partly read: CAL-03 and CAL-06 do not run, and CAL-02 does not run for a section that touches it. A row that nobody could read, such as a jump in row numbers or a line in a regional language: CAL-02 does not run for its section, nor CAL-03 on a bill without subtotals. When pages are not proven complete and the printed total is higher than the rows, CAL-02 and CAL-03 do not run.
+
+**Subtotals and totals.**
+
+- CAL-03 compares the subtotals only if they cover every line exactly once. With no subtotals it compares the lines. Where only some lines are under a subtotal, or subtotals stand inside subtotals, it gives a point only if the lines and the subtotals both differ from the total in the same way, otherwise it does not run.
+- CAL-04 and CAL-07 use printed totals only. With several discounts, or a discount already taken off in the lines, CAL-04 does not run (`part_discount`). The amount to pay is right if it comes out with or without the tax, and with the round-off added or taken off.
+- If a line says that an insurer, the patient or someone else pays or has paid, the balance part of CAL-07 does not run (Q11).
+
+**CAL-06 (Q3, Q4).** Only receipts in a list headed as advances or deposits, with no refund, no repeated number and a printed line of credit. Otherwise it does not run.
+
+**Rooms and days (Q12, Q13).**
+
+- A room line is a bed in the room or ICU group. An attendant's bed is not a room day.
+- The nights of a line are read from its quantity: if it equals the days from the first date to the last, the last date is the day of leaving; if one more, it is the last night. If it is neither, the dates of that line are unknown, so two rooms on one night cannot be checked.
+- RM-02 compares only lines that name the same kind of room. "Room Rent", "Room Charges" and "Bed Charges" do not say which room.
+- DAILY-EXCESS covers only per-day nursing and diet charges. Rows of one item are added up. Oxygen, pumps and monitors can be charged by the hour or by the machine, so they are not covered.
+- A quantity in hours or half days: LOS-01 and DAILY-EXCESS do not run on that line.
+- Only a bill that says it is interim uses the bill date. A final bill with no discharge date is "dates unknown".
+
+**Lines.**
+
+- DUP-01 compares the whole printed name, so two doctors are not a repeat. A line with no date is never a repeat.
+- UNEXPLAINED flags a line only if its whole name is one of the vague names (Q8).
+- RX-01 and CON-04 give nothing when the discount on the line brings the amount to quantity × MRP or less.
 
 ## Where the documents disagree, and what we do
 

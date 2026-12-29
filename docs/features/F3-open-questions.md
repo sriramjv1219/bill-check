@@ -53,9 +53,9 @@ The mockup has sentences for only some checks. All new ones are listed under "Dr
 
 ## Q8. Which charges have "no detail"?
 
-- **Options:** (a) only names made of vague words alone; (b) any name that contains "miscellaneous", "sundry" and the like.
-- **Built:** (a), with the word list below.
-- **With (b):** more points, some on lines that do say what they are.
+- **Options:** (a) only a line whose whole name is on a list of vague names; (b) any name that contains "miscellaneous", "sundry" and the like.
+- **Built:** (a).
+- **With (b):** more points, some on lines that do say what they are, such as "Nursing Service Charge".
 - **To change:** `data/words.json`. Small.
 
 ## Q9. Are the billing words right?
@@ -63,6 +63,41 @@ The mockup has sentences for only some checks. All new ones are listed under "Dr
 The list and its sentences are a draft for you and the billing expert. A word is underlined where the app shows it.
 
 - **To change:** `data/terms.json`. Small.
+
+## Q10. Is a difference in the family's favour a point?
+
+- **Options:** (a) no, only when the family is charged more or credited less; (b) every difference, as the word "differs" in the design says.
+- **Built:** (a).
+- **With (b):** a family could be asked to question a charge that is too low.
+- **To change:** one function, `againstFamily` in `checks/types.ts`. Small.
+
+## Q11. A balance when someone else has paid
+
+- **Options:** (a) do not check the balance when the bill names an insurer's or patient's payment; (b) take those payments off too.
+- **Built:** (a), because which lines are payments is not read reliably.
+- **With (b):** more bills have their balance checked.
+- **To change:** `checks/cal-07.ts`, and the reader would have to keep those amounts. Medium.
+
+## Q12. Room days and daily charges
+
+- **Options:** (a) as under "Rooms and days" in the F3 document; (b) count every per-day item, oxygen and equipment too.
+- **Built:** (a).
+- **With (b):** more points, some wrong where the charge is by the hour or by the machine.
+- **To change:** the settings of DAILY-EXCESS in `data/rules.json`, and `data/words.json` for attendant beds. Small.
+
+## Q13. How is a transfer day told apart from a double charge?
+
+- **Options:** (a) read from each line's quantity whether its last date is a night or the day of leaving; (b) always treat the last date as a night.
+- **Built:** (a).
+- **With (b):** many correct transfers would look like two rooms on one night.
+- **To change:** one function, `nightsOf` in `checks/room.ts`. Small.
+
+## Q14. Which fields can be corrected?
+
+- **Options:** (a) item, quantity, rate and amount, as in the mockup; (b) also the MRP and the dates of a line.
+- **Built:** (a). A misread MRP or line date cannot be corrected.
+- **With (b):** longer correction screen.
+- **To change:** the correction screen and record. Medium.
 
 Further questions are added below as they come up.
 
@@ -96,9 +131,9 @@ All of it is a draft. Sentences from the approved mockup or design are marked "a
 
 Paper to ask for: the 13 fixed sentences of `02-code-and-types.md` (approved). Who to ask: "Ask the hospital." (approved) and "Complex: consider professional advice. You can also ask the hospital about this charge." (shortened from the mockup, which says "about how this charge was dated").
 
-### Words that count as "no detail" (Q8)
+### Names with "no detail" (Q8)
 
-miscellaneous, misc, sundry, sundries, other, others, general, additional, extra, service, hospital, expenses, items, charge, charges, fee, fees. A line is vague only if **every** word of its name is on this list and at least one is not "hospital", "service", "charge", "charges", "fee" or "fees" alone. "Miscellaneous Charges", "Other Charges", "Sundry Items" and "Hospital Service Charge" are vague. "Nursing Service Charge" is not.
+Miscellaneous, Miscellaneous Charges, Misc Charges, Misc, Sundry, Sundries, Sundry Items, Sundry Charges, Other, Others, Other Charges, Other Expenses, Hospital Charges, Hospital Service Charge, Service Charge, Service Charges, General Charges, Additional Charges, Extra Charges, Miscellaneous Expenses.
 
 ### Billing words (Q9)
 
