@@ -177,13 +177,19 @@ export function scoreSheet(
           score.found++;
         else score.missed.push(`${key.bill} ${one.line ?? one.where}`);
       }
-      const rows = notRun.filter(({ checkId }) => checkId === id);
-      // "CAL-07 balance" is a part of a check.
-      if (
-        key.expected_not_run?.some((name) => name.split(" ")[0] === id) &&
-        !rows.length
-      )
-        score.missed.push(`${key.bill}: not listed as not run`);
+      const rows = notRun.filter(
+        ({ checkId, reason }) => checkId === id && reason !== "switched_off",
+      );
+      // "CAL-02 Pharmacy" is one section, and "CAL-07 balance" a part of a check.
+      for (const name of key.expected_not_run ?? []) {
+        const [check, ...part] = name.split(" ");
+        const section = id === "CAL-02" ? part.join(" ") : "";
+        if (
+          check === id &&
+          !rows.some((row) => !section || row.section === section)
+        )
+          score.missed.push(`${key.bill}: ${name} not listed as not run`);
+      }
       for (const { check, line } of key.unchecked_lines ?? [])
         if (
           check === id &&

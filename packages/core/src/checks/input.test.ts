@@ -171,3 +171,33 @@ test("S41.5 the places of a grouped point are in the order of the bill", () => {
   );
   expect(findings[0]!.places.map(({ page }) => page)).toEqual([1, 3]);
 });
+
+describe("second review of Stage 2", () => {
+  test.each(["(0.00)", "Rs 0.00", "₹0.00", "0.00/-"])(
+    "S37 a line discount of %s takes nothing off",
+    (discount) => {
+      expect(
+        bill(page([row(1, "Pharmacy", { discount })])).lines[0]!.discount,
+      ).toBeNull();
+    },
+  );
+
+  test("S41.10 an unreadable quantity is found on a row whose number was not read", () => {
+    const found = bill(
+      page([
+        row(1),
+        row(2, "Pharmacy", { serial: null, qty: "2 x 10" }),
+        row(3),
+      ]),
+    );
+    expect(found.lines[1]!.unreadFigures).toEqual(["qty"]);
+  });
+
+  test.each(["12 half days", "36 hrs", "2 hours"])(
+    "S39.4 '%s' is hours or half days",
+    (qty) => {
+      const unit = bill(page([row(1, "Pharmacy", { qty })])).lines[0]!.unit;
+      expect(unit).toMatch(/h/);
+    },
+  );
+});

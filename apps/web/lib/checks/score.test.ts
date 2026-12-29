@@ -29,11 +29,20 @@ async function fromPdfs() {
   return bills;
 }
 
+const refused: string[] = [];
+
 /** The harder bills of the checks, as the phone reads them. */
 async function fromHarderPdfs() {
   const bills = [];
   for (const key of answers("checks")) {
-    const bill = billOfPages(await pagesOfPdf(key.files[0]!));
+    const pages = await pagesOfPdf(key.files[0]!);
+    // A page that the rules of the phone refuse goes to AI. It tests nothing here.
+    if (pages.some(({ pdf }) => pdf!.why)) {
+      refused.push(key.bill);
+      continue;
+    }
+    const bill = billOfPages(pages);
+    expect(bill.lines.length, key.bill).toBe(key.lines.length);
     const order = new Map(
       bill.lines.map(({ id }, i) => [id, key.lines[i]?.no ?? -1]),
     );
@@ -81,4 +90,16 @@ describe.each([
       expect(score.without).toBeGreaterThanOrEqual(without);
     },
   );
+});
+
+test("S36.5 the harder bills that the phone does not read by itself are known", () => {
+  expect(refused.sort()).toMatchInlineSnapshot(`
+    [
+      "advance-refund-receipt",
+      "discount-on-part",
+      "missing-page",
+      "row-number-jump",
+      "row-number-jump-no-subtotals",
+    ]
+  `);
 });

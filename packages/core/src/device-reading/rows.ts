@@ -929,12 +929,15 @@ export function toPage(
     receipts: [],
     unread: [],
   };
+  const used = new Set(entries.map((entry) => entry.line));
   if (
     layout.lines.some(
       (line) =>
-        isPayment(line, false) ||
-        (line.pieces.some(({ text }) => toMoney(text) !== null) &&
-          saysWhoPays(labelOf(line, onlyAmount(line, false)), false)),
+        // A charge, a total or a receipt is counted. Only a line that is none of them is left out.
+        !used.has(line) &&
+        (isPayment(line, false) ||
+          (line.pieces.some(({ text }) => toMoney(text) !== null) &&
+            saysWhoPays(labelOf(line, onlyAmount(line, false)), false))),
     )
   )
     page.otherPayments = true;

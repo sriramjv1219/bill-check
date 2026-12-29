@@ -62,32 +62,37 @@ describe("S36 rules.json", () => {
         ),
       ),
     );
-  const changed = (file: RulesFile) => {
-    const before = substance(lock.rules as unknown as RulesFile["rules"]);
-    return substance(file.rules).filter(
-      (rule, i) => JSON.stringify(rule) !== JSON.stringify(before[i]),
+  // rules.lock.json keeps a copy of every version. To change a rule, raise the version, say why in its history, and
+  // add a copy. An old copy is never edited.
+  const locked = lock as unknown as RulesFile[];
+  const changed = (before: RulesFile, after: RulesFile) =>
+    substance(after.rules).filter(
+      (rule, i) =>
+        JSON.stringify(rule) !== JSON.stringify(substance(before.rules)[i]),
     );
-  };
 
-  test("S36.2 a changed rule needs a new version and a history line", () => {
-    // rules.lock.json is a copy of the version that it names. After a change, raise the version, say why in the
-    // history, and copy rules.json over it.
-    expect(rulesFile.version).toBeGreaterThanOrEqual(lock.version);
-    if (rulesFile.version === lock.version)
-      expect(changed(rulesFile)).toEqual([]);
-    else
-      for (const { checkId } of changed(rulesFile))
+  test("S36.2 the rules are those of the last copy", () => {
+    expect(rulesFile.version).toBe(locked.at(-1)!.version);
+    expect(changed(locked.at(-1)!, rulesFile)).toEqual([]);
+    expect(locked.map(({ version }) => version)).toEqual(
+      locked.map((_, i) => i + 1),
+    );
+  });
+
+  test("S36.2 each rule that a version changed says why", () => {
+    for (const [i, after] of locked.slice(1).entries())
+      for (const { checkId } of changed(locked[i]!, after))
         expect(
           rulesFile.rules
             .find((rule) => rule.checkId === checkId)!
             .history.map(({ version }) => version),
-        ).toContain(rulesFile.version);
+        ).toContain(after.version);
   });
 
   test("S36.2 a changed allowance is seen", () => {
     const file = copy();
     file.rules[0]!.allowancePaise = 0;
-    expect(changed(file)).toHaveLength(1);
+    expect(changed(locked.at(-1)!, file)).toHaveLength(1);
   });
 
   test("S36.3 the founder owns all 16, and history names a role", () => {

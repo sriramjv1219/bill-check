@@ -119,3 +119,33 @@ describe("a page with a list of advances", () => {
     }
   });
 });
+
+describe("S37 the mark that somebody else pays", () => {
+  const charge = [
+    "07-10-2026",
+    "Insurance Processing Charges",
+    "1",
+    "500.00",
+    "500.00",
+  ];
+  const heading = ["Date", "Particulars", "Qty", "Rate", "Amount"];
+  const marked = (...lines: string[][]) =>
+    readPdfPage(page(heading, ...lines), firstPage).page.otherPayments ?? false;
+
+  test("is not set by a charge or a printed total", () => {
+    expect(marked(charge, ["Gross Total", "500.00"])).toBe(false);
+    expect(
+      marked(
+        charge,
+        ["Gross Total", "500.00"],
+        ["Less: Amount Received", "200.00"],
+      ),
+    ).toBe(false);
+  });
+
+  test("is set by a line that says who pays", () => {
+    expect(
+      marked(charge, ["Gross Total", "500.00"], ["Paid by TPA", "200.00"]),
+    ).toBe(true);
+  });
+});

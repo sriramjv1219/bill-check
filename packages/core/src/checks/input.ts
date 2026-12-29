@@ -11,7 +11,7 @@ import type { CheckBill, CheckLine, Less } from "./types";
 /** "5%" or "10.00". */
 function lessOf(text: string | null | undefined): Less | null {
   // Nothing, a dash or zero takes nothing off.
-  if (!text || /^[\s\-–—.0%]*$/.test(text)) return null;
+  if (!text || /^[^1-9]*$/.test(text.replace(/rs\.?|inr/gi, ""))) return null;
   const percent = /^(\d{1,2}(?:\.\d{1,2})?)\s*%$/.exec(text.trim())?.[1];
   if (percent) return { basisPoints: Math.round(Number(percent) * 100) };
   const paise = toMoney(text);
@@ -25,19 +25,36 @@ function lessOf(text: string | null | undefined): Less | null {
 export const canCheck = (pages: PageRecord[]) =>
   pages.length > 0 && pages.every(({ handledAs }) => handledAs === "pdf");
 
-/** A quantity or rate that is printed on the row of this line, and is no number. */
-function unreadOnRow(line: Line, read: ReadPage | null): ("qty" | "rate")[] {
-  const row = read?.rows.find(
+/** The rows that can be this line. A row number that nobody read is filled in on the line, so it can be empty here. */
+const rowsOfLine = (line: Line, read: ReadPage | null) =>
+  read?.rows.filter(
     ({ serial, text, amount }) =>
-      serial === line.serial &&
+      (serial === null || serial === line.serial) &&
       text === line.text &&
       toMoney(amount) === line.amountPaise,
-  );
+  ) ?? [];
+
+/** A quantity or rate that is printed on the row of this line, and is no number. */
+function unreadOnRow(line: Line, read: ReadPage | null): ("qty" | "rate")[] {
+  const rows = rowsOfLine(line, read);
   return [
-    ...(row?.qty && !toQuantity(row.qty) ? (["qty"] as const) : []),
-    ...(row?.rate && toMoney(row.rate) === null ? (["rate"] as const) : []),
+    ...(rows.some(({ qty }) => qty && !toQuantity(qty))
+      ? (["qty"] as const)
+      : []),
+    ...(rows.some(({ rate }) => rate && toMoney(rate) === null)
+      ? (["rate"] as const)
+      : []),
   ];
 }
+
+/** "12 half days" is no quantity that can be counted, but it says what it is counted in. */
+const timeUnit = (line: Line, read: ReadPage | null) =>
+  rowsOfLine(line, read)
+    .flatMap(
+      ({ qty }) =>
+        /(half[\s-]*days?|hours?|hrs?)\b/i.exec(qty ?? "")?.[0] ?? [],
+    )
+    .at(0) ?? null;
 
 function checkLine(
   line: Line,
@@ -63,7 +80,7 @@ function checkLine(
     text: line.text,
     from: printed?.from ?? null,
     to: printed?.to ?? null,
-    unit: line.unit,
+    unit: line.unit ?? timeUnit(line, read),
     qtyMilli: line.qtyMilli,
     ratePaise: line.ratePaise,
     mrpPaise,

@@ -1,438 +1,440 @@
-{
-  "version": 1,
-  "rules": [
-    {
-      "checkId": "CAL-01",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "arithmetic",
-        "note": "Figures printed on the same bill should agree",
-        "link": null
+[
+  {
+    "version": 1,
+    "rules": [
+      {
+        "checkId": "CAL-01",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "arithmetic",
+          "note": "Figures printed on the same bill should agree",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "likely_error",
+        "allowancePaise": 100,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "likely_error",
-      "allowancePaise": 100,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "CAL-02",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "arithmetic",
-        "note": "Figures printed on the same bill should agree",
-        "link": null
+      {
+        "checkId": "CAL-02",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "arithmetic",
+          "note": "Figures printed on the same bill should agree",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "likely_error",
+        "allowancePaise": 100,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "likely_error",
-      "allowancePaise": 100,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "CAL-03",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "arithmetic",
-        "note": "Figures printed on the same bill should agree",
-        "link": null
+      {
+        "checkId": "CAL-03",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "arithmetic",
+          "note": "Figures printed on the same bill should agree",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "likely_error",
+        "allowancePaise": 100,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "likely_error",
-      "allowancePaise": 100,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "CAL-04",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "arithmetic",
-        "note": "Figures printed on the same bill should agree",
-        "link": null
+      {
+        "checkId": "CAL-04",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "arithmetic",
+          "note": "Figures printed on the same bill should agree",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "likely_error",
+        "allowancePaise": 100,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "likely_error",
-      "allowancePaise": 100,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "CAL-06",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "arithmetic",
-        "note": "Figures printed on the same bill should agree",
-        "link": null
+      {
+        "checkId": "CAL-06",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "arithmetic",
+          "note": "Figures printed on the same bill should agree",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "likely_error",
+        "allowancePaise": 0,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "likely_error",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "CAL-07",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "arithmetic",
-        "note": "Figures printed on the same bill should agree",
-        "link": null
+      {
+        "checkId": "CAL-07",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "arithmetic",
+          "note": "Figures printed on the same bill should agree",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "likely_error",
+        "allowancePaise": 100,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "likely_error",
-      "allowancePaise": 100,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "RX-01",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "printed_on_bill",
-        "note": "The MRP printed beside the rate",
-        "link": null
+      {
+        "checkId": "RX-01",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "printed_on_bill",
+          "note": "The MRP printed beside the rate",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "likely_error",
+        "allowancePaise": 0,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "likely_error",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "CON-04",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "printed_on_bill",
-        "note": "The MRP printed beside the rate",
-        "link": null
+      {
+        "checkId": "CON-04",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "printed_on_bill",
+          "note": "The MRP printed beside the rate",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "likely_error",
+        "allowancePaise": 0,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "likely_error",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "LOS-01",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "stay_dates",
-        "note": "The stay dates printed on the bill",
-        "link": null
+      {
+        "checkId": "LOS-01",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "stay_dates",
+          "note": "The stay dates printed on the bill",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "worth_asking",
+        "allowancePaise": 0,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "worth_asking",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "LOS-03",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "stay_dates",
-        "note": "The stay dates printed on the bill",
-        "link": null
+      {
+        "checkId": "LOS-03",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "stay_dates",
+          "note": "The stay dates printed on the bill",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "worth_asking",
+        "allowancePaise": 0,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "worth_asking",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "RM-02",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "printed_on_bill",
-        "note": "Rows of the same bill compared, or a row with no detail",
-        "link": null
+      {
+        "checkId": "RM-02",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "printed_on_bill",
+          "note": "Rows of the same bill compared, or a row with no detail",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "worth_asking",
+        "allowancePaise": 0,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "worth_asking",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "ROOM-OVERLAP",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "stay_dates",
-        "note": "The stay dates printed on the bill",
-        "link": null
+      {
+        "checkId": "ROOM-OVERLAP",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "stay_dates",
+          "note": "The stay dates printed on the bill",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "worth_asking",
+        "allowancePaise": 0,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "worth_asking",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "DAILY-EXCESS",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "stay_dates",
-        "note": "The stay dates printed on the bill",
-        "link": null
+      {
+        "checkId": "DAILY-EXCESS",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "stay_dates",
+          "note": "The stay dates printed on the bill",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "worth_asking",
+        "allowancePaise": 0,
+        "allowancePercent": 0,
+        "categories": ["nursing", "diet"]
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "worth_asking",
-      "allowancePaise": 0,
-      "allowancePercent": 0,
-      "categories": ["nursing", "diet"]
-    },
-    {
-      "checkId": "DUP-01",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "printed_on_bill",
-        "note": "Rows of the same bill compared, or a row with no detail",
-        "link": null
+      {
+        "checkId": "DUP-01",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "printed_on_bill",
+          "note": "Rows of the same bill compared, or a row with no detail",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "worth_asking",
+        "allowancePaise": 0,
+        "allowancePercent": 0
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "worth_asking",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    },
-    {
-      "checkId": "RX-03",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "printed_on_bill",
-        "note": "Rows of the same bill compared, or a row with no detail",
-        "link": null
+      {
+        "checkId": "RX-03",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "printed_on_bill",
+          "note": "Rows of the same bill compared, or a row with no detail",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "worth_asking",
+        "allowancePaise": 0,
+        "allowancePercent": 1
       },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "worth_asking",
-      "allowancePaise": 0,
-      "allowancePercent": 1
-    },
-    {
-      "checkId": "UNEXPLAINED",
-      "setting": "off",
-      "owner": "founder",
-      "source": {
-        "kind": "printed_on_bill",
-        "note": "Rows of the same bill compared, or a row with no detail",
-        "link": null
-      },
-      "from": "2026-12-29",
-      "until": null,
-      "reviewedOn": "2026-12-29",
-      "reviewBy": "2027-12-29",
-      "passedOn": null,
-      "history": [
-        {
-          "version": 1,
-          "on": "2026-12-29",
-          "by": "founder",
-          "what": "First version of the rule",
-          "why": "Launch checks of the design. Q15: waits for the founder's approval"
-        }
-      ],
-      "class": "worth_asking",
-      "allowancePaise": 0,
-      "allowancePercent": 0
-    }
-  ]
-}
+      {
+        "checkId": "UNEXPLAINED",
+        "setting": "off",
+        "owner": "founder",
+        "source": {
+          "kind": "printed_on_bill",
+          "note": "Rows of the same bill compared, or a row with no detail",
+          "link": null
+        },
+        "from": "2026-12-29",
+        "until": null,
+        "reviewedOn": "2026-12-29",
+        "reviewBy": "2027-12-29",
+        "passedOn": null,
+        "history": [
+          {
+            "version": 1,
+            "on": "2026-12-29",
+            "by": "founder",
+            "what": "First version of the rule",
+            "why": "Launch checks of the design. Q15: waits for the founder's approval"
+          }
+        ],
+        "class": "worth_asking",
+        "allowancePaise": 0,
+        "allowancePercent": 0
+      }
+    ]
+  }
+]

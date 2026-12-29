@@ -140,6 +140,8 @@ Each shows a family less where two readings were possible. The number in bracket
 
 **Which differences are points (Q10).** CAL-01, CAL-02, CAL-03, CAL-04, CAL-06 and CAL-07 give a point only when the difference is against the family: they are charged more, or credited less, than the bill's own figures give.
 
+**Page numbers.** A printed page number that is out of step with the pages here means that the pages are not proven, also when the rows or the file look whole. That includes numbers that start again in an annexure.
+
 **What a missing part blocks.** A page that is missing, unread, skipped or only partly read: CAL-03 and CAL-06 do not run, and CAL-02 does not run for a section that touches it. A row that nobody could read, such as a jump in row numbers or a line in a regional language: CAL-02 does not run for its section, nor CAL-03 on a bill without subtotals. When pages are not proven complete and the printed total is higher than the rows, CAL-02 and CAL-03 do not run.
 
 **Subtotals and totals.**
