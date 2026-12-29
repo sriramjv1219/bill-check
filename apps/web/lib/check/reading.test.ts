@@ -193,7 +193,7 @@ describe("the phone reads what it can by itself", () => {
     );
   });
 
-  test("S22.1 S25.5 the two readers never work together, and nothing is sent", async () => {
+  test("S22.1 S25.5 both readers work at once, and nothing is sent", async () => {
     const bill = await read(photos(2), { readerTakes: 4000 });
     expect(bill.log).toEqual([
       "start paddle",
@@ -205,7 +205,85 @@ describe("the phone reads what it can by itself", () => {
       "stop paddle",
       "stop tesseract",
     ]);
-    expect(bill.view().bill).toMatchObject({ deviceMs: 16_000, photoPages: 2 });
+    expect(bill.view().bill).toMatchObject({ deviceMs: 8000, photoPages: 2 });
+  });
+
+  test("S22.2 after a page that is turned, the second reader reads it once more, the right way", async () => {
+    const bill = await read(photos(2), {
+      readerTakes: 4000,
+      turn: (picture) => (picture === "photo 1" ? 90 : 0),
+      // Read as it lies, the page gives nonsense. That must not stay.
+      sees: (name, _, time) =>
+        name === "tesseract" && time === 1
+          ? pageWithRows(7, 9)
+          : pageWithRows(1, 3),
+    });
+    expect(bill.log.filter((line) => line.startsWith("tesseract"))).toEqual([
+      "tesseract photo 1",
+      "tesseract photo 1 turned 90",
+      "tesseract photo 2",
+    ]);
+    const [page] = bill.store.pages;
+    expect(page!.pose).toMatchObject({ turn: 90 });
+    expect(page!.tesseract!.words).toEqual(pageWithRows(1, 3).words);
+  });
+
+  test("S22.1 the second reader is not kept before the first one tells how the page lies", async () => {
+    const plan: Partial<Plan> = {
+      readerTakes: (name) => (name === "paddle" ? 20_000 : 1000),
+    };
+    const bill = open(photos(1), plan);
+    const job = bill.start();
+    await vi.advanceTimersByTimeAsync(seconds(10));
+    expect(bill.store.pages[0]).toMatchObject({
+      paddle: null,
+      tesseract: null,
+    });
+    await finish(job);
+    expect(bill.view().bill.deviceMs).toBe(20_000);
+    expect(bill.results()).toEqual(["read"]);
+  });
+
+  test("S22.1 the first reader uses the threads that the browser allows", async () => {
+    const bill = await read(photos(1), { threads: 4 });
+    expect(bill.log.slice(0, 2)).toEqual([
+      "start paddle x4",
+      "start tesseract",
+    ]);
+  });
+
+  test.each(["crash", "hang"] as const)(
+    "S22.1 if the first reader does not start with 4 threads (%s), it starts with 1",
+    async (how) => {
+      const bill = await read(photos(11), {
+        threads: 4,
+        starts: (_, threads) => (threads > 1 ? how : "ready"),
+      });
+      const starts = bill.log.filter((line) => line.startsWith("start paddle"));
+      // It is not tried again when the readers are started anew after 10 pages.
+      expect(starts).toEqual([
+        "start paddle x4",
+        "start paddle",
+        "start paddle",
+      ]);
+      expect(bill.results()).toEqual(Array(11).fill("read"));
+      expect(bill.view().bill.deviceUnfit).toBeNull();
+      expect(bill.running()).toEqual([]);
+    },
+  );
+
+  test("S22.8 after a reader broke while it read, the next page is read with 1 thread", async () => {
+    const bill = await read(photos(2), {
+      threads: 4,
+      sees: (name, picture) =>
+        name === "paddle" && picture === "photo 1"
+          ? "crash"
+          : pageWithRows(1, 3),
+    });
+    expect(bill.log.filter((line) => line.startsWith("start paddle"))).toEqual([
+      "start paddle x4",
+      "start paddle",
+    ]);
   });
 
   test("S22.8 the readers are started again after 10 pages", async () => {
@@ -384,7 +462,7 @@ describe("S23 the wait has an end", () => {
   });
 
   test("S23.3 with 30 seconds a page and 12 pages, the phone reads 8 and AI the other 4", async () => {
-    const bill = await read(photos(12), { readerTakes: seconds(15) });
+    const bill = await read(photos(12), { readerTakes: seconds(30) });
     expect(bill.log.filter((line) => line.startsWith("paddle"))).toHaveLength(
       8,
     );
@@ -404,7 +482,7 @@ describe("S23 the wait has an end", () => {
 
   test("S23.4 without AI the phone reads on, and says that it takes longer", async () => {
     const bill = await read(photos(10), {
-      readerTakes: seconds(15),
+      readerTakes: seconds(30),
       replies: () => ({ code: "BUSY", retryAfterSeconds: 3600 }),
     });
     expect(bill.results()).toEqual(Array(10).fill("read"));
@@ -415,7 +493,7 @@ describe("S23 the wait has an end", () => {
   });
 
   test("S23.4 S23.5 the family can stop, and read the rest later", async () => {
-    const bill = open(photos(3), { readerTakes: seconds(5) });
+    const bill = open(photos(3), { readerTakes: seconds(10) });
     const job = bill.start();
     await vi.advanceTimersByTimeAsync(seconds(12));
     bill.work.stop();
@@ -965,15 +1043,28 @@ describe("S27 carrying on after a reload", () => {
   });
 
   test("S27.2 between the readers, only the second one runs", async () => {
-    const plan = { readerTakes: seconds(5) };
-    const store = await reload(photos(1), plan, ({ log }) =>
-      log.includes("tesseract photo 1"),
+    const plan: Partial<Plan> = {
+      readerTakes: (name) => seconds(name === "paddle" ? 5 : 10),
+    };
+    const store = await reload(photos(1), plan, ({ store }) =>
+      Boolean(store.pages[0]?.paddle),
     );
     const after = open(photos(1), plan, store);
     await after.read();
     expect(after.log).not.toContain("paddle photo 1");
     expect(after.log).toContain("tesseract photo 1");
     expect(after.results()).toEqual(["read"]);
+  });
+
+  test("S27.4 a page that closed the tab once is tried again with 1 thread, in case the memory was short", async () => {
+    const plan: Partial<Plan> = { threads: 4, readerTakes: seconds(5) };
+    const store = await reload(photos(2), plan, ({ log }) =>
+      log.includes("paddle photo 1"),
+    );
+    const after = open(photos(2), plan, store);
+    await after.read();
+    expect(after.log[0]).toBe("start paddle");
+    expect(after.results()).toEqual(["read", "read"]);
   });
 
   test("S27.4 a page that closed the tab twice goes to AI, and so do the photos after it", async () => {
@@ -1017,7 +1108,7 @@ describe("S27 carrying on after a reload", () => {
   });
 
   test("S27.6 the 4 minutes go on from the time that was used", async () => {
-    const plan = { readerTakes: seconds(15) };
+    const plan = { readerTakes: seconds(30) };
     const store = await reload(photos(12), plan, ({ log }) =>
       log.includes("paddle photo 5"),
     );
@@ -1063,7 +1154,7 @@ describe("S28 in control while the phone reads", () => {
 
   test("S28.2 reading that gets further is never idle", async () => {
     const bill = open(photos(60), {
-      readerTakes: seconds(20),
+      readerTakes: seconds(40),
       replies: () => ({ code: "BUSY", retryAfterSeconds: 3600 }),
     });
     const job = bill.start();

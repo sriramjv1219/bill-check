@@ -147,6 +147,8 @@ for (const path of pages) {
     );
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("no-referrer");
+    expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(headers["cross-origin-embedder-policy"]).toBe("require-corp");
   });
 }
 
@@ -160,11 +162,12 @@ test("S11.6 every script is sent with its own protection rules", async ({
     scripts.map(async (file) => {
       const response = await request.get(`/_next/static/${file}`);
       expect(response.status(), file).toBe(200);
-      return response.headers()["content-security-policy"] ?? `none: ${file}`;
+      const headers = response.headers();
+      return `${headers["content-security-policy"] ?? `none: ${file}`} | ${headers["cross-origin-embedder-policy"]}`;
     }),
   );
   expect([...new Set(policies)]).toEqual([
-    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'",
+    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' | require-corp",
   ]);
 });
 

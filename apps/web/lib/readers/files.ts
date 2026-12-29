@@ -9,10 +9,11 @@ export type ReaderFile = { name: string; size: number; sha256: string };
 export const folder = `/readers/${list.version}/`;
 export const files: ReaderFile[] = list.files;
 /**
- * tesseract.js takes only addresses, so it gets these from the browser's ordinary cache. That can lose them while our own
- * copy is still there.
+ * tesseract.js takes only addresses, and each thread of PaddleOCR starts from one. So these come from the browser's
+ * ordinary cache. That can lose them while our own copy is still there.
  */
 export const byAddress = new Set([
+  "ort-threads.mjs",
   "tesseract-worker.js",
   "tesseract-core.js",
   "eng.traineddata.gz",

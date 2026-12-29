@@ -289,8 +289,8 @@ F1 left these gaps. They matter now, because a page can be 25 MB and slow to sav
 
 **Acceptance criteria**
 
-- **S22.1** Given a photo, then it is turned upright, straightened and evenly lit, and PaddleOCR and then tesseract.js read it. They never run together.
-- **S22.2** Given a sideways or upside-down page, then it is turned the right way before it is read.
+- **S22.1** Given a photo, then it is turned upright, straightened and evenly lit, and PaddleOCR and tesseract.js read it, both at once. PaddleOCR uses 4 threads where the browser allows it, and 1 where it does not or where they fail. (Until 29 December 2026: one after the other, with 1 thread.)
+- **S22.2** Given a sideways or upside-down page, then it is turned the right way before it is read. Only PaddleOCR finds out how a page lies, so tesseract.js reads such a page once more.
 - **S22.3** Given both readings, then rows are matched by position, and each figure keeps what each reader saw. One reader alone never makes a figure trusted.
 - **S22.4** Given the 30 made-up photo bills, then 0 wrong figures are agreed on by both readers, counted for each field and page style.
 - **S22.5** Given each reader alone, then its share of right lines is within 2 points of the design's figures. A larger drop is explained first.
@@ -394,7 +394,7 @@ F1 left these gaps. They matter now, because a page can be 25 MB and slow to sav
 **Acceptance criteria**
 
 - **S27.1** Given a reload while reading, then finished pages are not read again, and I am told from which page we carried on.
-- **S27.2** Given a reload between the two readers, then only the second one runs.
+- **S27.2** Given a reload after PaddleOCR has finished a page, then only tesseract.js reads it again. If only tesseract.js had finished, both read it again.
 - **S27.3** Given a reload during the download, then finished files are not downloaded again.
 - **S27.4** Given the same page was interrupted twice, then it goes to AI help and the rest of the photo pages count as `device_unfit`. The phone never crashes in a loop.
 - **S27.5** Given a reload while AI reads a page, then only that page is sent again, as an extra look.
@@ -571,17 +571,34 @@ This is Stage 6. It also holds the phone test that was planned first. It has beg
 
 **First results on a phone,** 29 December 2026: Motorola edge 40, 8 GB, Android 15, Chrome 159. Made-up pages, and 10 photos taken in the app. What was on those photos is not known.
 
-| Measured                                       | Result                                                                      | Mark                                                       |
-| ---------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| S35.1, 1 thread, as the app reads: middle page | 37.9 s and 38.5 s in two runs. PaddleOCR about 30 s, tesseract.js about 8 s | At most 24 s: **not passed**                               |
-| S35.1, 1 thread: pages over 45 s               | 0 of 10                                                                     | At most 1 in 20: passed                                    |
-| S35.1, 4 threads: middle page                  | 24.7 s and 24.1 s                                                           | Only compared                                              |
-| Amounts right on the made-up pages             | 27 of 27 on each                                                            | None                                                       |
-| S35.2 10 photos, and one reload                | All there                                                                   | Passed                                                     |
-| The 10 photos: pages stopped at 45 s           | 7 of 10. The others took 41 to 43 s. 7 min 40 s in all                      | S35.3 is a test of its own, **not run**. It would not pass |
-| Most memory, as the browser tells it           | 357 MB                                                                      | None                                                       |
+| Measured                                           | Result                                                                           | Mark                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| S35.1, 1 thread, as the app read then: middle page | 37.9 s and 38.5 s in two runs. PaddleOCR about 30 s, tesseract.js about 8 s      | At most 24 s: **not passed**                               |
+| S35.1, 1 thread: pages over 45 s                   | 0 of 10                                                                          | At most 1 in 20: passed                                    |
+| S35.1, 4 threads: middle page                      | 24.7 s and 24.1 s                                                                | Only compared                                              |
+| Amounts right on the made-up pages                 | 27 of 27 on each                                                                 | None                                                       |
+| S35.2 10 photos, and one reload                    | All there                                                                        | Passed                                                     |
+| The 10 photos: pages stopped at 45 s               | 6 of 10, and one more took 45.0 s. The others took 41 to 43 s. 7 min 40 s in all | S35.3 is a test of its own, **not run**. It would not pass |
+| Most memory, as the browser tells it               | 357 MB                                                                           | None                                                       |
 
-The founder decided: AI first is the last choice, so faster ways are tested first. The page has a test for them, "Faster ways", and two for PDFs. The app is not changed until the founder has chosen.
+The founder decided: AI first is the last choice, so faster ways are tested first.
+
+**Faster ways, on the same phone, later the same day.** Middle page time, and the slowest page in brackets.
+
+| Way                                                | 3 made-up pages | 2 photos of the founder |
+| -------------------------------------------------- | --------------- | ----------------------- |
+| 1 thread, one reader after the other: the app then | 25.9 s (28.0)   | 27.7 s (30.5)           |
+| 4 threads, one reader after the other              | 17.0 s (18.9)   | 20.4 s (22.2)           |
+| 1 thread, both readers at once                     | 20.7 s (21.2)   | 20.8 s (22.0)           |
+| 4 threads, both readers at once                    | 13.5 s (18.0)   | 15.4 s (16.9)           |
+
+- Every way found 27 of 27 amounts on the made-up pages. On the photos both readers agreed on 4 amounts, each way. Whether those are right is not known.
+- **The phone itself was faster than before.** "Speed" was run again: 26.5 s with 1 thread and 17.0 s with 4, instead of about 38 s and 24 s. The reason is not known. 1 thread, as the app read then, missed the mark of 24 s both times.
+- The faster ways were not run while the phone was slow. Scaled by the first runs, 1 thread with both readers at once would then take about 30 s, and 4 threads with both at once about 20 s. That is an estimate.
+- Memory with 1 thread: 373 MB one after the other, 403 MB at once. With 4 threads the browser could not tell it. A phone with 4 GB or less is not tested.
+- **A 10-page PDF** was opened and saved in 1.9 s and read in 1.1 s. No page had to be read as a photo. "Scanned PDF" is not in the results: not tested on a phone.
+
+**The founder chose 4 threads with both readers at once,** and agreed to the two headers that this needs on the live site. The app reads this way since 29 December 2026. It is not measured on a phone yet.
 
 **What a private preview cannot show.** Without a cable, the memory figure is an estimate by the browser, if the phone's browser gives one at all.
 
@@ -760,7 +777,11 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **The phone tests have a page of their own,** `/phone-test`. Only a private preview and the test build contain it. The live build does not, and a test proves it. Vercel's build cache is told the two apart, so files of a preview never reach the live site.
 - **A preview sends our own site's cookies.** Vercel's sign-in protects a preview, and our requests without cookies were refused there, so no photo could be read. Found on the first preview, on 29 December 2026. The live site still sends no cookies, and a test proves it.
 - **The app does not know of the tests.** A recorder watches what it shows and saves. It keeps times and counts in this browser, nothing of a bill, and sends nothing.
-- **4 threads work under our security policy.** On a fast Mac the first reader then took about 2 seconds a page instead of 4.5, and found the same. The app still uses one. That is decided after S35.1 and "Faster ways".
+- **4 threads work under our security policy.** On a fast Mac the first reader then took about 2 seconds a page instead of 4.5, and found the same. The app uses them since the founder chose so (S35).
+- **Two headers keep our pages apart from every other website** (COOP `same-origin`, COEP `require-corp`). A browser allows threads only with them. A file from another website would be refused, and we have none. The design says "do not depend on them", so without threads the app reads with 1.
+- **4 threads see the same as 1.** All 233 made-up photos were read again with 4 threads. Both readers found exactly what they found with 1, so the accuracy figures above still hold.
+- **If the threads do not start within 20 seconds, or a reader breaks,** PaddleOCR goes on with 1 thread for that bill. The same when the tab was closed while a page was read, because the phone may have been short of memory.
+- **If a page is stopped at 45 seconds before PaddleOCR has finished, nothing of it is kept,** also if tesseract.js had finished: how the page lies is not known then. Nothing was kept in that case before either.
 - **A browser cannot tell the memory while threads are used,** because threads that wait for work do not answer.
 - **While one photo is read, nothing on the screen changes** except the turning circle: about 7 seconds on a fast Mac, so longer on a phone. S35.6 is judged on the download, and this time is reported next to it.
 
@@ -820,12 +841,12 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage                      | State                                                                                                                                                                                                                                                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                                                                                                                                                                                                                  |
-| 1. Phone test              | **Speed not passed** on the first phone, on 29 December 2026. Moved after the build, by decision of the founder (S35)                                                                                                                                                                                           |
-| 2. This document           | Approved on 28 December 2026                                                                                                                                                                                                                                                                                    |
-| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                                                                                                                                                                                                       |
-| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Accepted by the founder                                                                                                                                                                                       |
-| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Accepted by the founder on 29 December 2026                                                                                                                                                                                                  |
-| 6. Final tests             | The test page, its steps and the scorer for the 20 photos are built and tried in desktop Chrome. **On the first phone, reading photos is too slow** (see S35). Next: the founder runs "Faster ways" and the PDF tests, then chooses. Still needed: S35.3 to S35.6, a phone with 4 GB or less, and the 20 photos |
+| Stage                      | State                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                                                                                                                                                                                                                                                                         |
+| 1. Phone test              | **Speed not passed** on the first phone, on 29 December 2026. Moved after the build, by decision of the founder (S35)                                                                                                                                                                                                                                                  |
+| 2. This document           | Approved on 28 December 2026                                                                                                                                                                                                                                                                                                                                           |
+| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                                                                                                                                                                                                                                                              |
+| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Accepted by the founder                                                                                                                                                                                                                                              |
+| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Accepted by the founder on 29 December 2026                                                                                                                                                                                                                                                         |
+| 6. Final tests             | The test page, its steps and the scorer for the 20 photos are built and tried in desktop Chrome. **On the first phone, reading photos is too slow** (see S35). The founder chose 4 threads with both readers at once, and the app reads that way now. Next: the 10-page test on that phone. Still needed: S35.3 to S35.6, a phone with 4 GB or less, and the 20 photos |

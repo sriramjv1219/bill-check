@@ -45,12 +45,15 @@ type Request = {
 /** What the made-up phone and server do. A test changes what it needs. */
 export type Plan = {
   /** How long one reader needs for one page, in milliseconds. */
-  readerTakes: number;
+  readerTakes: number | ((reader: ReaderName) => number);
   /** What a reader sees on the picture with this text. */
   sees: (reader: ReaderName, picture: string, time: number) => Answer;
-  starts: (reader: ReaderName) => "ready" | "crash" | "hang";
+  starts: (reader: ReaderName, threads: number) => "ready" | "crash" | "hang";
   /** Null: all reader files are here already. */
   download: null | "works" | "hang" | "load_failed" | "slow_network";
+  threads: number;
+  /** How the first reader finds the picture with this text to lie. */
+  turn: (picture: string) => 0 | 90 | 180 | 270;
   lacks: ReturnType<Phone["lacks"]>;
   saves: ReturnType<Phone["saves"]>;
   online: boolean;
@@ -115,6 +118,8 @@ export function madeUpPhone(changes: Partial<Plan> = {}) {
     sees: () => pageWithRows(1, 3),
     starts: () => "ready",
     download: null,
+    threads: 1,
+    turn: () => 0,
     lacks: null,
     saves: null,
     online: true,
@@ -170,13 +175,15 @@ export function madeUpPhone(changes: Partial<Plan> = {}) {
       return {};
     },
 
-    startReader(name) {
-      log.push(`start ${name}`);
+    threads: () => plan.threads,
+
+    startReader(name, _, threads) {
+      log.push(`start ${name}${threads > 1 ? ` x${threads}` : ""}`);
       running.add(name);
       let fail: (error: Error) => void = () => {};
       const orStopped = <T>(job: Promise<T>) =>
         Promise.race([job, new Promise<never>((_, reject) => (fail = reject))]);
-      const how = plan.starts(name);
+      const how = plan.starts(name, threads);
       const ready =
         how === "ready"
           ? Promise.resolve()
@@ -190,16 +197,21 @@ export function madeUpPhone(changes: Partial<Plan> = {}) {
             if (running.delete(name)) log.push(`stop ${name}`);
             fail(new Error("stopped"));
           },
-          read: (picture) =>
+          read: (picture, pose) =>
             orStopped(
               (async () => {
                 const text = (await picture.text()).replace(/[^ -~]/g, "");
-                log.push(`${name} ${text}`);
+                log.push(
+                  `${name} ${text}${pose?.turn ? ` turned ${pose.turn}` : ""}`,
+                );
                 const answer = plan.sees(name, text, count(`${name} ${text}`));
                 if (answer === "hang") return never();
-                await wait(plan.readerTakes);
+                const { readerTakes: takes } = plan;
+                await wait(typeof takes === "number" ? takes : takes(name));
                 if (answer === "crash") throw new Error("crashed");
-                return { ...answer, pose: { turn: 0 as const, tilt: 0 } };
+                const turn =
+                  pose?.turn ?? (name === "paddle" ? plan.turn(text) : 0);
+                return { ...answer, pose: { turn, tilt: 0 } };
               })(),
             ),
         },

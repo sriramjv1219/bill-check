@@ -8,11 +8,19 @@ import type { Grey } from "./tidy-picture";
 
 type Box = { x: number; y: number; width: number; height: number };
 
-answer(async (files) => {
-  env.wasm.numThreads = 1;
+/** Threads that do not start say nothing. Then the reader fails, and is started again with one. */
+const threadsStartWithin = 20_000;
+
+answer(async (files, folder, threads) => {
+  env.wasm.numThreads = threads;
   env.wasm.proxy = false;
   // Given as bytes, so it is asked from nobody. Our own address is only there so that the package sets none.
   env.wasm.wasmPaths = { wasm: "/readers/" };
+  if (threads > 1) {
+    // Each thread is a worker that starts from this file. It is ours, so the security policy allows it.
+    env.wasm.wasmPaths.mjs = `${folder}ort-threads.mjs`;
+    env.wasm.initTimeout = threadsStartWithin;
+  }
   env.wasm.wasmBinary = files["ort.wasm"];
   const service = new PaddleOcrService({
     model: {

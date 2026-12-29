@@ -32,11 +32,12 @@ test("S22.1 S22.2 a good photo, a poor one, a ruled table and a sideways page ar
   await atFirstLook(page, 140_000);
 
   const log = (await logOf(page)).filter((line) => !line.startsWith("send"));
-  // One after the other, and never together.
+  // Both at once. The page on its side is read once more by the second reader, the right way up.
   expect(log.map((line) => line.split(" ")[0])).toEqual([
     "start",
     "start",
     ...names.flatMap(() => ["paddle", "tesseract"]),
+    "tesseract",
     "stop",
     "stop",
   ]);

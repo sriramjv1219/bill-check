@@ -37,10 +37,14 @@ async function started() {
       (name) => [name, new ArrayBuffer(1)],
     ),
   );
-  const { reader, ready } = startReader("paddle", {
-    ...tools,
-    "tesseract-core.js": new ArrayBuffer(1),
-  });
+  const { reader, ready } = startReader(
+    "paddle",
+    {
+      ...tools,
+      "tesseract-core.js": new ArrayBuffer(1),
+    },
+    4,
+  );
   const worker = MadeUpWorker.last;
   worker.say({ is: "alive" });
   worker.say({ is: "ready" });
@@ -54,7 +58,8 @@ test("S28.5 a reader gets its own tools and one picture, and nothing else", asyn
   worker.say({ is: "read", job: 1, seen });
   expect(await reading).toBe(seen);
   const [start, read] = worker.sent;
-  expect(Object.keys(start!)).toEqual(["do", "files", "folder"]);
+  expect(Object.keys(start!)).toEqual(["do", "files", "folder", "threads"]);
+  expect(start).toMatchObject({ threads: 4 });
   expect(Object.keys((start as { files: object }).files)).toEqual([
     "ort.wasm",
     "find-text.onnx",
@@ -102,20 +107,20 @@ test("a worker answers each picture, and never tells the text of an error", asyn
     onmessage?: (event: { data: ToReader }) => Promise<void>;
   };
   vi.stubGlobal("self", self);
-  answer(async (_, folder) => async (picture) => {
+  answer(async (_, folder, threads) => async (picture) => {
     if ((await picture.text()) === "bad") throw new Error("Gauze Swab");
-    return { ...seen, shape: folder.length };
+    return { ...seen, shape: folder.length + threads };
   });
   const send = (data: ToReader) => self.onmessage!({ data });
   await send({ do: "read", job: 1, picture }); // too early
-  await send({ do: "start", files: {}, folder: "abc" });
+  await send({ do: "start", files: {}, folder: "abc", threads: 4 });
   await send({ do: "read", job: 2, picture });
   await send({ do: "read", job: 3, picture: new Blob(["bad"]) });
   expect(said).toEqual([
     { is: "alive" },
     { is: "failed", job: 1 },
     { is: "ready" },
-    { is: "read", job: 2, seen: { ...seen, shape: 3 } },
+    { is: "read", job: 2, seen: { ...seen, shape: 7 } },
     { is: "failed", job: 3 },
   ]);
 });

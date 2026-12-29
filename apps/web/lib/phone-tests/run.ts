@@ -254,7 +254,10 @@ export function report(run: Run): { lines: string[]; marks: Mark[] } {
     lines.push(
       `Out of sight while reading: ${away.map(({ ms, before, after }) => `${minutes(ms)} (finished pages ${before}, then ${after})`).join("; ")}`,
     );
-  lines.push(`Most memory, as the browser tells it: ${megabytes(memory)}`);
+  // While 4 threads read, it tells nothing. So this is mostly from before and after.
+  lines.push(
+    `Most memory, as the browser tells it: ${megabytes(memory)}. It cannot tell it while photos are read`,
+  );
   if (battery.from !== null && battery.to !== null)
     lines.push(`Battery: ${battery.from}% at the start, ${battery.to}% after`);
 

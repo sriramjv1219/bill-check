@@ -33,9 +33,12 @@ export type Phone = {
     /** The family agreed to wait and to use their data. */
     agreed: boolean,
   ) => Promise<Tools>;
+  /** How many threads the first reader may use. 1 where the browser does not allow more. */
+  threads: () => number;
   startReader: (
     name: ReaderName,
     tools: Tools,
+    threads: number,
   ) => { reader: Reader; ready: Promise<void> };
   openPdf: (
     pdf: Bytes,

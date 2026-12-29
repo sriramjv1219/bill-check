@@ -29,7 +29,7 @@ test("S27.1 while a page is read: finished pages stay, and the family is told wh
   page,
 }) => {
   await page.clock.install();
-  await force(page, { readings, readerTakes: 5000 });
+  await force(page, { readings, readerTakes: 10_000 });
   await readBill(page, photos);
   await pass(page, 12);
   await expect(label(page, 2)).toHaveText(reading.page.reading);
@@ -51,14 +51,19 @@ test("S27.2 between the two readers: only the second one runs", async ({
   page,
 }) => {
   await page.clock.install();
-  await force(page, { readings, readerTakes: 5000 });
+  await force(page, {
+    readings,
+    readerTakes: { paddle: 5000, tesseract: 10_000 },
+  });
   await readBill(page, [photos[0]]);
-  await expect.poll(async () => (await readsOf(page)).length).toBe(1);
-  await pass(page, 6);
   await expect.poll(async () => (await readsOf(page)).length).toBe(2);
+  await pass(page, 6);
+  await page.waitForFunction(
+    () => window.testTools!.check.getState().reading!.pages[0]!.paddle,
+  );
   await page.reload();
   await expect(heading(page)).toHaveText(reading.heading);
-  await pass(page, 7);
+  await pass(page, 11);
   await atFirstLook(page);
   expect(await readsOf(page)).toEqual([`tesseract ${sizes[0]}`]);
 });
@@ -70,9 +75,9 @@ test("S27.4 twice on the same page: that page goes to AI, and the phone reads no
 }) => {
   await force(page, { readings, readers: { paddle: "hang" } });
   await readBill(page, [photos[0], photos[1]]);
-  await expect.poll(async () => (await readsOf(page)).length).toBe(1);
+  await expect.poll(async () => (await readsOf(page)).length).toBe(2);
   await page.reload();
-  await expect.poll(async () => (await readsOf(page)).length).toBe(1);
+  await expect.poll(async () => (await readsOf(page)).length).toBe(2);
   await page.reload();
   await atFirstLook(page);
   expect(await readsOf(page)).toEqual([]);
@@ -131,7 +136,7 @@ test("S27.6 the 4 minutes go on from the time that was used", async ({
   baseURL,
 }) => {
   await page.clock.install();
-  await force(page, { readings, readerTakes: 19_000 });
+  await force(page, { readings, readerTakes: 38_000 });
   await readBill(page, [...photos, ...photos, ...photos]);
   // In the middle of page 3. Around 120 it ends, and its result can be saved while its time is not yet.
   await pass(page, 100);

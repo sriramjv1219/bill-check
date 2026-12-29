@@ -68,6 +68,8 @@ export function createPageRunner({
   const isPdf = (file: number) => about(file).type === "application/pdf";
   let readers: Record<ReaderName, Reader> | null = null;
   let pagesRead = 0;
+  /** For the first reader. Once it failed with several, it goes on with one: they need more of the phone. */
+  let threads = phone.threads();
   let open: { file: number; pdf: OpenPdf } | null = null;
 
   const stopReaders = () => {
@@ -86,7 +88,10 @@ export function createPageRunner({
   signal.addEventListener("abort", stop, { once: true });
 
   /** Starts both readers. They have their own time limit, which is not part of a page's. */
-  async function startReaders(bill: BillRecord, share: (n: number) => void) {
+  async function startReaders(
+    bill: BillRecord,
+    share: (n: number) => void,
+  ): Promise<Record<ReaderName, Reader>> {
     if (readers && pagesRead < settings.restartAfterPages) return readers;
     stopReaders();
     const started: Reader[] = [];
@@ -95,7 +100,11 @@ export function createPageRunner({
       const tools = await phone.getTools(share, signal, agreed);
       signal.throwIfAborted();
       const both = names.map((name) => {
-        const { reader, ready } = phone.startReader(name, tools);
+        const { reader, ready } = phone.startReader(
+          name,
+          tools,
+          name === "paddle" ? threads : 1,
+        );
         started.push(reader);
         return { reader, ready };
       });
@@ -112,7 +121,10 @@ export function createPageRunner({
       signal.throwIfAborted();
       // Only a reload helps, and the family is told so.
       if (error instanceof Updated) throw error;
-      throw new Unfit(error instanceof NoTools ? error.why : "load_failed");
+      if (error instanceof NoTools) throw new Unfit(error.why);
+      if (threads === 1) throw new Unfit("load_failed");
+      threads = 1;
+      return startReaders(bill, share);
     }
   }
 
@@ -245,7 +257,7 @@ export function createPageRunner({
     }
   }
 
-  /** O1: a photo, read by both readers one after the other, and compared. */
+  /** O1: a photo, read by both readers at once, and compared. */
   async function readPhoto(
     page: PageRecord,
     carry: Carry,
@@ -253,6 +265,8 @@ export function createPageRunner({
     save: Save,
     share: (share: number) => void,
   ): Promise<Partial<BillRecord>> {
+    // The tab was closed on this page. It may have been the phone, short of memory.
+    if (page.interruptions) threads = 1;
     const now = await startReaders(bill, share);
     progress();
     const found = await pictureOf(page);
@@ -276,13 +290,20 @@ export function createPageRunner({
       await watch.within(
         seconds(settings.pageLimitSeconds),
         (async () => {
-          if (!paddle) {
-            ({ pose, ...paddle } = await now.paddle.read(picture));
+          const first = paddle ? null : now.paddle.read(picture);
+          const early =
+            first && !tesseract ? now.tesseract.read(picture) : null;
+          early?.catch(() => {}); // the first reader is waited for before it is looked at
+          if (first) {
+            ({ pose, ...paddle } = await first);
             await keep({ paddle, pose, cutOff });
             progress();
           }
           if (!tesseract) {
-            const seen = await now.tesseract.read(picture, pose ?? undefined);
+            // It took the page as upright. Only the first reader finds out whether it was, so then it reads once more.
+            let seen = await early;
+            if (!seen || pose?.turn)
+              seen = await now.tesseract.read(picture, pose ?? undefined);
             tesseract = { words: seen.words, shape: seen.shape };
             ink = seen.ink ?? null;
             await keep({ tesseract, ink });
@@ -298,6 +319,7 @@ export function createPageRunner({
       if (notSaved) throw notSaved;
       if (error instanceof Gone) throw error;
       late = error instanceof TooLate;
+      if (!late) threads = 1;
     }
     const photo = readPhotoPage({ paddle, tesseract }, ink, carry);
     await save({

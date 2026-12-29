@@ -292,7 +292,7 @@ test("S25.4 S23.3 too little time: the phone reads what fits, and AI the rest", 
   test.setTimeout(60_000);
   await page.clock.install();
   const photos = goodPhotos(6);
-  await force(page, { readings: readingsOf(photos), readerTakes: 19_000 });
+  await force(page, { readings: readingsOf(photos), readerTakes: 38_000 });
   // Four of the six are added a second time, so that there are ten.
   await readBill(page, [...photos, ...photos.slice(0, 4)]);
   await pass(page, 260);

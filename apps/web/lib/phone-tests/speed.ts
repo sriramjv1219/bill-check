@@ -5,30 +5,23 @@ import { startReader, type Reader } from "../readers/readers";
 import { watchMemory } from "./device";
 import { drawPage, linesOf } from "./made-up-photo";
 
-// S35.1: 5 made-up pages with 1 thread, then the same 5 with 4. The real readers, started as the app starts them.
-// And the same pages read in each way that could be faster, to choose from. The app itself reads in the first way.
-
-/** With several threads, and with both readers at once instead of one after the other. */
-export type Way = { threads: 1 | 4; together: boolean };
-export const ways: Way[] = [false, true].flatMap((together) =>
-  ([1, 4] as const).map((threads) => ({ threads, together })),
-);
+// S35.1: 5 made-up pages with 1 thread, then the same 5 with 4. The real readers, both at once, as the app reads.
 
 export type SpeedPage = {
   /** Each reader, in milliseconds. */
   paddle: number;
   tesseract: number;
-  /** From the beginning to the end of both. Missing in results from before there were several ways. */
+  /** From the beginning to the end of both. Missing in the first results, when one reader followed the other. */
   whole?: number;
-  /** Lines whose amount both readers saw right. For a photo, whose amounts are not known: saw alike. */
+  /** Lines whose amount both readers saw right. */
   right: number;
-  /** Null for a photo. */
+  /** Null in older results, for a photo whose amounts were not known. */
   lines: number | null;
 };
 export type Speed = {
   at: number;
   threads: 1 | 4;
-  /** Only when the ways are compared. */
+  /** Both readers at once, as the app does since 29 December 2026. Not so in older results. */
   together?: boolean;
   /** Starting both readers. */
   start: number;
@@ -39,7 +32,7 @@ export type Speed = {
   problem: string | null;
 };
 
-export const speedPages = 5;
+const speedPages = 5;
 /** Far more than the 45 seconds of the app, so that a slow phone still gives a figure. */
 export const limit = 180_000;
 class TooSlow extends Error {}
@@ -57,26 +50,7 @@ const inTime = <T>(job: Promise<T>) => {
   ]).finally(() => clearTimeout(timer));
 };
 
-export const nameOfWay = ({ threads, together }: Partial<Way>) =>
-  `${threads} ${threads === 1 ? "thread" : "threads"}${together === undefined ? "" : together ? ", both readers at once" : ", one reader after the other"}`;
-
-/** As the app does it: the first reader finds out how the page lies, and tells the second. */
-async function readInTurn(paddle: Reader, tesseract: Reader, picture: Blob) {
-  const begun = performance.now();
-  const a = await inTime(paddle.read(picture));
-  const between = performance.now();
-  const b = await inTime(tesseract.read(picture, a.pose));
-  const end = performance.now();
-  return {
-    a,
-    b,
-    paddle: between - begun,
-    tesseract: end - between,
-    whole: end - begun,
-  };
-}
-
-/** The second reader takes the page as upright. If it was not, it reads once more. */
+/** As the app does it: the second reader takes the page as upright, and reads once more if it was not. */
 async function readTogether(paddle: Reader, tesseract: Reader, picture: Blob) {
   const begun = performance.now();
   const timed = async (job: Promise<Seen>) => {
@@ -99,34 +73,14 @@ async function readTogether(paddle: Reader, tesseract: Reader, picture: Blob) {
   };
 }
 
-/** The app starts its own worker. For 4 threads, ours is given in its place. */
-function startPaddle(threads: 1 | 4, tools: Record<string, ArrayBuffer>) {
-  if (threads === 1) return startReader("paddle", tools);
-  const usual = window.Worker;
-  const worker = new Worker(new URL("./threads.worker.ts", import.meta.url), {
-    type: "module",
-  });
-  try {
-    window.Worker = function () {
-      return worker;
-    } as unknown as typeof Worker;
-    return startReader("paddle", tools);
-  } finally {
-    window.Worker = usual;
-  }
-}
-
-/** "photos" are the founder's own. Without them, the phone draws this many pages. */
 export async function measureSpeed(
-  { threads, together }: { threads: 1 | 4; together?: boolean },
+  threads: 1 | 4,
   tell: (now: string) => void,
-  photos: File[] | null = null,
-  count = photos?.length ?? speedPages,
 ): Promise<Speed> {
   const result: Speed = {
     at: Date.now(),
     threads,
-    ...(together !== undefined && { together }),
+    together: true,
     start: 0,
     pages: [],
     memory: null,
@@ -145,7 +99,7 @@ export async function measureSpeed(
     );
     tell("Starting the readers");
     const begun = performance.now();
-    const paddle = startPaddle(threads, tools);
+    const paddle = startReader("paddle", tools, threads);
     stops.push(paddle.reader.stop);
     const tesseract = startReader("tesseract", tools);
     stops.push(tesseract.reader.stop);
@@ -156,10 +110,12 @@ export async function measureSpeed(
         result.memory = Math.max(result.memory ?? 0, bytes);
       }),
     );
-    for (let page = 1; page <= count; page++) {
-      tell(`${nameOfWay(result)}: page ${page} of ${count}`);
-      const picture = photos?.[page - 1] ?? (await drawPage(page));
-      const { a, b, ...times } = await (together ? readTogether : readInTurn)(
+    for (let page = 1; page <= speedPages; page++) {
+      tell(
+        `${threads} ${threads === 1 ? "thread" : "threads"}: page ${page} of ${speedPages}`,
+      );
+      const picture = await drawPage(page);
+      const { a, b, ...times } = await readTogether(
         paddle.reader,
         tesseract.reader,
         picture,
@@ -172,10 +128,6 @@ export async function measureSpeed(
       const seen = rows
         .filter(({ clear }) => clear.includes("amount"))
         .map(({ numbers }) => shown(numbers.amount));
-      if (photos) {
-        result.pages.push({ ...times, right: seen.length, lines: null });
-        continue;
-      }
       const lines = linesOf(page);
       result.pages.push({
         ...times,

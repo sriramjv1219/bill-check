@@ -29,7 +29,8 @@ try {
   const queue = [...photos];
   const pages = {};
   const problems = [];
-  const readers = Math.max(2, availableParallelism() - 4);
+  // Each one reads with 4 threads, as the app does.
+  const readers = Math.max(1, Math.floor(availableParallelism() / 4));
   await Promise.all(
     Array.from({ length: readers }, async () => {
       const page = await browser.newPage();

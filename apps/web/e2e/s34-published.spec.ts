@@ -115,12 +115,18 @@ test("S22.1 S34.2 a photo is read on the live build by the real readers, and not
     if (request.url().includes(`${folder}/`))
       downloads.push(request.allHeaders());
   });
+  let threads = 0;
+  page.on("worker", (worker) => {
+    if (worker.url().endsWith("ort-threads.mjs")) threads++;
+  });
   await openUpload(page);
   await addPages(page, wording.upload.choosePhotos, [photo]);
   await button(page, wording.upload.read).click();
   await expect(heading(page)).toHaveText(wording.firstLook.heading, {
     timeout: 80_000,
   });
+  // The first reader is one thread itself, and starts the others.
+  expect(threads).toBe(3);
   await expect(page.getByText(wording.firstLook.photos)).toBeVisible();
   // The first line of the bill, by its answer key.
   const [first] = answer("bill-004").lines;
@@ -129,6 +135,33 @@ test("S22.1 S34.2 a photo is read on the live build by the real readers, and not
   const sent = await Promise.all(downloads);
   expect(sent.length).toBeGreaterThanOrEqual(files.length);
   expect(sent.filter(({ cookie }) => cookie)).toEqual([]);
+});
+
+test("S22.1 a photo is read with 1 thread where the others do not start", async ({
+  page,
+  watch,
+}, { project }) => {
+  test.skip(project.name === "phone", "once in a run is enough");
+  test.setTimeout(90_000);
+  let refused = 0;
+  await page.route("**/ort-threads.mjs", (route) => {
+    // The download itself is right. Only starting from it does not work.
+    if (route.request().resourceType() === "fetch") return route.continue();
+    refused++;
+    return route.fulfill({ status: 404 });
+  });
+  await openUpload(page);
+  await addPages(page, wording.upload.choosePhotos, [
+    billFile("bill-004-page-01.jpg"),
+  ]);
+  await button(page, wording.upload.read).click();
+  await expect(heading(page)).toHaveText(wording.firstLook.heading, {
+    timeout: 80_000,
+  });
+  const [first] = answer("bill-004").lines;
+  await expect(page.getByText(rupees(first!.amount)).first()).toBeVisible();
+  expect(refused).toBeGreaterThan(0);
+  watch.errors.length = 0;
 });
 
 // What is missing is an error of the browser, so these tests do not use the usual watch on errors.

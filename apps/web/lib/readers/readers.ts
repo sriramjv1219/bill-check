@@ -35,6 +35,8 @@ export class ReaderFailed extends Error {}
 export function startReader(
   name: ReaderName,
   files: Record<string, ArrayBuffer>,
+  /** Only the first reader can use several. */
+  threads = 1,
 ): { reader: Reader; ready: Promise<void> } {
   const worker = spawn[name]();
   const send = (message: ToReader, move: Transferable[] = []) =>
@@ -88,6 +90,7 @@ export function startReader(
       do: "start",
       files: own,
       folder: new URL(folder, location.origin).href,
+      threads,
     },
     Object.values(own),
   );

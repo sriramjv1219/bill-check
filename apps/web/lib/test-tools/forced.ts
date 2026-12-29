@@ -21,7 +21,7 @@ export type Forced = {
   saves?: "data_saver" | "slow_network";
   /** Made-up readers. They answer with these at once, or after some time. */
   readings?: Record<string, MadeUpReading>;
-  readerTakes?: number;
+  readerTakes?: number | Record<ReaderName, number>;
   readers?: Partial<Record<ReaderName, Failure>>;
   /** Also with made-up readers, the real files are downloaded first. */
   download?: boolean;
@@ -75,11 +75,14 @@ Object.assign(browserPhone, {
     return real.getTools(...what);
   },
 
-  startReader(name, tools) {
+  // A forced failure is tried once, not again with one thread.
+  threads: () => (forced().readings || forced().readers ? 1 : real.threads()),
+
+  startReader(name, tools, threads) {
     const { readings, readers } = forced();
     log(`start ${name}`);
     const failure = readers?.[name];
-    const own = readings ? null : real.startReader(name, tools);
+    const own = readings ? null : real.startReader(name, tools, threads);
     let stop: (error: Error) => void = () => {};
     const orStopped = <T>(job: Promise<T>) =>
       Promise.race([job, new Promise<never>((_, reject) => (stop = reject))]);
@@ -101,8 +104,9 @@ Object.assign(browserPhone, {
           if (own) return own.reader.read(picture, pose);
           return orStopped(
             (async () => {
-              const { readerTakes = 0 } = forced();
-              await new Promise((done) => setTimeout(done, readerTakes));
+              const { readerTakes: takes = 0 } = forced();
+              const time = typeof takes === "number" ? takes : takes[name];
+              await new Promise((done) => setTimeout(done, time));
               const found = readings![picture.size] ?? readings!["?"];
               if (!found) throw new Error("no made-up reading");
               return {

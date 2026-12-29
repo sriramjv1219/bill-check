@@ -24,20 +24,19 @@ If it says that the page does not exist, check in Vercel under Settings, Environ
 
 Do them in this order on the ordinary phone, then on the other one. Each test has its steps on the page.
 
-| Test                            | Criterion | Time                           | You need                                    |
-| ------------------------------- | --------- | ------------------------------ | ------------------------------------------- |
-| Speed                           | S35.1     | About 5 minutes                | Nothing. The phone draws the pages          |
-| Camera, 10 times                | S35.2     | About 5 minutes                | Any printed page, but not of a real bill    |
-| 10 pages                        | S35.3     | Up to 10 minutes               | Mobile data, about 20 MB                    |
-| 20 pages                        | S35.4     | Up to 20 minutes               | A charged phone, unplugged                  |
-| Another app and a locked screen | S35.5     | About 15 minutes               | Nothing                                     |
-| Slow connection                 | S35.6     | About 4 minutes                | Wi-Fi. The page slows the download to 3G    |
-| Faster ways                     | S35.1     | About 2 minutes for each photo | 3 photos of the printed test pages, or none |
-| PDF bill                        | None      | About 1 minute                 | Nothing. The phone makes the PDF            |
-| Scanned PDF                     | None      | About 3 minutes                | Nothing. The phone makes the PDF            |
+| Test                            | Criterion | Time             | You need                                 |
+| ------------------------------- | --------- | ---------------- | ---------------------------------------- |
+| Speed                           | S35.1     | About 5 minutes  | Nothing. The phone draws the pages       |
+| Camera, 10 times                | S35.2     | About 5 minutes  | Any printed page, but not of a real bill |
+| 10 pages                        | S35.3     | Up to 10 minutes | Mobile data, about 20 MB                 |
+| 20 pages                        | S35.4     | Up to 20 minutes | A charged phone, unplugged               |
+| Another app and a locked screen | S35.5     | About 15 minutes | Nothing                                  |
+| Slow connection                 | S35.6     | About 4 minutes  | Wi-Fi. The page slows the download to 3G |
+| PDF bill                        | None      | About 1 minute   | Nothing. The phone makes the PDF         |
+| Scanned PDF                     | None      | About 3 minutes  | Nothing. The phone makes the PDF         |
 
 - **Which pages:** use the photos of the printed test pages if you have them. Otherwise tap "Add made-up pages" in the black strip. The phone then draws pages as large as camera photos. Results with real photos count for more.
-- **Faster ways** reads the same pages in 4 ways, one after the other: with 1 thread and with 4, first with one reader after the other, then with both at once. It is there to choose from. The app itself still reads in the first way.
+- **Speed** reads with both readers at once, as the app does, first with 1 thread and then with 4. The marks count for 4.
 - **The two PDF tests:** a bill from billing software holds its text, so the phone reads it without the photo readers. A scanned PDF holds only pictures, so each page takes as long as a photo. Tap "Add made-up PDF" in the black strip, or choose a made-up PDF that is on the phone.
 - **When a test is over,** tap "Finish" in the black strip. The page then shows PASSED, NOT PASSED or NOT TESTED for each mark.
 - **If the phone closes the page,** open the link again with `/phone-test`. The test that was still on is shown there, and you can go on or end it.
@@ -65,6 +64,6 @@ It starts only with 10 photos in each folder, and saves nothing if one cannot be
 
 ## What these tests cannot show
 
-- **Memory is what the browser tells.** It rounds the phone's memory, and it can leave out part of what is used. With 4 threads it tells nothing.
-- **While a test runs, the app is sent with two extra headers,** so that memory can be measured. Families do not get these. Nothing else of the app is different, except the 4-minute limit in "20 pages" and "Another app", and the download in "10 pages" and "Slow connection".
+- **Memory is what the browser tells.** It rounds the phone's memory, and it can leave out part of what is used. While 4 threads read, it tells nothing, so the memory while photos are read is not known.
+- **The app is the same as for families,** except the 4-minute limit in "20 pages" and "Another app", and the download in "10 pages" and "Slow connection".
 - **The slow connection is imitated** for the reading tools only: 1.6 megabits a second.

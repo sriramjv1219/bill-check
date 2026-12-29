@@ -1,9 +1,5 @@
 import type { NextConfig } from "next";
-import {
-  hasPhoneTests,
-  isPreview,
-  phoneTestHeaders,
-} from "./lib/phone-tests/enabled.mts";
+import { hasPhoneTests, isPreview } from "./lib/phone-tests/enabled.mts";
 import { securityHeaders } from "./lib/security-policy.mts";
 
 // The test build adds the tools in lib/test-tools. It has its own folder and is never published.
@@ -48,11 +44,7 @@ const nextConfig: NextConfig = {
   // Not in development: its tools need inline scripts and eval. The policy is tested on the built site.
   headers: async () =>
     process.env.NODE_ENV === "production"
-      ? [
-          ...securityHeaders,
-          readerFiles,
-          ...(phoneTests ? phoneTestHeaders : []),
-        ]
+      ? [...securityHeaders, readerFiles]
       : [],
 };
 

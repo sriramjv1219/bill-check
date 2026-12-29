@@ -11,7 +11,7 @@
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "readers": "node scripts/copy-readers.mjs && node scripts/copy-threads.mjs"
+    "readers": "node scripts/copy-readers.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

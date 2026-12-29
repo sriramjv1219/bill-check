@@ -7,7 +7,7 @@ import {
   type Mark,
   type Run,
 } from "./run";
-import { limit, nameOfWay, type Speed } from "./speed";
+import { limit, type Speed } from "./speed";
 import type { Results } from "./storage";
 import { tests } from "./tests";
 
@@ -35,8 +35,8 @@ export function speedReport(speed: Speed): { lines: string[]; marks: Mark[] } {
   const times = pages.map((page) => ({ ms: total(page), late: false }));
   // A page that never ended counts with the time that it was given.
   if (tooSlow) times.push({ ms: limit, late: true });
-  // The app uses one thread, so only that counts against the marks. A comparison of ways has none.
-  const counts = threads === 1 && together === undefined;
+  // Only what the app does counts against the marks: 4 threads, and both readers at once.
+  const counts = threads === 4 && together;
   return { lines, marks: counts ? speedMarks("S35.1", times) : [] };
 }
 
@@ -53,8 +53,8 @@ const section = (
     ...lines,
   ].join("\n");
 
-const speedName = (speed: Speed) =>
-  `${speed.together === undefined ? "Speed" : "Faster ways"}, ${nameOfWay(speed)}`;
+const speedName = ({ threads, together }: Speed) =>
+  `Speed, ${threads} ${threads === 1 ? "thread" : "threads"}${together ? ", both readers at once" : ", one reader after the other"}`;
 export const nameOf = (one: Run | Speed) =>
   "threads" in one ? speedName(one) : tests[one.test].name;
 

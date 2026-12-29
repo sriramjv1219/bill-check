@@ -26,6 +26,18 @@ test("S21.7 a phone without WebAssembly and SIMD, or with little memory, is not 
 });
 
 test.each([
+  ["8 cores", true, 8, 4],
+  ["2 cores", true, 2, 2],
+  ["an unknown number of cores", true, undefined, 1],
+  ["a browser that does not allow threads", false, 8, 1],
+  ["a browser that does not know of it", undefined, 8, 1],
+])("S22.1 the threads with %s", (_, allowed, cores, expected) => {
+  vi.stubGlobal("crossOriginIsolated", allowed);
+  told.hardwareConcurrency = cores;
+  expect(browserPhone.threads()).toBe(expected);
+});
+
+test.each([
   [undefined, null],
   [{ effectiveType: "4g" }, null],
   [{ effectiveType: "3g", saveData: false }, null],

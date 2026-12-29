@@ -1,4 +1,3 @@
-import { cookie } from "./enabled.mts";
 import type { Run } from "./run";
 import type { Speed } from "./speed";
 
@@ -40,18 +39,13 @@ export function save(changes: Partial<Results>) {
   changed.dispatchEvent(new Event("change"));
 }
 
-/** Puts a run with the results, and lets the app be served as usual again. */
+/** Puts a run with the results. */
 export function end(run: Run) {
   run.ended = Date.now();
   save({ current: null, done: [...load().done, run] });
-  mark(false);
 }
 
 export function erase() {
   localStorage.removeItem(key);
   changed.dispatchEvent(new Event("change"));
 }
-
-/** The app is served with memory and threads allowed only while this is set. */
-export const mark = (on: boolean) =>
-  void (document.cookie = `${cookie}=1; path=/; SameSite=Lax; Max-Age=${on ? 86_400 : 0}`);

@@ -1,6 +1,7 @@
 import { check, vault } from "../check/browser";
 import { redraw } from "../check/picture";
 import { Stopped } from "../check/work";
+import { browserPhone } from "../readers/browser-phone";
 import { getTools } from "../readers/download";
 import type { Seen } from "../readers/messages";
 import { startReader, type Reader, type ReaderName } from "../readers/readers";
@@ -44,7 +45,12 @@ const testTools = {
       if (restart || !running[name]) {
         running[name]?.stop();
         const files = await getTools(() => {}, new AbortController().signal);
-        const { reader, ready } = startReader(name, files);
+        const { reader, ready } = startReader(
+          name,
+          files,
+          // As the app does it.
+          name === "paddle" ? browserPhone.threads() : 1,
+        );
         await ready;
         running[name] = reader;
       }

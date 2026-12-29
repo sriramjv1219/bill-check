@@ -20,7 +20,7 @@ test("S24.1 S24.2 each page has its state in words, and is announced once when i
   page,
 }) => {
   await page.clock.install();
-  await force(page, { readings, readerTakes: 5000 });
+  await force(page, { readings, readerTakes: 10_000 });
   await readBill(page, photos);
   await expect(heading(page)).toHaveText(reading.heading);
   await expect(heading(page)).toBeFocused();

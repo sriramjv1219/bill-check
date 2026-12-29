@@ -248,10 +248,11 @@ describe("S35 each result stands next to its accepted mark", () => {
     expect(slow(0, bill(pages(2, 9000)))).toEqual([null]);
   });
 
-  test("S35.1 the speed with one thread counts, and four are only compared", () => {
+  test("S35.1 the speed with four threads counts, as the app reads, and one is only compared", () => {
     const speed = (threads: 1 | 4, ms: number): Speed => ({
       at: threads,
       threads,
+      together: true,
       start: 2000,
       pages: pages(5, ms / 2).map((half) => ({
         paddle: half,
@@ -264,41 +265,41 @@ describe("S35 each result stands next to its accepted mark", () => {
       problem: null,
     });
     expect(
-      speedReport(speed(1, 24_000)).marks.map(({ passed }) => passed),
+      speedReport(speed(4, 24_000)).marks.map(({ passed }) => passed),
     ).toEqual([true, true]);
     expect(
-      speedReport(speed(1, 46_000)).marks.map(({ passed }) => passed),
+      speedReport(speed(4, 46_000)).marks.map(({ passed }) => passed),
     ).toEqual([false, false]);
-    expect(speedReport(speed(4, 46_000)).marks).toEqual([]);
-    // A comparison of ways has no mark, and a photo has no answers to compare with.
-    const way: Speed = {
-      ...speed(1, 46_000),
-      together: true,
+    expect(speedReport(speed(1, 46_000)).marks).toEqual([]);
+    // A result from before the app read with both at once has no mark. Such a photo had no answers to compare with.
+    const old: Speed = {
+      ...speed(4, 46_000),
+      together: false,
       pages: [
         {
           paddle: 30_000,
           tesseract: 9000,
-          whole: 30_000,
+          whole: 39_000,
           right: 21,
           lines: null,
         },
       ],
     };
-    expect(speedReport(way).marks).toEqual([]);
-    expect(speedReport(way).lines).toContain(
-      "Page 1: 30.0 s (30.0 s and 9.0 s, at once), 21 amounts that both readers saw alike",
+    expect(speedReport(old).marks).toEqual([]);
+    expect(speedReport(old).lines).toContain(
+      "Page 1: 39.0 s (30.0 s and 9.0 s), 21 amounts that both readers saw alike",
     );
     const text = asText(
       {
         current: null,
-        speed: [speed(1, 24_000), way],
+        speed: [speed(4, 24_000), old],
         done: [run("ten", bill(pages(10, 20_000)), { at: 5 })],
       },
       ["Model: Made-up Phone"],
     );
     expect(text).toContain("Model: Made-up Phone");
-    expect(text).toContain("## Speed, 1 thread\n");
-    expect(text).toContain("## Faster ways, 1 thread, both readers at once\n");
+    expect(text).toContain("## Speed, 4 threads, both readers at once\n");
+    expect(text).toContain("## Speed, 4 threads, one reader after the other\n");
     expect(text).toContain(
       "PASSED S35.1: Middle page time at most 24 s: 24.0 s",
     );
@@ -336,7 +337,8 @@ describe("S35 each result stands next to its accepted mark", () => {
   test("S35.1 a page that never ended is not passed, and not called untested", () => {
     const { marks } = speedReport({
       at: 1,
-      threads: 1,
+      threads: 4,
+      together: true,
       start: 2000,
       pages: [],
       memory: null,

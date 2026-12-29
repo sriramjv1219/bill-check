@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { check } from "@/lib/check/browser";
 import { describePhone } from "@/lib/phone-tests/device";
@@ -12,12 +12,11 @@ import {
   verdict,
 } from "@/lib/phone-tests/results";
 import { newRun, type Run, type TestId } from "@/lib/phone-tests/run";
-import { measureSpeed, ways, type Way } from "@/lib/phone-tests/speed";
+import { measureSpeed } from "@/lib/phone-tests/speed";
 import {
   end,
   erase,
   load,
-  mark,
   read,
   save,
   stored,
@@ -30,7 +29,6 @@ import { tests } from "@/lib/phone-tests/tests";
 /** Begins with nothing on the phone, as for a new family. The recorder takes over on the next page. */
 async function start(test: TestId) {
   save({ current: newRun(test, Date.now()) });
-  mark(true);
   if (tests[test].firstDownload)
     for (const name of await caches.keys()) await caches.delete(name);
   await check.discard();
@@ -51,22 +49,16 @@ export function PhoneTests() {
   useEffect(() => {
     void describePhone().then(setPhone);
   }, []);
-  const chooser = useRef<HTMLInputElement>(null);
   const isBusy = now !== null || results.current !== null;
   const found = all(results);
   const text = asText(results, phone);
 
-  /** Reads the same pages in each way, one way after the other. */
-  const measure = async (
-    all: (Pick<Way, "threads"> & Partial<Way>)[],
-    photos: File[] | null = null,
-    count?: number,
-  ) => {
+  const measure = async () => {
     setNow("Starting");
     const lock = await navigator.wakeLock?.request("screen").catch(() => null);
     try {
-      for (const way of all) {
-        const measured = await measureSpeed(way, setNow, photos, count);
+      for (const threads of [1, 4] as const) {
+        const measured = await measureSpeed(threads, setNow);
         save({ speed: [...load().speed, measured] });
       }
     } finally {
@@ -114,58 +106,15 @@ export function PhoneTests() {
       <Card name="Speed" criterion="S35.1" time="about 5 minutes">
         <p>
           The phone draws 5 made-up pages and reads them with 1 thread, then
-          with 4. Stay on this page until both are done.
+          with 4. The app uses 4 where the browser allows it. Stay on this page
+          until both are done.
         </p>
-        <Button
-          size="touch"
-          disabled={isBusy}
-          onClick={() => void measure([{ threads: 1 }, { threads: 4 }])}
-        >
+        <Button size="touch" disabled={isBusy} onClick={() => void measure()}>
           Start: Speed
         </Button>
-        <Now>{now}</Now>
-      </Card>
-
-      <Card
-        name="Faster ways"
-        criterion="S35.1"
-        time="about 2 minutes for each photo"
-      >
-        <p>
-          The phone reads the same pages in 4 ways: with 1 thread and with 4,
-          first with one reader after the other, then with both at once. The app
-          now reads in the first way. Choose 3 photos of printed made-up pages
-          if you have them. Stay on this page until all 4 are done.
+        <p role="status" className="font-semibold empty:hidden">
+          {now}
         </p>
-        <input
-          ref={chooser}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          aria-label="Photos for: Faster ways"
-          onChange={({ target }) => {
-            const photos = [...(target.files ?? [])].slice(0, mostPhotos);
-            target.value = "";
-            if (photos.length) void measure(ways, photos);
-          }}
-        />
-        <Button
-          size="touch"
-          disabled={isBusy}
-          onClick={() => chooser.current?.click()}
-        >
-          Start: Faster ways, with my photos
-        </Button>
-        <Button
-          size="touch"
-          variant="outline"
-          disabled={isBusy}
-          onClick={() => void measure(ways, null, 3)}
-        >
-          Start: Faster ways, with made-up pages
-        </Button>
-        <Now>{now}</Now>
       </Card>
 
       {(Object.keys(tests) as TestId[]).map((id) => {
@@ -233,15 +182,6 @@ export function PhoneTests() {
     </main>
   );
 }
-
-/** More photos would take longer than anybody wants to hold a phone. */
-const mostPhotos = 5;
-
-const Now = ({ children }: { children: string | null }) => (
-  <p role="status" className="font-semibold empty:hidden">
-    {children}
-  </p>
-);
 
 function Card({
   name,

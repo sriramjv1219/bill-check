@@ -12,7 +12,12 @@ export type Seen = PageText & {
 };
 
 export type ToReader =
-  | { do: "start"; files: Record<string, ArrayBuffer>; folder: string }
+  | {
+      do: "start";
+      files: Record<string, ArrayBuffer>;
+      folder: string;
+      threads: number;
+    }
   | { do: "read"; job: number; picture: Blob; pose?: Pose };
 
 export type FromReader =
@@ -26,6 +31,7 @@ export function answer(
   start: (
     files: Record<string, ArrayBuffer>,
     folder: string,
+    threads: number,
   ) => Promise<(picture: Blob, pose?: Pose) => Promise<Seen>>,
 ) {
   let read: Awaited<ReturnType<typeof start>> | undefined;
@@ -34,7 +40,7 @@ export function answer(
     const job = data.do === "read" ? data.job : null;
     try {
       if (data.do === "start") {
-        read = await start(data.files, data.folder);
+        read = await start(data.files, data.folder, data.threads);
         say({ is: "ready" });
       } else if (read)
         say({

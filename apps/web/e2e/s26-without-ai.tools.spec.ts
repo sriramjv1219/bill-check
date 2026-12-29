@@ -92,7 +92,7 @@ test("S26.3 without a signal the phone reads on, and nothing is said", async ({
   context,
 }) => {
   await page.clock.install();
-  await force(page, { readings: readingsOf([good, bad]), readerTakes: 5000 });
+  await force(page, { readings: readingsOf([good, bad]), readerTakes: 10_000 });
   await readBill(page, [good, bad]);
   await expect(label(page, 1)).toHaveText(reading.page.reading);
   await context.setOffline(true);

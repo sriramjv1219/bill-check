@@ -29,6 +29,9 @@ function hasWasm() {
   }
 }
 
+/** Measured on a phone with 8 cores: a third less time than with 1 thread. See S35 in docs/features/F2-add-a-bill.md. */
+const mostThreads = 4;
+
 export const browserPhone: Phone = {
   now: () => Date.now(),
   wait: (milliseconds) => new Promise((done) => setTimeout(done, milliseconds)),
@@ -51,6 +54,10 @@ export const browserPhone: Phone = {
 
   haveTools,
   getTools,
+  threads: () =>
+    globalThis.crossOriginIsolated
+      ? Math.min(mostThreads, navigator.hardwareConcurrency || 1)
+      : 1,
   startReader,
   openPdf,
 

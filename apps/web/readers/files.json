@@ -9,6 +9,14 @@
       "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
     },
     {
+      "name": "ort-threads.mjs",
+      "source": "onnxruntime-web@1.31.1",
+      "file": "dist/ort-wasm-simd-threaded.mjs",
+      "licence": "MIT",
+      "size": 24738,
+      "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3"
+    },
+    {
       "name": "find-text.onnx",
       "source": "paddle-ocr-onnx-models@0.2.0",
       "file": "models/ch_PP-OCRv4_det_infer.onnx",
@@ -103,5 +111,5 @@
       "file": "LICENSE"
     }
   ],
-  "version": "beb8365d36623baf"
+  "version": "ce1f32a51b7345d9"
 }

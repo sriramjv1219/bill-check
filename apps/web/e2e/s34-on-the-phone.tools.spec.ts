@@ -88,7 +88,10 @@ test("S16.5 after a reload, the password is asked again for the pages that are n
   )![1]!;
   const [photo] = goodPhotos(1) as [MadeUp];
   await page.clock.install();
-  await force(page, { readings: readingsOf([photo]), readerTakes: 5000 });
+  await force(page, {
+    readings: readingsOf([photo]),
+    readerTakes: { paddle: 5000, tesseract: 10_000 },
+  });
   await openUpload(page);
   await addPages(page, upload.choosePhotos, [photo]);
   await expect(page.getByText(say.pagesAdded(1))).toBeVisible();
@@ -106,7 +109,7 @@ test("S16.5 after a reload, the password is asked again for the pages that are n
   await pass(page, 6);
   await page.reload();
   await expect(heading(page)).toHaveText(reading.heading);
-  await pass(page, 7);
+  await pass(page, 11);
   await give();
   await atFirstLook(page);
   const pages = await pagesNow(page);

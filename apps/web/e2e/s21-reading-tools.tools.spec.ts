@@ -233,6 +233,7 @@ for (const lacks of ["no_wasm", "low_memory"] as const)
 
 test("S27.3 after a reload during the download, finished files are not asked for again", async ({
   page,
+  watch,
 }) => {
   const asked = filesOf(page);
   let go = () => {};
@@ -249,4 +250,8 @@ test("S27.3 after a reload during the download, finished files are not asked for
   await atFirstLook(page);
   expect(asked.filter((file) => file === "ort.wasm")).toHaveLength(1);
   expect(asked.filter((file) => file === "find-text.onnx")).toHaveLength(1);
+  // Holding a request back switches the browser's own cache off. So the file that is asked for there seems to be gone.
+  const other = watch.errors.filter((text) => !text.includes("CACHE_MISS"));
+  expect(other).toEqual([]);
+  watch.errors.length = 0;
 });
