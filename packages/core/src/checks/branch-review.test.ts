@@ -67,7 +67,7 @@ test.each<Cells>([
   { mrp: "Tax Rate" },
   { mrp: "C.G.S.T", extra: "S.G.S.T" },
   { mrp: "CGSTAmt%", extra: "SGSTAmt%" },
-])("S37.1 Q21 a row with tax under %o is no point", (headings) => {
+])("S37.5 Q21 a row with tax under %o is no point", (headings) => {
   const { page, why, bill } = taxed(headings);
   expect(why).toBe(null);
   expect(page.taxUnclear).toBe(true);
@@ -97,7 +97,7 @@ test.each([
         words.filter((one) => one.text !== "GST Rate"),
       ),
   ],
-])("S37.1 Q21 a GST Rate heading that comes as %s is read", (_, change) => {
+])("S37.5 Q21 a GST Rate heading that comes as %s is read", (_, change) => {
   const { page, why, bill } = taxed({ mrp: "GST Rate" }, change);
   expect(why).toBe(null);
   expect(page.rows).toHaveLength(12);
@@ -108,7 +108,7 @@ test.each([
   ).toEqual([]);
 });
 
-test("S37.1 Q21 a tax of 28% that was rounded up is no point", () => {
+test("S37.5 Q21 a tax of 28% that was rounded up is no point", () => {
   const result = of("CAL-01", {
     lines: [line({ qtyMilli: 1000, ratePaise: 9999, amountPaise: 12800 })],
     taxUnclear: true,
@@ -116,7 +116,7 @@ test("S37.1 Q21 a tax of 28% that was rounded up is no point", () => {
   expect(result).toEqual({ found: [], reasons: ["totals_unclear"] });
 });
 
-test("S37.1 Q21 with tax that is not read, a row far above any tax is still a point", () => {
+test("S37.5 Q21 with tax that is not read, a row far above any tax is still a point", () => {
   const { found } = of("CAL-01", {
     lines: [line({ amountPaise: 2000 })],
     taxUnclear: true,
@@ -124,7 +124,7 @@ test("S37.1 Q21 with tax that is not read, a row far above any tax is still a po
   expect(found).toHaveLength(1);
 });
 
-test("S38.2 an item returned under a heading of its own is not asked about", () => {
+test("S38.1 an item returned under a heading of its own is not asked about", () => {
   const item = {
     category: "consumables" as const,
     text: "Zed Cannula",
@@ -149,7 +149,7 @@ test("S38.2 an item returned under a heading of its own is not asked about", () 
   expect(result.found).toEqual([]);
 });
 
-test("S37.2 rows whose discount nobody read are not added up as nothing", () => {
+test("S37.4 rows whose discount nobody read are not added up as nothing", () => {
   const result = of("CAL-02", {
     lines: [
       line({ at: 1, amountPaise: 100_000, discount: "unread" }),
@@ -161,7 +161,7 @@ test("S37.2 rows whose discount nobody read are not added up as nothing", () => 
 });
 
 test.each(["Syringe 5ml Return", "Return - Syringe 5ml"])(
-  "S38.2 nothing is asked about an item that is returned as %s",
+  "S38.1 nothing is asked about an item that is returned as %s",
   (name) => {
     const item = {
       category: "consumables" as const,
@@ -186,7 +186,7 @@ test.each(["Syringe 5ml Return", "Return - Syringe 5ml"])(
   },
 );
 
-test("S39.2 Q23 a charge outside the stay that the bill reverses is not asked about", () => {
+test("S39.1 Q23 a charge outside the stay that the bill reverses is not asked about", () => {
   const scan = {
     text: "CT Scan Brain",
     category: "imaging" as const,
@@ -212,7 +212,7 @@ test("S39.2 Q23 a charge outside the stay that the bill reverses is not asked ab
 
 describe("billing words", () => {
   test.each(["Advance Life Support Ambulance", "Advance cardiac monitor"])(
-    "S45.4 %s is not money paid ahead",
+    "S43.1 %s is not money paid ahead",
     (text) => expect(withTerms(text)).toEqual([text]),
   );
 });
