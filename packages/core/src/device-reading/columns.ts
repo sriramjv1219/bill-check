@@ -12,6 +12,8 @@ export type Column = {
   name: ColumnName | "unknown";
   left: number;
   right: number;
+  /** An unknown heading that names a tax: what stands under it is not kept. */
+  tax?: true;
   /** The column of the last days, beside one of the first days. */
   ends?: true;
 };
@@ -128,8 +130,9 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       const longer = headingOf(text, loose && !isOwn);
       if (longer) [name, taken] = [longer, end - at + 1];
     }
-    const { left } = pieces[at]!;
+    const { left, text } = pieces[at]!;
     const { right } = pieces[at + taken - 1]!;
+    const isTax = !name && /(gst|tax|cess|vat)(?![a-z])/i.test(text);
     at += taken;
     const last = found.at(-1);
     // "Service Description" is one heading, although each of its words is one too.
@@ -143,6 +146,7 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       left,
       right,
       ...(name === "date" && isTo && { ends: true }),
+      ...(isTax && { tax: true }),
     });
   }
   return found;

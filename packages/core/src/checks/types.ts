@@ -185,7 +185,12 @@ export type Finding = {
   /** ICU, operation theatre, procedure, anaesthesia or blood. */
   complex: boolean;
   /** What we saw, one sentence for each case in the group. */
-  cases: { template: string; values: Record<string, string> }[];
+  cases: {
+    template: string;
+    values: Record<string, string>;
+    /** The lines that the sentence speaks of. */
+    lineIds: string[];
+  }[];
   rulesVersion: number;
 };
 

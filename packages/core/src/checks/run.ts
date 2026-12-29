@@ -73,7 +73,11 @@ function toFinding(
     atStakePaise: raws.reduce((sum, { atStakePaise }) => sum + atStakePaise, 0),
     perLine,
     complex: of.some(({ category }) => complexGroups.includes(category)),
-    cases: raws.map(({ template, values }) => ({ template, values })),
+    cases: raws.map(({ template, values, lineIds }) => ({
+      template,
+      values,
+      lineIds,
+    })),
     rulesVersion: version,
   };
 }

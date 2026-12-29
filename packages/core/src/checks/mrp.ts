@@ -1,6 +1,6 @@
 import type { Category } from "../categories";
 import { rupees } from "../show";
-import { nothing, placeOf } from "./shared";
+import { nothing, placeOf, returnedOn } from "./shared";
 import type { Check, CheckLine, Reason } from "./types";
 
 /** RX-01 and CON-04: a rate above the MRP printed beside it. */
@@ -24,13 +24,14 @@ export const overMrp =
     const skip = (reason: Reason, line: CheckLine) =>
       unchecked.set(reason, [...(unchecked.get(reason) ?? []), line]);
     // What was given back is taken off elsewhere, so nothing is claimed for a medicine or item with a return.
-    const returned = new Set(
+    const named = returnedOn(lines);
+    const returnedIds = new Set(
       lines
         .filter(({ amountPaise }) => (amountPaise ?? 0) < 0)
-        .map(({ itemId, text }) => itemId ?? text),
+        .flatMap(({ itemId }) => itemId ?? []),
     );
     for (const line of lines) {
-      if (returned.has(line.itemId ?? line.text)) {
+      if (named(line) || returnedIds.has(line.itemId ?? "")) {
         skip("totals_unclear", line);
         continue;
       }

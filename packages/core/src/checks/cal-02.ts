@@ -107,7 +107,9 @@ export const cal02: Check = (bill, { allowancePaise }) => {
     const higher = againstFamily(subtotal.paise, full, allowancePaise);
     const why =
       reason ??
-      (differs && fulls.includes(null) ? "figure_not_read" : null) ??
+      ((differs || higher) && fulls.includes(null)
+        ? "figure_not_read"
+        : null) ??
       (higher && coversMore(bill, section, subtotal.paise, allowancePaise)
         ? "nested_subtotals"
         : null) ??

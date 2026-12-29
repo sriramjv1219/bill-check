@@ -1,8 +1,8 @@
 import { nightsBetween } from "../bill";
 import { day } from "../show";
-import { cannot, nothing, placeOf } from "./shared";
+import { cannot, nothing, placeOf, returnedOn } from "./shared";
 import { stayOf } from "./stay";
-import type { Check } from "./types";
+import type { Check, CheckLine } from "./types";
 
 /** LOS-03: a charge dated before the stay or after it. */
 export const los03: Check = (bill) => {
@@ -36,7 +36,14 @@ export const los03: Check = (bill) => {
       pages: [...new Set(far.map(({ line }) => line.page))],
       lineIds: far.map(({ line }) => line.id),
     });
-  for (const { line, date } of outside.filter((one) => !far.includes(one)))
+  // Q23: assumed. A charge that the bill itself gives back is not asked about.
+  const returned = returnedOn(bill.lines);
+  const reversed: CheckLine[] = [];
+  for (const { line, date } of outside.filter((one) => !far.includes(one))) {
+    if (returned(line)) {
+      reversed.push(line);
+      continue;
+    }
     result.found.push({
       group: line.itemId ?? line.text,
       lineIds: [line.id],
@@ -50,6 +57,13 @@ export const los03: Check = (bill) => {
         to: day(stay.to),
       },
       soft: bill.datesCorrected,
+    });
+  }
+  if (reversed.length)
+    result.notRun.push({
+      reason: "totals_unclear",
+      pages: [...new Set(reversed.map(({ page }) => page))],
+      lineIds: reversed.map(({ id }) => id),
     });
   return result;
 };

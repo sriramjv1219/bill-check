@@ -493,6 +493,8 @@ function edited(
       one.line === line.place &&
       one.was.source === sourceOf(page) &&
       one.was.text === line.text &&
+      one.was.qtyMilli === line.qtyMilli &&
+      one.was.ratePaise === line.ratePaise &&
       one.was.amountPaise === line.amountPaise,
   );
   if (!edit) return line;

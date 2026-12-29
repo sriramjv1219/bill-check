@@ -145,6 +145,31 @@ The mockup's sentences are used as they are. These are new: the reason for each 
 - **Billing words** can be tapped in line names, in the sentences of a point and in the paper to ask for. Section headings stay exactly as printed.
 - **To change:** the two screens. Small.
 
+## Q21. What about a tax column that the app does not read?
+
+A bill can print tax in columns such as "CGST %" and "SGST %". The app does not read them, so a row with tax looks dearer than its quantity and rate.
+
+- **Options:** (a) on such a bill, say "could not check" for every row that is dearer than its quantity and rate; (b) learn to read the tax columns and add them up.
+- **Built:** (a). The same applies where the bill has tax lines that are not read.
+- **With (b):** a real overcharge on such a bill would be shown as a point.
+- **To change:** (b) needs the reader to keep several tax figures on a row: `device-reading/columns.ts`, `rows.ts`, the saved page and `checks/cal-01.ts`. Medium.
+
+## Q22. What is shown when the points are about totals only?
+
+Points about totals are never added into "Amount in question", so it would read ₹0.00 above a point of ₹500.00.
+
+- **Options:** (a) leave the line out; (b) show ₹0.00; (c) add totals to the amount.
+- **Built:** (a).
+- **With (c):** one mistake could be counted twice.
+- **To change:** `components/check/bill-check.tsx` for (b); `checks/run.ts` for (c). Small.
+
+## Q23. What about a charge that the bill itself takes back?
+
+- **Options:** (a) ask nothing about it, and list it under "could not check"; (b) ask anyway.
+- **Built:** (a), for a charge outside the stay (LOS-03) and for a rate above the MRP (RX-01, CON-04). A row counts as taken back if a row with a minus amount names the same thing.
+- **With (b):** a family would be asked about money that was already given back.
+- **To change:** `returnedOn` in `checks/shared.ts`. Small.
+
 ## Drafted wording
 
 All of it is a draft. Sentences from the approved mockup or design are marked "approved". The rest need your yes. `{...}` is a blank that is filled from the bill.

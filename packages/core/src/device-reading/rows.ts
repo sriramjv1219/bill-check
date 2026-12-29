@@ -971,6 +971,9 @@ export function toPage(
     )
   )
     page.taxUnclear = true;
+  // Tax in a column of its own, such as "CGST %", is not read: then no row is known to be free of it.
+  if (layout.tables.some(({ columns }) => columns.some(({ tax }) => tax)))
+    page.taxUnclear = true;
   const totals: Found<string>[] = [];
   for (const entry of entries) {
     if (entry.is === "row") {

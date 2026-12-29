@@ -94,6 +94,18 @@ const wrong = records(
 );
 
 describe("S44 correct a line and check again", () => {
+  test("S44.5 a reading that differs only in the quantity or rate drops the correction", () => {
+    const record = correct(newBill("t"), wrong, 1, { amount: "10.00" });
+    for (const more of [{ qty: "3" }, { rate: "6.00" }]) {
+      const again = records(
+        page([row(1, "Pharmacy", { amount: "12.00", ...more })]),
+      );
+      expect(toBill(record, again, items).pages[0]!.lines[0]!).toMatchObject({
+        amountPaise: 1200,
+      });
+    }
+  });
+
   test("S44.1 the text, quantity, rate and amount can be set right", () => {
     const record = correct(newBill("t"), wrong, 1, {
       text: "Crocin 650mg Tab",

@@ -216,6 +216,20 @@ test("S41.3 the card of a grouped point says which other rows it covers", () => 
   expect(shown).toContain(sayCheck.same(2, "Page 1, row 2; Page 1, row 3"));
 });
 
+test("S41.3 a repeat of three rows names only the third as another", () => {
+  const same = { text: "Item" };
+  const shown = show(pdfPage([row(1, same), row(2, same), row(3, same)]));
+  expect(shown).toContain(sayCheck.same(1, "Page 1, row 3"));
+});
+
+test("S42.1 Q22 no amount in question is shown where the points are about totals only", () => {
+  const shown = show(
+    pdfPage([row(1)], { totals: { gross: "10.00", net: "510.00" } }),
+  );
+  expect(shown).toContain(sayCheck.points(1));
+  expect(shown).not.toContain(checkScreen.totalAtStake);
+});
+
 describe("S44 correct a line", () => {
   test("S44.1 the four boxes hold what was read", () => {
     const html = renderToStaticMarkup(

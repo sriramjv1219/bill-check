@@ -39,7 +39,7 @@ export const rx03: Check = (bill, { allowancePercent }) => {
     // What one unit came to, after any discount on the row.
     const paid = ({ amountPaise, qtyMilli, ratePaise }: CheckLine) =>
       amountPaise !== null && qtyMilli
-        ? (amountPaise * 1000) / qtyMilli
+        ? Math.round((amountPaise * 1000) / qtyMilli)
         : ratePaise!;
     // Another MRP is another batch or pack, so each is compared with the cheapest of its own.
     for (const mrp of new Set(rated.map(({ mrpPaise }) => mrpPaise))) {

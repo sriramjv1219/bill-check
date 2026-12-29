@@ -21,15 +21,18 @@ import { NotCheckedList, notCheckedItems } from "./not-checked-list";
 import { Overview, Row } from "./overview";
 import { check } from "./use-check";
 
-/** The other rows of a grouped point. The first is in the sentence above. */
-const restOf = ({ places }: Finding) =>
-  sayCheck.same(
-    places.length - 1,
-    places
-      .slice(1)
-      .map(({ page, serial, at }) => place(page, serial, at))
-      .join("; "),
+/** The rows of a grouped point that the sentence above does not speak of, or null. */
+function restOf({ places, lineIds, cases }: Finding) {
+  const rest = places.filter(
+    (_, i) => !cases[0]!.lineIds.includes(lineIds[i]!),
   );
+  return rest.length
+    ? sayCheck.same(
+        rest.length,
+        rest.map(({ page, serial, at }) => place(page, serial, at)).join("; "),
+      )
+    : null;
+}
 
 /** A part that opens on a tap. */
 function Fold({ title, children }: { title: string; children: ReactNode }) {
@@ -70,6 +73,8 @@ export function BillCheck({
     checkBill.repeatedPages ||
     checkBill.pageNumbersSkip;
   const not = notCheckedItems(notRun, checkBill);
+  // Q22: assumed. Points about totals are never added, so there can be no amount to show.
+  const amount = amountInQuestion(findings, checkBill.lines);
   const cards = (some: Finding[]) => (
     <ul className="grid gap-3">
       {some.map((finding) => (
@@ -84,7 +89,7 @@ export function BillCheck({
               {rupees(finding.atStakePaise)}
             </Row>
             <span className="wrap-anywhere">{sentencesOf(finding)[0]}</span>
-            {finding.cases.length > 1 && (
+            {finding.cases.length > 1 && restOf(finding) && (
               <span className="wrap-anywhere">{restOf(finding)}</span>
             )}
             {markOf(marks, finding) && (
@@ -119,9 +124,11 @@ export function BillCheck({
       <Overview bill={bill} still={false} />
       {findings.length > 0 && (
         <>
-          <Row strong label={words.totalAtStake}>
-            {rupees(amountInQuestion(findings, checkBill.lines))}
-          </Row>
+          {amount > 0 && (
+            <Row strong label={words.totalAtStake}>
+              {rupees(amount)}
+            </Row>
+          )}
           <section className="grid gap-3">
             <h2 className="text-xl font-bold">
               {sayCheck.top(Math.min(3, findings.length))}

@@ -10,6 +10,7 @@ const places: Record<string, number> = {
   qty: 60,
   rate: 72,
   mrp: 82,
+  extra: 87,
   amount: 94,
 };
 
