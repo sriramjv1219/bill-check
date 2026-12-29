@@ -1,6 +1,11 @@
 import type { PageText, Word } from "../schema";
-import { withSerials, type Column, type Columns } from "./columns";
-import { hasPaise, toDates, toPaise, toQuantity } from "./figures";
+import {
+  withSerials,
+  type Column,
+  type ColumnName,
+  type Columns,
+} from "./columns";
+import { hasPaise, toDates, toMoney, toPaise, toQuantity } from "./figures";
 import type { Line, Piece } from "./lines";
 import {
   columnOf,
@@ -44,7 +49,9 @@ export function spell(text: string): string {
     ? `${digits(point[1]!)}.${point[2]}`
     : /^\d{1,3}([.,]\d{2,3})+$/.test(core) || /^\d+$/.test(core)
       ? digits(core)
-      : text;
+      : null;
+  // "-12.5" stays as it is, with its one minus.
+  if (number === null) return text;
   return brackets ? `(${number})` : minus ? `-${number}` : number;
 }
 
@@ -143,6 +150,7 @@ export type PhotoText = {
   section: string | null;
   sections: string[];
   group: Carry["group"];
+  dropsZeros: ColumnName[];
   /** Characters read in all. */
   letters: number;
   shape: number;
@@ -207,21 +215,25 @@ export function readPhotoText(
   found: Layout,
   carry: Carry,
 ): PhotoText {
-  const layout = respell({
-    ...found,
-    tables: found.tables.map((table, i) => {
-      const end = found.tables[i + 1];
-      const lines = found.lines.slice(
-        table.from,
-        end && end.from - end.heading,
-      );
-      const columns = withSerials(table.columns, lines);
-      return { ...table, columns: withNames(columns, lines, found.height) };
-    }),
-  });
+  const { dropsZeros, ...layout } = respell(
+    {
+      ...found,
+      tables: found.tables.map((table, i) => {
+        const end = found.tables[i + 1];
+        const lines = found.lines.slice(
+          table.from,
+          end && end.from - end.heading,
+        );
+        const columns = withSerials(table.columns, lines);
+        return { ...table, columns: withNames(columns, lines, found.height) };
+      }),
+    },
+    carry.dropsZeros,
+  );
   const last = layout.tables.at(-1);
   return {
     layout,
+    dropsZeros,
     ...readEntries(layout, carry, { loose: true }),
     letters: text.words.reduce((sum, word) => sum + word.text.length, 0),
     shape: text.shape,
@@ -235,14 +247,43 @@ function withMarks(text: string) {
   return found ? `${found[1]}-${found[2]}-${found[3]}` : text;
 }
 
+/** Money with only one decimal, such as 12.5 or -12.5. */
+const isShort = (text: string) =>
+  toPaise(text) === null && toMoney(text) !== null;
+
+/**
+ * The columns for money in which the bill drops zeros at the end of a number. It prints 500, 12.5 and 12.55, and never
+ * 12.50. A bill that prints 500.00 has many numbers that end in zero, and a reader seldom loses the last digit of one.
+ */
+function droppingZeros(
+  figures: { text: string; name: ColumnName }[],
+  before: ColumnName[],
+): ColumnName[] {
+  return (["rate", "mrp", "discount", "tax", "amount"] as const).filter(
+    (name) => {
+      const texts = figures.flatMap((one) =>
+        one.name === name ? [one.text] : [],
+      );
+      const two = texts.filter(hasPaise);
+      const ending = two.filter((text) => /0\D*$/.test(text)).length;
+      if (ending * 20 > two.length) return false;
+      const short = texts.filter(isShort).length;
+      return before.includes(name) || (short >= 2 && texts.length >= 5);
+    },
+  );
+}
+
 /** Reads the pieces that stand in a column for numbers as numbers. */
-function respell(layout: Layout): Layout {
+function respell(
+  layout: Layout,
+  before: ColumnName[] = [],
+): Layout & { dropsZeros: ColumnName[] } {
   const { lines, height } = layout;
   const place = (piece: Piece, columns: Column[]) => {
     const column = columnOf(piece, columns, height);
     return column && column !== "two" ? column : null;
   };
-  const spelled = lines.map((line, at): Line => {
+  const read = lines.map((line, at): Line => {
     if (isAside(layout, at)) return line;
     const columns = columnsAt(layout, at);
     const pieces = line.pieces.map((piece) => {
@@ -259,6 +300,46 @@ function respell(layout: Layout): Layout {
       // "2 days" is a quantity as it is.
       if (name === "qty" && toQuantity(text)) return piece;
       return { ...piece, text: spell(text) };
+    });
+    return { ...line, pieces };
+  });
+
+  const isMeant = ({ text }: Piece) => toPaise(text) !== null || isShort(text);
+  const moneyOn = (line: Line, at: number) =>
+    isAside(layout, at)
+      ? []
+      : line.pieces.flatMap((piece) => {
+          const name = place(piece, columnsAt(layout, at))?.name;
+          return name && isMoney(name) && isMeant(piece)
+            ? [{ piece, text: piece.text, name: name as ColumnName }]
+            : [];
+        });
+  // A total has one number. It can be printed with its zeros, also where the rows are not.
+  const isTotal = ({ pieces }: Line) => pieces.filter(isMeant).length < 2;
+  const [ofTotals, ofRows] = [true, false].map((total) =>
+    read.flatMap((line, at) =>
+      isTotal(line) === total ? moneyOn(line, at) : [],
+    ),
+  );
+  const dropsZeros = droppingZeros(ofRows!, before);
+  const totalsToo = !ofTotals!.some(({ text }) => /\.\d0$/.test(text));
+  /** Figures that are whole although they have no paise, or only one digit of them. */
+  const whole = new Set<Piece>();
+  const spelled = read.map((line, at) => {
+    const meant = new Set(
+      (isTotal(line) && !totalsToo ? [] : moneyOn(line, at)).flatMap(
+        ({ piece, name }) => (dropsZeros.includes(name) ? [piece] : []),
+      ),
+    );
+    if (!meant.size) return line;
+    const pieces = line.pieces.map((piece) => {
+      if (!meant.has(piece)) return piece;
+      const text = isShort(piece.text)
+        ? piece.text.replace(/\.\d/, "$&0")
+        : piece.text;
+      const right = { ...piece, text };
+      whole.add(right);
+      return right;
     });
     return { ...line, pieces };
   });
@@ -285,7 +366,7 @@ function respell(layout: Layout): Layout {
     figures
       .filter(({ piece, column }) => {
         const { all, paise } = count.get(column)!;
-        return !hasPaise(piece.text) && paise * 2 >= all;
+        return !whole.has(piece) && !hasPaise(piece.text) && paise * 2 >= all;
       })
       .map(({ piece }) => piece),
   );
@@ -306,6 +387,7 @@ function respell(layout: Layout): Layout {
   );
   return {
     ...layout,
+    dropsZeros,
     lines: kept,
     lost: new Set(
       kept.filter((_, i) =>

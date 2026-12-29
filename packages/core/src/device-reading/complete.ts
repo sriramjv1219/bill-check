@@ -1,5 +1,5 @@
 import reading from "../data/reading.json" with { type: "json" };
-import { hasPaise, toMoney, toPaise, toQuantity } from "./figures";
+import { hasPaise, toMoney, toQuantity } from "./figures";
 import { isNumber } from "./lines";
 import {
   columnOf,
@@ -115,7 +115,7 @@ function isMisColumned(entries: Entry[]): boolean {
         badRows++;
       whole = true;
     } else if (entry.is === "subtotal" && !entry.above && whole) {
-      if (badRows && Math.abs(total - toPaise(entry.amount.text)!) > 100)
+      if (badRows && Math.abs(total - toMoney(entry.amount.text)!) > 100)
         broken = true;
       total = 0;
       badRows = 0;

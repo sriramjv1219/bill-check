@@ -294,7 +294,11 @@ describe("S19.2 money with one decimal", () => {
   });
 
   test("in a photo, the reader can have lost a digit, so it is not clear", () => {
-    const { rows } = photo([headings, ...half, ...drugs]);
+    const paise = drugs.map((cells) => ({
+      ...cells,
+      rate: `${cells.rate}.00`,
+    }));
+    const { rows } = photo([headings, ...half.slice(0, 1), ...paise]);
     expect(rows[0]!.numbers.rate!.map(({ value }) => value)).toEqual([
       null,
       null,

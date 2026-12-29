@@ -124,6 +124,9 @@ export function readPhotoPage(
         ]),
       ],
       group: paddle.group ?? tesseract.group,
+      dropsZeros: paddle.dropsZeros.filter((name) =>
+        tesseract.dropsZeros.includes(name),
+      ),
       serial: serials.last,
       after: serials.after,
     },

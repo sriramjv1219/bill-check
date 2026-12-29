@@ -5,13 +5,13 @@ import {
   headingLine,
   type Column,
   type Columns,
+  type ColumnName,
 } from "./columns";
 import {
   hasPaise,
   nameAndDates,
   toDates,
   toMoney,
-  toPaise,
   toQuantity,
 } from "./figures";
 import { hospitalOf, readHeader } from "./header";
@@ -84,6 +84,8 @@ export type Carry = {
   sections: string[];
   /** What the first page prints above its table. Later pages often print it again. */
   above: string[] | null;
+  /** The columns for money in which this bill drops zeros at the end of a number: 500 and 12.5. */
+  dropsZeros?: ColumnName[];
   /** On a bill that prints the total of a group above its rows: the group that goes on. */
   group?: Group | null;
 };
@@ -124,20 +126,29 @@ export type Layout = {
 const textOf = (pieces: Piece[]) => pieces.map(({ text }) => text).join(" ");
 
 /** Everything on a line that is not a number. */
-const labelOf = (line: Line) =>
-  textOf(line.pieces.filter(({ text }) => !isNumber(text)));
+const labelOf = (line: Line, amount: Piece | null = null) =>
+  textOf(
+    line.pieces.filter((piece) => piece !== amount && !isNumber(piece.text)),
+  );
 
-/** The only money figure of a line, if everything else on it is text. */
-function onlyAmount(line: Line): Piece | null {
-  const numbers = line.pieces.filter(({ text }) => isNumber(text));
-  const [last] = numbers;
-  return numbers.length === 1 && last === line.pieces.at(-1) ? last! : null;
+/**
+ * The only money figure of a line, if everything else on it is text. In a PDF, "542.5" at the end of a line is one too.
+ * In a photo, it can have lost a digit.
+ */
+function onlyAmount(line: Line, loose: boolean): Piece | null {
+  const last = line.pieces.at(-1);
+  const others = line.pieces.slice(0, -1);
+  return last &&
+    (isNumber(last.text) || (!loose && toMoney(last.text) !== null)) &&
+    !others.some(({ text }) => isNumber(text))
+    ? last
+    : null;
 }
 
 /** The total on a line. "Pharmacy Discount" below zero is a line that the hospital took off, and no total. */
 function totalOn(label: string, amount: Piece, loose: boolean) {
   const total = totalOf(label, loose);
-  return total?.part && toPaise(amount.text)! < 0 ? null : total;
+  return total?.part && toMoney(amount.text)! < 0 ? null : total;
 }
 
 /** "Page 2 of 6" at the top or bottom of a page, also with a note beside it, or a small number alone at its edge. */
@@ -162,8 +173,8 @@ export function layOut(
     lines.filter(
       (line) =>
         isPageNumber(line) ||
-        (line.pieces.some(({ text }) => isNumber(text)) &&
-          isCarried(labelOf(line), loose)) ||
+        (line.pieces.some(({ text }) => toMoney(text) !== null) &&
+          isCarried(labelOf(line, onlyAmount(line, false)), loose)) ||
         (above.has(simple(textOf(line.pieces))) &&
           !line.pieces.some(({ text }) => hasPaise(text))),
     ),
@@ -198,8 +209,8 @@ export function layOut(
   }
   const table = lines.filter((line) => {
     if (aside.has(line)) return false;
-    const amount = onlyAmount(line);
-    const label = labelOf(line);
+    const amount = onlyAmount(line, loose);
+    const label = labelOf(line, amount);
     return !(
       amount &&
       (totalOf(label, loose) ||
@@ -208,8 +219,10 @@ export function layOut(
     );
   });
   const totals = lines.flatMap((line) => {
-    const amount = onlyAmount(line);
-    return amount && totalOf(labelOf(line), loose) ? toPaise(amount.text)! : [];
+    const amount = onlyAmount(line, loose);
+    return amount && totalOf(labelOf(line, amount), loose)
+      ? toMoney(amount.text)!
+      : [];
   });
   // Columns known by their headings go on. A guess is made again, because this page can have a column more.
   const found =
@@ -469,11 +482,11 @@ function headsOf(
     const columns = columnsAt(layout, at);
     if (isAside(layout, at) || !columns.length) return [];
     const bold = line.pieces.every((piece) => piece.bold);
-    const label = labelOf(line);
-    const amount = onlyAmount(line);
+    const amount = onlyAmount(line, loose);
+    const label = labelOf(line, amount);
     const dated = line.pieces.some(({ text }) => toDates(text));
     if (amount && !dated && /[a-z]{2}/i.test(label)) {
-      const paise = toPaise(amount.text)!;
+      const paise = toMoney(amount.text)!;
       const one = { line, paise, marked: false, bold };
       if (totalOn(label, amount, loose)) return [{ ...one, is: "end" }];
       if (
@@ -530,7 +543,7 @@ function headsOf(
     if (is !== "maybe") continue;
     const rows = proofs.get(line);
     if (!rows && !(bold && plainRows)) continue;
-    const name = labelOf(line);
+    const name = labelOf(line, onlyAmount(line, loose));
     const inside: boolean =
       !!group &&
       paise > 0 &&
@@ -569,8 +582,8 @@ export function readEntries(
   for (const [at, line] of lines.entries()) {
     if (isAside(layout, at) || !line.pieces.length) continue;
     const columns = columnsAt(layout, at);
-    const amount = onlyAmount(line);
-    const label = labelOf(line);
+    const amount = onlyAmount(line, loose);
+    const label = labelOf(line, amount);
     const head = heads.get(line);
     if (amount && head) {
       const { rows } = head;
@@ -744,7 +757,7 @@ export function toPage(
       });
   }
   page.totals = settle(totals, (a, b) =>
-    ((toPaise(a)! + toPaise(b)!) / 100).toFixed(2),
+    ((toMoney(a)! + toMoney(b)!) / 100).toFixed(2),
   );
   return page;
 }

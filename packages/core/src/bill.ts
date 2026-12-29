@@ -1,7 +1,7 @@
 import { categoryOfSection, type Category } from "./categories";
 import { alike } from "./device-reading/columns";
 import { isForeign, shown, shownName } from "./device-reading/compare";
-import { toDate, toMoney, toPaise, toQuantity } from "./device-reading/figures";
+import { toDate, toMoney, toQuantity } from "./device-reading/figures";
 import { saysHospital } from "./device-reading/header";
 import { settle, type Totals } from "./device-reading/settle";
 import type { Items } from "./items";
@@ -244,7 +244,7 @@ function totalsOnPage(page: PageRecord): Totals<Shown<number>> {
   if (!read) return phoneTotals(photoOf(page));
   const found: Totals<Shown<number>> = Object.fromEntries(
     Object.entries(read.totals).flatMap(([name, text]) => {
-      const value = toPaise(text);
+      const value = toMoney(text);
       return value === null ? [] : [[name, { value, clear: true }]];
     }),
   );
