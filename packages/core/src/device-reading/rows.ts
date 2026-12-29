@@ -19,6 +19,7 @@ import {
   isCarried,
   isSection,
   receiptOf,
+  saysPaid,
   simple,
   subtotalOf,
   totalOf,
@@ -145,6 +146,20 @@ function onlyAmount(line: Line, loose: boolean): Piece | null {
     : null;
 }
 
+/**
+ * A line in a list of advances: a day, amounts, and "Advance" behind them. The name of a charge stands before its
+ * amounts. Which of the amounts was paid is not known, so none is told.
+ */
+function isPayment({ pieces }: Line, loose: boolean) {
+  const last = pieces.at(-1);
+  return (
+    !!last &&
+    saysPaid(last.text, loose) &&
+    pieces.some(({ text }) => toDates(text)) &&
+    pieces.some(({ text }) => isNumber(text))
+  );
+}
+
 /** The total on a line. "Pharmacy Discount" below zero is a line that the hospital took off, and no total. */
 function totalOn(label: string, amount: Piece, loose: boolean) {
   const total = totalOf(label, loose);
@@ -173,6 +188,7 @@ export function layOut(
     lines.filter(
       (line) =>
         isPageNumber(line) ||
+        isPayment(line, loose) ||
         (line.pieces.some(({ text }) => toMoney(text) !== null) &&
           isCarried(labelOf(line, onlyAmount(line, false)), loose)) ||
         (above.has(simple(textOf(line.pieces))) &&
@@ -440,6 +456,20 @@ function readRow(
     }
   }
   const { figures } = row;
+  // A short name can stand halfway between two headings. Only a line with a quantity is a row without it: a receipt must
+  // not become a charge.
+  if (!row.text.length && figures.qty) {
+    const first = Math.min(...Object.values(figures).map(({ left }) => left));
+    row.text = line.pieces.filter((piece) => {
+      const column = columnOf(piece, columns, height);
+      return (
+        (!column || column === "two") &&
+        piece.right < first &&
+        /[a-z]{2}/i.test(piece.text) &&
+        !toDates(piece.text)
+      );
+    });
+  }
   const named = row.text.length > 0 || !!figures.qty;
   // A photo reader can miss the amount of a row, or anything else in it. The row is still there.
   const seen =

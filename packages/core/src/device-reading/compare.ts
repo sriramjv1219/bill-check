@@ -6,7 +6,13 @@ import type {
   VotedTotal,
 } from "../schema";
 import { alike } from "./columns";
-import { hasPaise, nameAndDates, toPaise, toQuantity } from "./figures";
+import {
+  hasPaise,
+  nameAndDates,
+  toDates,
+  toPaise,
+  toQuantity,
+} from "./figures";
 import { simple } from "./labels";
 import { median, type Line, type Piece } from "./lines";
 import type { PhotoText } from "./photo-text";
@@ -306,6 +312,17 @@ export function compareTotals(readings: Readings): VotedTotal[] {
   });
 }
 
+/** "07-10-2026 10:55" can be read as 10.55. Close behind a day, that is a time. */
+const isTime = ({ pieces }: Line, piece: Piece, height: number) => {
+  const before = pieces[pieces.indexOf(piece) - 1];
+  return (
+    !!before &&
+    toDates(before.text) !== null &&
+    piece.left - before.right < 1.2 * height &&
+    /^([01]?\d|2[0-3])\.[0-5]\d$/.test(piece.text)
+  );
+};
+
 /** Money that a reader saw, on a line that neither reader could name. */
 export function unexplained(readings: Readings): Piece[] {
   return readers.flatMap((reader) => {
@@ -317,7 +334,10 @@ export function unexplained(readings: Readings): Piece[] {
       named.has(line) ||
       other.some((entry) => isAtHeight(entry, line))
         ? []
-        : line.pieces.filter((piece) => hasPaise(piece.text)),
+        : line.pieces.filter(
+            (piece) =>
+              hasPaise(piece.text) && !isTime(line, piece, layout.height),
+          ),
     );
   });
 }

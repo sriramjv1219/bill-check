@@ -9,3 +9,6 @@ AGENTS.md
 .claude/skills/pdf
 test-bills/answers
 test-bills/more-answers
+
+# Working copies of other Claude Code sessions
+.claude/worktrees/

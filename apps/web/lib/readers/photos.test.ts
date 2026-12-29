@@ -325,7 +325,7 @@ test("S18 the accuracy of the photo rules", () => {
       "poor": {
         "everythingAgreed": "76.8",
         "figuresAgreed": "88.7",
-        "names": "83.2",
+        "names": "83.3",
         "paddle": "99.2",
         "tesseract": "82.3",
       },

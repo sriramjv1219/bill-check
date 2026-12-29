@@ -124,7 +124,7 @@ const besideReceipt = new Set(
     "no nos number ref dt date dated on by of via vide through for and to the in from " +
     "cash card upi cheque chq dd neft rtgs imps online bank transfer credit debit mode pos swipe " +
     "phonepe gpay google pay paytm bhim hdfc sbi icici axis kotak canara pnb " +
-    "patient party self family against admission initial interim further bill"
+    "ip op inpatient outpatient patient party self family against admission initial interim further bill"
   ).split(" "),
 );
 const isBesideReceipt = (word: string, loose: boolean) =>
@@ -154,6 +154,16 @@ export function receiptOf(text: string, loose = false): string | null {
   if (ref && /[a-z]/i.test(ref) && (word || (dated && receiptNumber.test(ref))))
     return ref;
   return word && (ref || dated) ? (ref ?? "") : null;
+}
+
+/** Whether a text says only that something was paid before, such as "Advance" or "Deposit Receipt". */
+export function saysPaid(text: string, loose: boolean): boolean {
+  const words = simple(text).match(/[a-z]{2,}/g) ?? [];
+  return (
+    words.some((word) =>
+      ["advance", "deposit", "receipt"].some((one) => same(word, one, loose)),
+    ) && words.every((word) => isBesideReceipt(word, loose))
+  );
 }
 
 /** Whether a text is something that only a page the right way up gives: money, a date, a heading or a total. */

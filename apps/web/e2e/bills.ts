@@ -102,11 +102,11 @@ export const label = (page: Page, number: number) =>
 
 /**
  * Lets time pass in the page, once page.clock is installed. Second by second, because saving on the phone takes real
- * time, and would seem to be stuck otherwise.
+ * time, and would seem to be stuck otherwise. On a busy computer, 5 ms for each second was too little.
  */
 export async function pass(page: Page, seconds: number) {
   for (let i = 0; i < seconds; i++) {
     await page.clock.runFor(1000);
-    await page.waitForTimeout(5);
+    await page.waitForTimeout(20);
   }
 }

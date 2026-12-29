@@ -216,6 +216,24 @@ describe("S19.2 headings that are hard to read", () => {
     }
   });
 
+  test("S31.4 a short name halfway between two headings is a name, and no regional language", () => {
+    const lines = [{ ...headings, code: "Code" }, ...drugs, row("ECG", 200, 1)];
+    // The heading of the codes goes from 15 to 18.2, and the one of the names begins at 25.
+    const text = page(lines, false);
+    for (const word of text.words)
+      if (word.text === "ECG") Object.assign(word, { left: 20.4, right: 22.8 });
+    for (const word of text.words)
+      if (word.text === "ZZ0101" && word.top > 19) word.right = 17;
+    const { rows, missingRows } = readPhotoPage(
+      { paddle: text, tesseract: text },
+      null,
+      firstPage,
+    );
+    expect(rows.at(-1)!.text.map(({ value }) => value)).toEqual(["ECG", "ECG"]);
+    expect(missingRows).toBe(false);
+    expect(readPdfPage(text, firstPage).page.rows.at(-1)!.text).toBe("ECG");
+  });
+
   test("a page where no line has a name is not complete", () => {
     const { why } = read([
       without(headings, "name"),

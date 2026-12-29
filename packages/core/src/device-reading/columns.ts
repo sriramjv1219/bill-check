@@ -463,7 +463,8 @@ export function columnsByTotal(
     (all, line) => all + (toPaise(amount.cells.get(line)!.text) ?? NaN),
     0,
   );
-  if (rows.length < 2 || !totals.includes(sum)) return null;
+  // Zeros add up to a total of zero in any column.
+  if (rows.length < 2 || !sum || !totals.includes(sum)) return null;
   const columns: Column[] = [
     { name: "amount", left: amount.left, right: amount.right },
   ];
