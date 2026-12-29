@@ -53,9 +53,15 @@ export type Answers = {
   may_also_flag?: string[];
 };
 
-/** What each bill holds. "60" are the first bills, and "more" the harder ones. */
-export function answers(set: "60" | "more" = "60"): Answers[] {
-  const keys = join(folder, set === "60" ? "answers" : "more-answers");
+const keyFolders = {
+  "60": "answers",
+  more: "more-answers",
+  checks: "checks-answers",
+};
+
+/** What each bill holds. "60" are the first bills, "more" the harder ones, and "checks" those for the checks. */
+export function answers(set: keyof typeof keyFolders = "60"): Answers[] {
+  const keys = join(folder, keyFolders[set]);
   return readdirSync(keys)
     .sort()
     .map((name) => JSON.parse(readFileSync(join(keys, name), "utf8")));
@@ -66,7 +72,7 @@ export const answer = (name: string) =>
 
 /** Where a made-up file is. Fails with the command to run if the bills have not been made. */
 export function billPath(name: string) {
-  for (const set of ["bills", "more"]) {
+  for (const set of ["bills", "more", "checks"]) {
     const path = join(folder, set, name);
     if (existsSync(path)) return path;
   }

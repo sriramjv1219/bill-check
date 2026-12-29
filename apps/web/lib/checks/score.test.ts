@@ -29,6 +29,19 @@ async function fromPdfs() {
   return bills;
 }
 
+/** The harder bills of the checks, as the phone reads them. */
+async function fromHarderPdfs() {
+  const bills = [];
+  for (const key of answers("checks")) {
+    const bill = billOfPages(await pagesOfPdf(key.files[0]!));
+    const order = new Map(
+      bill.lines.map(({ id }, i) => [id, key.lines[i]?.no ?? -1]),
+    );
+    bills.push({ key, bill, lineNo: (id: string) => order.get(id)! });
+  }
+  return bills;
+}
+
 /** The checks that are set live. Only these have to be right. */
 const live = rulesFile.rules
   .filter(({ setting }) => setting === "live")
@@ -46,6 +59,7 @@ function print(title: string, sheet: ReturnType<typeof scoreSheet>) {
 describe.each([
   ["all 60 answer keys", fromKeys, 10, 30],
   ["the 30 PDF bills, as read", fromPdfs, 1, 10],
+  ["the harder bills, as read", fromHarderPdfs, 0, 0],
 ] as const)("score sheet on %s", (title, load, withError, without) => {
   let sheet: ReturnType<typeof scoreSheet>;
   beforeAll(async () => {
