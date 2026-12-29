@@ -15,7 +15,7 @@ Status of every question: **assumed, waiting for the founder**.
 
 The mockup has sentences for only some checks. All new ones are listed under "Drafted wording" below.
 
-- **To change:** `wording/findings.ts` only. Small.
+- **To change:** `wording/index.ts` only. Small.
 
 ## Q3. CAL-06, advance receipts
 
@@ -49,7 +49,7 @@ The mockup has sentences for only some checks. All new ones are listed under "Dr
 
 - **Options:** (a) "Page 2, line 14", counted on the page; (b) show the item name only.
 - **Built:** (a). The word "line" tells it apart from a printed row number.
-- **To change:** one function in `wording/findings.ts`. Small.
+- **To change:** one function in `wording/index.ts`. Small.
 
 ## Q8. Which charges have "no detail"?
 

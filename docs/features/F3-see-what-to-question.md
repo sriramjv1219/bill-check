@@ -221,4 +221,4 @@ Kept up to date while building, so a new session can continue from here.
 | Stage             | State                                                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 0. Starting point | Done on 29 December 2026. On main, `npm run check` passed and `npm run e2e` had 756 passed, 14 skipped. Branch `f3-see-what-to-question` created |
-| 1. This document  | Written, in review                                                                                                                               |
+| 1. This document  | Done. Three reviews against the design: 18, then 6, then 0 findings. All 24 fixed. Waits for the founder's approval                              |
