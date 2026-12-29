@@ -116,7 +116,7 @@ export function amountInQuestion(
   const amounts = new Map(
     lines.map(({ id, amountPaise }) => [id, amountPaise ?? 0]),
   );
-  // These count days, and no particular row. A repeated row can be the extra day itself.
+  // These count days, and no particular row. A repeated row, or one dated outside the stay, can be the extra day.
   const nights: CheckId[] = ["LOS-01", "ROOM-OVERLAP"];
   const days: CheckId[] = [...nights, "DAILY-EXCESS"];
   const counted = new Map<string, number>();
@@ -125,7 +125,8 @@ export function amountInQuestion(
     if (!days.includes(checkId))
       for (const [id, paise] of Object.entries(perLine)) {
         counted.set(id, Math.max(counted.get(id) ?? 0, paise));
-        if (checkId === "DUP-01") repeated.set(id, paise);
+        if (checkId === "DUP-01" || checkId === "LOS-03")
+          repeated.set(id, Math.max(repeated.get(id) ?? 0, paise));
       }
   const upTo = (id: string, paise: number) =>
     Math.min(paise, Math.max(amounts.get(id) ?? 0, 0));

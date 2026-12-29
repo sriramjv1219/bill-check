@@ -332,3 +332,47 @@ describe("found by the second review", () => {
     );
   });
 });
+
+describe("found by the third review", () => {
+  test("S41.2 a day that is also dated after discharge is counted once", () => {
+    const lines = [1, 2, 3, 4, 5, 6].map((from) =>
+      line({
+        at: from,
+        section: "Room charges",
+        category: "room",
+        itemId: "general-ward-bed",
+        perDay: true,
+        text: "General Ward Bed Charges",
+        from: `2026-03-0${from}`,
+        to: `2026-03-0${from}`,
+        qtyMilli: 1000,
+        ratePaise: 300_000,
+        amountPaise: 300_000,
+      }),
+    );
+    const { findings } = run({
+      lines,
+      admitted: "2026-03-01",
+      discharged: "2026-03-05",
+    });
+    expect(findings.map(({ checkId }) => checkId).sort()).toEqual([
+      "LOS-01",
+      "LOS-03",
+    ]);
+    expect(amountInQuestion(findings, lines)).toBe(300_000);
+  });
+
+  test("S41.6 S41.10 repeated rows with no quantity or rate are listed", () => {
+    const bare = (at: number) => test_(at, { qtyMilli: null, ratePaise: null });
+    const { findings, notRun } = run({ lines: [bare(1), bare(2)] });
+    expect(findings).toEqual([]);
+    expect(notRun).toContainEqual(
+      expect.objectContaining({ checkId: "DUP-01", reason: "not_printed" }),
+    );
+  });
+
+  test("S40.2 the same item of two batches is no repeat", () => {
+    const lines = [test_(1, { mrpPaise: 1000 }), test_(2, { mrpPaise: 1100 })];
+    expect(of({ lines }, "DUP-01")).toEqual([]);
+  });
+});

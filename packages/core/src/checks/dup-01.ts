@@ -9,17 +9,23 @@ export const dup01: Check = (bill) => {
   const returned = returnedOn(bill.lines);
   const first = new Map<string, CheckLine>();
   const undated = new Map<string, CheckLine>();
+  const bare = new Map<string, CheckLine>();
   const left: [Reason, CheckLine][] = [];
   for (const line of bill.lines) {
     const { from, to, qtyMilli, ratePaise, amountPaise } = line;
     const name = nameOf(line);
-    if (
-      qtyMilli === null ||
-      ratePaise === null ||
-      (amountPaise ?? 0) <= 0 ||
-      returned(line)
-    )
+    if ((amountPaise ?? 0) <= 0 || returned(line)) continue;
+    // With no quantity or rate two rows cannot be told to be the same. Where they look like one, they are listed.
+    if (qtyMilli === null || ratePaise === null) {
+      const same = [line.section, name, from, amountPaise].join("|");
+      const before = bare.get(same);
+      const reason = line.unreadFigures.some((figure) => figure !== "mrp")
+        ? "figure_not_read"
+        : "not_printed";
+      if (before) left.push([reason, before], [reason, line]);
+      else bare.set(same, line);
       continue;
+    }
     // A row with no date is never a repeat. Where it looks like one, it is listed.
     if (!from) {
       const same = [line.section, name, qtyMilli, ratePaise].join("|");
@@ -37,6 +43,8 @@ export const dup01: Check = (bill) => {
       qtyMilli,
       ratePaise,
       amountPaise,
+      // Another MRP is another batch.
+      line.mrpPaise,
     ].join("|");
     const other = first.get(key);
     if (!other) {
