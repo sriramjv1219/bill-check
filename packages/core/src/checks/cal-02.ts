@@ -111,7 +111,13 @@ export const cal02: Check = (bill, { allowancePaise }) => {
       (higher && coversMore(bill, section, subtotal.paise, allowancePaise)
         ? "nested_subtotals"
         : null) ??
-      (higher && bill.taxUnclear ? "totals_unclear" : null) ??
+      // The tax of the bill can be what stands above the rows.
+      (higher &&
+      (bill.taxUnclear ||
+        subtotal.paise - full <=
+          Math.abs(bill.totals.tax ?? 0) + allowancePaise)
+        ? "totals_unclear"
+        : null) ??
       (higher && !bill.pagesProven ? "pages_unproven" : null);
     if (why)
       result.notRun.push({

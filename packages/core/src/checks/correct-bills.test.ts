@@ -346,3 +346,53 @@ describe("what the phone marks for CAL-06 and the tax", () => {
     }
   });
 });
+
+describe("found by the third review", () => {
+  test("S37.5 a subtotal with the tax that is read as the bill's tax", () => {
+    const bill = emptyBill({
+      lines: [row(100_000)],
+      subtotals: [{ section: "Pharmacy", paise: 105_000, page: 1 }],
+      totals: { gross: 105_000, tax: 5000 },
+    });
+    expect(points(bill, "CAL-02")).toEqual([]);
+  });
+
+  test("S37.5 an amount to pay after the advance, with tax or no gross total", () => {
+    const after = { net: 650_000, credited: 400_000, balance: 650_000 };
+    for (const totals of [{ ...after, gross: 1_000_000, tax: 50_000 }, after])
+      expect(
+        points(emptyBill({ lines: [row(1_000_000)], totals }), "CAL-07"),
+      ).toEqual([]);
+  });
+
+  test("S37.4 a balance after a part of the advance was given back", () => {
+    const totals = {
+      gross: 2_000_000,
+      net: 2_000_000,
+      credited: 1_000_000,
+      balance: 1_200_000,
+    };
+    const bill = emptyBill({ totals, advanceUnclear: true });
+    expect(points(bill, "CAL-07")).toEqual([]);
+  });
+
+  test("S37.5 S37.6 a medicine that was given back is not counted as charged", () => {
+    const lines = [
+      line({ ratePaise: 15_000, mrpPaise: 12_000, amountPaise: 30_000 }),
+      line({
+        at: 2,
+        qtyMilli: null,
+        ratePaise: 15_000,
+        mrpPaise: 12_000,
+        amountPaise: -30_000,
+      }),
+    ];
+    expect(points(emptyBill({ lines }), "RX-01")).toEqual([]);
+  });
+
+  test("S37.5 the sentence speaks of a discount only where one was counted", () => {
+    const lines = [line({ discount: { paise: 100 }, amountPaise: 1500 })];
+    const bill = emptyBill({ lines, totals: { discount: 100 } });
+    expect(points(bill, "CAL-01")[0]!.cases[0]!.template).toBe("quantityRate");
+  });
+});

@@ -227,9 +227,10 @@ describe("CAL-07", () => {
       run("CAL-07", { totals: { gross: 1000, net: 1500 } }).found[0],
     ).toMatchObject({ class: "likely_error", atStakePaise: 500 });
     expect(
-      run("CAL-07", { totals: { net: 1000, credited: 400, balance: 900 } })
-        .found[0],
-    ).toMatchObject({ atStakePaise: 300 });
+      run("CAL-07", {
+        totals: { net: 100_000, credited: 40_000, balance: 90_000 },
+      }).found[0],
+    ).toMatchObject({ atStakePaise: 30_000 });
   });
 
   test("S37.5 discount, tax and round-off on a correct bill give nothing", () => {

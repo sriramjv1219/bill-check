@@ -42,7 +42,10 @@ export const cal01: Check = (bill, { allowancePaise }) => {
       lineIds: [line.id],
       perLine: { [line.id]: amountPaise - most },
       atStakePaise: amountPaise - most,
-      template: line.discount || line.tax ? "quantityRateLess" : "quantityRate",
+      template:
+        most === Math.round((qtyMilli * ratePaise) / 1000)
+          ? "quantityRate"
+          : "quantityRateLess",
       values: {
         place: placeOf(line),
         qty: quantity(qtyMilli),

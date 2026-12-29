@@ -23,7 +23,17 @@ export const overMrp =
     const unchecked = new Map<Reason, CheckLine[]>();
     const skip = (reason: Reason, line: CheckLine) =>
       unchecked.set(reason, [...(unchecked.get(reason) ?? []), line]);
+    // What was given back is taken off elsewhere, so nothing is claimed for a medicine or item with a return.
+    const returned = new Set(
+      lines
+        .filter(({ amountPaise }) => (amountPaise ?? 0) < 0)
+        .map(({ itemId, text }) => itemId ?? text),
+    );
     for (const line of lines) {
+      if (returned.has(line.itemId ?? line.text)) {
+        skip("totals_unclear", line);
+        continue;
+      }
       const { mrpPaise: mrp, ratePaise: rate, qtyMilli, amountPaise } = line;
       if (mrp === null || rate === null || mrp <= 0) {
         const unread = line.unreadFigures.some(

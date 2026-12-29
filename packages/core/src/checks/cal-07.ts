@@ -61,27 +61,34 @@ function amountToPay(
   return point("Amount to pay", "net", most, net);
 }
 
+/**
+ * Whether the amount to pay is the whole amount. "Net Payable" can also be printed after the advance, and then the
+ * advance is off it already.
+ */
+function isWhole({ totals, lines }: CheckBill, allowance: number) {
+  const { gross, discount = 0, tax = 0, roundOff = 0, net = 0 } = totals;
+  const after = gross === undefined ? null : gross - Math.abs(discount);
+  return [
+    ...(after === null
+      ? []
+      : [after, after + Math.abs(tax) + roundOff, gross!]),
+    ...(lines.length ? [amountsOf(lines)] : []),
+  ].some((whole) => Math.abs(whole - net) <= allowance);
+}
+
 /** The amount to pay less the advance against the balance. */
-function balanceDue(
-  { totals, otherPayments }: CheckBill,
-  allowance: number,
-): Part {
+function balanceDue(bill: CheckBill, allowance: number): Part {
+  const { totals, otherPayments, advanceUnclear } = bill;
   const { net, credited, balance } = totals;
   if (net === undefined || credited === undefined || balance === undefined)
     return "not_printed";
-  // Q11: assumed. Somebody else pays a part, and that amount is not read.
-  if (otherPayments) return "payments_unclear";
+  // Q11: assumed. Somebody else pays a part, and that amount is not read. A refund changes the balance too.
+  if (otherPayments || advanceUnclear) return "payments_unclear";
   const due = net - Math.abs(credited);
-  // "Net Payable" printed after the advance is what is left to pay: the advance is off it already.
-  const { gross, discount = 0 } = totals;
-  if (
-    gross !== undefined &&
-    Math.abs(balance - net) <= allowance &&
-    Math.abs(gross - Math.abs(discount) - Math.abs(credited) - net) <= allowance
-  )
-    return "totals_unclear";
   // More was paid than the bill comes to. A balance can then be what is to be given back.
   if (due < 0) return "payments_unclear";
+  if (Math.abs(balance - net) <= allowance && !isWhole(bill, allowance))
+    return "totals_unclear";
   return againstFamily(balance, due, allowance)
     ? point("Balance", "balance", due, balance)
     : null;
