@@ -12,12 +12,10 @@ test("S8.7 discarding stops a worker and a slow request, and nothing arrives lat
   });
   await openUpload(page);
   await page.waitForFunction(() => window.testTools);
-  const failed = page.waitForEvent("requestfailed");
+  const failed = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("/icon.svg"),
+  );
   const started = page.waitForRequest("**/icon.svg");
-  const closed = page.waitForEvent("worker").then(async (worker) => {
-    await worker.waitForEvent("close");
-    return "closed";
-  });
   await page.evaluate(() => {
     void window.testTools!.startWork("/icon.svg").then((result) => {
       sessionStorage.setItem("result", result);
@@ -33,13 +31,14 @@ test("S8.7 discarding stops a worker and a slow request, and nothing arrives lat
     await held;
     await route.continue();
   });
-  await discard(page);
-  expect((await failed).url()).toContain("/icon.svg");
-  expect(await closed).toBe("closed");
-  expect(page.workers()).toEqual([]);
+  // Not awaited yet: the last tap may wait for that page to open, and it opens only after the checks below.
+  const discarded = discard(page);
+  await failed;
+  await expect.poll(() => page.workers().length).toBe(0);
 
   answer();
   open();
+  await discarded;
   await expect(heading(page)).toHaveText(wording.start.heading);
   await expect(page.getByText(wording.erased)).toBeVisible();
   expect(await stored(page)).toMatchObject({
