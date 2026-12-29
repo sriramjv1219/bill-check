@@ -3,6 +3,7 @@ import { pageOf, type Cells } from "../device-reading/made-up-page";
 import { readPdfPage } from "../device-reading/read-pdf";
 import { firstPage } from "../device-reading/rows";
 import { items } from "../items";
+import type { Word } from "../schema";
 import { newBill, newPage, type PageRecord } from "../reading";
 import { withTerms } from "../terms";
 import { toCheckBill } from "./input";
@@ -23,7 +24,7 @@ const of = (id: CheckId, changes: Partial<CheckBill>) => {
 };
 
 /** Twelve rows, the first with tax of 5% under the headings given, read from the text of a PDF page. */
-function taxed(headings: Cells) {
+function taxed(headings: Cells, change = (words: Word[]) => words) {
   const extra = Object.keys(headings);
   const rows: Cells[] = Array.from({ length: 12 }, (_, i) => ({
     no: String(i + 1),
@@ -45,7 +46,11 @@ function taxed(headings: Cells) {
     ...headings,
     amount: "Amount",
   };
-  const { page, why, carry } = readPdfPage(pageOf([top, ...rows]), firstPage);
+  const text = pageOf([top, ...rows]);
+  const { page, why, carry } = readPdfPage(
+    { ...text, words: change(text.words) },
+    firstPage,
+  );
   const record: PageRecord = {
     ...newPage(1, 1, "pdf"),
     pdf: { why, page, noMoney: false, carry },
@@ -71,6 +76,44 @@ test.each<Cells>([
   expect(notRun).toContainEqual(
     expect.objectContaining({ checkId: "CAL-01", reason: "totals_unclear" }),
   );
+});
+
+/** The word of the heading, replaced by these words at these places. */
+const instead =
+  (word: string, ...by: [string, number, number][]) =>
+  (words: Word[]) =>
+    words.flatMap((one) =>
+      one.text === word
+        ? by.map(([text, left, right]) => ({ ...one, text, left, right }))
+        : [one],
+    );
+
+test.each([
+  ["two texts", instead("GST Rate", ["GST", 74.8, 77.5], ["Rate", 78.6, 82])],
+  [
+    "one text with the rate beside it",
+    (words: Word[]) =>
+      instead("Rate", ["Rate GST Rate", 69, 82])(
+        words.filter((one) => one.text !== "GST Rate"),
+      ),
+  ],
+])("S37.1 Q21 a GST Rate heading that comes as %s is read", (_, change) => {
+  const { page, why, bill } = taxed({ mrp: "GST Rate" }, change);
+  expect(why).toBe(null);
+  expect(page.rows).toHaveLength(12);
+  expect(page.rows[0]!.rate).toBe("6000.00");
+  expect(page.taxUnclear).toBe(true);
+  expect(
+    runChecks(bill).findings.filter(({ checkId }) => checkId === "CAL-01"),
+  ).toEqual([]);
+});
+
+test("S37.1 Q21 a tax of 28% that was rounded up is no point", () => {
+  const result = of("CAL-01", {
+    lines: [line({ qtyMilli: 1000, ratePaise: 9999, amountPaise: 12800 })],
+    taxUnclear: true,
+  });
+  expect(result).toEqual({ found: [], reasons: ["totals_unclear"] });
 });
 
 test("S37.1 Q21 with tax that is not read, a row far above any tax is still a point", () => {

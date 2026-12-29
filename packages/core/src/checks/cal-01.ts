@@ -41,7 +41,10 @@ export const cal01: Check = (bill, { allowancePaise }) => {
     const most = Math.max(...ways);
     if (amountPaise - most <= allowancePaise) continue;
     // Q21: assumed. Where the bill has tax that is not read, what stands above the sum can be tax.
-    if (bill.taxUnclear && amountPaise - most <= (most * mostTax) / 100) {
+    if (
+      bill.taxUnclear &&
+      amountPaise - most <= (most * mostTax) / 100 + allowancePaise
+    ) {
       skip("totals_unclear", line);
       continue;
     }

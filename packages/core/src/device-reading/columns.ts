@@ -78,7 +78,10 @@ const namesTax = (text: string) =>
   );
 
 /** "GST Rate" is one heading of a tax, and not "GST" beside "Rate". */
-const isTaxRate = (text: string) => /(gst|tax|cess|vat)\W*rate\W*$/i.test(text);
+const isTaxRate = (text: string) =>
+  /^\W*((central|state|service)\W*)?(((c|s|i|ut)?gst|tax|cess|vat)\W*)+rate\W*$/i.test(
+    text.replaceAll(".", ""),
+  );
 
 /** The texts of two or more headings that came as one, or null. "Service CodeServices" is without a space between them. */
 function headingsIn(text: string, loose: boolean): string[] | null {
@@ -138,9 +141,15 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       const isOwn = name && headingOf(pieces[end]!.text, false);
       const longer = headingOf(text, loose && !isOwn);
       if (longer) [name, taken] = [longer, end - at + 1];
+      // Then the "Rate" is that of the tax, and no column of its own.
+      else if (isTaxRate(text)) [name, taken] = [null, end - at + 1];
     }
-    const { left, text } = pieces[at]!;
+    const { left } = pieces[at]!;
     const { right } = pieces[at + taken - 1]!;
+    const text = pieces
+      .slice(at, at + taken)
+      .map((piece) => piece.text)
+      .join(" ");
     const isTax = !name && namesTax(text);
     at += taken;
     const last = found.at(-1);
