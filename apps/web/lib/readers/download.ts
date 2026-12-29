@@ -2,6 +2,7 @@ import { settings } from "@bill-check/core";
 import { askSite, siteAnswers, Updated } from "../check/updated";
 import { byAddress, files, folder, totalSize, type ReaderFile } from "./files";
 import { anyOf } from "./signals";
+import { siteCookies } from "./site-cookies";
 
 // Gets the reader files: from the phone if they are there, otherwise from our own site. Each one is checked before it
 // is kept or used.
@@ -44,7 +45,7 @@ async function isCached({ name }: ReaderFile) {
   const response = await fetch(folder + name, {
     cache: "only-if-cached",
     mode: "same-origin",
-    credentials: "omit",
+    credentials: siteCookies,
   }).catch(() => null);
   void response?.body?.cancel().catch(() => {});
   if (response?.ok) found.add(name);
@@ -98,7 +99,7 @@ async function fetchFile(
     wait();
     const response = await fetch(folder + file.name, {
       signal,
-      credentials: "omit",
+      credentials: siteCookies,
       // A second try must not get the same damaged copy again.
       cache: file.name in tried ? "reload" : "default",
     });

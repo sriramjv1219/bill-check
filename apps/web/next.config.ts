@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
-import { hasPhoneTests, phoneTestHeaders } from "./lib/phone-tests/enabled.mts";
+import {
+  hasPhoneTests,
+  isPreview,
+  phoneTestHeaders,
+} from "./lib/phone-tests/enabled.mts";
 import { securityHeaders } from "./lib/security-policy.mts";
 
 // The test build adds the tools in lib/test-tools. It has its own folder and is never published.
@@ -20,6 +24,7 @@ const nextConfig: NextConfig = {
   env: {
     TEST_TOOLS: testBuild ? "on" : "off",
     PHONE_TESTS: phoneTests ? "on" : "off",
+    PRIVATE_PREVIEW: isPreview(process.env) ? "on" : "off",
   },
   // page.phone-test.tsx is a page only where the phone tests are.
   pageExtensions: [...(phoneTests ? ["phone-test.tsx"] : []), "tsx", "ts"],

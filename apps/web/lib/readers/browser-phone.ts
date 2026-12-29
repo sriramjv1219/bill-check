@@ -4,6 +4,7 @@ import { redraw } from "../check/picture";
 import { getTools, haveTools } from "./download";
 import type { Phone } from "./phone";
 import { startReader } from "./readers";
+import { siteCookies } from "./site-cookies";
 
 // The phone itself: what the browser says about it, and what it can do.
 
@@ -85,7 +86,7 @@ export const browserPhone: Phone = {
       },
       body: JSON.stringify(body),
       signal,
-      credentials: "omit",
+      credentials: siteCookies,
       cache: "no-store",
     }),
 };

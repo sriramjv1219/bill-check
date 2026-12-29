@@ -744,6 +744,7 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 **Stage 6**
 
 - **The phone tests have a page of their own,** `/phone-test`. Only a private preview and the test build contain it. The live build does not, and a test proves it. Vercel's build cache is told the two apart, so files of a preview never reach the live site.
+- **A preview sends our own site's cookies.** Vercel's sign-in protects a preview, and our requests without cookies were refused there, so no photo could be read. Found on the first preview, on 29 December 2026. The live site still sends no cookies, and a test proves it.
 - **The app does not know of the tests.** A recorder watches what it shows and saves. It keeps times and counts in this browser, nothing of a bill, and sends nothing.
 - **4 threads work under our security policy.** On a fast Mac the first reader then took about 2 seconds a page instead of 4.5, and found the same. The app still uses one. That is decided after S35.1.
 - **A browser cannot tell the memory while threads are used,** because threads that wait for work do not answer.

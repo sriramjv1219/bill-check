@@ -16,7 +16,7 @@ These are the tests of S35. They need two Android phones: an ordinary one, and o
 
 ## 2. Open the test page
 
-Open the link in **Chrome** on the phone. Then add `/phone-test` to the end of the address.
+Open the link in **Chrome** on the phone. When the start page is there, change the address so that `/phone-test` comes straight after `.vercel.app`, with nothing behind it.
 
 If it says that the page does not exist, check in Vercel under Settings, Environment Variables, that "Automatically expose System Environment Variables" is on, and deploy again. The live site never has this page.
 

@@ -103,10 +103,18 @@ test("S19.5 S34.2 a PDF bill is read on the live build, and nothing is sent", as
 
 test("S22.1 S34.2 a photo is read on the live build by the real readers, and nothing is sent", async ({
   page,
+  baseURL,
 }, { project }) => {
   test.skip(project.name === "phone", "once in a run is enough");
   test.setTimeout(90_000);
   const photo = billFile("bill-004-page-01.jpg");
+  // A cookie on our address stays out of every request for a reading file.
+  await page.context().addCookies([{ name: "any", value: "1", url: baseURL! }]);
+  const downloads: Promise<Record<string, string>>[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(`${folder}/`))
+      downloads.push(request.allHeaders());
+  });
   await openUpload(page);
   await addPages(page, wording.upload.choosePhotos, [photo]);
   await button(page, wording.upload.read).click();
@@ -118,6 +126,9 @@ test("S22.1 S34.2 a photo is read on the live build by the real readers, and not
   const [first] = answer("bill-004").lines;
   await expect(page.getByText(rupees(first!.amount)).first()).toBeVisible();
   await expect(page.getByText(wording.firstLook.pageNotRead)).toHaveCount(0);
+  const sent = await Promise.all(downloads);
+  expect(sent.length).toBeGreaterThanOrEqual(files.length);
+  expect(sent.filter(({ cookie }) => cookie)).toEqual([]);
 });
 
 // What is missing is an error of the browser, so these tests do not use the usual watch on errors.
