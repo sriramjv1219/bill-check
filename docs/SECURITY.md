@@ -25,7 +25,7 @@ Never save names, UHID, bill number, phone, address, policy number, exact dates 
 - **Scripts from elsewhere.** Strict content security policy, no third-party scripts, connections only to our own site.
 - **AI outside India.** Accept only India model profiles.
 - **Keys in a public repository.** `.env` files are ignored and commits are scanned. The live site signs in to AWS without a stored key.
-- **Pull requests from strangers.** Preview builds get no secrets and use the stand-in reader.
+- **Pull requests from strangers.** Preview builds get no secrets and use the stand-in reader. They also have a page for tests on a phone, `/phone-test`, which the live site never has.
 - **Spending.** Check page and cost limits before every AI call.
 
 ## Accepted risks: do not add protection for these without asking

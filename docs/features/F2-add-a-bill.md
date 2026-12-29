@@ -571,7 +571,7 @@ This is Stage 6. It also holds the phone test that was planned first. **Nothing 
 
 **What a private preview cannot show.** Without a cable, the memory figure is an estimate by the browser, if the phone's browser gives one at all.
 
-**Tested alone by** the founder, with steps written for each test.
+**Tested alone by** the founder, with the steps in [F2-phone-tests.md](F2-phone-tests.md).
 
 ---
 
@@ -741,6 +741,14 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **A figure that neither reader could see is marked "not clear" too.** If the bill leaves it empty, the mark is not needed. On the made-up bills it was printed all 5 times, so hiding the mark would hide real misses.
 - **A check from before Stage 5 cannot be opened,** because more is saved now. The family is asked to start again. Nothing is live yet, so this concerns only our own tests.
 
+**Stage 6**
+
+- **The phone tests have a page of their own,** `/phone-test`. Only a private preview and the test build contain it. The live build does not, and a test proves it. Vercel's build cache is told the two apart, so files of a preview never reach the live site.
+- **The app does not know of the tests.** A recorder watches what it shows and saves. It keeps times and counts in this browser, nothing of a bill, and sends nothing.
+- **4 threads work under our security policy.** On a fast Mac the first reader then took about 2 seconds a page instead of 4.5, and found the same. The app still uses one. That is decided after S35.1.
+- **A browser cannot tell the memory while threads are used,** because threads that wait for work do not answer.
+- **While one photo is read, nothing on the screen changes** except the turning circle: about 7 seconds on a fast Mac, so longer on a phone. S35.6 is judged on the download, and this time is reported next to it.
+
 ## Where each requirement is covered
 
 | Requirement                                              | Story              |
@@ -797,12 +805,12 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage                      | State                                                                                                                     |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                            |
-| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)                                                   |
-| 2. This document           | Approved on 28 December 2026                                                                                              |
-| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                 |
-| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Accepted by the founder |
-| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Accepted by the founder on 29 December 2026            |
-| 6. Final tests             | Not started. Needs two phones and the 20 photos, which have not been taken yet                                            |
+| Stage                      | State                                                                                                                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                                                                                               |
+| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)                                                                                                                      |
+| 2. This document           | Approved on 28 December 2026                                                                                                                                                                 |
+| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                                                                                    |
+| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Accepted by the founder                                                                    |
+| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Accepted by the founder on 29 December 2026                                                                               |
+| 6. Final tests             | The test page, its steps and the scorer for the 20 photos are built and tried in desktop Chrome. **Nothing is tested on a phone yet.** Needs a private preview, two phones and the 20 photos |

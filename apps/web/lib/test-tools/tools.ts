@@ -5,6 +5,7 @@ import { getTools } from "../readers/download";
 import type { Seen } from "../readers/messages";
 import { startReader, type Reader, type ReaderName } from "../readers/readers";
 import "./forced";
+import { scorePhoto } from "./photo-test";
 
 // Tools for the browser tests. Only the test build contains them (see next.config.ts).
 
@@ -55,6 +56,9 @@ const testTools = {
     }
     return found;
   },
+
+  /** Compares what the readers saw with the answers of the printed test pages (S35.8). */
+  scorePhoto,
 
   /** Starts the WebAssembly worker and returns what it could and could not do. */
   runWasmWorker: (outside: string) =>

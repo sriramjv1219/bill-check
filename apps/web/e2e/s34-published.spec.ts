@@ -65,7 +65,12 @@ test("S25.10 the live build has no made-up AI, no page label and no switches", a
   expect(all.length).toBeGreaterThan(10);
   // The routes are there, which shows that this looks in the right place.
   expect(all.some((text) => text.includes("PAGE_TOO_LARGE"))).toBe(true);
-  for (const word of ["x-made-up", "made-up, for tests", "window.forced"])
+  for (const word of [
+    "x-made-up",
+    "made-up, for tests",
+    "window.forced",
+    "phone-test",
+  ])
     expect(all.filter((text) => text.includes(word)).length, word).toBe(0);
 
   for (const route of ["sessions", "allowance", "read"]) {
@@ -78,6 +83,12 @@ test("S25.10 the live build has no made-up AI, no page label and no switches", a
     expect(response.headers()["cache-control"]).toBe("no-store");
     expect((await request.get(`/api/v1/${route}`)).status()).toBe(405);
   }
+});
+
+test("S35 the live build has no page for the phone tests", async ({
+  request,
+}) => {
+  expect((await request.get("/phone-test")).status()).toBe(404);
 });
 
 test("S19.5 S34.2 a PDF bill is read on the live build, and nothing is sent", async ({

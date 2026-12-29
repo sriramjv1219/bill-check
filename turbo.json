@@ -9,6 +9,7 @@
     },
     "build": {
       "dependsOn": ["^build", "typecheck"],
+      "env": ["VERCEL_ENV", "BILL_CHECK_TEST_BUILD"],
       "outputs": [
         ".next/**",
         "!.next/cache/**",
