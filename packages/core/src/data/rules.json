@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rules": [
     {
       "checkId": "CAL-01",
@@ -22,6 +22,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 2,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "likely_error",
@@ -49,6 +56,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 2,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "likely_error",
@@ -76,6 +90,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 2,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "likely_error",
@@ -103,6 +124,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 2,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "likely_error",
@@ -130,6 +158,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 2,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "likely_error",
@@ -157,6 +192,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 2,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "likely_error",
@@ -184,6 +226,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 2,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "likely_error",
@@ -211,6 +260,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 2,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "likely_error",

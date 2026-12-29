@@ -21,13 +21,39 @@ export const cannot = (
   notRun: [{ reason, pages: [], lineIds: [], ...more }],
 });
 
-/** A discount or tax in paise, of an amount. Null if it could not be read. */
-export function lessPaise(less: Less | null, of: number): number | null {
-  if (less === null) return 0;
+/** What a discount or tax can be in paise, of an amount. Null if it could not be read. */
+export function lessOptions(less: Less | null, of: number): number[] | null {
+  if (less === null) return [0];
   if (less === "unread") return null;
-  return "paise" in less
-    ? less.paise
-    : Math.round((of * less.basisPoints) / 10_000);
+  return [
+    ...(less.paise === undefined ? [] : [less.paise]),
+    ...(less.basisPoints === undefined
+      ? []
+      : [Math.round((of * less.basisPoints) / 10_000)]),
+  ];
+}
+
+/**
+ * The most that a line can come to in a total: a total can be of the amounts before the discount of each line, or have
+ * its tax in it. Null if a discount or tax could not be read.
+ */
+export function fullOf({ amountPaise, discount, tax }: CheckLine) {
+  const amount = amountPaise ?? 0;
+  // Money given back is taken as it is printed.
+  if (amount < 0) return amount;
+  const off = lessOptions(discount, amount);
+  const taxed = lessOptions(tax, amount);
+  if (off === null || taxed === null) return null;
+  // The percentage was taken of the figure before the discount, which is above the amount.
+  const percent =
+    discount && discount !== "unread" && discount.basisPoints !== undefined
+      ? Math.round(
+          (amount * 10_000) / Math.max(10_000 - discount.basisPoints, 1),
+        )
+      : amount;
+  return (
+    Math.max(amount, percent, amount + Math.max(...off)) + Math.max(...taxed)
+  );
 }
 
 /** Whether the lines of a section stand together. Lines of another one in between mean that it is not one list. */

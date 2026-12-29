@@ -1,5 +1,5 @@
 import { rupees } from "../show";
-import { cannot, nothing } from "./shared";
+import { amountsOf, cannot, nothing } from "./shared";
 import type { Check } from "./types";
 
 /** CAL-04: the stated percentage of the gross against the discount given. Only a shortfall is a point. */
@@ -17,7 +17,9 @@ export const cal04: Check = (bill, { allowancePaise }) => {
     discount === undefined
   )
     return cannot("not_printed");
-  const due = Math.round((gross * discountBasisPoints) / 10_000);
+  // A "grand total" can have the discount taken off and the tax added already. The lines do not.
+  const of = bill.lines.length ? Math.min(gross, amountsOf(bill.lines)) : gross;
+  const due = Math.round((of * discountBasisPoints) / 10_000);
   const short = due - Math.abs(discount);
   if (short <= allowancePaise) return nothing();
   return {

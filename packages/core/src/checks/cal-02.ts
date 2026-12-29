@@ -1,5 +1,5 @@
 import { rupees } from "../show";
-import { amountsOf, hasOwnSubtotal, nothing, sum } from "./shared";
+import { amountsOf, fullOf, hasOwnSubtotal, nothing, sum } from "./shared";
 import {
   againstFamily,
   type Check,
@@ -31,6 +31,36 @@ function inGroupTotal({ lines, subtotals }: CheckBill) {
       }
   }
   return nested;
+}
+
+/**
+ * Whether a subtotal can be of more than its own section: of it and those before it that have none, or a run of
+ * sections that ends here, or the whole bill. A line that only says "Sub Total" is filed under the last heading.
+ */
+function coversMore(
+  { lines, subtotals }: CheckBill,
+  section: string,
+  paise: number,
+  allowance: number,
+) {
+  const sections = [...new Set(lines.flatMap((line) => line.section ?? []))];
+  const at = sections.indexOf(section);
+  const rowsFrom = (from: number) =>
+    amountsOf(
+      lines.filter((line) =>
+        sections.slice(from, at + 1).includes(line.section!),
+      ),
+    );
+  let bare = at;
+  while (
+    bare > 0 &&
+    !subtotals.some((one) => one.section === sections[bare - 1])
+  )
+    bare--;
+  if (bare < at && paise >= rowsFrom(bare) - allowance) return true;
+  return sections
+    .slice(0, at)
+    .some((_, from) => Math.abs(paise - rowsFrom(from)) <= allowance);
 }
 
 /** Why the rows of a section cannot be added up, or null. */
@@ -71,9 +101,17 @@ export const cal02: Check = (bill, { allowancePaise }) => {
     const subtotal = bill.subtotals.find((one) => one.section === section)!;
     const reason = blocked(bill, section, nested);
     const rows = amountsOf(lines);
-    const higher = againstFamily(subtotal.paise, rows, allowancePaise);
+    const fulls = lines.map(fullOf);
+    const full = sum(fulls.map((one) => one ?? 0));
+    const differs = againstFamily(subtotal.paise, rows, allowancePaise);
+    const higher = againstFamily(subtotal.paise, full, allowancePaise);
     const why =
-      reason ?? (higher && !bill.pagesProven ? "pages_unproven" : null);
+      reason ??
+      (differs && fulls.includes(null) ? "figure_not_read" : null) ??
+      (higher && coversMore(bill, section, subtotal.paise, allowancePaise)
+        ? "nested_subtotals"
+        : null) ??
+      (higher && !bill.pagesProven ? "pages_unproven" : null);
     if (why)
       result.notRun.push({
         reason: why,
@@ -86,7 +124,7 @@ export const cal02: Check = (bill, { allowancePaise }) => {
         group: section,
         lineIds: [],
         perLine: {},
-        atStakePaise: subtotal.paise - rows,
+        atStakePaise: subtotal.paise - full,
         template: "subtotal",
         values: {
           page: String(subtotal.page),

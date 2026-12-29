@@ -61,7 +61,11 @@ export type Rule = {
 export type RulesFile = { version: number; rules: Rule[] };
 
 /** A discount or tax printed on one line. "unread": something is printed, and it is no figure we know. */
-export type Less = { paise: number } | { basisPoints: number } | "unread";
+// A bare figure, such as "5.00" under "GST %", can be rupees or a percentage: then both are set.
+export type Less =
+  | { paise: number; basisPoints?: number }
+  | { paise?: number; basisPoints: number }
+  | "unread";
 
 export type CheckLine = {
   id: string;
@@ -105,6 +109,10 @@ export type CheckBill = {
   receipts: { ref: string; paise: number }[];
   /** A line says that somebody pays or has paid, and its amount is not among the totals or receipts. */
   otherPayments: boolean;
+  /** A refund, a second line of advance, or a receipt outside a list of advances: the advances cannot be added up. */
+  advanceUnclear: boolean;
+  /** Tax is printed in more than one line, or in a line whose amount is not kept. */
+  taxUnclear: boolean;
   admitted: IsoDate | null;
   discharged: IsoDate | null;
   billDate: IsoDate | null;
@@ -132,6 +140,7 @@ export type Reason =
   | "figure_not_read"
   | "nested_subtotals"
   | "payments_unclear"
+  | "totals_unclear"
   | "switched_off";
 
 export type NotRun = {

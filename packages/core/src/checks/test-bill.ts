@@ -42,6 +42,8 @@ export function emptyBill(changes: Partial<CheckBill> = {}): CheckBill {
     discountInLines: false,
     receipts: [],
     otherPayments: false,
+    advanceUnclear: false,
+    taxUnclear: false,
     admitted: "2026-03-01",
     discharged: "2026-03-06",
     billDate: null,

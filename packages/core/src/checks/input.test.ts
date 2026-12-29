@@ -210,3 +210,22 @@ test.each(["As applicable", "incl.", "ten"])(
     ).toBe("unread");
   },
 );
+
+test("S37.4 an unread first row of a section blocks that section too", () => {
+  const found = bill(
+    page([row(1, "Room"), row(2, "Pharmacy")], {
+      unread: [{ afterRow: 1, reason: "language" }],
+    }),
+  );
+  expect(found.unreadRows.map(({ section }) => section)).toEqual(
+    expect.arrayContaining(["Room", "Pharmacy"]),
+  );
+});
+
+test("S41.1 a subtotal that a summary lists first is named on the page of its rows", () => {
+  const subtotals = [{ section: "Pharmacy", amount: "10.00" }];
+  const found = bill(page([], { subtotals }), page([row(1)], { subtotals }));
+  expect(found.subtotals).toEqual([
+    { section: "Pharmacy", paise: 1000, page: 2 },
+  ]);
+});

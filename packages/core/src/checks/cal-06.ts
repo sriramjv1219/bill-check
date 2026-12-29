@@ -7,7 +7,9 @@ export const cal06: Check = (bill, { allowancePaise }) => {
   const { receipts, totals } = bill;
   if (bill.gapPages.length || bill.pageNumbersSkip)
     return cannot("missing_page", { pages: bill.gapPages });
-  if (bill.otherPayments) return cannot("payments_unclear");
+  // A refund stands as a balance below zero.
+  if (bill.otherPayments || bill.advanceUnclear || (totals.balance ?? 0) < 0)
+    return cannot("payments_unclear");
   const { credited } = totals;
   if (!receipts.length || credited === undefined) return cannot("not_printed");
   const refs = receipts.flatMap(({ ref }) => ref || []);

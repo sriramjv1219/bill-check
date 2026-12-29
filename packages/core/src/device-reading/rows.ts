@@ -76,7 +76,14 @@ export type Entry = {
       /** The label, if it is one discount of several or an amount before or after one. See settle.ts. */
       part?: string;
     }
-  | { is: "receipt"; ref: string; date: string | null; amount: Piece }
+  | {
+      is: "receipt";
+      ref: string;
+      date: string | null;
+      amount: Piece;
+      /** It stands in a list of advances or deposits, or says itself that it is one. */
+      listed: boolean;
+    }
 );
 
 export type Row = Extract<Entry, { is: "row" }>;
@@ -790,6 +797,7 @@ export function readEntries(
   const sections = [...carry.sections];
   let section = carry.section;
   let inReceipts = false;
+  let inAdvances = false;
   const hospital = hospitalOf(layout);
 
   for (const [at, line] of lines.entries()) {
@@ -842,7 +850,14 @@ export function readEntries(
           .flatMap(({ text }) => text.split(/\s{1,}/))
           .map((word) => toDates(word)?.from)
           .find(Boolean);
-        entries.push({ is: "receipt", line, ref, date: date ?? null, amount });
+        entries.push({
+          is: "receipt",
+          line,
+          ref,
+          date: date ?? null,
+          amount,
+          listed: (inReceipts && inAdvances) || /advance|deposit/i.test(label),
+        });
         continue;
       }
       // The summary at the end of a bill names each section again. Without one, a charge can have the same name.
@@ -854,8 +869,13 @@ export function readEntries(
         continue;
       }
     }
-    if (line.pieces.some(({ text }) => isReceiptsHeading(text)))
+    const receiptsHeading = line.pieces.find(({ text }) =>
+      isReceiptsHeading(text),
+    );
+    if (receiptsHeading) {
       inReceipts = true;
+      inAdvances = /advance|deposit/i.test(receiptsHeading.text);
+    }
     if (!columns.length) continue;
     const row = readRow(line, columns, height, section, loose);
     if (row) {
@@ -941,6 +961,15 @@ export function toPage(
     )
   )
     page.otherPayments = true;
+  if (
+    layout.lines.some(
+      (line) =>
+        !used.has(line) &&
+        line.pieces.some(({ text }) => toMoney(text) !== null) &&
+        /\b([csiu]?gst|tax)\b/i.test(labelOf(line, onlyAmount(line, false))),
+    )
+  )
+    page.taxUnclear = true;
   const totals: Found<string>[] = [];
   for (const entry of entries) {
     if (entry.is === "row") {
@@ -986,13 +1015,20 @@ export function toPage(
       const text = refund
         ? `-${amount.text.replace(/\/-|[()−–—-]/g, "")}`
         : amount.text;
+      if (refund) page.advanceUnclear = true;
+      if (totals.some((one) => one.name === name)) {
+        if (name === "tax") page.taxUnclear = true;
+        if (name === "credited") page.advanceUnclear = true;
+      }
       totals.push({ name, value: text, ...(part && { part }) });
-    } else
+    } else {
+      if (!entry.listed) page.advanceUnclear = true;
       page.receipts.push({
         ref: entry.ref,
         date: entry.date,
         amount: entry.amount.text,
       });
+    }
   }
   const paiseOf = (text: string) => toMoney(text)!;
   page.totals = settle(totals, {

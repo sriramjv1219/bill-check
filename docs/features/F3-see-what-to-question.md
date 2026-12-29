@@ -152,6 +152,16 @@ Each shows a family less where two readings were possible. The number in bracket
 - When a discount is already taken off in the lines, the amount to pay is also right if it equals the total without taking the discount off again.
 - If a line says that an insurer, the patient or someone else pays or has paid, the balance part of CAL-07 does not run (Q11). The reader drops such lines, so it has to keep a mark that it saw one, and a test starts from a PDF.
 
+**Totals that can be read two ways.** A check does not run where a printed figure can mean something else.
+
+- "Grand Total" is read as the total before discount. CAL-07 does not raise its first part if that total is below the lines, or nothing is taken off it and it is not the sum of the lines. CAL-04 takes the percentage of the total or of the lines, whichever is smaller.
+- A "Sub Total" under the last heading can be of several sections or of the whole bill. CAL-02 then does not run for that section.
+- A subtotal or total can be of the amounts before the discount of each line, or have the tax of the lines in it. Neither is a point.
+- A bare figure under "GST %" or "Disc %" is taken as rupees or as a percentage, whichever agrees.
+- Tax in several lines: CAL-07 raises no point on the amount to pay.
+- CAL-06 does not run with a refund, a second line of advance, or a receipt that is not in a list of advances or deposits.
+- A balance on a bill with more advance than its amount is not checked.
+
 **CAL-06 (Q3, Q4).** Only receipts in a list headed as advances or deposits, with no refund, no repeated number and a printed line of credit. Otherwise it does not run.
 
 **Rooms and days (Q12, Q13).**

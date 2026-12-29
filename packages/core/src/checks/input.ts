@@ -14,8 +14,13 @@ function lessOf(text: string | null | undefined): Less | null {
   if (!text || /^([\s0.,%()₹*/\-–—]|rs\.?|inr|nil)*$/i.test(text)) return null;
   const percent = /^(\d{1,2}(?:\.\d{1,2})?)\s*%$/.exec(text.trim())?.[1];
   if (percent) return { basisPoints: Math.round(Number(percent) * 100) };
-  const paise = toMoney(text);
-  return paise === null ? "unread" : { paise: Math.abs(paise) };
+  const money = toMoney(text);
+  if (money === null) return "unread";
+  const paise = Math.abs(money);
+  // Under "GST %" or "Disc %" the sign is in the heading, so a small bare figure can be either.
+  return /^\d{1,2}(\.\d{1,2})?$/.test(text.trim())
+    ? { paise, basisPoints: paise }
+    : { paise };
 }
 
 /**
@@ -138,12 +143,17 @@ function isProven(
 
 /** Rows that are known to be there: nobody could read them, or their numbers are skipped. */
 function unreadRows(bill: Bill, lines: CheckLine[]) {
+  // The row can belong to the section above it, or be the first under the next heading.
   const rows = bill.pages.flatMap(({ number, unread }) =>
-    unread.map(({ after }) => {
-      const before = lines.filter(
-        ({ page, at }) => page < number || (page === number && at <= after),
-      );
-      return { page: number, section: before.at(-1)?.section ?? null };
+    unread.flatMap(({ after }) => {
+      const isBefore = ({ page, at }: CheckLine) =>
+        page < number || (page === number && at <= after);
+      const above = lines.filter(isBefore).at(-1)?.section ?? null;
+      const below = lines.find((line) => !isBefore(line))?.section ?? null;
+      return [...new Set(below ? [above, below] : [above])].map((section) => ({
+        page: number,
+        section,
+      }));
     }),
   );
   type Numbered = { serial: number; section: string | null };
@@ -183,7 +193,11 @@ function subtotalsOf(
         ? (sections.get(section.toLowerCase()) ?? section)
         : null;
       const key = `${name?.toLowerCase()} ${paise}`;
-      if (!found.has(key))
+      const holdsRows = (on: number) =>
+        lines.some((line) => line.page === on && line.section === name);
+      const first = found.get(key);
+      // A summary can stand before the rows: the page to name is the one that has them.
+      if (!first || (!holdsRows(first.page) && holdsRows(number)))
         found.set(key, { section: name, paise, page: number });
     }
   return [...found.values()];
@@ -248,6 +262,14 @@ export function toCheckBill(
     ),
     // AI does not say that it left a payment out, so nobody knows for a page that it read.
     otherPayments: pages.some(({ page, byAi }) => byAi || page?.otherPayments),
+    advanceUnclear:
+      pages.some(({ page }) => page?.advanceUnclear) ||
+      new Set(
+        pages.flatMap(
+          ({ page }) => toMoney(page?.totals.credited ?? null) ?? [],
+        ),
+      ).size > 1,
+    taxUnclear: pages.some(({ page }) => page?.taxUnclear),
     admitted: bill.admitted?.value ?? null,
     discharged: bill.discharged?.value ?? null,
     billDate: header.flatMap(({ billDate }) => billDate ?? [])[0] ?? null,

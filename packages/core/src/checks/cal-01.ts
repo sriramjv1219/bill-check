@@ -1,5 +1,5 @@
 import { quantity, rupees } from "../show";
-import { lessPaise, nothing, placeOf } from "./shared";
+import { lessOptions, nothing, placeOf } from "./shared";
 import type { Check, CheckLine, Reason } from "./types";
 
 /** CAL-01: quantity x rate, less the discount of the line, plus its tax, against the amount. */
@@ -20,16 +20,18 @@ export const cal01: Check = (bill, { allowancePaise }) => {
     const due = Math.round((qtyMilli * ratePaise) / 1000);
     // Q10: assumed. Nothing is asked about a return. It is money given back, and the sentence speaks of a charge.
     if (amountPaise < 0 || due < 0) continue;
-    const off = lessPaise(line.discount, due);
-    const after = due - (off ?? 0);
-    const tax = lessPaise(line.tax, after);
+    const offs = lessOptions(line.discount, due);
     // Every way in which the row can add up. With a discount on the total, a line discount may not be taken off yet.
-    const ways = [after, after + (tax ?? 0)];
-    if (line.discount && bill.totals.discount !== undefined)
-      ways.push(due, due + (lessPaise(line.tax, due) ?? 0));
+    const befores = (offs ?? [0]).map((off) => due - off);
+    if (line.discount && bill.totals.discount !== undefined) befores.push(due);
+    const ways = befores.flatMap((base) => [
+      base,
+      ...(lessOptions(line.tax, base) ?? []).map((tax) => base + tax),
+    ]);
+    const unread = offs === null || lessOptions(line.tax, due) === null;
     if (ways.some((way) => Math.abs(amountPaise - way) <= allowancePaise))
       continue;
-    if (off === null || tax === null) {
+    if (unread) {
       skip("figure_not_read", line);
       continue;
     }

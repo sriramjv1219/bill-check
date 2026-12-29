@@ -1,5 +1,5 @@
 import { rupees } from "../show";
-import { nothing } from "./shared";
+import { amountsOf, lessOptions, nothing, sum } from "./shared";
 import {
   againstFamily,
   type Check,
@@ -27,24 +27,38 @@ const point = (
 
 /** Gross - discount + tax + round-off against the amount to pay. */
 function amountToPay(
-  { totals, discountInLines, partDiscount }: CheckBill,
+  { totals, discountInLines, partDiscount, taxUnclear, lines }: CheckBill,
   allowance: number,
 ): Part {
   const { gross, discount, tax = 0, roundOff = 0, net } = totals;
   if (gross === undefined || net === undefined) return "not_printed";
   if (discount === undefined && partDiscount) return "part_discount";
   const after = gross - Math.abs(discount ?? 0);
+  const taxOfLines = sum(
+    lines.map((line) =>
+      Math.max(...(lessOptions(line.tax, line.amountPaise ?? 0) ?? [0])),
+    ),
+  );
   // Every way in which it can come out. A discount that is in the lines already is not taken off again.
   const ways = (discountInLines ? [after, gross] : [after]).flatMap((base) =>
-    [0, Math.abs(tax)].flatMap((taxed) => [
+    [0, Math.abs(tax), taxOfLines].flatMap((taxed) => [
       base + taxed + Math.abs(roundOff),
       base + taxed - Math.abs(roundOff),
     ]),
   );
   const most = Math.max(...ways);
-  return againstFamily(net, most, allowance)
-    ? point("Amount to pay", "net", most, net)
-    : null;
+  if (!againstFamily(net, most, allowance)) return null;
+  if (taxUnclear) return "totals_unclear";
+  // "Grand Total" is read as the total before discount. Below the lines, or with nothing taken off and not the sum of
+  // the lines, it may be the figure after the discount.
+  const rows = amountsOf(lines);
+  if (
+    lines.length &&
+    (gross < rows - allowance ||
+      (discount && net >= gross - allowance && gross - rows > allowance))
+  )
+    return "totals_unclear";
+  return point("Amount to pay", "net", most, net);
 }
 
 /** The amount to pay less the advance against the balance. */
@@ -58,6 +72,8 @@ function balanceDue(
   // Q11: assumed. Somebody else pays a part, and that amount is not read.
   if (otherPayments) return "payments_unclear";
   const due = net - Math.abs(credited);
+  // More was paid than the bill comes to. A balance can then be what is to be given back.
+  if (due < 0) return "payments_unclear";
   return againstFamily(balance, due, allowance)
     ? point("Balance", "balance", due, balance)
     : null;

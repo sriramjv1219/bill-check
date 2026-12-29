@@ -1,5 +1,12 @@
 import { rupees } from "../show";
-import { amountsOf, cannot, hasOwnSubtotal, nothing, sum } from "./shared";
+import {
+  amountsOf,
+  cannot,
+  fullOf,
+  hasOwnSubtotal,
+  nothing,
+  sum,
+} from "./shared";
 import { againstFamily, type Check } from "./types";
 
 /** CAL-03: the subtotals against the gross total. Without subtotals, all rows against it. */
@@ -13,8 +20,12 @@ export const cal03: Check = (bill, { allowancePaise }) => {
     return cannot("figure_not_read");
   const rows = amountsOf(lines);
   // A total can have the tax in it, and what is rounded off.
-  const most = (of: number) => of + Math.abs(tax) + Math.abs(roundOff);
+  const fulls = lines.map(fullOf);
+  const extra = sum(fulls.map((one) => one ?? 0)) - rows;
+  const most = (of: number) =>
+    of + Math.max(Math.abs(tax), extra) + Math.abs(roundOff);
   if (!againstFamily(gross, rows, allowancePaise)) return nothing();
+  if (fulls.includes(null)) return cannot("figure_not_read");
   if (!bill.pagesProven) return cannot("pages_unproven");
 
   const covered =
@@ -37,7 +48,7 @@ export const cal03: Check = (bill, { allowancePaise }) => {
         group: "Gross total",
         lineIds: [],
         perLine: {},
-        atStakePaise: gross - added,
+        atStakePaise: gross - Math.max(added, rows + extra),
         template: covered ? "totalOfSubtotals" : "totalOfRows",
         values: { sum: rupees(added), printed: rupees(gross) },
         soft: lines.some(({ corrected }) => corrected),
