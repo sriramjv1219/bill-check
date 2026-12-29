@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "npm run readers && NEXT_TELEMETRY_DISABLED=1 next dev",
-    "build": "npm run readers && NEXT_TELEMETRY_DISABLED=1 next build && node scripts/add-security-policy.mjs .next",
-    "build:test": "BILL_CHECK_TEST_BUILD=1 npm run readers && BILL_CHECK_TEST_BUILD=1 NEXT_TELEMETRY_DISABLED=1 next build && node scripts/add-security-policy.mjs .next-test",
+    "build": "node scripts/check-rules.mjs && npm run readers && NEXT_TELEMETRY_DISABLED=1 next build && node scripts/add-security-policy.mjs .next",
+    "build:test": "node scripts/check-rules.mjs && BILL_CHECK_TEST_BUILD=1 npm run readers && BILL_CHECK_TEST_BUILD=1 NEXT_TELEMETRY_DISABLED=1 next build && node scripts/add-security-policy.mjs .next-test",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start",
     "lint": "eslint .",
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",

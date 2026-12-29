@@ -74,6 +74,8 @@ export type ReadPage = {
   receipts: { ref: string; date: IsoDate | null; amount: string }[];
   /** Rows that are there, but could not be read. */
   unread: { afterRow: number; reason: "language" | "blurred" | "cut_off" }[];
+  /** Only from the phone: a line says that somebody pays or has paid, and its amount is not kept. */
+  otherPayments?: boolean;
 };
 
 /** Who gave a reading. ai_1 is the first AI reading of a figure, ai_2 the next. */

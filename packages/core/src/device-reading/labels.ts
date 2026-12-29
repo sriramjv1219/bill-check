@@ -179,6 +179,14 @@ export function isNoCharge(text: string, loose: boolean): boolean {
   );
 }
 
+/** Whether a line says who pays a part of the bill. */
+export function saysWhoPays(text: string, loose: boolean): boolean {
+  const found = simple(text).replace(/ (rs|inr)$/, "");
+  return payers.some((label) =>
+    same(found, label, loose && label !== "patient share"),
+  );
+}
+
 /** A receipt number such as R0121, RCP-2291 or 004512/26. */
 const reference = /\b(?=[a-z0-9/-]*\d{3})[a-z]{0,5}[-/]?\d{3,}(?:[-/]\d+)*\b/i;
 const day = new RegExp(

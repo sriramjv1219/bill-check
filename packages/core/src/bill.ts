@@ -47,6 +47,8 @@ export type Line = {
   amountPaise: number | null;
   /** The two readers of a photo differ on these. */
   notClear: LineFigure[];
+  /** What else is printed on the row, for the checks. Not kept for a photo, which is not checked. */
+  printed?: Pick<ReadRow, "from" | "to" | "mrp" | "discount" | "tax">;
 };
 
 /** Something on a page that nobody could read. It is in no sum. */
@@ -96,6 +98,11 @@ type Rows = {
 const orNull = (value: number | string | null) =>
   typeof value === "number" ? value : null;
 
+function printedOf({ from, to, mrp, discount, tax }: ReadRow) {
+  const printed = { from, to, mrp, discount, tax };
+  return Object.values(printed).some(Boolean) ? { printed } : {};
+}
+
 const fromRow = (row: ReadRow, section: string | null, items: Items) => ({
   serial: row.serial,
   ...itemOf([row.text], section, items),
@@ -106,6 +113,7 @@ const fromRow = (row: ReadRow, section: string | null, items: Items) => ({
   ratePaise: toMoney(row.rate),
   amountPaise: toMoney(row.amount),
   notClear: [],
+  ...printedOf(row),
 });
 
 const lineFigures = ["qty", "rate", "amount"] as const;

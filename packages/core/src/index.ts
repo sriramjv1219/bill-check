@@ -33,3 +33,7 @@ export { day, quantity, rupees } from "./show";
 export { joinHalves } from "./halves";
 export * from "./api";
 export { toReadPage } from "./read-page-shape";
+export * from "./checks/types";
+export { canCheck, toCheckBill } from "./checks/input";
+export { amountInQuestion, runChecks, type Checked } from "./checks/run";
+export { rulesFile } from "./checks/rules";

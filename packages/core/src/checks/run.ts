@@ -1,0 +1,133 @@
+import type { Category } from "../categories";
+import { registry } from "./registry";
+import { rulesFile } from "./rules";
+import {
+  type Check,
+  type CheckBill,
+  type CheckId,
+  type CheckLine,
+  type Finding,
+  type NotRun,
+  type Raw,
+  type Rule,
+  type RulesFile,
+} from "./types";
+
+/** The groups that need a professional to judge them. */
+const complexGroups: readonly Category[] = [
+  "icu",
+  "operation_theatre",
+  "procedures",
+  "anaesthesia",
+  "blood",
+];
+
+export type Checked = { findings: Finding[]; notRun: NotRun[] };
+
+function toFinding(
+  rule: Rule,
+  version: number,
+  lines: Map<string, CheckLine>,
+  raws: Raw[],
+): Finding {
+  const ids = [...new Set(raws.flatMap(({ lineIds }) => lineIds))];
+  const of = ids.map((id) => lines.get(id)!);
+  const perLine: Record<string, number> = {};
+  for (const raw of raws)
+    for (const [id, paise] of Object.entries(raw.perLine))
+      perLine[id] = Math.max(perLine[id] ?? 0, paise);
+  const soft =
+    raws.some(({ soft }) => soft) || of.some(({ corrected }) => corrected);
+  return {
+    key: `${rule.checkId} ${raws[0]!.group}`,
+    checkId: rule.checkId,
+    class: soft ? "worth_asking" : rule.class,
+    lineIds: ids,
+    places: of.map(({ page, serial, at }) => ({ page, serial, at })),
+    atStakePaise: raws.reduce((sum, { atStakePaise }) => sum + atStakePaise, 0),
+    perLine,
+    complex: of.some(({ category }) => complexGroups.includes(category)),
+    cases: raws.map(({ template, values }) => ({ template, values })),
+    rulesVersion: version,
+  };
+}
+
+/** "Likely error" first, then the larger amount, then the order on the bill. */
+function inOrder(a: Finding, b: Finding) {
+  const [one, two] = [a, b].map(
+    ({ places }) => places[0] ?? { page: Infinity, at: 0 },
+  );
+  return (
+    Number(a.class !== "likely_error") - Number(b.class !== "likely_error") ||
+    b.atStakePaise - a.atStakePaise ||
+    one!.page - two!.page ||
+    one!.at - two!.at
+  );
+}
+
+/** Runs every check. The same bill and rules always give the same findings. */
+export function runChecks(
+  bill: CheckBill,
+  { version, rules }: RulesFile = rulesFile,
+  checks: Partial<Record<CheckId, Check>> = registry,
+): Checked {
+  const lines = new Map(bill.lines.map((line) => [line.id, line]));
+  const findings: Finding[] = [];
+  const notRun: NotRun[] = [];
+  for (const rule of rules) {
+    // A check in shadow shows a family nothing, also not that it could not run.
+    if (rule.setting === "shadow") continue;
+    const check = checks[rule.checkId];
+    if (rule.setting === "off" || !check) {
+      notRun.push({
+        checkId: rule.checkId,
+        reason: "switched_off",
+        pages: [],
+        lineIds: [],
+      });
+      continue;
+    }
+    const result = check(bill, rule);
+    const groups = new Map<string, Raw[]>();
+    for (const raw of result.found)
+      groups.set(raw.group, [...(groups.get(raw.group) ?? []), raw]);
+    for (const raws of groups.values())
+      findings.push(toFinding(rule, version, lines, raws));
+    notRun.push(
+      ...result.notRun.map((one) => ({ ...one, checkId: rule.checkId })),
+    );
+  }
+  return { findings: findings.sort(inOrder), notRun };
+}
+
+/**
+ * The amount in question, with each rupee counted once: a line counts at its largest point, up to its own amount.
+ * Points about totals are listed, and never added. The two checks on room nights share one pool.
+ */
+export function amountInQuestion(
+  findings: Finding[],
+  lines: CheckLine[],
+): number {
+  const amounts = new Map(
+    lines.map(({ id, amountPaise }) => [id, amountPaise ?? 0]),
+  );
+  const nights: CheckId[] = ["LOS-01", "ROOM-OVERLAP"];
+  const perLine = new Map<string, number>();
+  const pool = nights.map(() => new Map<string, number>());
+  for (const { checkId, perLine: stakes } of findings)
+    for (const [id, paise] of Object.entries(stakes)) {
+      const into = pool[nights.indexOf(checkId)] ?? perLine;
+      into.set(id, Math.max(into.get(id) ?? 0, paise));
+    }
+  const total = (map: Map<string, number>) =>
+    [...map.values()].reduce((a, b) => a + b, 0);
+  // Only the larger of the two counts for the room nights.
+  const room = pool.reduce((a, b) => (total(b) > total(a) ? b : a));
+  for (const [id, paise] of room)
+    perLine.set(id, Math.max(perLine.get(id) ?? 0, paise));
+  return [...perLine].reduce(
+    (sum, [id, paise]) =>
+      sum + Math.min(paise, Math.max(amounts.get(id) ?? 0, 0)),
+    0,
+  );
+}

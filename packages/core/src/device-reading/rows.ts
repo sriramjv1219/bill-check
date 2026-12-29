@@ -17,6 +17,7 @@ import {
 import { hospitalOf, readHeader } from "./header";
 import {
   isNoCharge,
+  saysWhoPays,
   isNamed,
   isSection,
   receiptOf,
@@ -928,6 +929,15 @@ export function toPage(
     receipts: [],
     unread: [],
   };
+  if (
+    layout.lines.some(
+      (line) =>
+        isPayment(line, false) ||
+        (line.pieces.some(({ text }) => toMoney(text) !== null) &&
+          saysWhoPays(labelOf(line, onlyAmount(line, false)), false)),
+    )
+  )
+    page.otherPayments = true;
   const totals: Found<string>[] = [];
   for (const entry of entries) {
     if (entry.is === "row") {
