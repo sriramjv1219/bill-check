@@ -108,6 +108,8 @@ export const sayCheck = {
   top: (n: number) =>
     n === 1 ? "Top thing to do now" : `Top ${n} things to do now`,
   notChecked: (n: number) => `What we could not check (${n})`,
+  same: (n: number, places: string) =>
+    `The same applies to ${n} more: ${places}.`,
   section: (name: string) => `Section: ${name}`,
   where: (places: string) => `On: ${places}`,
   correctRow: (row: number) => `Correct row ${row}`,

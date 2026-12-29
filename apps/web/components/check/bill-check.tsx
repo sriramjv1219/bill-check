@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import {
   amountInQuestion,
   checkScreen as words,
+  place,
   rupees,
   sayCheck,
   type Bill,
@@ -19,6 +20,16 @@ import { Money } from "./money";
 import { NotCheckedList, notCheckedItems } from "./not-checked-list";
 import { Overview, Row } from "./overview";
 import { check } from "./use-check";
+
+/** The other rows of a grouped point. The first is in the sentence above. */
+const restOf = ({ places }: Finding) =>
+  sayCheck.same(
+    places.length - 1,
+    places
+      .slice(1)
+      .map(({ page, serial, at }) => place(page, serial, at))
+      .join("; "),
+  );
 
 /** A part that opens on a tap. */
 function Fold({ title, children }: { title: string; children: ReactNode }) {
@@ -73,6 +84,9 @@ export function BillCheck({
               {rupees(finding.atStakePaise)}
             </Row>
             <span className="wrap-anywhere">{sentencesOf(finding)[0]}</span>
+            {finding.cases.length > 1 && (
+              <span className="wrap-anywhere">{restOf(finding)}</span>
+            )}
             {markOf(marks, finding) && (
               <span className="font-semibold">
                 {markOf(marks, finding) === "ask"

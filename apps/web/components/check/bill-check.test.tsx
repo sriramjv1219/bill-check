@@ -204,6 +204,18 @@ describe("S42 see the bill check", () => {
   });
 });
 
+test("S41.3 the card of a grouped point says which other rows it covers", () => {
+  const name = { text: "Item" };
+  const shown = show(
+    pdfPage([
+      row(1, { ...name, amount: "20.00" }),
+      row(2, { ...name, amount: "20.00" }),
+      row(3, { ...name, amount: "20.00" }),
+    ]),
+  );
+  expect(shown).toContain(sayCheck.same(2, "Page 1, row 2; Page 1, row 3"));
+});
+
 describe("S44 correct a line", () => {
   test("S44.1 the four boxes hold what was read", () => {
     const html = renderToStaticMarkup(
