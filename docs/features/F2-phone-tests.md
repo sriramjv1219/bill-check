@@ -24,16 +24,21 @@ If it says that the page does not exist, check in Vercel under Settings, Environ
 
 Do them in this order on the ordinary phone, then on the other one. Each test has its steps on the page.
 
-| Test                            | Criterion | Time             | You need                                 |
-| ------------------------------- | --------- | ---------------- | ---------------------------------------- |
-| Speed                           | S35.1     | About 5 minutes  | Nothing. The phone draws the pages       |
-| Camera, 10 times                | S35.2     | About 5 minutes  | Any printed page, but not of a real bill |
-| 10 pages                        | S35.3     | Up to 10 minutes | Mobile data, about 20 MB                 |
-| 20 pages                        | S35.4     | Up to 20 minutes | A charged phone, unplugged               |
-| Another app and a locked screen | S35.5     | About 15 minutes | Nothing                                  |
-| Slow connection                 | S35.6     | About 4 minutes  | Wi-Fi. The page slows the download to 3G |
+| Test                            | Criterion | Time                           | You need                                    |
+| ------------------------------- | --------- | ------------------------------ | ------------------------------------------- |
+| Speed                           | S35.1     | About 5 minutes                | Nothing. The phone draws the pages          |
+| Camera, 10 times                | S35.2     | About 5 minutes                | Any printed page, but not of a real bill    |
+| 10 pages                        | S35.3     | Up to 10 minutes               | Mobile data, about 20 MB                    |
+| 20 pages                        | S35.4     | Up to 20 minutes               | A charged phone, unplugged                  |
+| Another app and a locked screen | S35.5     | About 15 minutes               | Nothing                                     |
+| Slow connection                 | S35.6     | About 4 minutes                | Wi-Fi. The page slows the download to 3G    |
+| Faster ways                     | S35.1     | About 2 minutes for each photo | 3 photos of the printed test pages, or none |
+| PDF bill                        | None      | About 1 minute                 | Nothing. The phone makes the PDF            |
+| Scanned PDF                     | None      | About 3 minutes                | Nothing. The phone makes the PDF            |
 
 - **Which pages:** use the photos of the printed test pages if you have them. Otherwise tap "Add made-up pages" in the black strip. The phone then draws pages as large as camera photos. Results with real photos count for more.
+- **Faster ways** reads the same pages in 4 ways, one after the other: with 1 thread and with 4, first with one reader after the other, then with both at once. It is there to choose from. The app itself still reads in the first way.
+- **The two PDF tests:** a bill from billing software holds its text, so the phone reads it without the photo readers. A scanned PDF holds only pictures, so each page takes as long as a photo. Tap "Add made-up PDF" in the black strip, or choose a made-up PDF that is on the phone.
 - **When a test is over,** tap "Finish" in the black strip. The page then shows PASSED, NOT PASSED or NOT TESTED for each mark.
 - **If the phone closes the page,** open the link again with `/phone-test`. The test that was still on is shown there, and you can go on or end it.
 - **If Speed says that a page takes far longer than 45 seconds,** stop there and send that result first.

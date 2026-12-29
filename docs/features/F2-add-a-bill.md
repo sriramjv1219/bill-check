@@ -35,7 +35,7 @@ Some screens appear only when needed: a PDF password, a file that does not open,
 
 The plan was to test the photo readers on a real phone before building anything. On 28 December 2026 the founder decided to **build everything first** and test on the phone afterwards, from a private preview, because the phone cannot be connected to the computer.
 
-**Status of the phone test: not tested.** F2 is not finished until it is done (S35).
+**Status of the phone test: begun.** The first phone is too slow with photos. F2 is not finished until the test is done (S35).
 
 What this means for the build:
 
@@ -551,7 +551,7 @@ F1 left these gaps. They matter now, because a page can be 25 MB and slow to sav
 
 **As the** founder, **I want** proof from real phones and a real camera, **so that** I know what families will get.
 
-This is Stage 6. It also holds the phone test that was planned first. **Nothing here is tested yet.**
+This is Stage 6. It also holds the phone test that was planned first. It has begun: see "First results on a phone" below.
 
 **Acceptance criteria**
 
@@ -568,6 +568,20 @@ This is Stage 6. It also holds the phone test that was planned first. **Nothing 
 
 - Each result stands beside its accepted pass mark, passed or not.
 - The founder looks at the pass marks again after the first phone test.
+
+**First results on a phone,** 29 December 2026: Motorola edge 40, 8 GB, Android 15, Chrome 159. Made-up pages, and 10 photos taken in the app. What was on those photos is not known.
+
+| Measured                                       | Result                                                                      | Mark                                                       |
+| ---------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| S35.1, 1 thread, as the app reads: middle page | 37.9 s and 38.5 s in two runs. PaddleOCR about 30 s, tesseract.js about 8 s | At most 24 s: **not passed**                               |
+| S35.1, 1 thread: pages over 45 s               | 0 of 10                                                                     | At most 1 in 20: passed                                    |
+| S35.1, 4 threads: middle page                  | 24.7 s and 24.1 s                                                           | Only compared                                              |
+| Amounts right on the made-up pages             | 27 of 27 on each                                                            | None                                                       |
+| S35.2 10 photos, and one reload                | All there                                                                   | Passed                                                     |
+| The 10 photos: pages stopped at 45 s           | 7 of 10. The others took 41 to 43 s. 7 min 40 s in all                      | S35.3 is a test of its own, **not run**. It would not pass |
+| Most memory, as the browser tells it           | 357 MB                                                                      | None                                                       |
+
+The founder decided: AI first is the last choice, so faster ways are tested first. The page has a test for them, "Faster ways", and two for PDFs. The app is not changed until the founder has chosen.
 
 **What a private preview cannot show.** Without a cable, the memory figure is an estimate by the browser, if the phone's browser gives one at all.
 
@@ -746,7 +760,7 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 - **The phone tests have a page of their own,** `/phone-test`. Only a private preview and the test build contain it. The live build does not, and a test proves it. Vercel's build cache is told the two apart, so files of a preview never reach the live site.
 - **A preview sends our own site's cookies.** Vercel's sign-in protects a preview, and our requests without cookies were refused there, so no photo could be read. Found on the first preview, on 29 December 2026. The live site still sends no cookies, and a test proves it.
 - **The app does not know of the tests.** A recorder watches what it shows and saves. It keeps times and counts in this browser, nothing of a bill, and sends nothing.
-- **4 threads work under our security policy.** On a fast Mac the first reader then took about 2 seconds a page instead of 4.5, and found the same. The app still uses one. That is decided after S35.1.
+- **4 threads work under our security policy.** On a fast Mac the first reader then took about 2 seconds a page instead of 4.5, and found the same. The app still uses one. That is decided after S35.1 and "Faster ways".
 - **A browser cannot tell the memory while threads are used,** because threads that wait for work do not answer.
 - **While one photo is read, nothing on the screen changes** except the turning circle: about 7 seconds on a fast Mac, so longer on a phone. S35.6 is judged on the download, and this time is reported next to it.
 
@@ -806,12 +820,12 @@ Two more were approved while Stage 3 was built: the button "Choose photos" (S13.
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage                      | State                                                                                                                                                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                                                                                               |
-| 1. Phone test              | **Not tested.** Moved after the build, by decision of the founder (S35)                                                                                                                      |
-| 2. This document           | Approved on 28 December 2026                                                                                                                                                                 |
-| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                                                                                    |
-| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Accepted by the founder                                                                    |
-| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Accepted by the founder on 29 December 2026                                                                               |
-| 6. Final tests             | The test page, its steps and the scorer for the 20 photos are built and tried in desktop Chrome. **Nothing is tested on a phone yet.** Needs a private preview, two phones and the 20 photos |
+| Stage                      | State                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Starting point          | Done on 28 December 2026. All checks and F1 tests pass on main                                                                                                                                                                                                                                                  |
+| 1. Phone test              | **Speed not passed** on the first phone, on 29 December 2026. Moved after the build, by decision of the founder (S35)                                                                                                                                                                                           |
+| 2. This document           | Approved on 28 December 2026                                                                                                                                                                                                                                                                                    |
+| 3. Files accepted          | Done, S12 to S17. Accepted by the founder                                                                                                                                                                                                                                                                       |
+| 4. Pages read on the phone | Built and tested, S14.5, S16.5 and S18 to S29, on a computer. Nothing is tested on a phone (S35). Accepted by the founder                                                                                                                                                                                       |
+| 5. Lines understood        | Built and tested, S30 to S33 and the rest of S34.4, on a computer. Accepted by the founder on 29 December 2026                                                                                                                                                                                                  |
+| 6. Final tests             | The test page, its steps and the scorer for the 20 photos are built and tried in desktop Chrome. **On the first phone, reading photos is too slow** (see S35). Next: the founder runs "Faster ways" and the PDF tests, then chooses. Still needed: S35.3 to S35.6, a phone with 4 GB or less, and the 20 photos |

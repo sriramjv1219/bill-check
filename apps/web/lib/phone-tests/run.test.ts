@@ -17,6 +17,7 @@ const look = (now: Partial<Look> = {}): Look => ({
   screen: "upload",
   lost: false,
   files: 0,
+  adding: false,
   pages: 0,
   finished: 0,
   read: 0,
@@ -47,6 +48,32 @@ test("S35 the live site never has the phone tests, whatever else is set", () => 
   expect(hasPhoneTests({})).toBe(false);
   expect(hasPhoneTests({ VERCEL_ENV: "preview" })).toBe(true);
   expect(hasPhoneTests({ BILL_CHECK_TEST_BUILD: "1" })).toBe(true);
+});
+
+test("S35 a PDF bill: how long it took to open and to read, with no mark", () => {
+  const read = look({ screen: "first_look", pages: 10, read: 10 });
+  const events = [
+    opened(0),
+    ...changes(look(), look({ adding: true }), 1000),
+    ...changes(look({ adding: true }), look({ files: 1 }), 1400),
+    ...changes(
+      look({ files: 1 }),
+      look({ screen: "reading", busy: true }),
+      5000,
+    ),
+    ...changes(look({ screen: "reading", busy: true }), read, 6200),
+  ];
+  const { lines, marks } = report(run("pdf", events));
+  expect(marks).toEqual([]);
+  expect(lines).toEqual(
+    expect.arrayContaining([
+      "Pages: a PDF that was chosen",
+      "Opening and saving the PDF: 0.4 s",
+      'From "Read my bill": 1.2 s',
+      "Pages with something read: 10 of 10",
+      "Read as a photo: 0, and stopped at 45 s: 0",
+    ]),
+  );
 });
 
 test("S35 what happened is found by comparing two moments", () => {
@@ -243,15 +270,35 @@ describe("S35 each result stands next to its accepted mark", () => {
       speedReport(speed(1, 46_000)).marks.map(({ passed }) => passed),
     ).toEqual([false, false]);
     expect(speedReport(speed(4, 46_000)).marks).toEqual([]);
+    // A comparison of ways has no mark, and a photo has no answers to compare with.
+    const way: Speed = {
+      ...speed(1, 46_000),
+      together: true,
+      pages: [
+        {
+          paddle: 30_000,
+          tesseract: 9000,
+          whole: 30_000,
+          right: 21,
+          lines: null,
+        },
+      ],
+    };
+    expect(speedReport(way).marks).toEqual([]);
+    expect(speedReport(way).lines).toContain(
+      "Page 1: 30.0 s (30.0 s and 9.0 s, at once), 21 amounts that both readers saw alike",
+    );
     const text = asText(
       {
         current: null,
-        speed: [speed(1, 24_000)],
+        speed: [speed(1, 24_000), way],
         done: [run("ten", bill(pages(10, 20_000)), { at: 5 })],
       },
       ["Model: Made-up Phone"],
     );
     expect(text).toContain("Model: Made-up Phone");
+    expect(text).toContain("## Speed, 1 thread\n");
+    expect(text).toContain("## Faster ways, 1 thread, both readers at once\n");
     expect(text).toContain(
       "PASSED S35.1: Middle page time at most 24 s: 24.0 s",
     );

@@ -7,21 +7,21 @@ import {
   type Mark,
   type Run,
 } from "./run";
-import { limit, type Speed } from "./speed";
+import { limit, nameOfWay, type Speed } from "./speed";
 import type { Results } from "./storage";
 import { tests } from "./tests";
 
 // The results as text, to be copied into a message.
 
-const total = ({ paddle, tesseract }: Speed["pages"][number]) =>
-  paddle + tesseract;
+const total = ({ paddle, tesseract, whole }: Speed["pages"][number]) =>
+  whole ?? paddle + tesseract;
 
 export function speedReport(speed: Speed): { lines: string[]; marks: Mark[] } {
-  const { threads, pages, start, memory, tooSlow, problem } = speed;
+  const { threads, together, pages, start, memory, tooSlow, problem } = speed;
   const lines = [`Starting the readers: ${seconds(start)}`];
   for (const [i, page] of pages.entries())
     lines.push(
-      `Page ${i + 1}: ${seconds(total(page))} (${seconds(page.paddle)} and ${seconds(page.tesseract)}), ${page.right} of ${page.lines} amounts right`,
+      `Page ${i + 1}: ${seconds(total(page))} (${seconds(page.paddle)} and ${seconds(page.tesseract)}${together ? ", at once" : ""}), ${page.lines === null ? `${page.right} amounts that both readers saw alike` : `${page.right} of ${page.lines} amounts right`}`,
     );
   const half = middle(pages.map(total));
   if (half !== null) lines.push(`Middle page: ${seconds(half)}`);
@@ -35,8 +35,9 @@ export function speedReport(speed: Speed): { lines: string[]; marks: Mark[] } {
   const times = pages.map((page) => ({ ms: total(page), late: false }));
   // A page that never ended counts with the time that it was given.
   if (tooSlow) times.push({ ms: limit, late: true });
-  // The app uses one thread, so only that counts against the marks.
-  return { lines, marks: threads === 1 ? speedMarks("S35.1", times) : [] };
+  // The app uses one thread, so only that counts against the marks. A comparison of ways has none.
+  const counts = threads === 1 && together === undefined;
+  return { lines, marks: counts ? speedMarks("S35.1", times) : [] };
 }
 
 const said = { true: "PASSED", false: "NOT PASSED", null: "NOT TESTED" };
@@ -52,8 +53,8 @@ const section = (
     ...lines,
   ].join("\n");
 
-const speedName = ({ threads }: Speed) =>
-  `Speed, ${threads} ${threads === 1 ? "thread" : "threads"}`;
+const speedName = (speed: Speed) =>
+  `${speed.together === undefined ? "Speed" : "Faster ways"}, ${nameOfWay(speed)}`;
 export const nameOf = (one: Run | Speed) =>
   "threads" in one ? speedName(one) : tests[one.test].name;
 

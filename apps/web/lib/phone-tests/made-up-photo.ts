@@ -51,7 +51,7 @@ export const linesOf = (page: number): MadeUpLine[] =>
   });
 
 /** 1,23,456.50 */
-const money = (paise: number) =>
+export const money = (paise: number) =>
   (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
 
 /** 12 million pixels, as an ordinary phone camera makes them. */

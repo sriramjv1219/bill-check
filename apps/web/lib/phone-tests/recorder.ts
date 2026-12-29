@@ -2,6 +2,7 @@ import { settings } from "@bill-check/core";
 import { check } from "../check/browser";
 import { folder, totalSize } from "../readers/files";
 import { battery, watchMemory } from "./device";
+import { makePdf } from "./made-up-pdf";
 import { drawPage } from "./made-up-photo";
 import { changes, lookAt, type Look, type Run } from "./run";
 import { end, load, save } from "./storage";
@@ -135,7 +136,7 @@ function changeDownloads(slow: boolean) {
 
 /** A strip above the app: which test is on, and how to end it. */
 function showBar(run: Run, keep: () => void, finish: () => Promise<void>) {
-  const { name, pages } = tests[run.test];
+  const { name, pages, pdf } = tests[run.test];
   const bar = document.createElement("div");
   bar.id = "phone-test-bar";
   bar.className =
@@ -156,27 +157,37 @@ function showBar(run: Run, keep: () => void, finish: () => Promise<void>) {
   bar.append(label);
   if (pages) {
     const count = () => check.getState().files.length;
-    const add = button("Add made-up pages", async () => {
-      add.disabled = true;
-      run.madeUp = true;
-      keep();
-      try {
-        // It goes on from the pages that are there, also after the phone opened the page again.
-        while (count() < pages) {
-          const page = count() + 1;
-          label.textContent = `Drawing ${page} of ${pages}`;
-          await check.addFiles([await drawPage(page)]);
-          if (count() < page) throw new Error("the page was not added");
+    const wanted = pdf ? 1 : pages;
+    const add = button(
+      pdf ? "Add made-up PDF" : "Add made-up pages",
+      async () => {
+        add.disabled = true;
+        run.madeUp = true;
+        keep();
+        try {
+          // It goes on from the pages that are there, also after the phone opened the page again.
+          while (count() < wanted) {
+            const page = count() + 1;
+            label.textContent = pdf
+              ? "Making the PDF"
+              : `Drawing ${page} of ${pages}`;
+            await check.addFiles([
+              await (pdf ? makePdf(pages, pdf) : drawPage(page)),
+            ]);
+            if (count() < page) throw new Error("the page was not added");
+          }
+          label.textContent = name;
+        } catch {
+          label.textContent = pdf
+            ? "It failed. Try again"
+            : `Page ${count() + 1} failed. Try again`;
         }
-        label.textContent = name;
-      } catch {
-        label.textContent = `Page ${count() + 1} failed. Try again`;
-      }
-      add.disabled = false;
-    });
+        add.disabled = false;
+      },
+    );
     // It has a use only on "Add every page of the bill", and does not mix with the family's own photos.
     const follow = () => {
-      const isOpen = check.getState().screen === "upload" && count() < pages;
+      const isOpen = check.getState().screen === "upload" && count() < wanted;
       add.hidden = !isOpen || (count() > 0 && !run.madeUp);
     };
     check.subscribe(follow);

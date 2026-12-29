@@ -9,6 +9,8 @@ export type Test = {
   steps: string[];
   /** How many pages the phone can draw for it. Without this, the test needs the camera. */
   pages?: number;
+  /** The phone makes one PDF of these pages: with text, or as a scanner makes it. */
+  pdf?: "text" | "scan";
   /** The 4 minutes for a bill do not count. */
   noLimit?: true;
   /** The reading tools arrive as slowly as on 3G. */
@@ -19,6 +21,8 @@ export type Test = {
 
 const add = (photos: string) =>
   `On "Add every page of the bill", choose ${photos}, or tap "Add made-up pages" in the bar at the top.`;
+const addPdf =
+  'On "Add every page of the bill", tap "Add made-up PDF" in the bar at the top, or choose a made-up PDF that is on the phone.';
 const until =
   'Tap "Read my bill" and leave the phone alone until the result appears. Then tap "Finish" in the bar.';
 
@@ -84,6 +88,26 @@ export const tests: Record<TestId, Test> = {
       add("2 photos"),
       'Tap "Read my bill" at once, so that the download is seen.',
       'When the result appears, tap "Finish" in the bar.',
+    ],
+  },
+  pdf: {
+    name: "PDF bill",
+    criterion: "No pass mark",
+    time: "about 1 minute",
+    pages: 10,
+    pdf: "text",
+    steps: [addPdf, until],
+  },
+  scan: {
+    name: "Scanned PDF",
+    criterion: "No pass mark",
+    time: "about 3 minutes",
+    pages: 3,
+    pdf: "scan",
+    steps: [
+      "This is a PDF that holds only pictures, so its pages are read like photos.",
+      addPdf,
+      until,
     ],
   },
 };

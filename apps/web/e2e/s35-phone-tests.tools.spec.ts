@@ -3,6 +3,7 @@ import { wording } from "@bill-check/core";
 import type { Page } from "@playwright/test";
 import type { Results } from "@/lib/phone-tests/storage";
 import { addPages, button, expect, heading, test } from "./support";
+import { billFile } from "./bills";
 import { png } from "./made-up-files";
 
 // The page for the tests on a real phone. Here it only has to work: the figures that count come from phones.
@@ -58,6 +59,63 @@ test("S35.1 five made-up pages are read with 1 thread and with 4", async ({
     if (threads === 1) expect(memory).toBeGreaterThan(0);
   }
 });
+
+test("S35.1 a photo is read in each of the 4 ways, with the same result", async ({
+  page,
+}, { project }) => {
+  test.skip(project.name.startsWith("desktop"), "once in a run is enough");
+  test.setTimeout(90_000);
+  await page.goto("/phone-test");
+  await page
+    .getByLabel("Photos for: Faster ways")
+    .setInputFiles([billFile("bill-004-page-01.jpg")]);
+  await expect(button(page, "Start: Speed")).toBeDisabled();
+  await expect(
+    page.getByRole("heading", {
+      name: "Faster ways, 4 threads, both readers at once",
+    }),
+  ).toBeVisible({ timeout: 80_000 });
+  const { speed } = await results(page);
+  expect(
+    speed.map(({ threads, together, problem }) => [threads, together, problem]),
+  ).toEqual([
+    [1, false, null],
+    [4, false, null],
+    [1, true, null],
+    [4, true, null],
+  ]);
+  const found = speed.map(({ pages }) => pages.map(({ right }) => right));
+  expect(found[0]![0]).toBeGreaterThan(5);
+  for (const one of found) expect(one).toEqual(found[0]);
+});
+
+for (const [name, pages, asPhoto] of [
+  ["PDF bill", 10, 0],
+  ["Scanned PDF", 3, 3],
+] as const)
+  test(`S35 a made-up PDF is made, read and timed: ${name}`, async ({ page }, {
+    project,
+  }) => {
+    test.skip(project.name.startsWith("desktop"), "once in a run is enough");
+    test.setTimeout(90_000);
+    await begin(page, name);
+    await button(page, "Add made-up PDF").click();
+    await expect(button(page, "Add made-up PDF")).toBeHidden({
+      timeout: 30_000,
+    });
+    await button(page, upload.read).click();
+    await expect(heading(page)).toHaveText(firstLook.heading, {
+      timeout: 60_000,
+    });
+    await expect(page.getByText("Made-up Test Hospital")).toBeVisible();
+    await finish(page);
+    for (const line of [
+      `Pages with something read: ${pages} of ${pages}`,
+      `Read as a photo: ${asPhoto},`,
+      "Opening and saving the PDF: ",
+    ])
+      await expect(page.locator("p", { hasText: line })).toBeVisible();
+  });
 
 test("S35.2 a reload is counted, and the photos are still there", async ({
   page,

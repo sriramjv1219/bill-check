@@ -4,7 +4,8 @@ import type { State } from "../check/check";
 // One phone test: what is written down while it runs, and what that says next to the accepted pass marks. Only times,
 // counts and what the phone says about itself are kept. Nothing of a bill is.
 
-export type TestId = "camera" | "ten" | "twenty" | "away" | "slow";
+export type TestId =
+  "camera" | "ten" | "twenty" | "away" | "slow" | "pdf" | "scan";
 
 /** What is written down of the app at one moment. */
 export type Look = {
@@ -12,6 +13,8 @@ export type Look = {
   /** The phone lost the check, and the app said so. */
   lost: boolean;
   files: number;
+  /** Files are being opened and saved. */
+  adding: boolean;
   pages: number;
   /** Pages with a result that is saved. */
   finished: number;
@@ -31,6 +34,7 @@ export type Event = { at: number } & (
   | { is: "screen"; look: Look }
   | { is: "files"; look: Look }
   | { is: "tools"; done: boolean }
+  | { is: "adding"; done: boolean }
   | { is: "page"; ms: number; late: boolean }
   | { is: "finished"; count: number }
   | { is: "hidden" | "shown"; finished: number; busy: boolean }
@@ -61,12 +65,19 @@ export const newRun = (test: TestId, at: number): Run => ({
   battery: { from: null, to: null },
 });
 
-export function lookAt({ screen, files, reading, notice }: State): Look {
+export function lookAt({
+  screen,
+  files,
+  adding,
+  reading,
+  notice,
+}: State): Look {
   const { bill, pages = [], now = null } = reading ?? {};
   return {
     screen,
     lost: notice === "closed" || notice === "notOpened",
     files: files.length,
+    adding,
     pages: pages.length,
     finished: pages.filter(
       ({ results }) =>
@@ -96,6 +107,8 @@ export function changes(before: Look | null, now: Look, at: number): Event[] {
   const found: Event[] = [];
   if (now.screen !== before.screen) found.push({ at, is: "screen", look: now });
   if (now.files !== before.files) found.push({ at, is: "files", look: now });
+  if (now.adding !== before.adding)
+    found.push({ at, is: "adding", done: !now.adding });
   if (now.tools !== before.tools)
     found.push({ at, is: "tools", done: !now.tools });
   // The time of a page is saved together with the count of pages. A new bill begins again at 0.
@@ -203,21 +216,36 @@ export function report(run: Run): { lines: string[]; marks: Mark[] } {
   const from = tools.find(({ done }) => !done);
   const to = tools.find(({ done }) => done);
 
+  const isPdf = test === "pdf" || test === "scan";
+  const own = isPdf ? "a PDF that was chosen" : "photos";
   const lines = [
-    `Pages: ${run.madeUp ? "made up and drawn by the phone" : "photos"}`,
+    `Pages: ${run.madeUp ? "made up and drawn by the phone" : own}`,
     `Times the page was opened again: ${reloads}${lost ? ", and the check was lost" : ""}`,
   ];
+  if (isPdf) {
+    const adding = events.filter((event) => event.is === "adding");
+    const begun = adding.findLast(({ done }) => !done);
+    const added = adding.findLast(({ done }) => done);
+    if (begun && added && added.at >= begun.at)
+      lines.push(`Opening and saving the PDF: ${seconds(added.at - begun.at)}`);
+  }
   if (from && to)
     lines.push(`Getting the reading tools: ${seconds(to.at - from.at)}`);
   if (times.length)
     lines.push(
       `Time of each page: ${times.map(({ ms, late }) => (ms / 1000).toFixed(1) + (late ? " (stopped)" : "")).join(", ")} s`,
     );
-  if (total !== null) lines.push(`From "Read my bill": ${minutes(total)}`);
-  if (result)
+  if (total !== null)
     lines.push(
-      `Pages read: ${result.look.read} of ${result.look.pages}, by the phone: ${result.look.photoPages}`,
+      `From "Read my bill": ${total < 60_000 ? seconds(total) : minutes(total)}`,
     );
+  if (result) {
+    const { read, pages, photoPages } = result.look;
+    lines.push(
+      `Pages with something read: ${read} of ${pages}`,
+      `Read as a photo: ${photoPages}, and stopped at ${settings.pageLimitSeconds} s: ${times.filter(({ late }) => late).length}`,
+    );
+  }
   if (times.length || from)
     lines.push(
       `Longest time with no change on the screen: ${seconds(quiet.tools)} while the tools arrive, ${seconds(quiet.pages)} while pages are read`,
