@@ -174,6 +174,10 @@ Each shows a family less where two readings were possible. The number in bracket
 - "Room Rent", "Room Charges" and "Bed Charges" do not say which room. RM-02 compares only lines that name the same kind of room, and ROOM-OVERLAP counts two rooms only when both names say which room.
 - DAILY-EXCESS covers only per-day nursing and diet charges. Rows of one item are added up. Oxygen, pumps and monitors can be charged by the hour or by the machine, so they are not covered.
 - A quantity in hours or half days: LOS-01 and DAILY-EXCESS do not run on that line.
+- A room or daily quantity above twice the nights and one can be hours, and is not counted.
+- Meals, food and feeds are not charges by the day.
+- LOS-01 and ROOM-OVERLAP do not run when a room line is a return. RM-02 and DAILY-EXCESS leave that item out.
+- LOS-03 does not run when most dated charges are outside the stay: then the dates of the stay are doubted.
 - Only a bill that says it is interim uses the bill date. A final bill with no discharge date is "dates unknown".
 
 **Lines.**

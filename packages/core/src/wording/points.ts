@@ -79,6 +79,42 @@ export const points = {
     why: "The MRP may be for a different pack size.",
     ask: "Could you confirm the pack size and the rate?",
   },
+  roomDays: {
+    what: (v) =>
+      `${v.place}: the bill lists ${v.days} room days for a stay of ${v.nights} nights.`,
+    why: "Hospitals count days in different ways, so this may have a simple explanation.",
+    ask: "Could you explain how the days were counted?",
+  },
+  outsideStay: {
+    what: (v) =>
+      `${v.place}: this charge is dated ${v.date}, and the stay is ${v.from} to ${v.to}.`,
+    why: "The date is outside the stay printed on the bill.",
+    ask: "Could you please check the date of this charge?",
+  },
+  outsideBill: {
+    what: (v) =>
+      `${v.place}: this charge is dated ${v.date}, and the bill is for ${v.from} to ${v.to}.`,
+    why: "The date is outside the stay printed on the bill.",
+    ask: "Could you please check the date of this charge?",
+  },
+  rateChange: {
+    what: (v) =>
+      `${v.place}: ${v.item} is charged at ${v.high} a day here, and at ${v.low} a day on ${v.other}.`,
+    why: "The rate of the same room changes during the stay.",
+    ask: "Could you explain why the rate changed?",
+  },
+  twoRooms: {
+    what: (v) =>
+      `${v.place} and ${v.other}: two rooms appear to be charged for ${v.date}.`,
+    why: "On the day of a move, both may have been used.",
+    ask: "Could you explain how the two rooms were charged?",
+  },
+  dailyExcess: {
+    what: (v) =>
+      `${v.place}: ${v.item} is charged for ${v.days} days for a stay of ${v.nights} nights.`,
+    why: "A daily charge is usually for no more days than the stay.",
+    ask: "Could you explain how the days were counted?",
+  },
 } satisfies Record<string, Point>;
 
 export type Template = keyof typeof points;

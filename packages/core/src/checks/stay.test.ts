@@ -1,0 +1,182 @@
+import { describe, expect, test } from "vitest";
+import { rulesFile } from "./rules";
+import { runChecks } from "./run";
+import { emptyBill, line } from "./test-bill";
+import type { CheckBill, CheckId, CheckLine } from "./types";
+
+// The stay is 1 to 6 March 2026: five nights.
+
+function run(id: CheckId, changes: Partial<CheckBill>) {
+  const { findings, notRun } = runChecks(emptyBill(changes), rulesFile);
+  return {
+    found: findings.filter(({ checkId }) => checkId === id),
+    reasons: notRun
+      .filter(({ checkId }) => checkId === id)
+      .map(({ reason }) => reason),
+  };
+}
+
+const date = (day: number) => `2026-03-0${day}`;
+function room(
+  at: number,
+  itemId: string,
+  days: number,
+  from: number,
+  to: number,
+  ratePaise = 500_000,
+): CheckLine {
+  return line({
+    at,
+    section: "Room charges",
+    category: itemId === "icu-bed" ? "icu" : "room",
+    itemId,
+    perDay: true,
+    text: itemId,
+    from: date(from),
+    to: date(to),
+    qtyMilli: days * 1000,
+    ratePaise,
+    amountPaise: days * ratePaise,
+  });
+}
+const nursing = (days: number, changes: Partial<CheckLine> = {}) =>
+  line({
+    at: 9,
+    category: "nursing",
+    itemId: "nursing-charge-per-day",
+    perDay: true,
+    text: "Nursing Charge per day",
+    qtyMilli: days * 1000,
+    ratePaise: 80_000,
+    amountPaise: days * 80_000,
+    ...changes,
+  });
+const ward = "private-ward-bed";
+
+describe("LOS-01", () => {
+  test("S39.1 S39.2 more room days than nights and one is worth asking", () => {
+    const [point] = run("LOS-01", { lines: [room(1, ward, 7, 1, 6)] }).found;
+    expect(point).toMatchObject({
+      class: "worth_asking",
+      atStakePaise: 500_000,
+    });
+    expect(run("LOS-01", { lines: [room(1, ward, 6, 1, 6)] }).found).toEqual(
+      [],
+    );
+  });
+
+  test("S39.3 both rooms on the day of a move give nothing", () => {
+    const lines = [room(1, "icu-bed", 2, 1, 3), room(2, ward, 4, 3, 6)];
+    expect(run("LOS-01", { lines }).found).toEqual([]);
+    expect(run("ROOM-OVERLAP", { lines }).found).toEqual([]);
+  });
+
+  test("S39.4 no discharge date, or hours, give could not check", () => {
+    const lines = [room(1, ward, 7, 1, 6)];
+    expect(run("LOS-01", { lines, discharged: null })).toEqual({
+      found: [],
+      reasons: ["dates_unknown"],
+    });
+    expect(run("LOS-01", { lines: [{ ...lines[0]!, unit: "hrs" }] })).toEqual({
+      found: [],
+      reasons: ["hours"],
+    });
+    // A figure far above the stay can be hours, with no unit printed.
+    expect(run("LOS-01", { lines: [room(1, "icu-bed", 48, 1, 3)] })).toEqual({
+      found: [],
+      reasons: ["hours"],
+    });
+  });
+
+  test("S39.5 an interim bill runs to the bill date", () => {
+    const lines = [room(1, ward, 5, 1, 5)];
+    const interim = { billType: "interim", discharged: null } as const;
+    expect(
+      run("LOS-01", { lines, ...interim, billDate: date(3) }).found,
+    ).toHaveLength(1);
+    expect(run("LOS-01", { lines, ...interim }).reasons).toEqual([
+      "dates_unknown",
+    ]);
+  });
+});
+
+describe("LOS-03", () => {
+  const dated = (at: number, day: number) =>
+    line({ at, from: date(day), to: null, amountPaise: 10_000 });
+
+  test("S39.1 a charge dated after discharge is worth asking", () => {
+    const lines = [dated(1, 2), dated(2, 3), dated(3, 8)];
+    const { found } = run("LOS-03", { lines });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      class: "worth_asking",
+      atStakePaise: 10_000,
+    });
+  });
+
+  test("S39.4 where most charges stand outside, the dates of the stay are doubted", () => {
+    const lines = [dated(1, 7), dated(2, 8), dated(3, 2)];
+    expect(run("LOS-03", { lines })).toEqual({
+      found: [],
+      reasons: ["dates_unknown"],
+    });
+  });
+});
+
+describe("RM-02", () => {
+  test("S39.1 the same room at two rates is worth asking", () => {
+    const lines = [room(1, ward, 2, 1, 2), room(2, ward, 3, 3, 5, 600_000)];
+    expect(run("RM-02", { lines }).found[0]).toMatchObject({
+      class: "worth_asking",
+      atStakePaise: 300_000,
+    });
+  });
+
+  test("S39.1 two kinds of room, or names that say no kind, give nothing", () => {
+    for (const lines of [
+      [room(1, ward, 2, 1, 2), room(2, "icu-bed", 3, 3, 5, 900_000)],
+      [room(1, "room-rent", 4, 1, 4), room(2, "room-rent", 4, 1, 4, 100_000)],
+    ])
+      expect(run("RM-02", { lines }).found).toEqual([]);
+  });
+});
+
+describe("ROOM-OVERLAP", () => {
+  test("S39.1 two rooms on one night, above the nights, is worth asking", () => {
+    const lines = [room(1, "icu-bed", 2, 1, 2), room(2, ward, 5, 2, 6)];
+    expect(run("ROOM-OVERLAP", { lines }).found[0]).toMatchObject({
+      class: "worth_asking",
+      atStakePaise: 500_000,
+      lineIds: ["1.1", "1.2"],
+    });
+  });
+
+  test("S39.4 a quantity that fits neither reading of the dates is not checked", () => {
+    const lines = [room(1, "icu-bed", 2, 1, 2), room(2, ward, 4, 2, 3)];
+    expect(run("ROOM-OVERLAP", { lines })).toEqual({
+      found: [],
+      reasons: ["dates_unknown"],
+    });
+  });
+});
+
+describe("DAILY-EXCESS", () => {
+  test("S39.1 nursing on two days more than the nights is worth asking", () => {
+    expect(run("DAILY-EXCESS", { lines: [nursing(8)] }).found[0]).toMatchObject(
+      { class: "worth_asking", atStakePaise: 160_000 },
+    );
+    expect(run("DAILY-EXCESS", { lines: [nursing(6)] }).found).toEqual([]);
+  });
+
+  test("S39.4 half days are not counted, and meals are not days", () => {
+    expect(
+      run("DAILY-EXCESS", { lines: [nursing(12, { unit: "half days" })] }),
+    ).toEqual({ found: [], reasons: ["hours"] });
+    const meals = nursing(9, {
+      category: "diet",
+      itemId: "diet-charge-per-day",
+      text: "Meals",
+    });
+    expect(run("DAILY-EXCESS", { lines: [meals] }).found).toEqual([]);
+  });
+});

@@ -121,3 +121,63 @@ test("S37.3 S37.5 1,000 random correct bills give no arithmetic finding", () => 
   }
   expect(wrong).toEqual([]);
 });
+
+/** A stay with moves between rooms, charged as correct bills charge it. */
+function correctStay(seed: number): CheckBill {
+  const { int, yes } = chance(seed);
+  const nights = int(1, 12);
+  const day = (i: number) =>
+    new Date(Date.UTC(2026, 2, 1 + i)).toISOString().slice(0, 10);
+  const lines: CheckLine[] = [];
+  const add = (changes: Partial<CheckLine>) =>
+    lines.push(line({ at: lines.length + 1, perDay: true, ...changes }));
+  const kinds = ["icu-bed", "private-ward-bed", "semi-private-room"];
+  // Whether the last date of a room line is the day of leaving, or the last night.
+  const toLeaving = yes();
+  for (let from = 0, kind = 0; from < nights; kind++) {
+    const count = kind === 2 ? nights - from : int(1, nights - from);
+    add({
+      section: "Room charges",
+      category: kind === 0 ? "icu" : "room",
+      itemId: kinds[kind]!,
+      from: day(from),
+      to: day(from + count - (toLeaving ? 0 : 1)),
+      qtyMilli: count * 1000,
+      ratePaise: 100_000 * (3 - kind),
+      amountPaise: count * 100_000 * (3 - kind),
+    });
+    from += count;
+  }
+  // Nursing and diet can count the day of leaving.
+  for (const [itemId, category] of [
+    ["nursing-charge-per-day", "nursing"],
+    ["diet-charge-per-day", "diet"],
+  ] as const) {
+    const days = nights + int(0, 1);
+    add({
+      category,
+      itemId,
+      text: category,
+      from: day(0),
+      to: day(days - 1),
+      qtyMilli: days * 1000,
+      ratePaise: 50_000,
+      amountPaise: days * 50_000,
+    });
+  }
+  return emptyBill({
+    lines,
+    admitted: day(0),
+    discharged: day(nights),
+  });
+}
+
+test("S39.3 1,000 random correct stays give no point about days or rooms", () => {
+  const wrong = [];
+  for (let seed = 1; seed <= 1000; seed++) {
+    const { findings } = runChecks(correctStay(seed), all);
+    for (const { checkId, cases } of findings)
+      wrong.push({ seed, checkId, cases });
+  }
+  expect(wrong).toEqual([]);
+});

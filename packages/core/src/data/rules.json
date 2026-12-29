@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "rules": [
     {
       "checkId": "CAL-01",
@@ -275,7 +275,7 @@
     },
     {
       "checkId": "LOS-01",
-      "setting": "off",
+      "setting": "live",
       "owner": "founder",
       "source": {
         "kind": "stay_dates",
@@ -286,7 +286,7 @@
       "until": null,
       "reviewedOn": "2026-12-29",
       "reviewBy": "2027-12-29",
-      "passedOn": null,
+      "passedOn": "2026-12-30",
       "history": [
         {
           "version": 1,
@@ -294,6 +294,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 3,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "worth_asking",
@@ -302,7 +309,7 @@
     },
     {
       "checkId": "LOS-03",
-      "setting": "off",
+      "setting": "live",
       "owner": "founder",
       "source": {
         "kind": "stay_dates",
@@ -313,7 +320,7 @@
       "until": null,
       "reviewedOn": "2026-12-29",
       "reviewBy": "2027-12-29",
-      "passedOn": null,
+      "passedOn": "2026-12-30",
       "history": [
         {
           "version": 1,
@@ -321,6 +328,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 3,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "worth_asking",
@@ -329,7 +343,7 @@
     },
     {
       "checkId": "RM-02",
-      "setting": "off",
+      "setting": "live",
       "owner": "founder",
       "source": {
         "kind": "printed_on_bill",
@@ -340,7 +354,7 @@
       "until": null,
       "reviewedOn": "2026-12-29",
       "reviewBy": "2027-12-29",
-      "passedOn": null,
+      "passedOn": "2026-12-30",
       "history": [
         {
           "version": 1,
@@ -348,6 +362,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 3,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "worth_asking",
@@ -356,7 +377,7 @@
     },
     {
       "checkId": "ROOM-OVERLAP",
-      "setting": "off",
+      "setting": "live",
       "owner": "founder",
       "source": {
         "kind": "stay_dates",
@@ -367,7 +388,7 @@
       "until": null,
       "reviewedOn": "2026-12-29",
       "reviewBy": "2027-12-29",
-      "passedOn": null,
+      "passedOn": "2026-12-30",
       "history": [
         {
           "version": 1,
@@ -375,6 +396,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 3,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "worth_asking",
@@ -383,7 +411,7 @@
     },
     {
       "checkId": "DAILY-EXCESS",
-      "setting": "off",
+      "setting": "live",
       "owner": "founder",
       "source": {
         "kind": "stay_dates",
@@ -394,7 +422,7 @@
       "until": null,
       "reviewedOn": "2026-12-29",
       "reviewBy": "2027-12-29",
-      "passedOn": null,
+      "passedOn": "2026-12-30",
       "history": [
         {
           "version": 1,
@@ -402,6 +430,13 @@
           "by": "founder",
           "what": "First version of the rule",
           "why": "Launch checks of the design. Q15: waits for the founder's approval"
+        },
+        {
+          "version": 3,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Set live",
+          "why": "Passed on the made-up bills. Q15: waits for the founder's approval"
         }
       ],
       "class": "worth_asking",
