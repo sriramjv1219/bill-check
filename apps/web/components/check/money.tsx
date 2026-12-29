@@ -19,7 +19,8 @@ const less = (paise: number) => rupees(-Math.abs(paise));
 
 /** Where the money went: the groups from the largest to the smallest, up to the printed total and what follows it. */
 export function Money({ bill }: { bill: Bill }) {
-  const { groups, linesPaise, total, gapPaise, after } = toBreakdown(bill);
+  const { groups, linesPaise, total, gapPaise, discountInLines, after } =
+    toBreakdown(bill);
   const { discount, tax, roundOff, net, credited, balance } = after;
   const allRead = bill.pages.every(({ status }) => status === "read");
   const refund = !!balance && balance.value < 0;
@@ -69,6 +70,9 @@ export function Money({ bill }: { bill: Bill }) {
             </Row>
             {!allRead && (
               <p className="text-muted-foreground">{words.totalNotRead}</p>
+            )}
+            {discountInLines && (
+              <p className="text-muted-foreground">{words.discountInLines}</p>
             )}
           </>
         )}

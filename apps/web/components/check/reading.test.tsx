@@ -380,6 +380,18 @@ test("S33.3 a bill that prints only discounts and what is to be paid shows both"
     `${money.linesTotal}|₹6.00|${money.discount}|−₹1.00|${money.net}|₹5.00`,
   );
   expect(show("first_look", [paid, failed])).not.toContain(money.net);
+  expect(show("first_look", [paid])).not.toContain(money.discountInLines);
+  // The lines come to what is to be paid, so the discount is in them.
+  const inLines = readAs([{ amount: "6.00" }], {
+    totals: { discount: "3.00", net: "6.00" },
+  });
+  expect(show("first_look", [inLines])).toContain(
+    `${money.linesTotal}|₹6.00|${money.discountInLines}|${money.net}|₹6.00`,
+  );
+  // With a page missing, nobody knows.
+  expect(show("first_look", [inLines, failed])).not.toContain(
+    money.discountInLines,
+  );
 });
 
 test("S33.5 S33.6 a photo bill and a PDF each have their own sentence", () => {

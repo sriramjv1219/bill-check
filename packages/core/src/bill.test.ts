@@ -562,20 +562,23 @@ describe("S33 the breakdown", () => {
   });
 
   test("S33.3 discounts that are taken off in the lines already are not taken off again", () => {
-    const after = (net: string) =>
+    const paid = (net: string) =>
       money(
         pdf(plain, [
           total("Sponsor Discount", "30.00"),
           total("Hospital Discount", "20.00"),
           total("Total Net Amount", net),
         ]),
-      ).after;
+      );
+    const after = (net: string) => paid(net).after;
     // The lines come to 400.00. The hospital can round what is to be paid.
     for (const net of ["400.00", "400.60", "399.50"]) {
       expect(after(net).discount).toBeUndefined();
       expect(after(net).net).toBeDefined();
+      expect(paid(net).discountInLines).toBe(true);
     }
     expect(after("350.00").discount?.value).toBe(5000);
+    expect(paid("350.00").discountInLines).toBe(false);
     expect(after("398.00").discount?.value).toBe(5000);
     // A discount of one rupee is no rounding.
     const small = [total("Discount", "1.00"), total("Net Amount", "399.00")];

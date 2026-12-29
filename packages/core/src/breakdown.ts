@@ -16,6 +16,8 @@ export type Breakdown = {
   total: Shown<number> | null;
   /** The total without the lines. Below zero if the lines come to more. */
   gapPaise: number | null;
+  /** The lines are printed without the discount, so it is not in "after". */
+  discountInLines: boolean;
   /** What is printed below the total. Without a total, only if the bill was read completely and prints what is to be paid. */
   after: Partial<Record<Exclude<TotalName, "gross">, Shown<number>>>;
 };
@@ -31,11 +33,14 @@ export function toBreakdown({ pages, total, totals }: Bill): Breakdown {
   const after = { ...totals };
   delete after.gross;
   // Then the lines are printed without the discount. Below them, it would look as if it is taken off twice.
+  const isKnown = !!total || (allRead && !!after.net);
+  let discountInLines = false;
   const { net, discount } = after;
-  if (!total && net && discount) {
+  if (isKnown && !total && net && discount) {
     const away = Math.abs(net.value - linesPaise);
     const less = linesPaise - Math.abs(discount.value);
-    if (away <= 100 && away < Math.abs(net.value - less)) delete after.discount;
+    discountInLines = away <= 100 && away < Math.abs(net.value - less);
+    if (discountInLines) delete after.discount;
   }
   return {
     groups: categories
@@ -51,6 +56,7 @@ export function toBreakdown({ pages, total, totals }: Bill): Breakdown {
     linesPaise,
     total,
     gapPaise: total && total.value - linesPaise,
-    after: total || (allRead && after.net) ? after : {},
+    discountInLines,
+    after: isKnown ? after : {},
   };
 }

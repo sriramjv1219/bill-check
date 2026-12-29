@@ -310,6 +310,8 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
       balance: "Balance on the bill",
       refund: "Refund on the bill",
       linesTotal: "Total of the lines read",
+      discountInLines:
+        "The discounts on the bill are already taken off in these amounts.",
       totalNotRead: "The page with the bill's own total was not read.",
     },
     lines: {
