@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { say, wording } from ".";
-import { place, points } from "./points";
+import { papers, place, points, whoToAsk } from "./points";
 
 // Words that accuse, or that promise something. See docs/PRODUCT.md, "Never".
 const blocked =
@@ -31,6 +31,8 @@ test("S37.1 no sentence of a point contains a blocked word or an exclamation mar
   const all = [
     place(2, 14, 1),
     place(2, null, 3),
+    ...Object.values(papers),
+    ...Object.values(whoToAsk),
     ...Object.values(points).flatMap(({ what, why, ask }) => [
       what(values),
       why,

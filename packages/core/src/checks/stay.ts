@@ -1,5 +1,5 @@
 import { nightsBetween } from "../bill";
-import words from "../data/rooms.json" with { type: "json" };
+import words from "../data/words.json" with { type: "json" };
 import type { CheckBill, CheckLine, Reason } from "./types";
 
 // What the checks on the stay and the rooms share.

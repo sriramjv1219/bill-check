@@ -74,3 +74,18 @@ export const hasOwnSubtotal = (bill: CheckBill, section: string | null) =>
   section !== null &&
   bill.subtotals.filter((one) => one.section === section).length === 1 &&
   isOneBlock(bill, section);
+
+/** A printed name as two rows are compared: without capitals, spaces or signs. */
+export const nameOf = ({ text }: Pick<CheckLine, "text">) =>
+  text.toLowerCase().replace(/[^a-z0-9.%]+/g, "");
+
+/** The names with a return on the bill. What was given back is taken off elsewhere. */
+export const returnedNames = (lines: CheckLine[]) =>
+  new Set(
+    lines
+      .filter(
+        ({ amountPaise, qtyMilli }) =>
+          (amountPaise ?? 0) < 0 || (qtyMilli ?? 0) < 0,
+      )
+      .map(nameOf),
+  );

@@ -1,6 +1,8 @@
 // What a point says. Every sentence is a fixed template with blanks for figures, and a test runs each one through the
 // blocked words. The sentences for a new check are drafts: see Q2 in docs/features/F3-open-questions.md.
 
+import type { CheckId } from "../checks/types";
+
 type Values = Record<string, string>;
 export type Point = { what: (v: Values) => string; why: string; ask: string };
 
@@ -116,6 +118,55 @@ export const points = {
     why: "A daily charge is usually for no more days than the stay.",
     ask: "Could you explain how the days were counted?",
   },
+  repeat: {
+    what: (v) =>
+      `Page ${v.page}, rows ${v.a} and ${v.b}: ${v.item} appears twice on ${v.date}, with the same quantity and rate.`,
+    why: "It may have been done twice, or entered twice.",
+    ask: "Could you confirm whether both are correct?",
+  },
+  repeatApart: {
+    what: (v) =>
+      `${v.place} and ${v.other}: ${v.item} appears twice on ${v.date}, with the same quantity and rate.`,
+    why: "It may have been done twice, or entered twice.",
+    ask: "Could you confirm whether both are correct?",
+  },
+  medicineRates: {
+    what: (v) =>
+      `${v.place}: ${v.item} is charged at ${v.high}, and at ${v.low} on ${v.other}.`,
+    why: "The same medicine has more than one rate on this bill.",
+    ask: "Could you explain the difference?",
+  },
+  noDetail: {
+    what: (v) => `${v.place}: ${v.item}, ${v.amount}, has no further detail.`,
+    why: "The bill does not say what this charge covers.",
+    ask: "Could you tell us what it is for?",
+  },
 } satisfies Record<string, Point>;
 
 export type Template = keyof typeof points;
+
+/** The paper that a point asks for, one for each check. */
+export const papers: Record<CheckId, string> = {
+  "CAL-01": "Itemised bill showing quantity and rate",
+  "CAL-02": "Breakup of that section",
+  "CAL-03": "Section-wise breakup of the total",
+  "CAL-04": "Written note of the discount agreed",
+  "CAL-06": "Your advance payment receipts",
+  "CAL-07": "Final bill calculation, with tax and advances",
+  "RX-01": "Pharmacy bill showing MRP and batch",
+  "CON-04": "Pharmacy bill showing MRP and batch",
+  "RX-03": "Pharmacy bills for both dates",
+  "RM-02": "Room rate list and room change record",
+  "DUP-01": "Dated record of when it was given or used",
+  "LOS-03": "Dated order or issue slip for the item",
+  "LOS-01": "Discharge summary, or the room and bed record",
+  "ROOM-OVERLAP": "Discharge summary, or the room and bed record",
+  "DAILY-EXCESS": "Day-by-day record of the charge",
+  UNEXPLAINED: "Itemised breakup of the charge",
+};
+
+export const whoToAsk = {
+  hospital: "Ask the hospital.",
+  complex:
+    "Complex: consider professional advice. You can also ask the hospital about this charge.",
+};

@@ -1,8 +1,0 @@
-{
-  "version": 1,
-  "attendant": ["attendant-bed"],
-  "baby": ["nicu-bed"],
-  "unnamed": ["room-rent"],
-  "notPerDay": ["feed-charges"],
-  "byMeal": "\\b(meals?|food|feeds?)\\b"
-}

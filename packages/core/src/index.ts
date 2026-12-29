@@ -37,4 +37,4 @@ export * from "./checks/types";
 export { canCheck, toCheckBill } from "./checks/input";
 export { amountInQuestion, runChecks, type Checked } from "./checks/run";
 export { rulesFile } from "./checks/rules";
-export { place, points, type Point, type Template } from "./wording/points";
+export { papers, place, points, whoToAsk } from "./wording/points";

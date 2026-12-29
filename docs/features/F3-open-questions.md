@@ -117,6 +117,13 @@ The design records "from" and "until" for each rule, and does not say which date
 
 Further questions are added below as they come up.
 
+## Q17. When are two medicines "the same" for RX-03?
+
+- **Options:** (a) only rows with the same printed name; (b) also two brands with the same generic name, strength and form.
+- **Built:** (a). Two brands can cost different amounts. Rows with another printed MRP, or three times the rate, are not compared either: they are another batch or pack.
+- **With (b):** a family would be asked about more price differences, many of them normal.
+- **To change:** `checks/rx-03.ts`. Small.
+
 ## Drafted wording
 
 All of it is a draft. Sentences from the approved mockup or design are marked "approved". The rest need your yes. `{...}` is a blank that is filled from the bill.

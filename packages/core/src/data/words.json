@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "attendant": ["attendant-bed"],
+  "baby": ["nicu-bed"],
+  "unnamed": ["room-rent"],
+  "notPerDay": ["feed-charges"],
+  "byMeal": "\\b(meals?|food|feeds?)\\b",
+  "vague": [
+    "Miscellaneous",
+    "Miscellaneous Charges",
+    "Misc Charges",
+    "Misc",
+    "Sundry",
+    "Sundries",
+    "Sundry Items",
+    "Sundry Charges",
+    "Other",
+    "Others",
+    "Other Charges",
+    "Other Expenses",
+    "Hospital Charges",
+    "Hospital Service Charge",
+    "Service Charge",
+    "Service Charges",
+    "General Charges",
+    "Additional Charges",
+    "Extra Charges",
+    "Miscellaneous Expenses"
+  ]
+}
