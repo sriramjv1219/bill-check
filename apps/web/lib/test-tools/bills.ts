@@ -47,6 +47,10 @@ export type Answers = {
   };
   /** Rows in another language: a line with this number comes just before. */
   unread?: { after: number; page: number; text: string; amount: number }[];
+  /** The points that the checks must give. A line by its number, a total by its name. */
+  expected_findings?: { check: string; line?: number; where?: string }[];
+  /** Checks that are right whether they give a point or not. */
+  may_also_flag?: string[];
 };
 
 /** What each bill holds. "60" are the first bills, and "more" the harder ones. */
