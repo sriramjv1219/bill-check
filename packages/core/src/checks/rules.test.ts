@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import lock from "../data/rules.lock.json" with { type: "json" };
 import { rulesFile } from "./rules";
 import { rulesProblems } from "./rules-shape";
 import { runChecks } from "./run";
@@ -49,6 +50,44 @@ describe("S36 rules.json", () => {
     expect(rulesProblems(file)).toContain(
       "CAL-01: live without a recorded pass",
     );
+  });
+
+  /** What makes a rule what it is. Its pass date and history can change without a new version. */
+  const substance = (rules: RulesFile["rules"]) =>
+    rules.map((rule) =>
+      Object.fromEntries(
+        Object.entries(rule).filter(
+          ([name]) =>
+            !["history", "passedOn", "reviewedOn", "reviewBy"].includes(name),
+        ),
+      ),
+    );
+  const changed = (file: RulesFile) => {
+    const before = substance(lock.rules as unknown as RulesFile["rules"]);
+    return substance(file.rules).filter(
+      (rule, i) => JSON.stringify(rule) !== JSON.stringify(before[i]),
+    );
+  };
+
+  test("S36.2 a changed rule needs a new version and a history line", () => {
+    // rules.lock.json is a copy of the version that it names. After a change, raise the version, say why in the
+    // history, and copy rules.json over it.
+    expect(rulesFile.version).toBeGreaterThanOrEqual(lock.version);
+    if (rulesFile.version === lock.version)
+      expect(changed(rulesFile)).toEqual([]);
+    else
+      for (const { checkId } of changed(rulesFile))
+        expect(
+          rulesFile.rules
+            .find((rule) => rule.checkId === checkId)!
+            .history.map(({ version }) => version),
+        ).toContain(rulesFile.version);
+  });
+
+  test("S36.2 a changed allowance is seen", () => {
+    const file = copy();
+    file.rules[0]!.allowancePaise = 0;
+    expect(changed(file)).toHaveLength(1);
   });
 
   test("S36.3 the founder owns all 16, and history names a role", () => {

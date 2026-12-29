@@ -1,6 +1,7 @@
 import { toBill, type Bill, type Line } from "../bill";
 import { toBreakdown } from "../breakdown";
-import { toMoney } from "../device-reading/figures";
+import { toMoney, toQuantity } from "../device-reading/figures";
+import type { ReadPage } from "../schema";
 import type { Items } from "../items";
 import { pageOf, type BillRecord, type PageRecord } from "../reading";
 import type { CheckBill, CheckLine, Less } from "./types";
@@ -9,7 +10,8 @@ import type { CheckBill, CheckLine, Less } from "./types";
 
 /** "5%" or "10.00". */
 function lessOf(text: string | null | undefined): Less | null {
-  if (!text?.trim()) return null;
+  // Nothing, a dash or zero takes nothing off.
+  if (!text || /^[\s\-–—.0%]*$/.test(text)) return null;
   const percent = /^(\d{1,2}(?:\.\d{1,2})?)\s*%$/.exec(text.trim())?.[1];
   if (percent) return { basisPoints: Math.round(Number(percent) * 100) };
   const paise = toMoney(text);
@@ -23,7 +25,26 @@ function lessOf(text: string | null | undefined): Less | null {
 export const canCheck = (pages: PageRecord[]) =>
   pages.length > 0 && pages.every(({ handledAs }) => handledAs === "pdf");
 
-function checkLine(line: Line, at: number, items: Items): CheckLine {
+/** A quantity or rate that is printed on the row of this line, and is no number. */
+function unreadOnRow(line: Line, read: ReadPage | null): ("qty" | "rate")[] {
+  const row = read?.rows.find(
+    ({ serial, text, amount }) =>
+      serial === line.serial &&
+      text === line.text &&
+      toMoney(amount) === line.amountPaise,
+  );
+  return [
+    ...(row?.qty && !toQuantity(row.qty) ? (["qty"] as const) : []),
+    ...(row?.rate && toMoney(row.rate) === null ? (["rate"] as const) : []),
+  ];
+}
+
+function checkLine(
+  line: Line,
+  at: number,
+  items: Items,
+  read: ReadPage | null,
+): CheckLine {
   const item = line.itemId ? items.find(line.text) : null;
   const { printed } = line;
   const mrpPaise = toMoney(printed?.mrp ?? null);
@@ -49,7 +70,10 @@ function checkLine(line: Line, at: number, items: Items): CheckLine {
     amountPaise: line.amountPaise,
     discount: lessOf(printed?.discount),
     tax: lessOf(printed?.tax),
-    unreadFigures: printed?.mrp && mrpPaise === null ? ["mrp"] : [],
+    unreadFigures: [
+      ...unreadOnRow(line, read),
+      ...(printed?.mrp && mrpPaise === null ? (["mrp"] as const) : []),
+    ],
     corrected: false,
   };
 }
@@ -64,6 +88,15 @@ function isProven(
   hasTotal: boolean,
 ) {
   const printed = records.map((page) => pageOf(page));
+  // A printed page number that is out of step shows that a page is missing, whatever else looks whole.
+  if (
+    printed.some(
+      (page, i) =>
+        (page?.printedPage && page.printedPage !== i + 1) ||
+        (page?.printedPages && page.printedPages !== records.length),
+    )
+  )
+    return false;
   const of = printed[0]?.printedPages;
   const numbers = new Set(printed.map((page) => page?.printedPage));
   if (
@@ -94,13 +127,17 @@ function unreadRows(bill: Bill, lines: CheckLine[]) {
       return { page: number, section: before.at(-1)?.section ?? null };
     }),
   );
-  let last: number | null = null;
+  type Numbered = { serial: number; section: string | null };
+  let last = null as Numbered | null;
   for (const { serial, page, section } of lines) {
     if (serial === null) continue;
-    // A section can count from 1 again.
-    if (last !== null && serial !== 1 && serial !== last + 1)
+    // A section can count from 1 again. The missing row can belong to either side of a jump.
+    if (serial !== 1 && serial !== (last?.serial ?? 0) + 1) {
+      if (last && last.section !== section)
+        rows.push({ page, section: last.section });
       rows.push({ page, section });
-    last = serial;
+    }
+    last = { serial, section };
   }
   return rows;
 }
@@ -114,15 +151,21 @@ export function toCheckBill(
   if (!canCheck(records)) return null;
   const bill = toBill(record, records, items);
   const lines = bill.pages.flatMap((page) =>
-    page.lines.map((line, i) => checkLine(line, i + 1, items)),
+    page.lines.map((line, i) =>
+      checkLine(line, i + 1, items, pageOf(records[page.number - 1]!)),
+    ),
   );
   const pages = records.map((page, i) => ({
     number: i + 1,
     page: pageOf(page),
     byAi: !!page.ai,
   }));
+  const printed = pages.flatMap(({ page }) => page?.discountPercent ?? []);
+  // Such as "10% on room": it names a part of the bill.
   const percents = new Set(
-    pages.flatMap(({ page }) => page?.discountPercent ?? []),
+    printed.map(
+      (text) => /^\s*(\d+(?:\.\d+)?)\s*%?\s*$/.exec(text)?.[1] ?? null,
+    ),
   );
   const [percent] = percents;
   const gapPages = bill.pages
@@ -131,11 +174,11 @@ export function toCheckBill(
   const totals = Object.fromEntries(
     Object.entries(bill.totals).map(([name, { value }]) => [name, value]),
   );
-  const severalDiscounts =
-    pages.flatMap(
-      ({ page }) =>
-        page?.parts?.filter(({ name }) => name === "discount") ?? [],
-    ).length > 0;
+  const severalDiscounts = pages.some(
+    ({ page }) =>
+      page?.partDiscount ||
+      page?.parts?.some(({ name }) => name === "discount"),
+  );
   const header = pages.flatMap(({ page }) => page?.header ?? []);
   return {
     lines,
@@ -149,10 +192,11 @@ export function toCheckBill(
     ),
     totals,
     discountBasisPoints:
-      percents.size === 1
-        ? Math.round(Number(percent!.replace("%", "")) * 100)
-        : null,
-    partDiscount: percents.size > 1 || severalDiscounts,
+      percents.size === 1 && percent ? Math.round(Number(percent) * 100) : null,
+    partDiscount:
+      percents.size > 1 ||
+      (percents.size === 1 && !percent) ||
+      severalDiscounts,
     discountInLines:
       toBreakdown(bill).discountInLines ||
       lines.some(({ discount }) => discount !== null),

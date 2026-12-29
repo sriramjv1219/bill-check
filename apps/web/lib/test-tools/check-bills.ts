@@ -147,7 +147,7 @@ export function scoreSheet(
     ]),
   ) as unknown as Record<CheckId, Score>;
   for (const { key, bill, lineNo } of bills) {
-    const { findings } = runChecks(bill, allLive);
+    const { findings, notRun } = runChecks(bill, allLive);
     const { expected_findings = [], may_also_flag = [] } = key;
     for (const id of checkIds) {
       const score = sheet[id];
@@ -158,12 +158,38 @@ export function scoreSheet(
       score.expected += wanted.length;
       const lines = points.map((point) => point.lineIds.map(lineNo));
       const covers = (at: number, { line, where }: (typeof wanted)[number]) =>
-        line !== undefined
+        line !== undefined && line !== null
           ? lines[at]!.includes(line)
-          : id !== "CAL-02" || points[at]!.key === `${id} ${where}`;
-      for (const one of wanted)
-        if (points.some((_, at) => covers(at, one))) score.found++;
+          : // A check with several points about totals names which one in its group.
+            !["CAL-02", "CAL-07"].includes(id) ||
+            points[at]!.key === `${id} ${where}`;
+      for (const one of wanted) {
+        const stronger = {
+          "Worth asking": "worth_asking",
+          "Likely error": "likely_error",
+        }[one.class ?? ""];
+        if (
+          points.some(
+            (point, at) =>
+              covers(at, one) && (!stronger || point.class === stronger),
+          )
+        )
+          score.found++;
         else score.missed.push(`${key.bill} ${one.line ?? one.where}`);
+      }
+      const rows = notRun.filter(({ checkId }) => checkId === id);
+      // "CAL-07 balance" is a part of a check.
+      if (
+        key.expected_not_run?.some((name) => name.split(" ")[0] === id) &&
+        !rows.length
+      )
+        score.missed.push(`${key.bill}: not listed as not run`);
+      for (const { check, line } of key.unchecked_lines ?? [])
+        if (
+          check === id &&
+          !rows.some(({ lineIds }) => lineIds.map(lineNo).includes(line))
+        )
+          score.missed.push(`${key.bill} ${line}: not listed as unchecked`);
       if (may_also_flag.includes(id)) continue;
       points.forEach((point, at) => {
         if (!wanted.some((one) => covers(at, one)))

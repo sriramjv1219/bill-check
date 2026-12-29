@@ -48,7 +48,16 @@ export type Answers = {
   /** Rows in another language: a line with this number comes just before. */
   unread?: { after: number; page: number; text: string; amount: number }[];
   /** The points that the checks must give. A line by its number, a total by its name. */
-  expected_findings?: { check: string; line?: number; where?: string }[];
+  expected_findings?: {
+    check: string;
+    line?: number | null;
+    where?: string;
+    class?: string;
+  }[];
+  /** Checks that have to be listed as not run, such as "CAL-04" or "CAL-07 balance". */
+  expected_not_run?: string[];
+  /** Lines that have to be listed as not checked. */
+  unchecked_lines?: { check: string; line: number; reason: string }[];
   /** Checks that are right whether they give a point or not. */
   may_also_flag?: string[];
 };

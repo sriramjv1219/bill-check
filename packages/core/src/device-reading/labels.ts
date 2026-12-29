@@ -182,8 +182,14 @@ export function isNoCharge(text: string, loose: boolean): boolean {
 /** Whether a line says who pays a part of the bill. */
 export function saysWhoPays(text: string, loose: boolean): boolean {
   const found = simple(text).replace(/ (rs|inr)$/, "");
-  return payers.some((label) =>
-    same(found, label, loose && label !== "patient share"),
+  return (
+    // Show less: any of these words means that the balance cannot be worked out.
+    /\b(paid by|payable by|tpa|insurer|insurance|patient (share|payable)|patient paid|amount (paid|received)|approved amount)\b/.test(
+      found,
+    ) ||
+    payers.some((label) =>
+      same(found, label, loose && label !== "patient share"),
+    )
   );
 }
 

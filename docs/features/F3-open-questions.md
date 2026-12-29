@@ -99,6 +99,15 @@ The list and its sentences are a draft for you and the billing expert. A word is
 - **With (b):** longer correction screen.
 - **To change:** the correction screen and record. Medium.
 
+## Q16. When does a rule apply?
+
+The design records "from" and "until" for each rule, and does not say which date of a bill they are compared with. No rule at launch rests on a regulation or a price list.
+
+- **Options:** (a) record them and do not use them; (b) compare them with the discharge date.
+- **Built:** (a).
+- **With (b):** a bill from before "from" would not be checked by that rule, so "from" would need an early date.
+- **To change:** `checks/run.ts`. Small.
+
 Further questions are added below as they come up.
 
 ## Drafted wording

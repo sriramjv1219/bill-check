@@ -68,6 +68,8 @@ export function rulesProblems(file: unknown): string[] {
     if (!isCount(rule.allowancePaise)) bad("allowancePaise");
     if (typeof rule.allowancePercent !== "number" || rule.allowancePercent < 0)
       bad("allowancePercent");
+    if (rule.checkId === "DAILY-EXCESS" && !rule.categories?.length)
+      bad("categories");
     const history = Array.isArray(rule.history) ? rule.history : [];
     if (!history.length) bad("history");
     for (const line of history)

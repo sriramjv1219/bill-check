@@ -973,7 +973,12 @@ export function toPage(
       });
     else if (entry.is === "total") {
       const { name, percent, refund, amount, part } = entry;
-      if (name === "discount" && percent) page.discountPercent = percent;
+      if (name === "discount" && percent) {
+        if (page.discountPercent && page.discountPercent !== percent)
+          page.partDiscount = true;
+        page.discountPercent = percent;
+      }
+      if (name === "discount" && part) page.partDiscount = true;
       // Money back is below zero, however it is printed: "500.00", "(500.00)" or "500.00-".
       const text = refund
         ? `-${amount.text.replace(/\/-|[()−–—-]/g, "")}`

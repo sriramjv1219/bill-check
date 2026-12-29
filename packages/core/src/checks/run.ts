@@ -31,7 +31,9 @@ function toFinding(
   raws: Raw[],
 ): Finding {
   const ids = [...new Set(raws.flatMap(({ lineIds }) => lineIds))];
-  const of = ids.map((id) => lines.get(id)!);
+  const of = ids
+    .map((id) => lines.get(id)!)
+    .sort((a, b) => a.page - b.page || a.at - b.at);
   const perLine: Record<string, number> = {};
   for (const raw of raws)
     for (const [id, paise] of Object.entries(raw.perLine))
@@ -42,7 +44,7 @@ function toFinding(
     key: `${rule.checkId} ${raws[0]!.group}`,
     checkId: rule.checkId,
     class: soft ? "worth_asking" : rule.class,
-    lineIds: ids,
+    lineIds: of.map(({ id }) => id),
     places: of.map(({ page, serial, at }) => ({ page, serial, at })),
     atStakePaise: raws.reduce((sum, { atStakePaise }) => sum + atStakePaise, 0),
     perLine,

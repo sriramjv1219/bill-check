@@ -76,6 +76,8 @@ export type ReadPage = {
   unread: { afterRow: number; reason: "language" | "blurred" | "cut_off" }[];
   /** Only from the phone: a line says that somebody pays or has paid, and its amount is not kept. */
   otherPayments?: boolean;
+  /** Only from the phone: more than one percentage or a discount on a part is printed. */
+  partDiscount?: boolean;
 };
 
 /** Who gave a reading. ai_1 is the first AI reading of a figure, ai_2 the next. */
