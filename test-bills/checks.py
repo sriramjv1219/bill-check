@@ -59,16 +59,28 @@ class Bill:
     def __init__(self, name, why, sections, *, nights=4, interim=None, discharged=True, mrp_column=True, subtotals=True, grand_only=False,
                  numbers=True, page_numbers=True, breaks=(), omit=(), subtotal_off=None, partial_subtotals=None, gross_off=0, percent=None,
                  discount=None, discounts=None, discount_in_lines=False, tax=None, round_off=None, net_off=0, receipts=(1000000, 500000),
-                 receipt_refs=None, credited=None, payments=(), balance_off=0, balance=None, errors=(), may=(), not_run=(), unchecked=(), classes=()):
+                 receipt_refs=None, credited=None, payments=(), balance_off=0, balance=None, errors=(), may=(), not_run=(), unchecked=(), classes=(),
+                 group_total=None, block_off=None, hidden=(), printed_total=None):
         self.__dict__.update({k: v for k, v in locals().items() if k != "self"})
         self.lines = []
         for section, rows in sections:
             for l in rows: self.lines.append(dict(section=section, **l))
         for i, l in enumerate(self.lines, 1): l["no"] = i
+        for i in hidden: self.lines[i - 1]["_hidden"] = True      # in the sums, and its number is used, but not printed
         sums = {}
         for l in self.lines: sums[l["section"]] = sums.get(l["section"], 0) + l["amount"]
         self.subtotals = {s: v + (subtotal_off or {}).get(s, 0) for s, v in sums.items() if subtotals and not grand_only and (partial_subtotals is None or s in partial_subtotals)}
         base = sum(self.subtotals.get(s, v) for s, v in sums.items())
+        # A section in two blocks has a subtotal under each. They are not in "subtotals".
+        blocks = []
+        for l in self.lines:
+            if not blocks or blocks[-1][0] != l["section"]: blocks.append([l["section"], 0])
+            blocks[-1][1] += l["amount"]
+        names = [s for s, _ in blocks]
+        self.repeated = {s: [v + (block_off or {}).get(s, (0, 0))[i] for i, v in enumerate(v for n, v in blocks if n == s)] for s in sums if names.count(s) > 1}
+        for s in self.repeated: self.subtotals.pop(s, None)
+        # A total of several sections, printed below their own subtotals.
+        self.group = None if group_total is None else dict(label=group_total[0], sections=list(group_total[1]), amount=sum(sums[s] for s in group_total[1]))
         t = self.totals = dict(gross=base + gross_off)
         if grand_only: return
         gross = t["gross"]
@@ -86,9 +98,9 @@ class Bill:
         t["net"] = due + net_off
         refs = receipt_refs or [f"R90{k}" for k in range(1, len(receipts) + 1)]
         t["receipts"] = [dict(no=no, date=day(k).isoformat(), amount=v) for k, (no, v) in enumerate(zip(refs, receipts))]
-        t["advance_credited"] = sum(receipts) if credited is None else credited
+        if credited is not False: t["advance_credited"] = sum(receipts) if credited is None else credited
         if payments: t["payments"] = [dict(label=a, amount=b) for a, b in payments]
-        t["balance"] = balance if balance is not None else t["net"] - t["advance_credited"] - sum(b for _, b in payments) + balance_off
+        if credited is not False: t["balance"] = balance if balance is not None else t["net"] - t["advance_credited"] - sum(b for _, b in payments) + balance_off
 
     # ---- drawing ----
     def columns(self):
@@ -109,7 +121,7 @@ class Bill:
         batch = any("batch" in l for l in self.lines)
         cols = self.columns()
         printed, file_page, y = 1, 1, 0
-        total_pages = self.count if self.page_numbers else 0
+        total_pages = (self.printed_total or self.count) if self.page_numbers else 0
 
         def on(): return printed not in self.omit
 
@@ -167,12 +179,16 @@ class Bill:
             y -= 14
 
         top(); heads(); section = None
-        def subtotal(s):
+        queue = {s: list(v) for s, v in self.repeated.items()}
+        def total_line(label, value):
             nonlocal y
-            if s not in self.subtotals: return
             need(18)
-            if on(): c.setFont(bold, size); c.drawRightString(W - 120, y, f"Sub Total - {s}"); c.drawRightString(W - 36, y, rs(self.subtotals[s]))
+            if on(): c.setFont(bold, size); c.drawRightString(W - 120, y, label); c.drawRightString(W - 36, y, rs(value))
             y -= 18
+        def subtotal(s):
+            if s in queue: total_line(f"Sub Total - {s}", queue[s].pop(0))
+            elif s in self.subtotals: total_line(f"Sub Total - {s}", self.subtotals[s])
+            if self.group and s == self.group["sections"][-1]: total_line(self.group["label"], self.group["amount"])
         for l in self.lines:
             if l["no"] in self.breaks: turn(); heads()
             if l["section"] != section:
@@ -182,6 +198,7 @@ class Bill:
                 y -= 14
             need(17)
             l["page"] = file_page
+            if l.get("_hidden"): continue
             if on():
                 c.setFont(font, size)
                 if self.numbers: c.drawString(36, y, str(l["no"]))
@@ -212,19 +229,20 @@ class Bill:
             money_line("Net Amount", rs(t["net"]), bold)
             if t["receipts"]:
                 y -= 4; money_line("ADVANCE RECEIPTS", "", bold)
-                for r in t["receipts"]: money_line(f"{r['no']}  {date.fromisoformat(r['date']):%d-%m-%Y}", rs(r["amount"]))
-            money_line("Less: Advance Paid", rs(t["advance_credited"]))
+                for r in t["receipts"]: money_line(f"{r['no']}  {date.fromisoformat(r['date']):%d-%m-%Y}" + ("  Refund" if r["amount"] < 0 else ""), rs(r["amount"]))
+            if "advance_credited" in t: money_line("Less: Advance Paid", rs(t["advance_credited"]))
             for p in t.get("payments", []): money_line(p["label"], rs(p["amount"]))
-            money_line("Balance Due" if t["balance"] >= 0 else "Refund Due", rs(abs(t["balance"])), bold)
+            if "balance" in t: money_line("Balance Due" if t["balance"] >= 0 else "Refund Due", rs(abs(t["balance"])), bold)
         footer(); c.showPage(); c.save()
-        return file_page, printed
+        return file_page, self.printed_total or printed
 
     def make(self):
         # A first round finds out how many pages there are, for "Page N of M".
         self.count = 1
         _, self.count = self.draw(FILES / f"{self.name}.pdf")
         pages, printed = self.draw(FILES / f"{self.name}.pdf")
-        here = [l for l in self.lines if not l.pop("_omitted", False)]
+        unread = [dict(no=l["no"], section=l["section"], amount=l["amount"]) for l in self.lines if l.pop("_hidden", False)]
+        here = [l for l in self.lines if not l.pop("_omitted", False) and l["no"] not in {u["no"] for u in unread}]
         findings = []
         for l in here:
             for check in l.pop("_flag", []): findings.append(dict(check=check, line=l["no"], page=l["page"]))
@@ -240,6 +258,9 @@ class Bill:
                    header=header, lines=here, subtotals=self.subtotals, totals=self.totals, expected_findings=findings, may_also_flag=list(self.may))
         if self.omit:
             key["printed_page_count"] = printed; key["printed_page_numbers"] = [n for n in range(1, printed + 1) if n not in self.omit]
+        if self.repeated: key["repeated_subtotals"] = self.repeated
+        if self.group: key["group_totals"] = [self.group]
+        if unread: key["unread_rows"] = unread
         if self.not_run: key["expected_not_run"] = list(self.not_run)
         if self.unchecked: key["unchecked_lines"] = [dict(check=a, line=b, reason=r) for a, b, r in self.unchecked]
         (ANSWERS / f"{self.name}.json").write_text(dump(key) + "\n")
@@ -357,6 +378,40 @@ def bills():
     late = [("Room charges", [L("Private Ward Bed", 4, 500000, 0, 3)]), nursing(), doctors(), ("Investigations", [L("Complete Blood Count", 1, 42000, 0), L("Serum Creatinine", 1, 28000, 6, flag="LOS-03")])]
     yield B("interim-line-after-bill-date", "Interim bill with one line dated after the bill date.", late, interim=4)
     yield B("final-without-discharge", "A final bill with no discharge date. The stay checks cannot run.", usual(), discharged=False, not_run=["LOS-01", "LOS-03", "DAILY-EXCESS"])
+
+    # subtotals that cannot be compared one by one
+    yield B("nested-subtotals", "Pharmacy and Consumables have subtotals and also one total for both. The Pharmacy subtotal is Rs 90 too high. CAL-02 must not run there, and the rows agree with the total, so no CAL-03.",
+            usual(), subtotal_off={"Pharmacy": 9000}, group_total=("Total Medicines and Consumables", ["Pharmacy", "Consumables"]),
+            gross_off=-9000, not_run=["CAL-02 Pharmacy", "CAL-02 Consumables"])
+    again = ("Pharmacy", [L("Ondansetron 4mg Inj", 2, 1500, 3, mrp=2000), L("Tramadol 50mg Inj", 1, 3000, 3, mrp=3500)])
+    yield B("section-in-two-blocks", "Pharmacy stands in two blocks, each with a subtotal. The second is Rs 90 too high. CAL-02 must not run for Pharmacy. The total is right.",
+            [room(), pharmacy(), tests(), again, consumables()], block_off={"Pharmacy": (0, 9000)}, not_run=["CAL-02 Pharmacy"])
+
+    # pages and rows that are not there
+    yield B("last-page-missing", "Pages are printed 1 of 3 and 2 of 3, and page 3 is absent. The total is Rs 2,000 more than the rows, and a receipt is not credited. CAL-03 and CAL-06 must not run.",
+            usual(), breaks=(6,), printed_total=3, omit=(3,), gross_off=200000, credited=1000000, not_run=["CAL-03", "CAL-06"])
+    meds = [L("Ceftriaxone 1g Inj", 4, 6000, 0, mrp=7000), L("Pantoprazole 40mg Inj", 2, 5000, 1, mrp=6000), L("Normal Saline 500ml", 3, 4000, 2, mrp=4500)]
+    base = with_rows("Pharmacy", meds); gone = sum(len(r) for _, r in base[:4]) + 2
+    yield B("row-number-jump", "One row number of Pharmacy is skipped, and its subtotal holds that amount. CAL-02 must not run for Pharmacy.",
+            base, hidden=(gone,), not_run=["CAL-02 Pharmacy"])
+    yield B("row-number-jump-no-subtotals", "No subtotals and one row number is skipped. The total holds that amount. CAL-03 must not run.",
+            base, hidden=(gone,), grand_only=True, not_run=["CAL-03"])
+
+    # advances
+    yield B("advance-refund-receipt", "A refund stands among the receipts, and less is credited than they add up to. CAL-06 must not run.",
+            usual(), receipts=(1000000, 500000, -200000), credited=1000000, not_run=["CAL-06"])
+    yield B("advance-no-credit-line", "Receipts are listed, and no line takes an advance off. CAL-06 must not run.", usual(), credited=False, not_run=["CAL-06"])
+
+    # repeats, part days, dates of a room line
+    cons = [L("Syringe 5ml", 5, 800, None, mrp=1000), L("Syringe 5ml", 5, 800, None, mrp=1000)]
+    yield B("repeat-with-no-date", "The same row twice with no date. Never a repeat.", with_rows("Consumables", cons))
+    care = [("Nursing and daily care", [L("Nursing Charge per day", 12, 14000, 0, 3, unit="half days"), L("Diet Charge per day", 4, 48000, 0, 3)])]
+    no = 2
+    yield B("half-days-on-daily-charge", "A per-day nursing charge of 12 half days in 4 nights. DAILY-EXCESS does not run on that line.",
+            [room(), *care, doctors()], unchecked=[("DAILY-EXCESS", no, "hours_or_half_days")])
+    stay = [("Room charges", [L("ICU Bed", 2, 1200000, 0, 1), L("Private Ward Bed", 3, 500000, 1, 2)]), nursing(), doctors()]
+    yield B("room-quantity-fits-no-dates", "The ward line has 3 days for dates 1 apart. Its nights are unknown, so no overlap with ICU can be told. 5 room days for 4 nights is no LOS-01.",
+            stay, unchecked=[("ROOM-OVERLAP", 2, "dates_unknown")])
 
     yield long_bill()
 

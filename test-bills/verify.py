@@ -118,14 +118,24 @@ def run(b):
     sums = Counter()
     for l in L: sums[l["section"]] += l["amount"]
     gaps = gap_sections(b)
+    # a row number that is skipped: a row that nobody could read
+    skipped = False
+    for a, z in zip(L, L[1:]):
+        if z["no"] != a["no"] + 1 and not missing:
+            skipped = True; gaps |= {a["section"], z["section"]}
+    repeated, groups = b.get("repeated_subtotals", {}), b.get("group_totals", [])
+    nested = {s for g in groups for s in g["sections"]}
+    for s in set(repeated) | nested | (gaps if skipped else set()): off.add(f"CAL-02 {s}")
+    gaps |= nested
     for section, printed in b["subtotals"].items():
         if section not in gaps and printed - sums[section] > RUPEE: flag("CAL-02", where=section)
     if missing: off |= {"CAL-02", "CAL-03", "CAL-06"}
     elif "gross" in t:
-        rows = sum(sums.values()); under = b["subtotals"]
+        rows = sum(sums.values()); under = {**b["subtotals"], **{s: sum(v) for s, v in repeated.items()}}
         subs = sum(under.get(s, v) for s, v in sums.items())      # a section without a subtotal counts by its rows
-        covered = under and all(s in under for s in sums)
-        if not under: wrong = t["gross"] - rows > RUPEE
+        covered = under and all(s in under for s in sums) and not groups
+        if not under and skipped: off.add("CAL-03"); wrong = False
+        elif not under: wrong = t["gross"] - rows > RUPEE
         elif covered: wrong = t["gross"] - subs > RUPEE
         else: wrong = t["gross"] - subs > RUPEE and t["gross"] - rows > RUPEE
         if wrong: flag("CAL-03", where="Gross total")
@@ -146,7 +156,7 @@ def run(b):
     elif "balance" in t and t["balance"] - (t["net"] - t["advance_credited"]) > RUPEE: flag("CAL-07", where="Balance")
     receipts = t.get("receipts", [])
     refs = [r["no"] for r in receipts]
-    if len(set(refs)) < len(refs) or any(r["amount"] < 0 for r in receipts): off.add("CAL-06")
+    if len(set(refs)) < len(refs) or any(r["amount"] < 0 for r in receipts) or "advance_credited" not in t: off.add("CAL-06")
     if "CAL-06" not in off and receipts and sum(r["amount"] for r in receipts) > t["advance_credited"]: flag("CAL-06", where="Advance credited")
     return found, off
 
@@ -180,13 +190,18 @@ def check(folder, files):
         diff = {x for x in got ^ want if x[0] not in b["may_also_flag"]}
         if diff: fail("MISMATCH", b["bill"], "found only:", got - want, "key only:", want - got)
         if not set(b.get("expected_not_run", [])) <= off: fail("NOT RUN", b["bill"], set(b["expected_not_run"]) - off)
-        for u in b.get("unchecked_lines", []):
-            if b["lines"][u["line"] - 1]["mrp"] is not None: fail("UNCHECKED", b["bill"], u)
+        for u in b.get("unchecked_lines", []):     # the line really lacks what the check needs
+            l = next(x for x in b["lines"] if x["no"] == u["line"])
+            if u["check"] in ("RX-01", "CON-04"): lacks = l["mrp"] is None
+            elif u["check"] == "DAILY-EXCESS": lacks = "unit" in l
+            else: lacks = l["date"] is None or l["qty"] - (day(l["end_date"]) - day(l["date"])).days not in (0, 1)
+            if not lacks: fail("UNCHECKED", b["bill"], u)
         if text:    # the printed pages must show what the key says
             for l in b["lines"]:
                 if l["item"] not in text[l["page"] - 1] or rupees(l["amount"]) not in text[l["page"] - 1]: fail("NOT PRINTED", b["bill"], l["no"])
             all_ = b["_text"]; t = b["totals"]
             printed = list(b["subtotals"].items()) if folder == "checks-answers" else []
+            printed += [(s, v) for s, vs in b.get("repeated_subtotals", {}).items() for v in vs] + [(g["label"], g["amount"]) for g in b.get("group_totals", [])]
             printed += [(k, abs(t[k]) if k == "balance" else t[k]) for k in ("gross", "discount", "tax", "round_off", "net", "advance_credited", "balance") if k in t]
             for name, v in printed:
                 if name == "discount" and ("discounts" in t or t.get("discount_percent") == 0 and not v): continue
