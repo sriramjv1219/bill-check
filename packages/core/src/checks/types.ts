@@ -197,7 +197,7 @@ export type Finding = {
 };
 
 /**
- * Q10: assumed. A difference is a point only if the family is charged more, or credited less, than the bill's own
+ * Q10: decided by the founder. A difference is a point only if the family is charged more, or credited less, than the bill's own
  * figures give. "due" and "printed" are what the family has to pay.
  */
 export const againstFamily = (

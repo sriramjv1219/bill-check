@@ -1,6 +1,6 @@
 import list from "./data/terms.json" with { type: "json" };
 
-// The billing words that can be tapped. Q9: assumed. The words and their sentences are in data/terms.json.
+// The billing words that can be tapped. Q9: decided by the founder. The words and their sentences are in data/terms.json.
 
 export type Explained = { name: string; meaning: string };
 export type Part = string | Explained;

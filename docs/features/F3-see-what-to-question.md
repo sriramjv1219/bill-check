@@ -3,7 +3,7 @@
 Status: written overnight, waiting for the founder's approval.
 Date: 29 December 2026
 
-Sources: the feature plan (F3), the approved mockup, the version 4 design (mainly `04-checks.md`) and the PRD, all outside this repository. Where they differ, follow "If two documents disagree" in `design-v4/README.md`. This feature builds on [F2](F2-add-a-bill.md). Choices made without the founder are in [F3-open-questions.md](F3-open-questions.md) as Q1, Q2 and so on.
+Sources: the feature plan (F3), the approved mockup, the version 4 design (mainly `04-checks.md`) and the PRD, all outside this repository. Where they differ, follow "If two documents disagree" in `design-v4/README.md`. This feature builds on [F2](F2-add-a-bill.md). The founder's answers to the choices Q1 to Q23 are in [F3-open-questions.md](F3-open-questions.md).
 
 ## Feature description
 
@@ -19,7 +19,7 @@ Sources: the feature plan (F3), the approved mockup, the version 4 design (mainl
 2. **One point:** the row from the bill, why we noticed it, what to ask, the paper to ask for, who to ask, and "Will ask" or "Not pursuing".
 3. **Correct a line, or the hospital and dates,** and the checks run again. Nobody is asked to check anything.
 
-A bill with any page read as a photo keeps the F2 screen and says "Findings from photos are not checked yet." (Q1)
+A bill with any page read as a photo keeps the F2 screen and says "Findings from photos are not checked yet." A bill that mixes PDF and photo pages says "Some pages of this bill are photos. We cannot check a bill that mixes PDF and photo pages yet." (Q1)
 
 **Not in F3**
 
@@ -150,7 +150,8 @@ Each shows a family less where two readings were possible. The number in bracket
 - CAL-03 compares the subtotals only if they cover every line exactly once. With no subtotals it compares the lines. Where only some lines are under a subtotal, or subtotals stand inside subtotals, it gives a point only if the lines and the subtotals both differ from the total in the same way, otherwise it does not run.
 - CAL-04 and CAL-07 use printed totals only. With several discounts, or a discount already taken off in the lines, CAL-04 does not run (`part_discount`). The amount to pay is right if it comes out with or without the tax, and with the round-off added or taken off.
 - When a discount is already taken off in the lines, the amount to pay is also right if it equals the total without taking the discount off again.
-- If a line says that an insurer, the patient or someone else pays or has paid, the balance part of CAL-07 does not run (Q11). The reader drops such lines, so it has to keep a mark that it saw one, and a test starts from a PDF.
+- What an insurer, the patient or someone else has paid is taken off with the advance: balance = amount to pay - advance - other payments (Q11). A point that rests on such a payment is "Worth asking". The balance part of CAL-07 does not run if a line does not clearly say what was paid (approved, claimed, payable or a share), the same line is there twice, a payment equals the advance or a receipt, or AI read a page.
+- Tax columns such as "CGST %" and "SGST Amt" are read and added up (Q21). Where they cannot be added up, a row that is dearer by no more than 28% is "could not check".
 
 **Totals that can be read two ways.** A check does not run where a printed figure can mean something else.
 
@@ -165,7 +166,7 @@ Each shows a family less where two readings were possible. The number in bracket
 - RX-01 and CON-04 claim nothing for a medicine or item that also has a return on the bill, and list it as not checked.
 - A balance on a bill with more advance than its amount is not checked.
 
-**CAL-06 (Q3, Q4).** Only receipts in a list headed as advances or deposits, with no refund, no repeated number and a printed line of credit. Otherwise it does not run.
+**CAL-06 (Q3, Q4).** Only receipts in a list headed as advances or deposits, with no refund, no repeated number and a printed line of credit. Otherwise it does not run. More credit than the receipts show is "Worth asking", with nothing at stake.
 
 **Rooms and days (Q12, Q13).**
 
@@ -194,7 +195,7 @@ Each shows a family less where two readings were possible. The number in bracket
 - DUP-01, RX-03 and UNEXPLAINED say nothing about an item that has a return on the bill.
 - DUP-01 does not compare rows under two headings. RX-03 compares only rows that name a medicine (in the item list, or with a form or a strength in the name), of the same MRP, and needs the price after any discount to differ too.
 - A day that LOS-01, ROOM-OVERLAP or DAILY-EXCESS counts is not added again where DUP-01 or LOS-03 has counted one of its rows. The amount in question is never more than the rows asked about come to.
-- UNEXPLAINED flags a line only if its whole name is one of the vague names (Q8).
+- UNEXPLAINED flags a line if its whole name is one of the vague names, or if its name holds "misc", "miscellaneous", "sundry" or "sundries" (Q8).
 - RX-01 and CON-04 give nothing when the discount on the line brings the amount to quantity × MRP or less.
 
 ## Where the documents disagree, and what we do
@@ -203,7 +204,7 @@ Each shows a family less where two readings were possible. The number in bracket
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | F2 leaves comparing advance receipts to F5, but CAL-06 is one of the 16 checks of F3                       | CAL-06 is built here (Q3)                                   |
 | F2 does not save which amount of a payment list was paid                                                   | Such a bill gives "could not check" for CAL-06 (Q3)         |
-| `04-checks.md` says "differ" for CAL-06, but more credit than receipts is no loss to the family            | Only receipts above the credit are a point (Q4)             |
+| `04-checks.md` says "differ" for CAL-06                                                                    | Both directions are a point, as the founder chose (Q4)      |
 | The mockup has "Will ask" on the point and "Choose what to ask" on the list. The list button belongs to F6 | F3 has the two marks, not the list button (Q5)              |
 | The mockup's notes on unread pages depend on questions of F4                                               | F3 asks nothing about pages. Unproven pages are listed (Q6) |
 | `04-checks.md` wants a page and row, but some bills print no row numbers                                   | "line N" of the page is shown (Q7)                          |

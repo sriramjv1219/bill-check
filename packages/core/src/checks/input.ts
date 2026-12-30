@@ -24,7 +24,7 @@ function lessOf(text: string | null | undefined): Less | null {
 }
 
 /**
- * Q1: assumed. Points are shown only for a bill that was read from PDF text alone, because totals and sections run
+ * Q1: decided by the founder. Points are shown only for a bill that was read from PDF text alone, because totals and sections run
  * over pages, and a misread photo page could turn a correct PDF page into a point.
  */
 export const canCheck = (pages: PageRecord[]) =>

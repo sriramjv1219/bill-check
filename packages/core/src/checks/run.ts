@@ -35,7 +35,7 @@ const overSeveral: readonly CheckId[] = [
 ];
 
 /**
- * Q18: assumed. A point rests on a correction if the family changed one of its lines, or if it is about a total or
+ * Q18: decided by the founder. A point rests on a correction if the family changed one of its lines, or if it is about a total or
  * counts over several rows and any line was changed.
  */
 const restsOnCorrection = (

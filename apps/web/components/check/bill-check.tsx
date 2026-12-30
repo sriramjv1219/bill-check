@@ -73,7 +73,7 @@ export function BillCheck({
     checkBill.repeatedPages ||
     checkBill.pageNumbersSkip;
   const not = notCheckedItems(notRun, checkBill);
-  // Q22: assumed. Points about totals are never added, so there can be no amount to show.
+  // Q22: decided by the founder. Points about totals are never added, so there can be no amount to show.
   const amount = amountInQuestion(findings, checkBill.lines);
   const cards = (some: Finding[]) => (
     <ul className="grid gap-3">

@@ -5,7 +5,7 @@ import { sourceOf } from "./reading";
 
 // What the family types to set a line right. Nothing here chooses a figure for them.
 
-/** Q14: assumed. These four can be set right. */
+/** Q14: decided by the founder. These four can be set right. */
 export const editFields = ["text", "qty", "rate", "amount"] as const;
 export type EditField = (typeof editFields)[number];
 export type TypedLine = Record<EditField, string>;

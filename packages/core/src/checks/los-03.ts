@@ -36,7 +36,7 @@ export const los03: Check = (bill) => {
       pages: [...new Set(far.map(({ line }) => line.page))],
       lineIds: far.map(({ line }) => line.id),
     });
-  // Q23: assumed. A charge that the bill itself gives back is not asked about.
+  // Q23: decided by the founder. A charge that the bill itself gives back is not asked about.
   const returned = returnedOn(bill.lines);
   const reversed: CheckLine[] = [];
   for (const { line, date } of outside.filter((one) => !far.includes(one))) {

@@ -2,7 +2,7 @@ import { quantity, rupees } from "../show";
 import { lessOptions, nothing, placeOf } from "./shared";
 import type { Check, CheckLine, Reason } from "./types";
 
-/** Q21: assumed. No tax on a bill is above this share, so more than it cannot be tax. */
+/** Q21: decided by the founder. No tax on a bill is above this share, so more than it cannot be tax. */
 const mostTax = 28;
 
 /** CAL-01: quantity x rate, less the discount of the line, plus its tax, against the amount. */
@@ -21,7 +21,7 @@ export const cal01: Check = (bill, { allowancePaise }) => {
       continue;
     }
     const due = Math.round((qtyMilli * ratePaise) / 1000);
-    // Q10: assumed. Nothing is asked about a return. It is money given back, and the sentence speaks of a charge.
+    // Q10: decided by the founder. Nothing is asked about a return. It is money given back, and the sentence speaks of a charge.
     if (amountPaise < 0 || due < 0) continue;
     const offs = lessOptions(line.discount, due);
     // Every way in which the row can add up. With a discount on the total, a line discount may not be taken off yet.
@@ -40,7 +40,7 @@ export const cal01: Check = (bill, { allowancePaise }) => {
     }
     const most = Math.max(...ways);
     if (amountPaise - most <= allowancePaise) continue;
-    // Q21: assumed. Where the bill has tax that is not read, what stands above the sum can be tax.
+    // Q21: decided by the founder. Where the bill has tax that is not read, what stands above the sum can be tax.
     if (
       bill.taxUnclear &&
       amountPaise - most <= (most * mostTax) / 100 + allowancePaise
