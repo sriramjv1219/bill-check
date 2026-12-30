@@ -99,9 +99,10 @@ const seenNeed = (row: SeenRow): Need => ({
 
 /**
  * AI can give one row twice, and find it again when it is asked. So a charge that is there twice needs a reader of the
- * phone that saw both rows, where the phone read the page.
+ * phone that saw both rows, where the phone read any row of the page.
  */
-const isOnlyOfAi = ({ lackedBy }: SeenRow) =>
+const isOnlyOfAi = ({ lackedBy }: SeenRow, { rows }: SeenPage) =>
+  rows.some(({ readers }) => readers.some((one) => !one.startsWith("ai"))) &&
   (["paddle", "tesseract"] as const).every((reader) =>
     lackedBy.includes(reader),
   );
@@ -227,8 +228,13 @@ function canBeOneReceipt(one: SeenTotal, other: SeenTotal): boolean {
   const isAmount =
     Math.abs(one.figure.value ?? 0) === Math.abs(other.figure.value ?? 0);
   const isUnclear = (numbers: string[]) => new Set(numbers).size !== 1;
-  // Another date says nothing: only one reader is known to have it.
-  return isAmount && (isUnclear(a) || isUnclear(b));
+  // A date that only one reader has says nothing.
+  const isOtherDay =
+    [one, other].every(({ exact, dateTwice }) => exact || dateTwice) &&
+    !!one.date &&
+    !!other.date &&
+    one.date !== other.date;
+  return isAmount && !isOtherDay && (isUnclear(a) || isUnclear(b));
 }
 
 function receiptNeeds(all: SeenTotal[]): Need[] {
@@ -466,7 +472,9 @@ export function needsOf(
       const row = rowOfLine(pages, id);
       const seen = seenNeed(row);
       return [
-        checkId === "DUP-01" && isOnlyOfAi(row) && !row.fixed
+        checkId === "DUP-01" &&
+        isOnlyOfAi(row, pages[row.page - 1]!) &&
+        !row.fixed
           ? { ...seen, isSure: false }
           : seen,
         ...ofRows[checkId]!.filter(

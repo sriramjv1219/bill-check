@@ -500,7 +500,8 @@ type TotalDraft = Omit<SeenTotal, "figure"> & {
 
 function totalsOfPhone(totals: VotedTotal[], page: number): TotalDraft[] {
   return totals.flatMap((total, i) => {
-    const { name, part, of, date, top, bottom, votes, other } = total;
+    const { name, part, of, date, dateTwice, top, bottom, votes, other } =
+      total;
     const draft = { page, exact: false, top, bottom };
     const one = {
       ...draft,
@@ -509,6 +510,7 @@ function totalsOfPhone(totals: VotedTotal[], page: number): TotalDraft[] {
       ...(part && { part }),
       of,
       date,
+      ...(dateTwice && { dateTwice }),
     };
     // The readers see two different labels here. Then each of them is a total that one reader saw. Two numbers of one
     // printed receipt are still one payment.
@@ -532,6 +534,23 @@ export const sameNumber = (of: string) =>
     .replace(/S/g, "5")
     .replace(/B/g, "8")
     .replace(/Z/g, "2");
+
+/** What AI says of the number and the date of a receipt that the phone saw. Two readings with the same settle it. */
+function withReceipt(
+  one: TotalDraft,
+  ref: string,
+  date: string | null,
+): TotalDraft {
+  if (!one.votes.some(({ reader }) => !reader.startsWith("ai"))) return one;
+  const { alsoOf, ...rest } = one;
+  const number = [one.of, alsoOf].find(
+    (of) => !!sameNumber(ref) && sameNumber(of ?? "") === sameNumber(ref),
+  );
+  return {
+    ...(number === undefined ? one : { ...rest, of: number }),
+    ...(date && date === one.date && { dateTwice: true as const }),
+  };
+}
 
 const has = ({ votes }: TotalDraft, value: number) =>
   votes.some((vote) => vote.value === value);
@@ -591,13 +610,13 @@ function addTotals(
   /** Those with an amount that another reading has too come first. So none is taken for the total beside it. */
   const inTurn = <T extends { amount: string }>(
     list: T[],
-    name: TotalDraft["name"],
+    is: (one: TotalDraft, printed: T) => boolean,
   ) => {
-    const isSeen = ({ amount }: T) => {
+    const isSeen = (printed: T) => {
+      const { amount } = printed;
       const value = toMoney(amount);
       return (
-        value !== null &&
-        all.some((one) => one.name === name && has(one, value))
+        value !== null && all.some((one) => is(one, printed) && has(one, value))
       );
     };
     return [...list.entries()].sort(
@@ -634,7 +653,11 @@ function addTotals(
         date: null,
       });
   }
-  for (const [i, { section, amount }] of inTurn(read.subtotals, "subtotal")) {
+  for (const [i, { section, amount }] of inTurn(
+    read.subtotals,
+    ({ name, of }, { section }) =>
+      name === "subtotal" && isSameHeading(of ?? "", section ?? ""),
+  )) {
     const value = toMoney(amount);
     if (value === null) continue;
     const isIt = ({ name, of }: TotalDraft) =>
@@ -644,7 +667,10 @@ function addTotals(
     else if (!isKnown(isIt, value))
       add(`s${i}`, value, { name: "subtotal", of: section, date: null });
   }
-  for (const [i, { ref, date, amount }] of inTurn(read.receipts, "receipt")) {
+  for (const [i, { ref, date, amount }] of inTurn(
+    read.receipts,
+    ({ name }) => name === "receipt",
+  )) {
     const value = toMoney(amount);
     if (value === null) continue;
     const isNumbered = ({ name, of, alsoOf }: TotalDraft) =>
@@ -658,8 +684,12 @@ function addTotals(
       (!one.date || !date || one.date === date);
     const own =
       pick(all, reader, value, isNumbered) ?? pick(all, reader, value, isAlike);
-    if (own) vote(own, value);
-    else if (!isKnown(isNumbered, value) && !isKnown(isAlike, value))
+    if (own) {
+      vote(own, value);
+      all = all.map((one) =>
+        one.id === own.id ? withReceipt(one, ref, date) : one,
+      );
+    } else if (!isKnown(isNumbered, value) && !isKnown(isAlike, value))
       add(`r${i}`, value, { name: "receipt", of: ref, date });
   }
   return all;

@@ -324,8 +324,14 @@ export function compareTotals(readings: Readings): VotedTotal[] {
       ...(a ? [{ reader: "paddle" as const, value: value(a) }] : []),
       ...(b ? [{ reader: "tesseract" as const, value: value(b) }] : []),
     ];
+    const isSameDay =
+      a?.is === "receipt" &&
+      b?.is === "receipt" &&
+      !!a.date &&
+      a.date === b.date;
     return {
       ...labelOf(entry),
+      ...(isSameDay && { dateTwice: true as const }),
       top: entry.line.top,
       bottom: entry.line.bottom,
       votes,

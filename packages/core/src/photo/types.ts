@@ -83,6 +83,8 @@ export type SeenTotal = {
   /** The number of a receipt as the second reader has it, if it is another one. */
   alsoOf?: string | null;
   date: IsoDate | null;
+  /** Two readings have this date of a receipt. */
+  dateTwice?: true;
   top: number | null;
   bottom: number | null;
   figure: Money;

@@ -125,6 +125,8 @@ export type VotedTotal = {
   /** The section of a subtotal, or the number of a receipt. */
   of: string | null;
   date: IsoDate | null;
+  /** Both readers saw this date of a receipt. Not in a page that was read before this was kept. */
+  dateTwice?: true;
   top: number;
   bottom: number;
   votes: Vote<number>[];

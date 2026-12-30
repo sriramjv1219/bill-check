@@ -11,6 +11,7 @@ import {
   readOf,
   type MadeUpPage,
   type MadeUpRow,
+  type MadeUpTotal,
 } from "./made-up-photo";
 import { isTrusted } from "./votes";
 
@@ -115,6 +116,57 @@ describe("1. S51.1 one receipt that stands on two photos is one payment", () => 
       expect(shown(first, ...pages)).not.toContain("CAL-06");
       expect(open(first, ...pages)).toContain("CAL-06 total");
     }
+  });
+  describe("two of the same amount on two days are two payments", () => {
+    const paid = (one: MadeUpTotal, other: MadeUpTotal) =>
+      photo({
+        rows: [row("Bandage", 10, 1000), row("Gauze", 10, 100)],
+        totals: [
+          { name: "gross", value: 11000 },
+          one,
+          other,
+          { name: "credited", value: 5000 },
+          { name: "balance", value: 6000 },
+        ],
+      });
+    const on = (date: string, of = "", otherOf?: string): MadeUpTotal => ({
+      ...{ name: "receipt", value: 5000, of, date },
+      ...(otherOf && { otherOf }),
+    });
+    test("with no numbers", () => {
+      expect(shown(paid(on("2026-03-01"), on("2026-03-04")))).toEqual([
+        "CAL-06",
+      ]);
+    });
+    test("with a number that one reader misread", () => {
+      const page = paid(
+        on("2026-03-01", "R0121"),
+        on("2026-03-04", "R0345", "R0845"),
+      );
+      expect(shown(page)).toEqual(["CAL-06"]);
+    });
+    test("AI settles the number and the date that the readers have in two ways", () => {
+      const page = paid(
+        on("2026-03-01", "R0121"),
+        on("2026-03-04", "R0345", "R0845"),
+      );
+      delete page.photo!.totals[2]!.dateTwice;
+      expect(shown(page)).toEqual([]);
+      const { evidence } = judged([page]);
+      const [target] = evidence.pages.get(1)!.targets;
+      page.crops = [
+        {
+          ...{ ...target!, around: target!.ids },
+          page: readOf([], {
+            receipts: [
+              { ref: "R0121", date: "2026-03-01", amount: "5000.00" },
+              { ref: "R0345", date: "2026-03-04", amount: "5000.00" },
+            ],
+          }),
+        },
+      ];
+      expect(shown(page)).toEqual(["CAL-06"]);
+    });
   });
   test("two receipts with two clear numbers are two payments", () => {
     expect(shown(first, summary(2, "R0121"), summary(3, "R0345"))).toContain(
@@ -398,4 +450,55 @@ test("7. S51.5 a row that only AI has twice is no charge that was made twice", (
   const { findings, unconfirmed } = judged([record], bill);
   expect(findings).toEqual([]);
   expect(unconfirmed.map(({ checkId }) => checkId)).toContain("DUP-01");
+});
+
+test("7. S51.5 on a page where the phone found no row, two readings of AI are enough", () => {
+  const record = photo({ rows: [] });
+  const line = (serial: number) => ({
+    ...{ name: "Gauze", section: "Pharmacy", serial, from: "2026-03-04" },
+    ...{ qty: "2", rate: "75.00", amount: "150.00" },
+  });
+  const both = readOf([line(1), line(2)]);
+  Object.assign(record.photo!, { why: "no_columns" });
+  record.results = {
+    O1: { ok: false, why: "no_columns" },
+    O3: { ok: true, why: null },
+  };
+  record.ai = both;
+  const ids = judged([record]).seen![0]!.rows.map(({ id }) => id);
+  const looks = [
+    {
+      ...{ file: 0, at: 1, page: 1, want: "rows", why: "rows_disagree" },
+      ...{ look: "check", ids, around: ids, state: "read", reading: both },
+    },
+  ] as BillRecord["looks"];
+  const bill = { ...newBill("t"), secondReader: "other" as const, looks };
+  expect(judged([record], bill).findings.map(({ checkId }) => checkId)).toEqual(
+    ["DUP-01"],
+  );
+});
+
+test("3. a subtotal of another section with the same amount is not taken for it", () => {
+  const record = photo({ rows: [row("Gauze", 2, 75)] });
+  const answer = (...all: [string, string][]) => ({
+    subtotals: all.map(([section, amount]) => ({ section, amount })),
+  });
+  record.ai = readOf(
+    [{ name: "Gauze", qty: "2", rate: "75.00", amount: "150.00" }],
+    answer(["Pharmacy", "150.00"], ["Laboratory", "80.00"]),
+  );
+  record.results.O3 = { ok: true, why: null };
+  const look = (...all: [string, string][]) => ({
+    ...{ file: 0, at: 1, page: 1, want: "totals", why: "total_doubtful" },
+    ...{ look: "check", ids: ["1.a0.s0"], around: [], state: "read" },
+    reading: readOf([], answer(...all)),
+  });
+  const looks = [
+    look(["Pharmacy", "150.00"]),
+    look(["Pharmacy", "80.00"], ["Pharmacy", "150.00"]),
+  ] as BillRecord["looks"];
+  const { seen } = judged([record], { ...newBill("t"), looks });
+  expect(
+    seen![0]!.totals.map(({ of, figure }) => `${of} ${figure.value}`).sort(),
+  ).toEqual(["Laboratory 8000", "Pharmacy 15000", "Pharmacy 8000"]);
 });
