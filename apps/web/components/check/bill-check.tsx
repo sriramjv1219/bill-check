@@ -86,7 +86,7 @@ export function BillCheck({
           >
             <Tags finding={finding} />
             <Row strong label={titleOf(finding, checkBill)}>
-              {rupees(finding.atStakePaise)}
+              {finding.atStakePaise !== 0 && rupees(finding.atStakePaise)}
             </Row>
             <span className="wrap-anywhere">{sentencesOf(finding)[0]}</span>
             {finding.cases.length > 1 && restOf(finding) && (

@@ -96,9 +96,20 @@ describe("UNEXPLAINED", () => {
     });
   });
 
+  test("S40.1 Q8 a vague word anywhere in a name is worth asking", () => {
+    for (const text of [
+      "Miscellaneous - Oxygen mask",
+      "Ward sundries",
+      "MISC.",
+    ])
+      expect(of({ lines: [test_(1, { text })] }, "UNEXPLAINED")).toHaveLength(
+        1,
+      );
+  });
+
   test("S40.2 a name that says more, or nothing charged, gives nothing", () => {
     for (const line of [
-      test_(1, { text: "Miscellaneous - Oxygen mask" }),
+      test_(1, { text: "Nursing Service Charge" }),
       test_(1, { text: "Sundries", amountPaise: 0 }),
     ])
       expect(of({ lines: [line] }, "UNEXPLAINED")).toEqual([]);

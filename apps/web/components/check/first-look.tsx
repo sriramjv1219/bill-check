@@ -141,6 +141,7 @@ export function FirstLook({
     );
   }
   const photos = pages.some(({ handledAs }) => handledAs === "photo");
+  const mixed = pages.some(({ handledAs }) => handledAs === "pdf");
   return (
     <Screen
       heading={words.heading}
@@ -163,7 +164,7 @@ export function FirstLook({
       ) : (
         <NotChecked reading={reading} bill={bill} />
       )}
-      <p>{photos ? words.photos : words.pdf}</p>
+      <p>{photos ? (mixed ? words.mixed : words.photos) : words.pdf}</p>
       {bill && (
         <>
           <Overview bill={bill} still={!!now} />

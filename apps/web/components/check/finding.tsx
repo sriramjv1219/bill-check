@@ -150,9 +150,11 @@ export function FindingScreen({
             </ul>
           </>
         )}
-        <Row strong label={words.atStake}>
-          {rupees(finding.atStakePaise)}
-        </Row>
+        {finding.atStakePaise !== 0 && (
+          <Row strong label={words.atStake}>
+            {rupees(finding.atStakePaise)}
+          </Row>
+        )}
       </section>
       <h2 className="text-xl font-bold">{words.why}</h2>
       {unique(of.map(({ why }) => why)).map((why) => (

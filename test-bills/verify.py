@@ -87,7 +87,7 @@ def run(b):
         if above and medicine(l): flag("RX-01", n)
         if above and consumable(l): flag("CON-04", n)
         if medicine(l) and l["rate"] * 100 > lowest[l["item"]] * 101: flag("RX-03", n)
-        if l["item"].strip().lower() in VAGUE: flag("UNEXPLAINED", n)
+        if l["item"].strip().lower() in VAGUE or re.search(r"\b(miscellaneous|misc|sundry|sundries)\b", l["item"], re.I): flag("UNEXPLAINED", n)
         if l["item"] in DAILY and "unit" not in l: daily[l["item"]].append(l)
     if end:
         for rows in daily.values():
@@ -157,7 +157,7 @@ def run(b):
     receipts = t.get("receipts", [])
     refs = [r["no"] for r in receipts]
     if len(set(refs)) < len(refs) or any(r["amount"] < 0 for r in receipts) or "advance_credited" not in t: off.add("CAL-06")
-    if "CAL-06" not in off and receipts and sum(r["amount"] for r in receipts) > t["advance_credited"]: flag("CAL-06", where="Advance credited")
+    if "CAL-06" not in off and receipts and abs(sum(r["amount"] for r in receipts) - t["advance_credited"]) > RUPEE: flag("CAL-06", where="Advance credited")
     return found, off
 
 

@@ -327,7 +327,8 @@ def bills():
             percent=5, discount=250000, subtotal_off={"Pharmacy": -10000}, net_off=-5000, balance_off=-5000)
 
     # advances
-    yield B("advance-more-credit", "More advance is credited than the receipts show. No point.", usual(), receipts=(500000,), credited=1000000)
+    yield B("advance-more-credit", "More advance is credited than the receipts show. Worth asking, with nothing at stake.", usual(), receipts=(500000,), credited=1000000,
+            errors=[("CAL-06", "Advance credited")])
     yield B("advance-repeated-number", "Two receipts have the same number, and one is not credited. CAL-06 must not run.", usual(),
             receipt_refs=["R901", "R901"], credited=1000000, not_run=["CAL-06"])
     yield B("payments-before-balance", "Insurer and patient payment lines stand before the balance. The balance does not add up without them, so it is not checked.",

@@ -24,9 +24,10 @@ export const cal06: Check = (bill, { allowancePaise }) => {
     return cannot("payments_unclear");
   const paid = sum(receipts.map(({ paise }) => paise));
   const missing = paid - Math.abs(credited);
-  // Q4: assumed. More credit than receipts is no loss to the family, and the list may not be complete.
-  if (missing < -allowancePaise) return cannot("payments_unclear");
-  if (missing <= allowancePaise) return nothing();
+  if (Math.abs(missing) <= allowancePaise) return nothing();
+  // Q4: decided by the founder. More credit than receipts is asked about too. It is no loss to the family, so
+  // nothing is at stake, and the list of receipts may not be complete.
+  const more = missing < 0;
   return {
     notRun: [],
     found: [
@@ -34,8 +35,9 @@ export const cal06: Check = (bill, { allowancePaise }) => {
         group: "Advance credited",
         lineIds: [],
         perLine: {},
-        atStakePaise: missing,
-        template: "advance",
+        atStakePaise: more ? 0 : missing,
+        ...(more && { soft: true }),
+        template: more ? "advanceMore" : "advance",
         values: { sum: rupees(paid), credited: rupees(Math.abs(credited)) },
       },
     ],

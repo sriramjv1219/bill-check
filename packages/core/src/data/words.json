@@ -5,6 +5,7 @@
   "unnamed": ["room-rent"],
   "notPerDay": ["feed-charges"],
   "byMeal": "\\b(meals?|food|feeds?)\\b",
+  "vagueWords": ["miscellaneous", "misc", "sundry", "sundries"],
   "vague": [
     "Miscellaneous",
     "Miscellaneous Charges",

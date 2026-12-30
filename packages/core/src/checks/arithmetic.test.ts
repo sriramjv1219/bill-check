@@ -197,11 +197,10 @@ describe("CAL-06", () => {
     });
   });
 
-  test("Q4 more credit than receipts gives could not check", () => {
-    expect(run("CAL-06", { receipts, totals: { credited: 2000 } })).toEqual({
-      found: [],
-      reasons: ["payments_unclear"],
-    });
+  test("Q4 more credit than receipts is worth asking, with nothing at stake", () => {
+    expect(
+      run("CAL-06", { receipts, totals: { credited: 2000 } }).found[0],
+    ).toMatchObject({ class: "worth_asking", atStakePaise: 0 });
   });
 
   test("S37.4 a refund, a repeated receipt, another payer or a missing page give could not check", () => {

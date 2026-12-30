@@ -85,13 +85,16 @@ const text = (html: string) =>
     .replaceAll("&quot;", '"')
     .replace(/\|+/g, "|");
 
-const show = (page: PageRecord, record: Partial<BillRecord> = {}) => {
+const show = (
+  page: PageRecord | PageRecord[],
+  record: Partial<BillRecord> = {},
+) => {
   state = {
     ...opening,
     screen: "first_look",
     items,
     reading: {
-      pages: [page],
+      pages: [page].flat(),
       now: null,
       carriedOn: null,
       bill: { ...newBill("r"), ...record },
@@ -201,6 +204,15 @@ describe("S42 see the bill check", () => {
     expect(shown).toContain(wording.firstLook.photos);
     expect(shown).not.toContain(checkScreen.why);
     expect(shown).not.toContain(sayCheck.points(1));
+  });
+
+  test("S41.8 Q1 a bill of PDF and photo pages says that it cannot be checked", () => {
+    const shown = show([
+      pdfPage(wrong(1)),
+      { ...pdfPage(wrong(2)), handledAs: "photo" },
+    ]);
+    expect(shown).toContain(wording.firstLook.mixed);
+    expect(shown).not.toContain(checkScreen.why);
   });
 });
 

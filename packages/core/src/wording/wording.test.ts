@@ -298,6 +298,8 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
       rest: "Read the remaining pages",
     },
     photos: "Findings from photos are not checked yet.",
+    mixed:
+      "Some pages of this bill are photos. We cannot check a bill that mixes PDF and photo pages yet.",
     pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
     pageNotRead: "This page was not read.",
     notRead: "Not read",
