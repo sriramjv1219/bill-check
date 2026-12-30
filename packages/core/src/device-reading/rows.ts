@@ -524,9 +524,13 @@ function readRow(
           /^\d+$/.test(piece.text)
         )
           row.serial = Number(piece.text);
-        else if (name === "tax" && (amount || percent)) {
+        else if (name === "tax" && (amount || percent || counted)) {
           row.figures.tax ??= piece;
-          const tax = column.taxColumn ?? { kind: null, half: null };
+          const tax = column.taxColumn ?? {
+            name: "tax",
+            kind: null,
+            half: null,
+          };
           row.taxes.push({ piece, column: tax });
         } else if (
           isFigure(name) &&
@@ -549,7 +553,9 @@ function readRow(
       if (
         amount ||
         percent ||
-        (column && column !== "two" && column.name === "qty")
+        (column &&
+          column !== "two" &&
+          (column.name === "qty" || column.name === "tax"))
       )
         continue;
     }
@@ -1021,7 +1027,11 @@ export function toPage(
       const tax = taxOfRow(
         entry.taxes.map(({ piece, column }) => ({ text: piece.text, column })),
       );
-      if (entry.taxes.length && tax === null) page.taxUnclear = true;
+      if (
+        entry.taxes.length &&
+        (tax === null || !halvesMatch(entry.taxes.map(({ column }) => column)))
+      )
+        page.taxUnclear = true;
       page.rows.push({
         section,
         serial,

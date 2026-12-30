@@ -201,7 +201,7 @@ export function saysWasPaid(text: string): boolean {
   const found = simple(text);
   return (
     /\b(paid by|patient paid)\b/.test(found) &&
-    !/\b(not|to be|approved|estimated?|claim(ed)?|payable|share|pending|expected|refund(ed)?)\b/.test(
+    !/\b(not|to be|approved|estimated?|claim(ed)?|payable|share|pending|expected|refund(ed)?|will|due|awaited)\b/.test(
       found,
     )
   );

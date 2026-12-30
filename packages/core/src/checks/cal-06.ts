@@ -28,6 +28,8 @@ export const cal06: Check = (bill, { allowancePaise }) => {
   // Q4: decided by the founder. More credit than receipts is asked about too. It is no loss to the family, so
   // nothing is at stake, and the list of receipts may not be complete.
   const more = missing < 0;
+  // A page of receipts that is not here would look the same.
+  if (more && !bill.pagesProven) return cannot("missing_page");
   return {
     notRun: [],
     found: [

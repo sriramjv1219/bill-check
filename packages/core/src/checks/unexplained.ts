@@ -23,7 +23,7 @@ export const unexplained: Check = (bill) => {
       lineIds: [line.id],
       perLine: { [line.id]: amount },
       atStakePaise: amount,
-      template: "noDetail",
+      template: vague.has(bare(line.text)) ? "noDetail" : "littleDetail",
       values: {
         place: placeOf(line),
         item: line.text,

@@ -6,12 +6,24 @@ const cells = (...all: [string, string][]) =>
 
 describe("S37.5 Q21 columns of the tax", () => {
   test("are known by their headings", () => {
-    expect(taxColumnOf("CGST %")).toEqual({ kind: "percent", half: "central" });
+    expect(taxColumnOf("CGST %")).toEqual({
+      name: "cgst",
+      kind: "percent",
+      half: "central",
+    });
     expect(taxColumnOf("S.G.S.T Amt (Rs)")).toEqual({
+      name: "sgst",
       kind: "amount",
       half: "state",
     });
-    expect(taxColumnOf("GST")).toEqual({ kind: null, half: null });
+    expect(taxColumnOf("GST")).toEqual({
+      name: "gst",
+      kind: null,
+      half: null,
+    });
+    expect(
+      taxOfRow(cells(["IGST %", "12%"], ["Cess Amt", "60.00"])),
+    ).toBeNull();
     for (const heading of ["Amount incl. GST", "Total GST", "Taxable Value"])
       expect(taxColumnOf(heading), heading).toBeNull();
   });

@@ -3,6 +3,8 @@ import { toMoney } from "./figures";
 // Tax that a bill prints in columns of its own, such as "CGST %" and "SGST Amt".
 
 export type TaxColumn = {
+  /** "cgst", "cess" and so on. */
+  name: string;
   /** What stands under the heading. Null if the heading does not say. */
   kind: "percent" | "amount" | null;
   /** Central and state tax come in two halves, and one without the other is not the whole tax. */
@@ -19,13 +21,14 @@ const plain = (heading: string) =>
  */
 export function taxColumnOf(heading: string): TaxColumn | null {
   const found =
-    /^\W*(?:(?:central|state)\W*)?(?:(?:c|s|i|ut)?gst|tax|cess|vat)((?:\W*(?:%|rate|amt|amount))*)\W*$/.exec(
+    /^\W*(?:(?:central|state)\W*)?((?:c|s|i|ut)?gst|tax|cess|vat)((?:\W*(?:%|rate|amt|amount))*)\W*$/.exec(
       plain(heading),
     );
   if (!found) return null;
-  const rest = found[1]!;
+  const rest = found[2]!;
   const text = plain(heading);
   return {
+    name: found[1]!,
     kind: /amt|amount/.test(rest)
       ? "amount"
       : /%|rate/.test(rest)
@@ -61,8 +64,12 @@ export function taxOfRow(
   if (cells.some((cell) => kind(cell) === null)) return null;
   const amounts = cells.filter((cell) => kind(cell) === "amount");
   const percents = cells.filter((cell) => kind(cell) === "percent");
-  // With fewer amounts than percentages, an amount is missing.
-  if (amounts.length && amounts.length >= percents.length) {
+  // Every percentage needs the amount of its own tax. "Cess Amt" says nothing of "IGST %".
+  const inRupees = new Set(amounts.map(({ column }) => column.name));
+  if (
+    amounts.length &&
+    percents.every(({ column }) => inRupees.has(column.name))
+  ) {
     const paise = amounts.map(({ text }) => toMoney(text));
     return paise.some((one) => one === null)
       ? null

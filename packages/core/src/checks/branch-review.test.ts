@@ -244,3 +244,39 @@ describe("billing words", () => {
     (text) => expect(withTerms(text)).toEqual([text]),
   );
 });
+
+test("S37.5 Q21 a tax with one decimal and no percent sign is kept", () => {
+  const { page, bill } = taxed({ mrp: "CGST", extra: "SGST" }, (words) =>
+    words.map((word) =>
+      word.text === "2.5%" ? { ...word, text: "2.5" } : word,
+    ),
+  );
+  expect(page.taxUnclear).toBe(true);
+  expect(
+    runChecks(bill).findings.filter(({ checkId }) => checkId === "CAL-01"),
+  ).toEqual([]);
+});
+
+test("S37.5 Q21 a row with one half of the tax missing is no point", () => {
+  const { page, bill } = taxed({ mrp: "CGST %", extra: "SGST %" }, (words) => {
+    const gone = words.findLastIndex(
+      (word) => word.text === "2.5%" && word.right > 85,
+    );
+    return words.toSpliced(gone < 0 ? words.length : gone, 1);
+  });
+  expect(page.rows[0]!.tax).toBe("2.5%");
+  expect(page.taxUnclear).toBe(true);
+  expect(
+    runChecks(bill).findings.filter(({ checkId }) => checkId === "CAL-01"),
+  ).toEqual([]);
+});
+
+test("S37.1 Q21 a tax heading close to Amount leaves the amount its column", () => {
+  const { why, page } = taxed({ mrp: "IGST" }, (words) =>
+    words.map((word) =>
+      word.text === "IGST" ? { ...word, left: 82.9, right: 86.5 } : word,
+    ),
+  );
+  expect(why).toBe(null);
+  expect(page.rows).toHaveLength(12);
+});

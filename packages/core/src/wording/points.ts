@@ -66,6 +66,12 @@ export const points = {
     why: finalAgree,
     ask: "Could you please check the balance and the payments counted in it?",
   },
+  littleDetail: {
+    what: (v) =>
+      `${v.place}: ${v.item}, ${v.amount}, is listed as a miscellaneous or sundry charge.`,
+    why: "The bill may not say fully what this charge covers.",
+    ask: "Could you tell us what it is for?",
+  },
   advanceMore: {
     what: (v) =>
       `The advance receipts on the bill add up to ${v.sum}, but the advance taken off is ${v.credited}, which is more.`,

@@ -222,39 +222,47 @@ describe("CAL-06", () => {
 
 describe("CAL-07", () => {
   const paid = {
-    totals: { net: 100_000, credited: 40_000, balance: 30_000 },
+    totals: { gross: 100_000, net: 100_000, credited: 10_000, balance: 20_000 },
     otherPayments: true,
-    paidByOthersPaise: 30_000,
+    paymentsPaise: [50_000, 20_000],
   };
+  const with_ = (totals: object, changes: object = {}) =>
+    run("CAL-07", {
+      ...paid,
+      ...changes,
+      totals: { ...paid.totals, ...totals },
+    });
 
   test("S37.5 Q11 a balance that takes off what others paid gives nothing", () => {
-    expect(run("CAL-07", paid)).toEqual({
-      found: [],
-      reasons: ["not_printed"],
-    });
+    expect(with_({})).toEqual({ found: [], reasons: [] });
   });
 
-  test("S37.1 Q11 a balance above what is left after other payments is worth asking", () => {
-    const totals = { ...paid.totals, balance: 50_000 };
-    expect(run("CAL-07", { ...paid, totals }).found[0]).toMatchObject({
+  test("S37.1 Q11 a balance above what the payments leave is worth asking", () => {
+    expect(with_({ balance: 25_000 }).found[0]).toMatchObject({
       class: "worth_asking",
-      atStakePaise: 20_000,
+      atStakePaise: 5000,
     });
   });
 
-  test("S37.4 Q11 payments with no sum, or one that can be a receipt again, are not checked", () => {
-    const totals = { ...paid.totals, balance: 50_000 };
-    for (const paidByOthersPaise of [null, 0])
-      expect(
-        run("CAL-07", { ...paid, totals, paidByOthersPaise }).reasons,
-      ).toContain("payments_unclear");
-    expect(
-      run("CAL-07", {
-        ...paid,
-        paidByOthersPaise: 40_000,
-        receipts: [{ ref: "R1", paise: 40_000 }],
-      }).reasons,
-    ).toContain("payments_unclear");
+  test("S37.4 Q11 a payment that can stand twice on the bill is not checked", () => {
+    // The balance leaves out all payments, or one of them, or the advance holds one already.
+    for (const balance of [90_000, 40_000, 70_000])
+      expect(with_({ balance })).toEqual({
+        found: [],
+        reasons: ["payments_unclear"],
+      });
+    for (const changes of [
+      { paymentsPaise: [10_000, 60_000] },
+      { paymentsPaise: [] },
+      { receipts: [{ ref: "R1", date: null, paise: 50_000 }] },
+    ])
+      expect(with_({ balance: 50_000 }, changes).reasons).toContain(
+        "payments_unclear",
+      );
+    // The amount to pay is after a payment already.
+    expect(with_({ net: 50_000, balance: 30_000 }).reasons).toContain(
+      "totals_unclear",
+    );
   });
 
   test("S37.1 S37.6 an amount to pay or a balance that is too high is a likely error", () => {

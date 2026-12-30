@@ -151,7 +151,11 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       const longer = headingOf(text, loose && !isOwn);
       if (longer) [name, taken] = [longer, end - at + 1];
       // Then the "Rate" is that of the tax, and no column of its own.
-      else if (isTaxRate(text) || taxColumnOf(text))
+      // "IGST" close to "Amount" is two headings.
+      else if (
+        isTaxRate(text) ||
+        (taxColumnOf(text) && !headingOf(pieces[end]!.text, false))
+      )
         [name, taken] = [null, end - at + 1];
     }
     const { left } = pieces[at]!;

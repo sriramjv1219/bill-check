@@ -76,25 +76,53 @@ function isWhole({ totals, lines }: CheckBill, allowance: number) {
   ].some((whole) => Math.abs(whole - net) <= allowance);
 }
 
+/**
+ * Whether one payment can stand on the bill twice. A payment can be the advance or a receipt again, and a balance that
+ * holds with only some of the payments, or with none, has the others in the advance or nowhere. They cannot be told
+ * apart, so then nothing is said.
+ */
+function mayCountTwice(
+  { totals, receipts, paymentsPaise }: CheckBill,
+  balance: number,
+  credited: number,
+  allowance: number,
+) {
+  // More payments than this are not tried one by one.
+  if (paymentsPaise.length > 8) return true;
+  const paid = [Math.abs(credited), ...receipts.map(({ paise }) => paise)];
+  if (paymentsPaise.some((one) => paid.includes(one))) return true;
+  const some = paymentsPaise.reduce<number[][]>(
+    (all, one) => [...all, ...all.map((set) => [...set, one])],
+    [[]],
+  );
+  return some
+    .filter((set) => set.length < paymentsPaise.length)
+    .some(
+      (set) =>
+        Math.abs(totals.net! - Math.abs(credited) - sum(set) - balance) <=
+        allowance,
+    );
+}
+
 /** The amount to pay less the advance and the other payments against the balance. */
 function balanceDue(bill: CheckBill, allowance: number): Part {
   const { totals, receipts, otherPayments, advanceUnclear } = bill;
   const { net, balance } = totals;
   // Q11: decided by the founder. What others paid is taken off too. A marked bill with no sum is not checked.
-  const others = bill.paidByOthersPaise;
-  const paidByOthers = otherPayments && others !== null && others > 0;
+  const others = sum(bill.paymentsPaise ?? []);
+  const paidByOthers = otherPayments && others > 0;
   const credited =
     totals.credited ?? (paidByOthers && !receipts.length ? 0 : undefined);
   if (net === undefined || credited === undefined || balance === undefined)
     return "not_printed";
   if (advanceUnclear || (otherPayments && !paidByOthers))
     return "payments_unclear";
-  // A payment of the same figure as the advance or a receipt can be that same money.
-  if (
-    paidByOthers &&
-    [Math.abs(credited), ...receipts.map(({ paise }) => paise)].includes(others)
-  )
-    return "payments_unclear";
+  if (paidByOthers) {
+    // "Net Payable" can be printed after a payment, which is then off it already.
+    if (!isWhole(bill, allowance)) return "totals_unclear";
+    if (mayCountTwice(bill, balance, credited, allowance))
+      return "payments_unclear";
+  }
   const due = net - Math.abs(credited) - (paidByOthers ? others : 0);
   // More was paid than the bill comes to. A balance can then be what is to be given back.
   if (due < 0) return "payments_unclear";

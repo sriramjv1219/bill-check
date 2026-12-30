@@ -4,36 +4,39 @@ Written overnight on 29 December 2026. The founder answered every question on 30
 
 ## Answers
 
-| Q   | Decided                                                                       | Changed |
-| --- | ----------------------------------------------------------------------------- | ------- |
-| 1   | No points for a bill with photo pages. A mixed bill says why                  | Yes     |
-| 2   | The new sentences are approved                                                | No      |
-| 3   | CAL-06 stays in F3                                                            | No      |
-| 4   | More credit than receipts is a point, "Worth asking", with nothing at stake   | Yes     |
-| 5   | "Will ask" and "Not pursuing" are shown now                                   | No      |
-| 6   | Pages not proven complete: ask nothing, list the check as not run             | No      |
-| 7   | "Page 2, line 14"                                                             | No      |
-| 8   | A vague word anywhere in a name counts: misc, miscellaneous, sundry, sundries | Yes     |
-| 9   | The billing words are approved                                                | No      |
-| 10  | A difference in the family's favour is no point, apart from Q4                | No      |
-| 11  | What others paid is counted in the balance. Such a point is "Worth asking"    | Yes     |
-| 12  | The daily charges of the F3 document                                          | No      |
-| 13  | A transfer day is read from the quantity                                      | No      |
-| 14  | Item, quantity, rate and amount can be corrected                              | No      |
-| 15  | The rules are signed "founder" and are approved                               | Yes     |
-| 16  | "From" and "until" are recorded and not used                                  | No      |
-| 17  | Only rows with the same printed name                                          | No      |
-| 18  | Points on the line, on totals and over several rows become "Worth asking"     | No      |
-| 19  | The words of the new screens are approved                                     | No      |
-| 20  | "Add more pages" and the billing words stay as built                          | No      |
-| 21  | The tax columns are read                                                      | Yes     |
-| 22  | No "Amount in question" line when there is no amount                          | No      |
-| 23  | A charge that the bill takes back is not asked about                          | No      |
+| Q   | Decided                                                                               | Changed |
+| --- | ------------------------------------------------------------------------------------- | ------- |
+| 1   | No points for a bill with photo pages. A mixed bill says why                          | Yes     |
+| 2   | The new sentences are approved                                                        | No      |
+| 3   | CAL-06 stays in F3                                                                    | No      |
+| 4   | More credit than receipts is a point, "Worth asking", with nothing at stake           | Yes     |
+| 5   | "Will ask" and "Not pursuing" are shown now                                           | No      |
+| 6   | Pages not proven complete: ask nothing, list the check as not run                     | No      |
+| 7   | "Page 2, line 14"                                                                     | No      |
+| 8   | A vague word anywhere in a name counts: misc, miscellaneous, sundry, sundries         | Yes     |
+| 9   | The billing words are approved                                                        | No      |
+| 10  | A difference in the family's favour is no point, apart from Q4                        | No      |
+| 11  | What others paid is counted in the balance, see below. Such a point is "Worth asking" | Yes     |
+| 12  | The daily charges of the F3 document                                                  | No      |
+| 13  | A transfer day is read from the quantity                                              | No      |
+| 14  | Item, quantity, rate and amount can be corrected                                      | No      |
+| 15  | The rules are signed "founder" and are approved                                       | Yes     |
+| 16  | "From" and "until" are recorded and not used                                          | No      |
+| 17  | Only rows with the same printed name                                                  | No      |
+| 18  | Points on the line, on totals and over several rows become "Worth asking"             | No      |
+| 19  | The words of the new screens are approved                                             | No      |
+| 20  | "Add more pages" and the billing words stay as built                                  | No      |
+| 21  | The tax columns are read                                                              | Yes     |
+| 22  | No "Amount in question" line when there is no amount                                  | No      |
+| 23  | A charge that the bill takes back is not asked about                                  | No      |
 
-Sentences written after these answers, which the founder has not seen: the two below.
+**Q11, narrower than agreed.** A balance that ignores a payment is "could not check" and not a point: it looks the same as a payment that is already inside the advance, and a correct bill would get a wrong point.
+
+Sentences written after these answers, which the founder has not seen: the three below.
 
 - "The advance receipts on the bill add up to {sum}, but the advance taken off is {credited}, which is more." "Some receipts may not be listed on the bill." "Could you please confirm the advance amount?" (Q4)
 - "The amount to pay less the advance and the other payments comes to {due}, but the balance printed is {printed}." "Could you please check the balance and the payments counted in it?" (Q11)
+- "{place}: {item}, {amount}, is listed as a miscellaneous or sundry charge." "The bill may not say fully what this charge covers." "Could you tell us what it is for?" (Q8)
 
 ## Q1. A bill that is partly photos: are any points shown?
 
