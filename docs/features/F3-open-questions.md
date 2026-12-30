@@ -40,7 +40,7 @@ One sentence written after an audit of the criteria, which the founder has not s
 - A point about a total names the page that prints the total.
 - "Anaesthesia" no longer says what a medicine does: "The doctor or charge for anaesthesia during a procedure." (approved as worded)
 
-The founder has not seen the exact words of the other two:
+The exact words of the other two were approved by the founder on 30 December 2026:
 
 - "Page {page} could not be read well enough to check. So we have not checked the bill for possible errors."
 - The sentences about totals now begin with "Page {page}: ", such as "Page 3: the rows add up to {sum}, but the total of the bill is {printed}."
