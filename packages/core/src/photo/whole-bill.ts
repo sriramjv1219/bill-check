@@ -10,37 +10,53 @@ import type { AiReading, SeenPage, SeenRow } from "./types";
 /** A page that is copied from PDF text needs none of this. */
 export const isPhoto = ({ handledAs }: PageRecord) => handledAs === "photo";
 
+/** The cut-outs of a page that were read, then the whole page if they were not enough. The looks are not among them. */
+export const readingsOfPage = ({
+  results,
+  ai,
+  crops = [],
+}: PageRecord): AiReading[] => [
+  ...crops.flatMap(({ want, around, page }) =>
+    page
+      ? [{ reader: "ai_2" as const, page, only: { want, ids: around } }]
+      : [],
+  ),
+  ...(results.O3?.ok && ai
+    ? [{ reader: "ai_1" as const, page: ai, only: null }]
+    : []),
+];
+
 /**
- * What AI saw of a page, in the order in which it was asked: its cut-outs, the whole page if they were not enough, then
- * the looks after it. A row that AI found is known by its place in this order.
+ * What AI saw of a page, in the order in which it was asked. A row that AI found is known by its place in this order, so
+ * what comes later never goes in between.
  */
 export function readingsOf(
   { looks = [] }: BillRecord,
-  { results, ai, crops = [] }: PageRecord,
+  record: PageRecord,
   number: number,
 ): AiReading[] {
-  return [
-    ...crops.flatMap(({ want, around, page }) =>
-      page
-        ? [{ reader: "ai_2" as const, page, only: { want, ids: around } }]
-        : [],
-    ),
-    ...(results.O3?.ok && ai
-      ? [{ reader: "ai_1" as const, page: ai, only: null }]
-      : []),
-    ...looks.flatMap(({ page, look, want, why, around, reading }) =>
+  const own = readingsOfPage(record);
+  const later = looks.flatMap(
+    ({ page, look, want, why, around, reading, after = own.length }) =>
       // A "confirm" is a yes or no about a figure that is known. It is no vote.
       page === number && reading && why !== "confirm"
         ? [
             {
-              reader: look === "check" ? ("ai_2" as const) : ("ai_3" as const),
-              page: reading,
-              only: { want, ids: around },
+              after: Math.min(after, own.length),
+              reading: {
+                reader:
+                  look === "check" ? ("ai_2" as const) : ("ai_3" as const),
+                page: reading,
+                only: { want, ids: around },
+              },
             },
           ]
         : [],
-    ),
-  ];
+  );
+  return [...own, null].flatMap((one, i) => [
+    ...later.flatMap(({ after, reading }) => (after === i ? [reading] : [])),
+    ...(one ? [one] : []),
+  ]);
 }
 
 /** The name of a row as a family sees it. */

@@ -52,6 +52,11 @@ export type LookRecord = LookTarget & {
   at: number;
   look: "check" | "again";
   around: string[];
+  /**
+   * How many cut-outs and readings of its whole page were there when it was sent. One that comes later goes behind it,
+   * so that a row which only this look found stays the same row. Without it, the look is behind all of them.
+   */
+  after?: number;
   /** "sent" is saved before the request leaves. If it is still there after a reload, the look is sent once more. */
   state: "sent" | "read" | "failed";
   reading: ReadPage | null;

@@ -70,7 +70,7 @@ export {
   type BillState,
   type NextStep,
 } from "./next-step";
-export { seeBill } from "./photo/whole-bill";
+export { readingsOfPage, seeBill } from "./photo/whole-bill";
 export {
   afterLooks,
   askedSoFar,

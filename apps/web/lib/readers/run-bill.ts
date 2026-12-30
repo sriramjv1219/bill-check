@@ -15,6 +15,7 @@ import {
   namesOf,
   nextFor,
   nextStep,
+  readingsOfPage,
   type BillRecord,
   type CutOut,
   type Judged,
@@ -643,6 +644,7 @@ export async function runBill(
         file: pages()[index]!.file,
         at: pages()[index]!.at,
         ...{ page: number, want, why, look, ids, around: cut.around },
+        after: readingsOfPage(pages()[index]!).length,
         ...(half && { half: true as const }),
       };
       const save = (

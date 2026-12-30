@@ -134,7 +134,8 @@ describe("S49 doubtful rows on a page that the phone read", () => {
 
 describe("F5 Q4 an amount that both readers have wrong waits for AI", () => {
   /** Twelve rows and their total. Row 2 is 4.00, and both readers have 94.00. */
-  const page = (...wrong: number[]) => {
+  const page = (...wrong: number[]) => withTotal("156.00", ...wrong);
+  const withTotal = (total: string, ...wrong: number[]) => {
     const seen = misread(pageWithRows(1, 12), 2, ...wrong);
     const below = Math.max(...seen.words.map(({ top }) => top)) + 2;
     const word = (text: string, left: number, right: number) => ({
@@ -143,11 +144,7 @@ describe("F5 Q4 an amount that both readers have wrong waits for AI", () => {
     });
     return {
       ...seen,
-      words: [
-        ...seen.words,
-        word("Grand Total", 25, 35),
-        word("156.00", 88, 94),
-      ],
+      words: [...seen.words, word("Grand Total", 25, 35), word(total, 88, 94)],
     };
   };
   const row2 = (bill: Opened) => amounts(bill)[1];
@@ -177,6 +174,44 @@ describe("F5 Q4 an amount that both readers have wrong waits for AI", () => {
     expect(bill.sent.at(-1)!.body.items).toEqual(["Gauze Swab B"]);
     expect(row2(bill)).toBe("4 adds_up");
     expect(evidence(bill).evidence.unsettled.size).toBe(0);
+  });
+
+  test("a cut-out that is read after that look: a row that only the look found stays the same row", async () => {
+    const found = part(1, 5);
+    const extra = { ...found.rows[2]!, text: "Oxygen Mask", serial: null };
+    const look = { ...found, rows: found.rows.toSpliced(3, 0, extra) };
+    const answers: Reply[] = [ofAi(part(9, 12)), "UNREADABLE", ofAi(look)];
+    const bill = await looked(photos(1), {
+      // Row 12 as above, and the readers also differ on the total.
+      sees: (reader) => (reader === "paddle" ? page(12) : withTotal("306.00")),
+      replies: says(answers, { extraLooks: 6 }),
+    });
+    expect(requests(bill)).toEqual([
+      "check rows rows_disagree first",
+      "check totals total_doubtful extra",
+      "check rows rows_disagree extra",
+      "again rows confirm extra",
+    ]);
+    const idOf = () =>
+      evidence(bill).seen![0]!.rows.find(
+        ({ text }) => text.value === "Oxygen Mask",
+      )?.id;
+    const before = idOf();
+    expect(before).toBeDefined();
+    // "Try again" has the totals read after all.
+    answers.splice(
+      0,
+      1,
+      ofAi({ ...part(1, 0), totals: { gross: "156.00" } }),
+      ofAi(look),
+    );
+    bill.change(await bill.reading.forgetFailed());
+    await bill.look();
+    expect(bill.page(1).crops).toMatchObject([
+      { want: "rows" },
+      { want: "totals", page: { isBill: true } },
+    ]);
+    expect(idOf()).toBe(before);
   });
 
   test("AI does not see the amount: it is asked once, and nothing is corrected", async () => {
