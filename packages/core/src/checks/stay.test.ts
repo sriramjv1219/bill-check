@@ -194,9 +194,21 @@ describe("DAILY-EXCESS with a newborn", () => {
   });
 
   test("still runs for a baby who is the only patient", () => {
-    expect(run("DAILY-EXCESS", { lines: [baby, ...rows] }).found).toHaveLength(
-      1,
-    );
+    const one = nursing(10, { at: 3, section: "NICU" });
+    expect(run("DAILY-EXCESS", { lines: [baby, one] }).found).toHaveLength(1);
+  });
+
+  test("does not add them where the mother's room is not known as one", () => {
+    for (const other of [
+      line({ at: 1, text: "Maternity Suite", category: "admin_other" }),
+      line({ at: 1, text: "Baby Cot", category: "admin_other" }),
+    ])
+      expect(run("DAILY-EXCESS", { lines: [other, baby, ...rows] })).toEqual({
+        found: [],
+        reasons: ["totals_unclear"],
+      });
+    const cot = line({ at: 1, text: "Baby Cot", category: "admin_other" });
+    expect(run("DAILY-EXCESS", { lines: [cot, ...rows] }).found).toEqual([]);
   });
 });
 

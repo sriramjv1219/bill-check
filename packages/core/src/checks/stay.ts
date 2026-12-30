@@ -82,6 +82,17 @@ export const hasBaby = (rooms: CheckLine[]) => {
   return ofBaby.length > 0 && ofBaby.length < rooms.length;
 };
 
+/** Whether anything on the bill speaks of a newborn, such as "Baby Cot". */
+export const speaksOfNewborn = ({ lines }: CheckBill) => {
+  const word = new RegExp(words.newborn, "i");
+  return lines.some(
+    ({ itemId, text, section }) =>
+      words.baby.includes(itemId ?? "") ||
+      word.test(text) ||
+      word.test(section ?? ""),
+  );
+};
+
 /**
  * The rooms that do not say which room they are, where the bill has rooms at more than one rate. They cannot be compared.
  */

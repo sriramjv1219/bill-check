@@ -5,6 +5,7 @@
   "unnamed": ["room-rent"],
   "notPerDay": ["feed-charges"],
   "byMeal": "\\b(meals?|food|feeds?)\\b",
+  "newborn": "\\b(nicu|baby|new[ -]?born|neonat\\w*)\\b",
   "complexWords": ["icu", "iccu", "ccu", "nicu", "picu"],
   "vagueWords": ["miscellaneous", "misc", "sundry", "sundries"],
   "vague": [

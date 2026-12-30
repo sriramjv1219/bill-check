@@ -177,7 +177,7 @@ describe("S37 the mark that somebody else pays", () => {
   });
 });
 
-test("an insurance number above the table is no payment", () => {
+test("a number of the insurance is no payment", () => {
   const heading = ["Date", "Particulars", "Qty", "Rate", "Amount"];
   const charge = ["07-10-2026", "Dressing Kit", "1", "500.00", "500.00"];
   const read = (...above: string[][]) =>
@@ -188,7 +188,11 @@ test("an insurance number above the table is no payment", () => {
   expect(read(["Insurance No", "4455667"])).toBeUndefined();
   expect(read(["TPA Name: Made Up TPA", "445566"])).toBeUndefined();
   expect(read(["Paid by TPA", "200"])).toBe(true);
+  expect(read(["Policy No", "4455667"])).toBeUndefined();
   expect(read(["TPA Approved Amount", "200.00"])).toBe(true);
+  // A payment above the table can be printed without paise.
+  expect(read(["TPA Approved", "50000"])).toBe(true);
+  expect(read(["Insurer Approved", "50000"])).toBe(true);
 });
 
 test("S39.1 a column of expiry dates is no column of charge dates", () => {

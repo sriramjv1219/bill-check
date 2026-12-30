@@ -193,6 +193,17 @@ export function saysWhoPays(text: string, loose: boolean): boolean {
   );
 }
 
+/** Whether a line gives a number or a name of the patient's cover, such as "Policy No", and no money. */
+export function namesPatientNumber(text: string): boolean {
+  const found = simple(text);
+  return (
+    /\b(no|number|id|name|policy|card)\b/.test(found) &&
+    !/\b(amount|amt|approved|approval|paid|payable|payment|share|received|deducted)\b/.test(
+      found,
+    )
+  );
+}
+
 /**
  * Whether such a line says what was paid. An amount that is only approved, claimed, payable or a share is not money
  * that was paid.

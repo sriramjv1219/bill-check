@@ -7,6 +7,7 @@ import {
   isReturn,
   isRoom,
   overLines,
+  speaksOfNewborn,
   stayOf,
   unchecked,
 } from "./stay";
@@ -34,7 +35,12 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
     const lines = daily.filter(({ itemId }) => itemId === item);
     // A charge under a second name can be a fee, and no day of the daily charge.
     const names = new Set(lines.map(({ text }) => text.toLowerCase()));
-    if (lines.some(isReturn) || names.size > 1) {
+    if (
+      lines.some(isReturn) ||
+      names.size > 1 ||
+      // The mother's room is not always known as one. With a newborn, two rows of a charge can be of two patients.
+      (lines.length > 1 && speaksOfNewborn(bill))
+    ) {
       left.push(
         ...lines.map((line): [Reason, CheckLine] => ["totals_unclear", line]),
       );
