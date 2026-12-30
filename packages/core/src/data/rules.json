@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "rules": [
     {
       "checkId": "CAL-01",
@@ -437,12 +437,19 @@
           "by": "founder",
           "what": "Set live",
           "why": "Passed on the made-up bills. Q15: approved by the founder on 2026-12-30"
+        },
+        {
+          "version": 5,
+          "on": "2026-12-30",
+          "by": "founder",
+          "what": "Diet charges are not covered any more",
+          "why": "A bill often does not say whether the quantity of a diet charge is days or meals, so a correct bill could get a point"
         }
       ],
       "class": "worth_asking",
       "allowancePaise": 0,
       "allowancePercent": 0,
-      "categories": ["nursing", "diet"]
+      "categories": ["nursing"]
     },
     {
       "checkId": "DUP-01",

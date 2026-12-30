@@ -82,19 +82,29 @@ export const hasBaby = (rooms: CheckLine[]) => {
   return ofBaby.length > 0 && ofBaby.length < rooms.length;
 };
 
-const newbornWord = new RegExp(words.newborn, "i");
+/** Whether a line or its heading has such a word. Dots are left out, for "L.S.C.S." and "C.Section". */
+const speaksOf = (words: string) => {
+  const word = new RegExp(words, "i");
+  return ({ text, section }: CheckLine) =>
+    [text, section ?? ""].some((one) => word.test(one.replaceAll(".", "")));
+};
+const ofNewborn = speaksOf(words.newborn);
+const ofBirth = speaksOf(words.birth);
 const bedWord = new RegExp(words.bed, "i");
 
 /** Whether anything on the bill speaks of a newborn or a birth, such as "Baby Cot" or "Maternity Suite". */
 export const speaksOfNewborn = ({ lines }: CheckBill) =>
   lines.some(
-    ({ itemId, text, section }) =>
-      words.baby.includes(itemId ?? "") ||
-      newbornWord.test(text) ||
-      newbornWord.test(section ?? ""),
+    (line) =>
+      words.baby.includes(line.itemId ?? "") ||
+      ofNewborn(line) ||
+      ofBirth(line),
   );
 
-/** Whether every bed on the bill is a newborn's intensive care, so that the baby is the only patient. */
+/**
+ * Whether every bed on the bill is a newborn's intensive care, so that the baby is the only patient. With a birth on
+ * the bill, the mother is one too.
+ */
 export function isOnlyBaby({ lines }: CheckBill) {
   const beds = lines.filter(
     (line) =>
@@ -102,7 +112,8 @@ export function isOnlyBaby({ lines }: CheckBill) {
   );
   return (
     beds.length > 0 &&
-    beds.every(({ itemId }) => words.baby.includes(itemId ?? ""))
+    beds.every(({ itemId }) => words.baby.includes(itemId ?? "")) &&
+    !lines.some(ofBirth)
   );
 }
 

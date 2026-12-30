@@ -87,15 +87,6 @@ export const points = {
     why: "The bill may not say fully what this charge covers.",
     ask: "Could you tell us what it is for?",
   },
-  advanceMore: {
-    what: (v) =>
-      onPage(
-        v,
-        `The advance receipts on the bill add up to ${v.sum}, but the advance taken off is ${v.credited}, which is more.`,
-      ),
-    why: "Some receipts may not be listed on the bill.",
-    ask: "Could you please confirm the advance amount?",
-  },
   net: {
     what: (v) =>
       onPage(

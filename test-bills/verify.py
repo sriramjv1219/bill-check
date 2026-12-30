@@ -21,7 +21,7 @@ RUPEE = 100   # the allowance of the sum checks, in paise
 
 # The kind of room a name says. None: a room, but not which one. An attendant's bed is not here.
 ROOMS = {"ICU Bed": "icu", "ICU Charges": "icu", "NICU Bed": "newborn", "Private Ward Bed": "private", "General Ward Bed": "general", "Semi Private Room": "semi", "Room Rent": None, "Room Charges": None, "Bed Charges": None}
-DAILY = {"Nursing Charge per day", "Nursing Charges", "ICU Nursing Charges", "RMO Charges", "Diet Charge per day", "Diet Charges"}
+DAILY = {"Nursing Charge per day", "Nursing Charges", "ICU Nursing Charges", "RMO Charges"}
 CONSUMABLES = {"Syringe 5ml", "Syringe 10ml", "IV Cannula 20G", "IV Infusion Set", "Surgical Gloves 7.5", "Micropore Tape 1in", "Gauze Swab Pack", "Urine Bag", "ECG Electrode", "Three-way Stopcock"}
 MEDICINES = {"Paracetamol 650mg Tab", "Pantoprazole 40mg Inj", "Ceftriaxone 1g Inj", "Ondansetron 4mg Inj", "Amoxiclav 1.2g Inj", "Normal Saline 500ml", "Ringer Lactate 500ml",
              "Tramadol 50mg Inj", "Enoxaparin 40mg Inj", "Metronidazole 100ml Inf", "Dexamethasone 4mg Inj", "Potassium Chloride Inj"}
@@ -99,8 +99,10 @@ def run(b):
         if l["item"].strip().lower() in VAGUE or re.search(r"\b(miscellaneous|misc|sundry|sundries)\b", l["item"], re.I): flag("UNEXPLAINED", n)
         if l["item"] in DAILY and "unit" not in l: daily[l["item"]].append(l)
     if end:
-        for rows in daily.values():
-            if sum(l["qty"] for l in rows) > nights + 1: flag("DAILY-EXCESS", rows[-1]["no"])
+        turns = lambda values: sum(a != b for a, b in zip(values, values[1:]))
+        moves = turns([l["item"] for l in L if l["item"] in ROOMS])
+        for rows in daily.values():      # the day of a move can be charged in both rooms
+            if sum(l["qty"] for l in rows) > nights + 1 + max(min(moves, len(rows) - 1), turns([l["rate"] for l in rows])): flag("DAILY-EXCESS", rows[-1]["no"])
 
     # rooms
     rooms = [l for l in L if l["item"] in ROOMS]
@@ -176,7 +178,10 @@ def run(b):
     receipts = t.get("receipts", [])
     refs = [r["no"] for r in receipts]
     if len(set(refs)) < len(refs) or any(r["amount"] < 0 for r in receipts) or "advance_credited" not in t: off.add("CAL-06")
-    if "CAL-06" not in off and receipts and abs(sum(r["amount"] for r in receipts) - t["advance_credited"]) > RUPEE: flag("CAL-06", where="Advance credited")
+    if "CAL-06" not in off and receipts:
+        short = sum(r["amount"] for r in receipts) - t["advance_credited"]
+        if short > RUPEE: flag("CAL-06", where="Advance credited")
+        elif short < -RUPEE: off.add("CAL-06")      # more credit than receipts: it can be an insurer's money
     return found, off
 
 

@@ -179,6 +179,40 @@ describe("DAILY-EXCESS", () => {
     });
     expect(run("DAILY-EXCESS", { lines: [meals] }).found).toEqual([]);
   });
+
+  test("Q12 a diet charge can count meals, so it is not checked", () => {
+    const diet = nursing(10, {
+      category: "diet",
+      itemId: "diet-charge-per-day",
+      text: "Diet Charges",
+    });
+    expect(run("DAILY-EXCESS", { lines: [diet] })).toEqual({
+      found: [],
+      reasons: [],
+    });
+  });
+
+  test("Q12 the day of a move can be charged in both rooms", () => {
+    const icu = (days: number, ratePaise = 150_000) =>
+      nursing(days, { at: 3, ratePaise });
+    const onWard = (days: number) => nursing(days, { at: 4 });
+    const rooms = [room(1, "icu-bed", 2, 1, 3), room(2, ward, 3, 3, 6)];
+    // Seven days in five nights: the rates say that there was a move, or the rooms do.
+    for (const lines of [
+      [icu(3), onWard(4)],
+      [...rooms, icu(3, 80_000), onWard(4)],
+    ])
+      expect(run("DAILY-EXCESS", { lines }).found).toEqual([]);
+    // One day more than the move explains. Without a move, or on one row, the seventh day is asked about.
+    for (const lines of [
+      [icu(3), onWard(5)],
+      [...rooms, nursing(7)],
+      [icu(3, 80_000), onWard(4)],
+    ])
+      expect(run("DAILY-EXCESS", { lines }).found[0]).toMatchObject({
+        atStakePaise: 80_000,
+      });
+  });
 });
 
 describe("DAILY-EXCESS with a newborn", () => {

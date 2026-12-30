@@ -5,6 +5,7 @@ import {
   isCharged,
   isOnlyBaby,
   isReturn,
+  isRoom,
   overLines,
   speaksOfNewborn,
   stayOf,
@@ -12,7 +13,14 @@ import {
 } from "./stay";
 import type { Check, CheckLine, Reason } from "./types";
 
-/** DAILY-EXCESS: a charge for each day, on more days than the nights of the stay and one. */
+/** How often a value is not that of the one before it. */
+const changesIn = (values: unknown[]) =>
+  values.filter((value, i) => i > 0 && value !== values[i - 1]).length;
+
+/**
+ * DAILY-EXCESS: a charge for each day, on more days than the nights of the stay and one. The day of a move can be
+ * charged in both rooms, so each move allows one day more.
+ */
 export const dailyExcess: Check = (bill, { categories = [] }) => {
   const result = nothing();
   const daily = bill.lines.filter(
@@ -29,6 +37,11 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
   // The days of a mother and her baby can stand on one row or on several, and cannot be told apart.
   const newborn = speaksOfNewborn(bill);
   const onlyBaby = isOnlyBaby(bill);
+  const roomMoves = changesIn(
+    bill.lines
+      .filter((line) => isRoom(line) && isCharged(line))
+      .map(({ itemId }) => itemId),
+  );
   const left: [Reason, CheckLine][] = [];
   for (const item of new Set(daily.map(({ itemId }) => itemId!))) {
     const lines = daily.filter(({ itemId }) => itemId === item);
@@ -51,7 +64,13 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
       else left.push([days, line]);
     }
     const days = sum(counted.map((one) => one.days));
-    const extra = days - (stay.nights + 1);
+    // A move shows in the rate, or in the rooms where the charge stands on a row for each. One row at one rate shows
+    // no day that was charged twice.
+    const moves = Math.max(
+      Math.min(roomMoves, counted.length - 1),
+      changesIn(counted.map(({ line }) => line.ratePaise)),
+    );
+    const extra = days - (stay.nights + 1 + moves);
     const rates = counted.flatMap(({ line }) => line.ratePaise ?? []);
     if (extra <= 0) continue;
     if (!rates.length) {

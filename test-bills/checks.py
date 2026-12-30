@@ -331,8 +331,8 @@ def bills():
             percent=5, discount=250000, subtotal_off={"Pharmacy": -10000}, net_off=-5000, balance_off=-5000)
 
     # advances
-    yield B("advance-more-credit", "More advance is credited than the receipts show. Worth asking, with nothing at stake.", usual(), receipts=(500000,), credited=1000000,
-            errors=[("CAL-06", "Advance credited")])
+    yield B("advance-more-credit", "More advance is credited than the receipts show. CAL-06 must not run.", usual(), receipts=(500000,), credited=1000000,
+            not_run=["CAL-06"])
     yield B("advance-repeated-number", "Two receipts have the same number, and one is not credited. CAL-06 must not run.", usual(),
             receipt_refs=["R901", "R901"], credited=1000000, not_run=["CAL-06"])
     paid = [("Paid by TPA", 1200000), ("Paid by Patient", 100000)]
@@ -416,6 +416,11 @@ def bills():
     yield B("mother-and-newborn", "A newborn's intensive care beside the mother's room. Not added together.", stay)
     care = ("Nursing and daily care", [L("Nursing Charge per day", 4, 85000, 0, 3), L("Diet Meals", 12, 16000, 0, 3)])
     yield B("meals-by-the-meal", "Twelve meals in a 4 night stay. Meals are not a daily charge.", [room(), care, doctors()])
+    care = ("Nursing and daily care", [L("Nursing Charge per day", 4, 85000, 0, 3), L("Diet Charges", 8, 24000, 0, 3)])
+    yield B("diet-by-the-meal-unsaid", "Eight diet charges in a 4 night stay, two meals a day, and the bill does not say so. Not asked about.", [room(), care, doctors()])
+    stay = [("Room charges", [L("ICU Bed", 2, 1200000, 0, 1), L("Private Ward Bed", 2, 500000, 2, 3)]),
+            ("Nursing and daily care", [L("Nursing Charge per day", 3, 150000, 0, 2), L("Nursing Charge per day", 3, 85000, 2, 4)]), doctors()]
+    yield B("nursing-on-the-day-of-a-move", "Nursing at both rates on the day of the move, and on the day of leaving: 6 days in 4 nights. Correct.", stay)
     other = ("Other", [L("Ward Sundries Kit", 1, 40000, 1, flag="UNEXPLAINED")])
     yield B("vague-word-in-a-name", "A name that holds \"Sundries\" among other words.", [*usual(), other], classes=[("UNEXPLAINED", "Worth asking")])
     stay = [("Room charges", [L("ICU Bed", 4, 1200000, 0, 3), L("ICU Charges", 4, 200000, 0, 3)]), nursing(), doctors()]

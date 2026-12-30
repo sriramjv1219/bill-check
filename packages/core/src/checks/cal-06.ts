@@ -25,11 +25,9 @@ export const cal06: Check = (bill, { allowancePaise }) => {
   const paid = sum(receipts.map(({ paise }) => paise));
   const missing = paid - Math.abs(credited);
   if (Math.abs(missing) <= allowancePaise) return nothing();
-  // Q4: decided by the founder. More credit than receipts is asked about too. It is no loss to the family, so
-  // nothing is at stake, and the list of receipts may not be complete.
-  const more = missing < 0;
-  // A page of receipts that is not here would look the same.
-  if (more && !bill.pagesProven) return cannot("pages_unproven");
+  // Q4: decided by the founder. More credit than receipts is no point. It is no loss to the family, and money of an
+  // insurer or a scheme can be in the credit, under any name.
+  if (missing < 0) return cannot("payments_unclear");
   return {
     notRun: [],
     found: [
@@ -37,9 +35,8 @@ export const cal06: Check = (bill, { allowancePaise }) => {
         group: "Advance credited",
         lineIds: [],
         perLine: {},
-        atStakePaise: more ? 0 : missing,
-        ...(more && { soft: true }),
-        template: more ? "advanceMore" : "advance",
+        atStakePaise: missing,
+        template: "advance",
         values: {
           sum: rupees(paid),
           credited: rupees(Math.abs(credited)),

@@ -4,7 +4,7 @@
   "kind": "pdf",
   "files": ["advance-more-credit.pdf"],
   "pages": 1,
-  "why": "More advance is credited than the receipts show. Worth asking, with nothing at stake.",
+  "why": "More advance is credited than the receipts show. CAL-06 must not run.",
   "amounts_in": "paise",
   "header": {
     "hospital": "Copper Fern Test Hospital",
@@ -182,13 +182,7 @@
     "advance_credited": 1000000,
     "balance": 1844000
   },
-  "expected_findings": [
-    {
-      "check": "CAL-06",
-      "line": null,
-      "where": "Advance credited",
-      "page": 1
-    }
-  ],
-  "may_also_flag": []
+  "expected_findings": [],
+  "may_also_flag": [],
+  "expected_not_run": ["CAL-06"]
 }

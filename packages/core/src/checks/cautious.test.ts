@@ -129,6 +129,28 @@ describe("CAL-06 beside the money of an insurer", () => {
   });
 });
 
+test("Q4 CAL-06 raises no point where an insurer's money of any name is in the credit", () => {
+  for (const [name, amount] of [
+    ["Charges Payable by Insurance", "50000.00"],
+    ["Star Health Settlement", "50000.00"],
+    ["Aarogyasri", "50000.00"],
+    ["Corporate Credit", "50000.00"],
+    ["Mediclaim Policy", "50000"],
+  ] as const)
+    expect(
+      check("CAL-06", [
+        head,
+        row("1", "Dressing Kit", "1", "100000.00", "100000.00"),
+        total("Gross Total", "100000.00"),
+        total(name, amount),
+        total("Advance Paid", "70000.00"),
+        "Advance Receipts",
+        { no: "R0001", name: "02-03-2026", amount: "20000.00" },
+      ]),
+      name,
+    ).toEqual({ found: [], reasons: ["payments_unclear"] });
+});
+
 describe("DAILY-EXCESS beside a newborn", () => {
   const stay = [
     { date: "Admission Date", name: "01-03-2026" },
@@ -170,6 +192,41 @@ describe("DAILY-EXCESS beside a newborn", () => {
         check("DAILY-EXCESS", [...stay, bed("1", name), nursing("2", 10)]),
         name,
       ).toEqual(unclear);
+  });
+
+  test("does not run beside a birth, however it is spelled", () => {
+    for (const name of [
+      "Caesarean Section",
+      "Caesarian Section",
+      "Cesarian",
+      "C.Section",
+      "L.S.C.S. Charges",
+      "NVD Charges",
+      "Normal Vaginal Birth",
+      "Episiotomy",
+    ])
+      for (const rows of [[nursing("3"), nursing("4")], [nursing("3", 10)]])
+        for (const where of ["Private Ward Bed", "NICU Bed"])
+          expect(
+            check("DAILY-EXCESS", [
+              ...stay,
+              bed("1", where),
+              row("2", name, "1", "30000.00", "30000.00"),
+              ...rows,
+            ]),
+            `${name}, ${where}`,
+          ).toEqual(unclear);
+  });
+
+  test("still runs beside a feeding tube, which adults have too", () => {
+    expect(
+      check("DAILY-EXCESS", [
+        ...stay,
+        bed("1", "Private Ward Bed"),
+        row("2", "Infant Feeding Tube", "1", "100.00", "100.00"),
+        nursing("3", 10),
+      ]).found,
+    ).toEqual([320_000]);
   });
 
   test("still finds too many days for one patient", () => {

@@ -9,13 +9,13 @@ Written overnight on 29 December 2026. The founder answered every question on 30
 | 1   | No points for a bill with photo pages. A mixed bill says why                          | Yes     |
 | 2   | The new sentences are approved                                                        | No      |
 | 3   | CAL-06 stays in F3                                                                    | No      |
-| 4   | More credit than receipts is a point, "Worth asking", with nothing at stake           | Yes     |
+| 4   | More credit than receipts is no point, and is listed as not checked, see below        | Yes     |
 | 5   | "Will ask" and "Not pursuing" are shown now                                           | No      |
 | 6   | Pages not proven complete: ask nothing, list the check as not run                     | No      |
 | 7   | "Page 2, line 14"                                                                     | No      |
 | 8   | A vague word anywhere in a name counts: misc, miscellaneous, sundry, sundries         | Yes     |
 | 9   | The billing words are approved                                                        | No      |
-| 10  | A difference in the family's favour is no point, apart from Q4                        | No      |
+| 10  | A difference in the family's favour is no point                                       | No      |
 | 11  | What others paid is counted in the balance, see below. Such a point is "Worth asking" | Yes     |
 | 12  | The daily charges of the F3 document                                                  | No      |
 | 13  | A transfer day is read from the quantity                                              | No      |
@@ -29,6 +29,10 @@ Written overnight on 29 December 2026. The founder answered every question on 30
 | 21  | The tax columns are read                                                              | Yes     |
 | 22  | No "Amount in question" line when there is no amount                                  | No      |
 | 23  | A charge that the bill takes back is not asked about                                  | No      |
+
+**Q4, decided again on 30 December 2026.** It was a point, "Worth asking", for a short time. The money of an insurer or a scheme can be in the credit under any name, so correct bills got the point, and no money of the family was at stake in it.
+
+**Q12, decided again on 30 December 2026.** Diet charges are not checked any more, because a bill often does not say whether it counts days or meals. Nursing may have one day more for each move. Before, a correct bill could get a point in both cases.
 
 **Q11, narrower than agreed.** A balance that ignores a payment is "could not check" and not a point: it looks the same as a payment that is already inside the advance, and a correct bill would get a wrong point.
 
@@ -47,7 +51,6 @@ The exact words of the other two were approved by the founder on 30 December 202
 
 Sentences written after these answers, approved by the founder on 30 December 2026:
 
-- "The advance receipts on the bill add up to {sum}, but the advance taken off is {credited}, which is more." "Some receipts may not be listed on the bill." "Could you please confirm the advance amount?" (Q4)
 - "The amount to pay less the advance and the other payments comes to {due}, but the balance printed is {printed}." "Could you please check the balance and the payments counted in it?" (Q11)
 - "{place}: {item}, {amount}, is listed as a miscellaneous or sundry charge." "The bill may not say fully what this charge covers." "Could you tell us what it is for?" (Q8)
 
