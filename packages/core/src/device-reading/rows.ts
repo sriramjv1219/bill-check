@@ -15,6 +15,7 @@ import {
   toQuantity,
 } from "./figures";
 import { hospitalOf, readHeader } from "./header";
+import { halvesMatch, taxOfRow, type TaxColumn } from "./tax";
 import {
   isNoCharge,
   saysWasPaid,
@@ -56,6 +57,8 @@ export type Entry = {
       section: string | null;
       serial: number | null;
       figures: Partial<Record<FigureName, Piece>>;
+      /** Every figure that stands in a column of the tax, also the one in the figures. */
+      taxes: { piece: Piece; column: TaxColumn }[];
       text: Piece[];
       dates: Piece | null;
       /** The lines that a long name goes on in. */
@@ -461,6 +464,7 @@ function readRow(
     section,
     serial: null,
     figures: {},
+    taxes: [],
     text: [],
     dates: null,
     more: [],
@@ -520,7 +524,11 @@ function readRow(
           /^\d+$/.test(piece.text)
         )
           row.serial = Number(piece.text);
-        else if (
+        else if (name === "tax" && (amount || percent)) {
+          row.figures.tax ??= piece;
+          const tax = column.taxColumn ?? { kind: null, half: null };
+          row.taxes.push({ piece, column: tax });
+        } else if (
           isFigure(name) &&
           !row.figures[name] &&
           (amount || (name === "qty" ? counted : percent))
@@ -928,7 +936,11 @@ export function readEntries(
 /** The numbers that a reading used, each one as often as it used it. */
 export const piecesOf = (entry: Entry): Piece[] =>
   entry.is === "row"
-    ? Object.values(entry.figures)
+    ? [
+        ...Object.values(entry.figures),
+        // The first figure of the tax is among the figures already.
+        ...entry.taxes.slice(1).map(({ piece }) => piece),
+      ]
     : [entry.amount, ...(entry.beside ?? [])];
 
 /** Turns the lines of a page into the form that every reader gives. */
@@ -988,7 +1000,13 @@ export function toPage(
   )
     page.taxUnclear = true;
   // Tax in a column of its own, such as "CGST %", is not read: then no row is known to be free of it.
-  if (layout.tables.some(({ columns }) => columns.some(({ tax }) => tax)))
+  if (
+    layout.tables.some(
+      ({ columns }) =>
+        columns.some(({ tax }) => tax) ||
+        !halvesMatch(columns.flatMap(({ taxColumn }) => taxColumn ?? [])),
+    )
+  )
     page.taxUnclear = true;
   const totals: Found<string>[] = [];
   for (const entry of entries) {
@@ -1000,6 +1018,10 @@ export function toPage(
       );
       const qty = figures.qty && toQuantity(figures.qty.text);
       const figure = (name: FigureName) => figures[name]?.text ?? null;
+      const tax = taxOfRow(
+        entry.taxes.map(({ piece, column }) => ({ text: piece.text, column })),
+      );
+      if (entry.taxes.length && tax === null) page.taxUnclear = true;
       page.rows.push({
         section,
         serial,
@@ -1014,7 +1036,7 @@ export function toPage(
         mrp: figure("mrp"),
         amount: figure("amount"),
         discount: figure("discount"),
-        tax: figure("tax"),
+        tax: tax ?? figure("tax"),
         top: line.top,
         bottom: more.at(-1)?.bottom ?? line.bottom,
       });

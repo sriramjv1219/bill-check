@@ -46,7 +46,16 @@ function taxed(headings: Cells, change = (words: Word[]) => words) {
     ...headings,
     amount: "Amount",
   };
-  const text = pageOf([top, ...rows]);
+  const made = pageOf([top, ...rows]);
+  // Two columns of the tax need more room than the made page leaves between its last columns.
+  const moved: Record<number, number> = { 87: 2, 94: 6 };
+  const text = {
+    ...made,
+    words: made.words.map((word) => {
+      const by = extra.includes("extra") ? (moved[word.right] ?? 0) : 0;
+      return { ...word, left: word.left + by, right: word.right + by };
+    }),
+  };
   const { page, why, carry } = readPdfPage(
     { ...text, words: change(text.words) },
     firstPage,
@@ -61,21 +70,40 @@ function taxed(headings: Cells, change = (words: Word[]) => words) {
 
 test.each<Cells>([
   { mrp: "CGST %", extra: "SGST %" },
+  // The percent sign in the cells says what they hold.
   { mrp: "CGST", extra: "SGST" },
+  { mrp: "C.G.S.T", extra: "S.G.S.T" },
   { mrp: "IGST%", extra: "Cess %" },
   { mrp: "GST Rate" },
   { mrp: "Tax Rate" },
-  { mrp: "C.G.S.T", extra: "S.G.S.T" },
   { mrp: "CGSTAmt%", extra: "SGSTAmt%" },
-])("S37.5 Q21 a row with tax under %o is no point", (headings) => {
+])("S37.5 Q21 a row with tax under %o is read and is no point", (headings) => {
   const { page, why, bill } = taxed(headings);
   expect(why).toBe(null);
-  expect(page.taxUnclear).toBe(true);
-  const { findings, notRun } = runChecks(bill);
+  const { findings } = runChecks(bill);
   expect(findings.filter(({ checkId }) => checkId === "CAL-01")).toEqual([]);
-  expect(notRun).toContainEqual(
-    expect.objectContaining({ checkId: "CAL-01", reason: "totals_unclear" }),
-  );
+  // Heading names with "amount" in them hold rupees, so these percentages do not make sense there.
+  if (!headings.mrp!.includes("Amt")) expect(page.taxUnclear).toBeFalsy();
+});
+
+test.each<Cells>([{ mrp: "CGST %" }])(
+  "S37.5 Q21 a tax under %o that cannot be added up is no point",
+  (headings) => {
+    const { page, why, bill } = taxed(headings);
+    expect(why).toBe(null);
+    expect(page.taxUnclear).toBe(true);
+    expect(
+      runChecks(bill).findings.filter(({ checkId }) => checkId === "CAL-01"),
+    ).toEqual([]);
+  },
+);
+
+test("S37.1 Q21 with the tax read, a row that is dearer by less than 28% is a point", () => {
+  const { bill } = taxed({ mrp: "CGST %", extra: "SGST %" });
+  bill.lines[1]!.amountPaise = 660_000;
+  expect(
+    runChecks(bill).findings.filter(({ checkId }) => checkId === "CAL-01"),
+  ).toMatchObject([{ atStakePaise: 60_000 }]);
 });
 
 /** The word of the heading, replaced by these words at these places. */
@@ -102,7 +130,7 @@ test.each([
   expect(why).toBe(null);
   expect(page.rows).toHaveLength(12);
   expect(page.rows[0]!.rate).toBe("6000.00");
-  expect(page.taxUnclear).toBe(true);
+  expect(page.rows[0]!.tax).toBe("5%");
   expect(
     runChecks(bill).findings.filter(({ checkId }) => checkId === "CAL-01"),
   ).toEqual([]);

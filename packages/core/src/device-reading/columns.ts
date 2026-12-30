@@ -1,6 +1,7 @@
 import headings from "../data/headings.json" with { type: "json" };
 import reading from "../data/reading.json" with { type: "json" };
 import { hasPaise, toDates, toPaise, toQuantity } from "./figures";
+import { taxColumnOf, type TaxColumn } from "./tax";
 import { isNumber, median, type Line, type Piece } from "./lines";
 
 // Finds the columns of a table: by their headings, otherwise by quantity x rate = amount, otherwise by the total.
@@ -14,6 +15,8 @@ export type Column = {
   right: number;
   /** An unknown heading that names a tax: what stands under it is not kept. */
   tax?: true;
+  /** What a column of the tax holds. */
+  taxColumn?: TaxColumn;
   /** The column of the last days, beside one of the first days. */
   ends?: true;
 };
@@ -85,15 +88,16 @@ const isTaxRate = (text: string) =>
 
 /** The texts of two or more headings that came as one, or null. "Service CodeServices" is without a space between them. */
 function headingsIn(text: string, loose: boolean): string[] | null {
+  const isOne = (one: string) => !!headingOf(one, loose) || !!taxColumnOf(one);
   const cuts = [...text.matchAll(/\s+|(?<=[a-z])(?=[A-Z])/g)].map(
     ({ index }) => index,
   );
   // The longest first heading counts: "Service Code" and not "Service".
   for (const cut of cuts.toReversed()) {
     const first = text.slice(0, cut);
-    if (!headingOf(first, loose)) continue;
+    if (!isOne(first)) continue;
     const rest = text.slice(cut).trim();
-    const others = headingOf(rest, loose) ? [rest] : headingsIn(rest, loose);
+    const others = isOne(rest) ? [rest] : headingsIn(rest, loose);
     if (others) return [first, ...others];
   }
   return null;
@@ -101,7 +105,12 @@ function headingsIn(text: string, loose: boolean): string[] | null {
 
 /** Headings that stand so close that they came as one text, such as "Sl No Date". */
 function apart(piece: Piece, loose: boolean): Piece[] {
-  if (headingOf(piece.text, false) || isTaxRate(piece.text)) return [piece];
+  if (
+    headingOf(piece.text, false) ||
+    isTaxRate(piece.text) ||
+    taxColumnOf(piece.text)
+  )
+    return [piece];
   // Headings that are right to the letter count before those that are only much alike.
   const found =
     headingsIn(piece.text, false) ??
@@ -142,7 +151,8 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       const longer = headingOf(text, loose && !isOwn);
       if (longer) [name, taken] = [longer, end - at + 1];
       // Then the "Rate" is that of the tax, and no column of its own.
-      else if (isTaxRate(text)) [name, taken] = [null, end - at + 1];
+      else if (isTaxRate(text) || taxColumnOf(text))
+        [name, taken] = [null, end - at + 1];
     }
     const { left } = pieces[at]!;
     const { right } = pieces[at + taken - 1]!;
@@ -150,6 +160,9 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       .slice(at, at + taken)
       .map((piece) => piece.text)
       .join(" ");
+    // Q21: decided by the founder. A column of the tax is read.
+    const taxColumn = !name || name === "tax" ? taxColumnOf(text) : null;
+    if (taxColumn) name = "tax";
     const isTax = !name && namesTax(text);
     at += taken;
     const last = found.at(-1);
@@ -165,6 +178,7 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       right,
       ...(name === "date" && isTo && { ends: true }),
       ...(isTax && { tax: true }),
+      ...(taxColumn && { taxColumn }),
     });
   }
   return found;
