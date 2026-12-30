@@ -31,8 +31,9 @@ test("S25.1 only run-page.ts starts a reader, and only the steps of nextReading 
 test("S49.4 only run-bill.ts asks nextReading and nextStep, and only they start a look", () => {
   const door = ["lib/readers/run-bill.ts"];
   expect(filesWith(/\bnextStep\(/)).toEqual(door);
-  expect(filesWith(/\blooksToCome\(/)).toEqual(door);
+  expect(filesWith(/\blooksWanted\(/)).toEqual(door);
   expect(filesWith(/\.cutOut\(/)).toEqual(door);
+  expect(filesWith(/\blooksToCome\(/)).toEqual([]);
   // Whoever could send a request has to go through them.
   expect(filesWith(/\bcreateAi\(/).sort()).toEqual([
     "lib/readers/ask-ai.ts",

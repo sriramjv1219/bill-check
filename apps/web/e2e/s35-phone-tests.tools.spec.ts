@@ -2,7 +2,7 @@ import { wording } from "@bill-check/core";
 import type { Page } from "@playwright/test";
 import type { Results } from "@/lib/phone-tests/storage";
 import { addPages, button, expect, heading, test } from "./support";
-import { resultHeading } from "./bills";
+import { resultHeading, takeSent } from "./bills";
 import { png } from "./made-up-files";
 
 // The page for the tests on a real phone. Here it only has to work: the figures that count come from phones.
@@ -65,9 +65,11 @@ for (const [name, pages, asPhoto] of [
   ["PDF bill", 10, 0],
   ["Scanned PDF", 3, 3],
 ] as const)
-  test(`S35 a made-up PDF is made, read and timed: ${name}`, async ({ page }, {
-    project,
-  }) => {
+  test(`S35 a made-up PDF is made, read and timed: ${name}`, async ({
+    page,
+    watch,
+    baseURL,
+  }, { project }) => {
     test.skip(project.name.startsWith("desktop"), "once in a run is enough");
     test.setTimeout(90_000);
     await begin(page, name);
@@ -90,6 +92,10 @@ for (const [name, pages, asPhoto] of [
       "Opening and saving the PDF: ",
     ])
       await expect(page.locator("p", { hasText: line })).toBeVisible();
+    // The made-up AI does not know these pages, so it answers no second look.
+    expect(takeSent(watch, baseURL!)).toEqual(
+      asPhoto ? ["sessions", "allowance"] : [],
+    );
   });
 
 test("S35.2 a reload is counted, and the photos are still there", async ({

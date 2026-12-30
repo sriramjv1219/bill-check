@@ -24,10 +24,10 @@ test("S49.7 a cut-out of a straight, a tilted and a turned photo holds the rows,
 }, { project }) => {
   test.skip(project.name.startsWith("desktop"), "once in a run is enough");
   test.setTimeout(120_000);
-  await page.route("**/made-up-photo?*", (route) =>
+  await page.route("**/made-up-photo/*", (route) =>
     route.fulfill({
       contentType: "image/jpeg",
-      body: billFile(new URL(route.request().url()).search.slice(1)).buffer,
+      body: billFile(route.request().url().split("/").at(-1)!).buffer,
     }),
   );
   await page.goto("/");
@@ -57,7 +57,7 @@ test("S49.7 a cut-out of a straight, a tilted and a turned photo holds the rows,
     const { words, bytes } = await page.evaluate(
       ([address, pose, parts]) =>
         window.testTools!.readCutOut(address, pose, parts!, 3000),
-      [`/made-up-photo?${name}`, records[at]!.pose, cut.parts] as const,
+      [`/made-up-photo/${name}`, records[at]!.pose, cut.parts] as const,
     );
     expect(bytes, how).toBeLessThan(3_000_000);
     const amounts = seen.rows.map(({ figures }) =>

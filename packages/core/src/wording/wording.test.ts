@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { say, wording } from ".";
 import { checkScreen, sayCheck } from "./check";
+import { saySecondLook, sayUnconfirmed, secondLook } from "./second-look";
 import { papers, place, points, whoToAsk } from "./points";
 
 // Words that accuse, or that promise something. See docs/PRODUCT.md, "Never".
@@ -51,6 +52,86 @@ test("S45.2 no sentence of the bill check screens contains a blocked word or an 
     ),
   ];
   expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
+});
+
+const unconfirmed = [
+  { what: "mrp", page: 4, row: { serial: 41, at: 3 } },
+  { what: "amount", page: 4, row: { serial: null, at: 3 } },
+  { what: "slip", page: 4, row: { serial: 41, at: 3 } },
+  { what: "slip", page: 4, row: null },
+  { what: "total", page: 4, row: null, total: "net" },
+  { what: "stay", page: 1, row: null },
+] as const;
+
+test("S52.3 no sentence about a photo bill contains a blocked word or an exclamation mark, or asks for a check", () => {
+  const all = [
+    ...sentences(secondLook),
+    ...unconfirmed.map((one) => sayUnconfirmed({ checkId: "CAL-01", ...one })),
+    saySecondLook.done(2, 7),
+    saySecondLook.notConfirmed(3),
+    saySecondLook.workedOut("Amount", "₹1.00"),
+    saySecondLook.workedOut("Amount", null),
+    saySecondLook.weRead("₹1.00"),
+    saySecondLook.weRead(null),
+  ];
+  expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
+  expect(all.filter((sentence) => /please|is this/i.test(sentence))).toEqual(
+    [],
+  );
+});
+
+test("S53.1 S53.2 S53.3 S53.7 S52.4 S52.5 the first look of photos has exactly the approved sentences", () => {
+  expect(secondLook).toEqual({
+    reading: "Reading some rows again",
+    mayChange: "This may change. You do not need to do anything.",
+    possible: "Possible points, still being checked",
+    noPossible: "No possible points so far.",
+    tag: "Still being checked",
+    still: "Still checking. These points cannot be downloaded yet.",
+    finished: "The second look is finished",
+    ready: "Your bill check is ready",
+    part: "Some of the bill was not checked. See below.",
+    notNeeded: "No rows needed to be read again.",
+    again: "We read the doubtful rows again.",
+    open: "See the bill check",
+    failed: {
+      heading: "Some rows could not be checked",
+      text: "The AI service did not finish reading them again.",
+      points: "The breakdown and the points below do not depend on those rows.",
+      noPoints:
+        "The breakdown is shown below. No points are shown until the check is finished.",
+    },
+    notFinished: "We could not finish checking the photos",
+    fromPhotos:
+      'This bill was read from photos, so every point says "Worth asking".',
+    // F5 Q1: assumed, down to the end.
+    someFromPhotos:
+      'Some pages of this bill were read from photos. Points from those pages say "Worth asking".',
+    leftOut: "These are left out of the points above.",
+    workedOut: "Worked out from the other figures",
+    readTwice: "One row here was read twice, so it is counted once.",
+  });
+  expect(saySecondLook.done(2, 7)).toBe("2 of 7 done.");
+  expect(saySecondLook.notConfirmed(1)).toBe("What we could not confirm (1)");
+});
+
+test("S52.1 S48.3 F5 Q1 what could not be confirmed or was worked out", () => {
+  expect(
+    unconfirmed.map((one) => sayUnconfirmed({ checkId: "CAL-01", ...one })),
+  ).toEqual([
+    "We could not read the MRP on page 4, row 41 clearly, so we left it out.",
+    "We could not read the amount on page 4, line 3 clearly, so we left it out.",
+    "We could not be sure of the figures on page 4, row 41, so we left it out.",
+    "We could not be sure of the figures on page 4, so we left it out.",
+    "We could not read the amount to pay on page 4 clearly, so we left it out.",
+    "We could not read the stay dates on page 1 clearly, so we left out what depends on them.",
+  ]);
+  expect(saySecondLook.workedOut("Amount", "₹720.00")).toBe(
+    "Amount worked out from the total. We read ₹720.00.",
+  );
+  expect(saySecondLook.workedOut("Quantity", null)).toBe(
+    "Quantity worked out from the total. We could not read it.",
+  );
 });
 
 test("the guard catches the words it is for", () => {
@@ -301,8 +382,6 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
       rest: "Read the remaining pages",
     },
     photos: "Findings from photos are not checked yet.",
-    mixed:
-      "Some pages of this bill are photos. We cannot check a bill that mixes PDF and photo pages yet.",
     pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
     pageNotRead: "This page was not read.",
     notRead: "Not read",

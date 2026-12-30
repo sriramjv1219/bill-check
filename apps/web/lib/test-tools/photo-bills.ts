@@ -29,18 +29,21 @@ const saved = {
 export const photoKeys = (set: keyof typeof saved) =>
   answers(set).filter(({ kind }) => kind !== "pdf");
 
-export const readPhotos = (set: keyof typeof saved): PhotoPage[] =>
-  photoKeys(set).flatMap((key) => {
-    let carry = firstPage;
-    return key.files.map((file, i) => {
-      const seen = saved[set].get(file)!;
-      const before = carry;
-      const reading = readPhotoPage(seen, seen.ink, before);
-      ({ carry } = reading);
-      const lines = key.lines.filter(({ page }) => page === i + 1);
-      return { file, seen, reading, carry: before, lines, key };
-    });
+/** The pages of one bill. */
+export function photosOf(key: Answers, set: keyof typeof saved): PhotoPage[] {
+  let carry = firstPage;
+  return key.files.map((file, i) => {
+    const seen = saved[set].get(file)!;
+    const before = carry;
+    const reading = readPhotoPage(seen, seen.ink, before);
+    ({ carry } = reading);
+    const lines = key.lines.filter(({ page }) => page === i + 1);
+    return { file, seen, reading, carry: before, lines, key };
   });
+}
+
+export const readPhotos = (set: keyof typeof saved): PhotoPage[] =>
+  photoKeys(set).flatMap((key) => photosOf(key, set));
 
 export const middleOf = (place: { top?: number; bottom?: number }) =>
   (place.top! + place.bottom!) / 2;

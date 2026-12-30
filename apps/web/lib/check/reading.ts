@@ -222,6 +222,8 @@ export function createReading({
         // asked about again. What this phone lacks does not change.
         bill: {
           ...bill,
+          // Something can be read again, so the first look opens again.
+          firstLookLeft: false,
           noHelp: null,
           deviceUnfit: again ? null : deviceUnfit,
           download: download === "declined" ? null : download,

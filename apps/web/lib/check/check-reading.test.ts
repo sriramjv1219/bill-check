@@ -843,6 +843,35 @@ describe("S49 S50 doubtful rows, after the first look is shown", () => {
     expect(amounts(state() as never)).toEqual([[true]]);
   });
 
+  test("S53.5 S53.6 a family that went on stays on the bill check, over a reload and after a correction, until it is read again", async () => {
+    const opened = await readingCheck([wholePhoto("a.jpg")], {
+      ...doubtful,
+      replies: says(["UNREADABLE"]),
+    });
+    await opened.check.read();
+    await opened.check.leaveFirstLook();
+    expect(opened.state().reading!.bill.firstLookLeft).toBe(true);
+    const before = opened.sent.length;
+
+    const { check, state } = await openAgain(opened);
+    await vi.waitFor(() => expect(state().busy).toBe(false));
+    expect(state().screen).toBe("first_look");
+    expect(state().reading!.bill.firstLookLeft).toBe(true);
+    check.beginCorrection();
+    const stay = { admitted: "2026-03-01", discharged: "2026-03-04" };
+    await check.correct({ hospital: "Hill Hospital", ...stay }, stay);
+    expect(state().reading!.bill).toMatchObject({
+      firstLookLeft: true,
+      corrected: stay,
+    });
+    expect(opened.sent).toHaveLength(before);
+
+    opened.plan.replies = says([ofAi(part(1, 5))]);
+    await check.tryAgain();
+    expect(state().reading!.bill.firstLookLeft).toBe(false);
+    expect(opened.sent.length).toBeGreaterThan(before);
+  });
+
   test("S50.8 the check is erased during a look: nothing is left, and nothing is sent any more", async () => {
     const opened = await readingCheck([wholePhoto("a.jpg")], {
       ...doubtful,

@@ -1,4 +1,6 @@
 import {
+  askedSoFar,
+  billStateOf,
   carryTo,
   cutOutOf,
   halvesOf,
@@ -7,13 +9,13 @@ import {
   joinHalves,
   judge,
   hasRows,
-  looksToCome,
+  looksWanted,
   mostPages,
   mostPicture,
+  namesOf,
   nextFor,
   nextStep,
   type BillRecord,
-  type BillState,
   type CutOut,
   type Judged,
   type LookTarget,
@@ -623,69 +625,22 @@ export async function runBill(
     if (halves) await send(halves[0], true);
   }
 
-  /** What nextStep has to know of the bill. */
-  const stateOfBill = ({ evidence }: Judged): BillState => {
-    const { noHelp, extraLooks, looksUsed, secondReader, looks } = bill();
-    return {
-      pages: pages().map(({ reserved, asked, leftOut }, i) => ({
-        page: i + 1,
-        ai:
-          leftOut || (noHelp && (noHelp.all || !reserved))
-            ? "unavailable"
-            : "ready",
-        asked,
-      })),
-      looksLeft: extraLooks - looksUsed,
-      secondReader: secondReader ?? "same",
-      doubtful: evidence.doubtful,
-      toConfirm: evidence.toConfirm,
-      looks: looks ?? [],
-      // F4 asks about missing pages.
-      pageGap: null,
-      askedPages: false,
-    };
-  };
-
   async function lookAgain(): Promise<Outcome> {
-    const namesOf = (of: { page: number; want: string; ids: string[] }[]) =>
-      of.flatMap(({ page, want, ids }) =>
-        ids.map((id) => `${page} ${want} ${id}`),
-      );
-    /** Every row, total and pair of dates that was asked about, also before a reload. */
-    const all = new Set([
-      ...namesOf(bill().looks ?? []),
-      ...namesOf(
-        pages().flatMap(({ crops = [] }, i) =>
-          crops.map((crop) => ({ ...crop, page: i + 1 })),
-        ),
-      ),
-    ]);
+    /** Also those from before a reload. */
+    const all = new Set(askedSoFar(bill(), pages()));
     for (;;) {
       signal.throwIfAborted();
       const judged = await findDoubts();
       if (!judged) return "done";
-      const state = stateOfBill(judged);
-      const crops = pages().flatMap((page, index) => {
-        const reading = next(index);
-        return !page.leftOut && isLookNext(reading)
-          ? [{ index, next: reading as AiReading }]
-          : [];
-      });
-      const looks = looksToCome(state).flatMap(({ targets }) => targets);
-      const open = [
-        ...crops.flatMap(({ index, next }) =>
-          next.targets.map((target) => ({ ...target, page: index + 1 })),
-        ),
-        ...looks,
-      ];
-      const names = new Set(namesOf(open));
+      const { cuts, targets } = looksWanted(bill(), pages(), judged);
+      const names = new Set(namesOf(targets));
       for (const name of names) all.add(name);
-      const tasks = [...new Set(open.map(({ page }) => page - 1))].map(
+      const tasks = [...new Set(targets.map(({ page }) => page - 1))].map(
         (index) => ({ index }),
       );
       needy = () => tasks.map(({ index }) => index);
-      const [crop] = crops;
-      const step = crop ? null : nextStep(state);
+      const [crop] = cuts;
+      const step = crop ? null : nextStep(billStateOf(bill(), pages(), judged));
       const index =
         crop?.index ?? (step?.do === "look" ? step.targets[0]!.page - 1 : null);
       if (index === null) return "done";

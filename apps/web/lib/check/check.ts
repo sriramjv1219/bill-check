@@ -65,6 +65,8 @@ export type State = {
   files: BillFile[];
   /** What was read so far, from "Read my bill" on. */
   reading: ReadingView | null;
+  /** The bill is being read, or its doubtful rows are, also in the moment between two steps. */
+  busy: boolean;
   /** The list that names the items of a bill. It is loaded only when a bill is read. */
   items: Items | null;
   /** The family is changing the hospital or the dates. */
@@ -93,6 +95,7 @@ export const opening: State = {
   notice: null,
   files: [],
   reading: null,
+  busy: false,
   items: null,
   correcting: false,
   adding: false,
@@ -528,7 +531,7 @@ export function createCheck(vault: Vault, browser: Browser) {
   const read = async (byItself = false) => {
     if (reading.isRunning() || !state.reading) return;
     const mine = visit;
-    set({ problem: null });
+    set({ problem: null, busy: true });
     // A result that is open already can be shown while the rest is read. If this fails, it is tried again below.
     getItems().catch(() => {});
     try {
@@ -541,7 +544,13 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (mine !== visit || left) return;
       set({ reading: { ...state.reading!, now: null } });
       await showResult();
-      if (mine === visit && !left && state.screen === "first_look")
+      // A family that went on to the bill check is not taken back by itself.
+      if (
+        mine === visit &&
+        !left &&
+        state.screen === "first_look" &&
+        !state.reading!.bill.firstLookLeft
+      )
         await lookAgain();
     } catch (error) {
       if (mine !== visit || left) return;
@@ -549,6 +558,8 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (error instanceof Gone) await reportGone();
       else if (error instanceof Updated) set({ updated: true });
       else set({ problem: { field: "failed" } });
+    } finally {
+      if (mine === visit && !left) set({ busy: false });
     }
   };
 
@@ -800,6 +811,7 @@ export function createCheck(vault: Vault, browser: Browser) {
         const again = deviceUnfit === "load_failed";
         return changeBill({
           ...looks,
+          firstLookLeft: false,
           noHelp: null,
           deviceUnfit: again ? null : deviceUnfit,
         });
@@ -871,6 +883,9 @@ export function createCheck(vault: Vault, browser: Browser) {
           await saveAndOpen("reading", state.answers, vault.save, "failed");
       });
     },
+
+    /** "See the bill check". The first look comes back only with a new reading. */
+    leaveFirstLook: () => keepOnResult(() => ({ firstLookLeft: true })),
 
     /** "Change the hospital or dates". Not while the bill is read, because that saves the bill too. */
     beginCorrection() {

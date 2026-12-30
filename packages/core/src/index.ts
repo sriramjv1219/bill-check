@@ -46,6 +46,11 @@ export {
 export { rulesFile } from "./checks/rules";
 export { checkScreen, sayCheck } from "./wording/check";
 export {
+  saySecondLook,
+  sayUnconfirmed,
+  secondLook,
+} from "./wording/second-look";
+export {
   papers,
   place,
   points,
@@ -65,3 +70,12 @@ export {
   type NextStep,
 } from "./next-step";
 export { seeBill } from "./photo/whole-bill";
+export {
+  afterLooks,
+  askedSoFar,
+  billStateOf,
+  lookProgress,
+  looksWanted,
+  namesOf,
+  type AfterLooks,
+} from "./photo/after-looks";

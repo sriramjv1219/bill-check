@@ -2,14 +2,16 @@
 
 import { useMemo, useState } from "react";
 import {
+  afterLooks,
   canCheck,
   checkScreen,
   hasRows,
+  judge,
+  lookProgress,
   pdfPagesNotRead,
   rulesFile,
-  runChecks,
-  toCheckBill,
   say,
+  secondLook,
   statusOf,
   toBill,
   wording,
@@ -34,6 +36,7 @@ import { Overview } from "./overview";
 import { Problems } from "./problems";
 import { readingActions, ReadingNow } from "./reading-now";
 import { Refusals } from "./refusals";
+import { LookBox, LooksFailed, PossiblePoints } from "./second-look";
 import { check, useCheck } from "./use-check";
 
 const words = wording.firstLook;
@@ -45,7 +48,10 @@ type Open =
   | { at: "point"; key: string }
   | { at: "line"; line: string; from: Open };
 
-/** Everything that was read, and for a bill from a PDF, its check. It stays while a page is read again. */
+/**
+ * Everything that was read, and its check. It stays while a page is read again. A bill with photos stops at the first
+ * look until the family goes on, because some rows can still be read again.
+ */
 export function FirstLook({
   reading,
   items,
@@ -55,17 +61,20 @@ export function FirstLook({
   items: Items | null;
 }) {
   const { bill: record, pages, now } = reading;
-  const { problem, correcting } = useCheck();
+  const { problem, correcting, busy } = useCheck();
   const bill = useMemo(
     () => items && toBill(record, pages, items),
     [record, pages, items],
   );
-  // Null for a bill with a photo page, and while anything is being read, so that no point is shown from half a bill.
-  const checked = useMemo(() => {
-    const checkBill =
-      !now && items && canCheck(pages) && toCheckBill(record, pages, items);
-    return checkBill ? { checkBill, ...runChecks(checkBill) } : null;
-  }, [now, record, pages, items]);
+  const isReading = !!now && now.stage !== "looks";
+  // Null for a bill that cannot be checked, and while a page is being read, so that no point is shown from half a bill.
+  const checked = useMemo(
+    () =>
+      !isReading && items && canCheck(pages)
+        ? judge(record, pages, items)
+        : null,
+    [isReading, record, pages, items],
+  );
   const [open, setOpen] = useState<Open>({ at: "result" });
   const result = () => setOpen({ at: "result" });
   if (bill && correcting) return <Correct bill={bill} />;
@@ -105,6 +114,69 @@ export function FirstLook({
         <Lines pages={bill.pages} onCorrect={onCorrect} />
       </Screen>
     );
+  // The first question goes out a moment after this is on the screen. Until then the rows still wait for it.
+  const looks =
+    now?.stage === "looks"
+      ? now
+      : busy && checked?.seen && !record.firstLookLeft
+        ? lookProgress(record, pages, checked)
+        : null;
+  const after = checked?.seen ? afterLooks(record, pages, checked) : null;
+  const problems = (
+    <>
+      <Problems />
+      <Refusals />
+    </>
+  );
+  const again = problem && (
+    <Button size="touch" onClick={check.tryAgain}>
+      {words.notChecked.again}
+    </Button>
+  );
+  if (bill && checked && after && (looks || !record.firstLookLeft)) {
+    const { asked, failed, open: isOpen } = after;
+    const isPart = failed || isOpen || !!notCheckedOf(reading, bill);
+    return (
+      <Screen
+        heading={
+          looks || isPart || !asked ? words.heading : secondLook.finished
+        }
+        selectOnLoad
+        step={3}
+        actions={
+          again ||
+          (looks ? (
+            <p className="text-muted-foreground">{secondLook.still}</p>
+          ) : (
+            <Button size="touch" onClick={() => void check.leaveFirstLook()}>
+              {secondLook.open}
+            </Button>
+          ))
+        }
+      >
+        {problems}
+        <LookBox looks={looks} isPart={isPart} asked={asked} />
+        {!looks && (
+          <>
+            <NotChecked reading={reading} bill={bill} isOpen={isOpen} />
+            <LooksFailed
+              after={after}
+              noHelp={!!record.noHelp}
+              hasPoints={checked.findings.length > 0}
+            />
+          </>
+        )}
+        <Overview bill={bill} still={!!looks} />
+        <Money bill={bill} />
+        {looks && (
+          <PossiblePoints
+            possible={checked.possible}
+            checkBill={checked.checkBill}
+          />
+        )}
+      </Screen>
+    );
+  }
   if (bill && checked) {
     // A point that no longer holds is gone, and the list is shown.
     const finding =
@@ -126,19 +198,26 @@ export function FirstLook({
         bill={bill}
         checkBill={checked.checkBill}
         checked={checked}
+        unconfirmed={checked.unconfirmed}
+        photos={
+          !checked.seen
+            ? null
+            : checked.seen.every(({ photo }) => photo)
+              ? "all"
+              : "some"
+        }
+        after={after}
+        noHelp={!!record.noHelp}
         marks={record.marks ?? {}}
         problem={
           <>
-            <Problems />
-            <Refusals />
-            {problem && (
-              <Button size="touch" onClick={check.tryAgain}>
-                {words.notChecked.again}
-              </Button>
-            )}
+            {problems}
+            {again}
           </>
         }
-        notRead={<NotChecked reading={reading} bill={bill} />}
+        notRead={
+          <NotChecked reading={reading} bill={bill} isOpen={!!after?.open} />
+        }
         onOpen={({ key }) => setOpen({ at: "point", key })}
         onLines={() => setOpen({ at: "lines" })}
       />
@@ -146,35 +225,24 @@ export function FirstLook({
   }
   const unreadPdf = pdfPagesNotRead(pages);
   const photos = pages.some(({ handledAs }) => handledAs === "photo");
-  const mixed = pages.some(({ handledAs }) => handledAs === "pdf");
   return (
     <Screen
       heading={words.heading}
       selectOnLoad
       step={3}
-      actions={
-        problem ? (
-          <Button size="touch" onClick={check.tryAgain}>
-            {words.notChecked.again}
-          </Button>
-        ) : (
-          now && readingActions(reading)
-        )
-      }
+      actions={again || (now && readingActions(reading))}
     >
-      <Problems />
-      <Refusals />
+      {problems}
       {now ? (
         <ReadingNow reading={reading} />
       ) : (
         <NotChecked reading={reading} bill={bill} />
       )}
-      {unreadPdf.length === 0 ? (
-        <p>{photos ? (mixed ? words.mixed : words.photos) : words.pdf}</p>
-      ) : (
-        // While the page is still being read as a picture, it is too early to say that it could not be.
-        !now && <p>{say.pdfNotChecked(...unreadPdf)}</p>
-      )}
+      {unreadPdf.length === 0
+        ? // F5 Q15: assumed. A photo bill comes here while it is read, or if it was begun before photos were checked.
+          (!photos || !now) && <p>{photos ? words.photos : words.pdf}</p>
+        : // While the page is still being read as a picture, it is too early to say that it could not be.
+          !now && <p>{say.pdfNotChecked(...unreadPdf)}</p>}
       {bill && (
         <>
           <Overview bill={bill} still={!!now} />
@@ -186,15 +254,12 @@ export function FirstLook({
   );
 }
 
-/** Why something is missing, and what the family can do about it if they want to. */
-function NotChecked({
-  reading: { bill, pages },
-  bill: shown,
-}: {
-  reading: ReadingView;
+/** The pages that are missing in the result, or null if there are none. */
+function notCheckedOf(
+  { bill, pages }: ReadingView,
   /** Null for a moment after a reload. */
-  bill: Bill | null;
-}) {
+  shown: Bill | null,
+) {
   const found = pages.map((page, i) => statusOf(bill, page, i + 1));
   const numbers = (...which: PageStatus[]) =>
     found.flatMap((status, i) => (which.includes(status!) ? [i + 1] : []));
@@ -212,11 +277,28 @@ function NotChecked({
   const lost = numbers("failed", "partly", "not_sent", "skipped").filter(
     (number) => !onlyRegional(number),
   );
-  if (!stopped.length && !lost.length) return null;
+  return stopped.length || lost.length ? { stopped, lost } : null;
+}
+
+/** Why something is missing, and what the family can do about it if they want to. */
+function NotChecked({
+  reading,
+  bill: shown,
+  isOpen = false,
+}: {
+  reading: ReadingView;
+  bill: Bill | null;
+  /** Every page was read, but rows on them would have to be read again. */
+  isOpen?: boolean;
+}) {
+  const { bill, pages } = reading;
+  const { noHelp } = bill;
+  const missing = notCheckedOf(reading, shown);
+  if (!missing && !(isOpen && noHelp)) return null;
+  const { stopped, lost } = missing ?? { stopped: [], lost: [] };
   const hasLines = (page: number) => hasRows(pages[page - 1]!);
   const partly = lost.filter(hasLines);
   const unread = lost.filter((page) => !hasLines(page));
-  const { noHelp } = bill;
   return (
     <Info heading={words.notChecked.heading}>
       {noHelp && <p>{reasonOf(noHelp)}</p>}

@@ -197,6 +197,13 @@ export const nothingStored = {
 };
 
 /** Fails any test that causes a console error, a request to another website, or one that carries anything. */
+/** A request to look at doubtful rows once more, and not to read a page. */
+function isLookAgain(body: string | null) {
+  if (!body?.startsWith("{")) return false;
+  const { look, want } = JSON.parse(body) as { look?: string; want?: string };
+  return look === "check" || look === "again" || want !== undefined;
+}
+
 export const test = base.extend<{
   watch: { errors: string[]; outside: string[]; sent: string[] };
 }>({
@@ -230,7 +237,9 @@ export const test = base.extend<{
           request.postData() ||
           searchParams.size
         )
-          watch.sent.push(`${request.method()} ${request.url()}`);
+          watch.sent.push(
+            `${request.method()} ${request.url()}${isLookAgain(request.postData()) ? " again" : ""}`,
+          );
       });
       await use(watch);
       expect(watch.errors, "console errors").toEqual([]);

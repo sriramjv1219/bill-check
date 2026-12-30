@@ -7,6 +7,8 @@ import {
   quantity,
   rupees,
   say,
+  saySecondLook,
+  secondLook,
   wording,
   type BillPage,
   type Line,
@@ -54,19 +56,22 @@ function Page({
   page: BillPage;
   onCorrect?: (line: Line) => void;
 }) {
-  const { number, status, lines, unread, hasTotals } = page;
+  const { number, status, lines, unread, hasTotals, readTwice = [] } = page;
   if (!lines.length && !unread.length) {
     if (status !== "read") return <p>{pageNotRead}</p>;
     return hasTotals && <p>{say.totalsOnly(number)}</p>;
   }
   const missing = (after: number) =>
-    unread
-      .filter((one) => one.after === after)
-      .map((one, i) => (
-        <li key={`missing ${i}`} className="rounded-lg border bg-muted p-3">
-          {sayMissing(one, lines[after - 1])}
-        </li>
-      ));
+    [
+      ...unread
+        .filter((one) => one.after === after)
+        .map((one) => sayMissing(one, lines[after - 1])),
+      ...readTwice.filter((at) => at === after).map(() => secondLook.readTwice),
+    ].map((sentence, i) => (
+      <li key={`missing ${i}`} className="rounded-lg border bg-muted p-3">
+        {sentence}
+      </li>
+    ));
   return (
     <ul className="grid gap-3">
       {missing(0)}
@@ -123,9 +128,11 @@ function sumOf(qtyMilli: number | null, ratePaise: number | null) {
   return ratePaise === null ? "" : say.rateOnly(rupees(ratePaise));
 }
 
+const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
+
 /** 2 × ₹12.00, amount not clear */
 function Details({
-  line: { qtyMilli, ratePaise, notClear, corrected },
+  line: { qtyMilli, ratePaise, notClear, corrected, readAs = {} },
 }: {
   line: Line;
 }) {
@@ -136,5 +143,21 @@ function Details({
   ]
     .filter(Boolean)
     .join(", ");
-  return text && <p className="text-muted-foreground tabular-nums">{text}</p>;
+  // What a sum changed is always said, with what stands on the paper as we read it.
+  const changed = Object.entries(readAs).map(([name, read]) =>
+    saySecondLook.workedOut(
+      capital(figures[name as LineFigure]),
+      read === null ? null : rupees(read),
+    ),
+  );
+  return (
+    (text || changed.length > 0) && (
+      <div className="text-muted-foreground tabular-nums">
+        {text && <p>{text}</p>}
+        {changed.map((one) => (
+          <p key={one}>{one}</p>
+        ))}
+      </div>
+    )
+  );
 }

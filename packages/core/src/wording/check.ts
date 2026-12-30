@@ -38,6 +38,7 @@ export const checkScreen = {
   seeLines: "See every line of the bill",
   linesNote:
     "You can correct a line if you want to. You do not have to check anything.",
+  tryAgain: "Try again",
   addPages: "Add more pages",
   /** For a bill that is not checked, such as one with photos. */
   correctOnly: "Change only what we misread.",

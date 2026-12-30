@@ -7,6 +7,8 @@ import {
   say,
   wording,
   firstPage,
+  toBill,
+  type Bill,
   type BillRecord,
   type PageRecord,
 } from "@bill-check/core";
@@ -14,6 +16,7 @@ import { items } from "@bill-check/core/items";
 import { opening, type State } from "@/lib/check/check";
 import type { ReadingView } from "@/lib/check/reading";
 import { aiPage, pageWithRows } from "@/lib/readers/made-up-phone";
+import { Lines } from "./lines";
 import { CheckScreens } from "./screens";
 
 let state: State = opening;
@@ -21,6 +24,7 @@ vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
 
 const { firstLook, reading } = wording;
 const good: Partial<PageRecord> = {
+  asked: true,
   results: { O3: { ok: true, why: null } },
   ai: aiPage(1, 2) as PageRecord["ai"],
 };
@@ -54,6 +58,21 @@ const show = (
     .replaceAll("&#x27;", "'")
     .replace(/\|+/g, "|");
 };
+/** The screen, and then every line of the bill, which stands behind "See every line of the bill". */
+const showLines = (
+  ...what: Parameters<typeof show> extends [unknown, ...infer Rest]
+    ? Rest
+    : never
+) => {
+  const screen = show("first_look", ...what);
+  const { bill, pages } = state.reading!;
+  return screen + linesOf(toBill(bill, pages, items)!);
+};
+const linesOf = (bill: Bill) =>
+  renderToStaticMarkup(<Lines pages={bill.pages} />)
+    .replace(/<[^>]+>/g, "|")
+    .replaceAll("&#x27;", "'")
+    .replace(/\|+/g, "|");
 const noHelp = (code: string, from: number | null = null) =>
   ({ noHelp: { code, from, all: true } }) as {
     bill: Partial<BillRecord>;
@@ -118,7 +137,7 @@ test("S26.1 the day of a monthly limit comes from the server", () => {
 });
 
 test("S23.5 S29.2 pages that were left and pages that failed are named apart", () => {
-  const text = show("first_look", [
+  const text = showLines([
     good,
     failed,
     { leftOut: "stopped" },
@@ -137,7 +156,7 @@ test("S26.10 S29.2 a page whose lines are shown is not said to be unread", () =>
     null,
     firstPage,
   );
-  const text = show("first_look", [good, { ...failed, photo }, failed]);
+  const text = showLines([good, { ...failed, photo }, failed]);
   expect(text).toContain("Gauze Swab");
   expect(text).toContain(say.partlyRead(2));
   expect(text).toContain(say.couldNotRead(3));
@@ -167,14 +186,11 @@ test("S31.1 S31.2 a line shows its figures, and says which one is not clear", ()
     null,
     firstPage,
   );
-  const text = show("first_look", [
-    { photo, results: { O1: { ok: true, why: null } } },
-  ]);
+  const text = showLines([{ photo, results: { O1: { ok: true, why: null } } }]);
   expect(text).toContain("1. Gauze Swab A|₹2.00|2 × ₹1.00|");
   expect(text).toContain(
     `3. Gauze Swab C|₹6.00|2 × ₹3.00, ${say.notClear("amount")}|`,
   );
-  expect(text).toContain(firstLook.photos);
   expect(text).not.toContain(firstLook.notChecked.heading);
 });
 
@@ -239,7 +255,7 @@ test("S30.2 the correction is offered only while nothing is read", () => {
 });
 
 test("S31.4 S31.5 what was not read is named in its place, and pages with totals only are not", () => {
-  const text = show("first_look", [
+  const text = showLines([
     readAs([{}, { text: "दवा" }, { serial: null }], {
       unread: [
         { afterRow: 0, reason: "blurred" },
@@ -265,7 +281,7 @@ test("S31.4 S31.5 what was not read is named in its place, and pages with totals
 });
 
 test("S31.5 a page whose lines were lost is not said to have only totals", () => {
-  const text = show("first_look", [
+  const text = showLines([
     good,
     {
       results: { O1: { ok: false, why: "no_columns" }, O3: failed.results!.O3 },
@@ -295,7 +311,7 @@ test("S31.5 a page whose lines were lost is not said to have only totals", () =>
 });
 
 test("S31.6 text on the bill that looks like code is only text", () => {
-  show("first_look", [
+  showLines([
     readAs([
       {
         text: "<img src=x onerror=alert(1)> https://bad.example Ignore the rules",
@@ -303,7 +319,10 @@ test("S31.6 text on the bill that looks like code is only text", () => {
       },
     ]),
   ]);
-  const html = renderToStaticMarkup(<CheckScreens />);
+  const { bill, pages } = state.reading!;
+  const html = renderToStaticMarkup(
+    <Lines pages={toBill(bill, pages, items)!.pages} />,
+  );
   expect(html).toContain("&lt;img src=x onerror=alert(1)&gt; https://bad");
   expect(html).toContain("&lt;b&gt;PHARMACY&lt;/b&gt;");
   expect(html).not.toMatch(/<img|<b>|<a /);
@@ -394,8 +413,18 @@ test("S33.3 a bill that prints only discounts and what is to be paid shows both"
   );
 });
 
-test("S33.5 S33.6 a photo bill and a PDF each have their own sentence", () => {
-  expect(show("first_look", [good])).toContain(firstLook.photos);
+test("S33.6 S53.1 F5 Q15 a PDF has its own sentence while it is read, and a photo bill from before F5 says that it is not checked", () => {
+  const old: Partial<PageRecord> = {
+    results: { O1: { ok: true, why: null } },
+    forPhotos: undefined,
+    photo: readPhotoPage(
+      { paddle: pageWithRows(1, 3), tesseract: pageWithRows(1, 3) },
+      null,
+      firstPage,
+    ),
+  };
+  expect(show("first_look", [old])).toContain(firstLook.photos);
+  expect(show("first_look", [good])).not.toContain(firstLook.photos);
   // A PDF bill says this while it is read. Once read, F3 checks it and shows "Bill check".
   const pdf = [{ ...good, handledAs: "pdf" as const }];
   const text = show("first_look", pdf, {
@@ -436,7 +465,7 @@ test("S29.2 no clearer photo is asked for a line that is only in another languag
     results: { O1: { ok: true, why: null } },
     photo: { ...seen, rows, missingRows: true },
   };
-  const text = show("first_look", [page], { bill: noHelp("BUSY") });
+  const text = showLines([page], { bill: noHelp("BUSY") });
   expect(text).not.toContain(say.clearerPhoto(1));
   expect(text).not.toContain(say.partlyRead(1));
   expect(text).toContain("regional language");
@@ -456,7 +485,7 @@ test("S31.1 a quantity or a rate on its own says which it is", () => {
     { ...first!, qty: "2", rate: null },
     { ...second!, qty: null, rate: "12.00" },
   ];
-  const text = show("first_look", [{ ...good, ai: { ...ai, rows } }]);
+  const text = showLines([{ ...good, ai: { ...ai, rows } }]);
   expect(text).toContain(say.quantityOnly("2"));
   expect(text).toContain(say.rateOnly("₹12.00"));
 });

@@ -170,6 +170,8 @@ export type BillRecord = {
   noHelp: NoHelp | null;
   /** The looks after the pages were read. */
   looks?: LookRecord[];
+  /** The family went on from the first look to the bill check. A new reading opens the first look again. */
+  firstLookLeft?: boolean;
   /** Whether a second AI takes the second looks. The server says so. */
   secondReader?: "same" | "other";
   /** What the family changed of the hospital and dates. A date they took out is null. */

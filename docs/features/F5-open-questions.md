@@ -15,9 +15,10 @@ Approved sentences are used exactly as they are. These are new. All are in `pack
 | Could not confirm, a total                                            | "We could not read the {total} on page {page} clearly, so we left it out." {total} is: subtotal, total, discount, tax, round-off, amount to pay, advance, advance receipt, balance                        |
 | Could not confirm, the stay                                           | "We could not read the stay dates on page {page} clearly, so we left out what depends on them."                                                                                                           |
 | Could not confirm, a row where one digit could explain the difference | "We could not be sure of the figures on page {page}, row {row}, so we left it out.", or "line {line}" where no row number is printed                                                                      |
+| The same, where the page is all that is known                         | "We could not be sure of the figures on page {page}, so we left it out."                                                                                                                                  |
 | Could not check, a figure that fits no column                         | "A figure on the row belongs to no column that we know."                                                                                                                                                  |
-| Every line, a figure that was worked out                              | "{Figure} worked out from the total. We read {read}."                                                                                                                                                     |
-| The totals, a figure that was worked out                              | "Worked out from the other figures. We read {read}."                                                                                                                                                      |
+| Every line, a figure that was worked out                              | "{Figure} worked out from the total. We read {read}.", or "We could not read it." where nothing was read                                                                                                  |
+| The totals, a figure that was worked out                              | "Worked out from the other figures. We read {read}.", or "We could not read it."                                                                                                                          |
 | Under "What we could not confirm"                                     | "These are left out of the points above." The approved sentence goes on with ", the letters and the summary". It comes back in full with F6                                                               |
 | Every line, a row that was read twice                                 | "One row here was read twice, so it is counted once."                                                                                                                                                     |
 | Above the points, on a bill with PDF and photo pages                  | "Some pages of this bill were read from photos. Points from those pages say "Worth asking"."                                                                                                              |
@@ -70,7 +71,7 @@ Example: a medicine is charged on a PDF page. A photo page has a line that one r
 - **Options:** (a) only if that MRP is below the rate, so that a point is possible; (b) always.
 - **Choice:** (a). On a poor photo, one reader misses the MRP of many rows. With (b) the list would be long, and hide what matters.
 - **What a family would see with (b):** many more lines in that list, for prices that look right.
-- **Files:** `packages/core/src/photo/possible.ts`. **Change:** small.
+- **Files:** `packages/core/src/photo/versions.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
 ## Q7. When is a doubtful row listed under "could not confirm"?
@@ -78,7 +79,7 @@ Example: a medicine is charged on a PDF page. A photo page has a line that one r
 - **Options:** (a) if any mix of its readings would make a point; (b) only if the value shown in the list would make one; (c) every doubtful row.
 - **Choice:** (a). (b) can stay silent about a real error. (c) lists rows that no point could rest on, and the design says not to.
 - **What a family would see:** with (b) a shorter list, with (c) a longer one.
-- **Files:** `packages/core/src/photo/possible.ts`. **Change:** small.
+- **Files:** `packages/core/src/photo/versions.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
 ## Q8. More than 40% of a page is doubtful, and AI cannot help. What is the page?
@@ -134,7 +135,7 @@ The design gives two answers: two files say "read", two say "not read".
 
 - **Options:** (a) yes, either reader is enough to hold a check back; (b) only if both saw it.
 - **Choice:** (a). It can only make a check silent, never make a point.
-- **Files:** `packages/core/src/photo/notes.ts`. **Change:** small.
+- **Files:** `packages/core/src/photo/as-read.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
 ## Q15. Is an old photo bill, saved on the phone before this version, checked?
@@ -149,7 +150,17 @@ The design gives two answers: two files say "read", two say "not read".
 - **Options:** (a) the correction is dropped, as in F3 when a page is read again; (b) the correction stays.
 - **Choice:** (a), close to F3, which drops it when the whole page is read again. If the line is read the same, the correction stays. The design says that the family's figure "wins", which speaks for (b).
 - **What a family would see with (b):** their own figure, beside a newer reading.
-- **Files:** `edited` in `packages/core/src/bill.ts`. **Change:** small.
+- **Files:** `fixedRows` in `packages/core/src/photo/whole-bill.ts`. **Change:** small.
+- **Status:** assumed, waiting for the founder.
+
+## Q17. A discount or tax on one line was seen by one phone reader only. Is the line looked at again?
+
+The design's table of what is asked again does not name the discount or tax of a line.
+
+- **Options:** (a) yes, if a possible point rests on it; (b) no, the point stays under "could not confirm".
+- **Choice:** (a). One more look can settle it, and a line without a possible point still starts none.
+- **What a family would see with (b):** a few more lines under "could not confirm", also when AI is available.
+- **Files:** `others` in `packages/core/src/photo/evidence.ts`, tested in `third-review.test.ts` (14). **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
 ## Never assumed
@@ -157,3 +168,19 @@ The design gives two answers: two files say "read", two say "not read".
 What needed the founder and was left out.
 
 - **A PDF page whose text could not be used** still turns off every point. The design would check it as a photo. That is a recorded answer, so it was not changed.
+
+## Q18. A family corrects a line or the dates, and another row then becomes doubtful. Is it read again?
+
+- **Options:** (a) only if they tap "Try again"; (b) at once, by itself.
+- **Choice:** (a). The bill check stays as it is, and nothing is sent that they did not ask for. The box "Some rows could not be checked" stands above the points, with "Try again".
+- **What a family would see with (b):** the first look would open again by itself after a correction.
+- **Files:** `correct` and `keepOnResult` in `apps/web/lib/check/check.ts`. **Change:** small.
+- **Status:** assumed, waiting for the founder.
+
+## Q19. A bill has used all its looks, and doubtful rows are left. What is said?
+
+- **Options:** (a) the box for a look that failed, "Some rows could not be checked", without "Try again"; (b) a new sentence about the limit.
+- **Choice:** (a). The box is approved, and the family can do nothing about a limit of ours.
+- **What a family would see with (b):** one more reason, in new words.
+- **Files:** `LooksFailed` in `apps/web/components/check/second-look.tsx`. **Change:** small.
+- **Status:** assumed, waiting for the founder.

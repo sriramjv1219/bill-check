@@ -48,16 +48,15 @@ const hasAll = (pages: PageRecord[]) =>
       !isUnusable(page),
   );
 
-/** Whether a family is shown points. The screens for bills with photos are built last, so until then only for PDF text. */
-export const canCheck = (pages: PageRecord[]) =>
-  hasAll(pages) && pages.every(({ handledAs }) => handledAs === "pdf");
+/**
+ * Whether a family is shown points.
+ * F5 Q2: assumed. Also if some pages are PDF text and others photos.
+ */
+export const canCheck = hasAll;
 
 /** The numbers of those pages. They keep the whole bill from being checked. */
 export const pdfPagesNotRead = (pages: PageRecord[]): number[] =>
-  // With a photo beside them, the photo is what the screen speaks of.
-  pages.some((page) => page.handledAs !== "pdf" && !isUnusable(page))
-    ? []
-    : pages.flatMap((page, i) => (isUnusable(page) ? [i + 1] : []));
+  pages.flatMap((page, i) => (isUnusable(page) ? [i + 1] : []));
 
 /** The rows that can be this line. A row number that nobody read is filled in on the line, so it can be empty here. */
 const rowsOfLine = (line: Line, read: ReadPage | null, isPhoto: boolean) => {

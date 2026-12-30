@@ -5,6 +5,7 @@ import {
   billFile,
   change,
   force,
+  openLines,
   goodPhotos,
   logOf,
   pass,
@@ -63,6 +64,7 @@ test("S29.1 S29.3 a page that is taken again is read alone, on the phone first",
     "stop tesseract",
   ]);
   await expect(page.getByText(firstLook.notChecked.heading)).toBeHidden();
+  await openLines(page);
   await expect(page.getByRole("heading", { name: say.page(2) })).toBeVisible();
   await expect(page.getByRole("heading", { name: say.page(3) })).toBeHidden();
 });

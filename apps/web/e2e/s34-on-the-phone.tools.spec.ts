@@ -52,7 +52,7 @@ test("S19.5 S34.1 S34.2 a PDF bill with text is read without the reading tools, 
 test("S34.2 a good photo bill that needs no AI is not sent", async ({
   page,
 }) => {
-  const photos = goodPhotos(6);
+  const photos = goodPhotos(3);
   await force(page, { readings: readingsOf(photos) });
   await readBill(page, photos);
   await atFirstLook(page);
@@ -81,6 +81,8 @@ test("S14.5 S25.4 a page with a picture of more than 40 million pixels never cou
 
 test("S16.5 after a reload, the password is asked again for the pages that are not read yet", async ({
   page,
+  watch,
+  baseURL,
 }) => {
   // The password of this made-up PDF, as the program that makes it has it.
   const secret = /^PASSWORD = "(.+)"$/m.exec(
@@ -116,4 +118,6 @@ test("S16.5 after a reload, the password is asked again for the pages that are n
   expect(pages[0]!.results.O1!.ok).toBe(true);
   for (const { results } of pages.slice(1)) expect(results.P1!.ok).toBe(true);
   expect(JSON.stringify(await stored(page))).not.toContain(secret);
+  // The stay dates of the photo and of the PDF differ, so they are looked at again. No page is sent whole.
+  expect(takeSent(watch, baseURL!)).toEqual(["sessions", "allowance"]);
 });

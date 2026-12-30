@@ -9,7 +9,7 @@ import {
   type Category,
 } from "@bill-check/core";
 import { Term } from "@/components/term";
-import { Row, shownAs } from "./overview";
+import { Amount, Row } from "./overview";
 
 const words = wording.firstLook.money;
 const { advance, consumables, grossTotal } = wording.terms;
@@ -50,7 +50,7 @@ export function Money({ bill }: { bill: Bill }) {
               <Row label={words.notItemised}>{rupees(gapPaise!)}</Row>
             )}
             {gapPaise! < 0 && <p>{say.more(rupees(-gapPaise!))}</p>}
-            <Row
+            <Amount
               strong
               label={
                 bill.totals.gross ? (
@@ -59,9 +59,8 @@ export function Money({ bill }: { bill: Bill }) {
                   wording.firstLook.total
                 )
               }
-            >
-              {shownAs(total, rupees)}
-            </Row>
+              shown={total}
+            />
           </>
         ) : (
           <>
@@ -77,32 +76,31 @@ export function Money({ bill }: { bill: Bill }) {
           </>
         )}
         {discount && (
-          <Row label={words.discount}>{shownAs(discount, less)}</Row>
+          <Amount label={words.discount} shown={discount} write={less} />
         )}
-        {tax && <Row label={words.tax}>{shownAs(tax, rupees)}</Row>}
-        {roundOff && (
-          <Row label={words.roundOff}>{shownAs(roundOff, rupees)}</Row>
-        )}
+        {tax && <Amount label={words.tax} shown={tax} />}
+        {roundOff && <Amount label={words.roundOff} shown={roundOff} />}
         {net && net.value !== total?.value && (
-          <Row strong label={words.net}>
-            {shownAs(net, rupees)}
-          </Row>
+          <Amount strong label={words.net} shown={net} />
         )}
         {credited && (
-          <Row
+          <Amount
             label={
               <>
                 <Term {...advance} /> {words.paid}
               </>
             }
-          >
-            {shownAs(credited, less)}
-          </Row>
+            shown={credited}
+            write={less}
+          />
         )}
         {balance && (
-          <Row strong label={refund ? words.refund : words.balance}>
-            {shownAs(balance, (paise) => rupees(Math.abs(paise)))}
-          </Row>
+          <Amount
+            strong
+            label={refund ? words.refund : words.balance}
+            shown={balance}
+            write={(paise) => rupees(Math.abs(paise))}
+          />
         )}
       </div>
     </section>

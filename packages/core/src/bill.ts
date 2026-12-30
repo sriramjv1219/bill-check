@@ -260,6 +260,13 @@ const sums = {
   add: (a: Shown<number>, b: Shown<number>): Shown<number> => ({
     value: a.value + b.value,
     clear: a.clear && b.clear,
+    // A part that was worked out makes the sum a worked-out one, so the change is never lost.
+    ...((a.readAs !== undefined || b.readAs !== undefined) && {
+      readAs:
+        a.readAs === null || b.readAs === null
+          ? null
+          : (a.readAs ?? a.value) + (b.readAs ?? b.value),
+    }),
   }),
   paiseOf: ({ value }: Shown<number>) => value,
 };
