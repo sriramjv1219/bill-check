@@ -40,7 +40,8 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
   const roomMoves = changesIn(
     bill.lines
       .filter((line) => isRoom(line) && isCharged(line))
-      .map(({ itemId }) => itemId),
+      // "Room Rent" at another rate is another room.
+      .map(({ itemId, ratePaise }) => `${itemId} ${ratePaise}`),
   );
   const left: [Reason, CheckLine][] = [];
   for (const item of new Set(daily.map(({ itemId }) => itemId!))) {
@@ -64,10 +65,10 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
       else left.push([days, line]);
     }
     const days = sum(counted.map((one) => one.days));
-    // A move shows in the rate, or in the rooms where the charge stands on a row for each. One row at one rate shows
-    // no day that was charged twice.
+    // A move shows in the rate, or in the rooms where the charge stands on several rows. One row at one rate shows no
+    // day that was charged twice.
     const moves = Math.max(
-      Math.min(roomMoves, counted.length - 1),
+      counted.length > 1 ? roomMoves : 0,
       changesIn(counted.map(({ line }) => line.ratePaise)),
     );
     const extra = days - (stay.nights + 1 + moves);

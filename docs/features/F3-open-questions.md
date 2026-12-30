@@ -53,6 +53,7 @@ Sentences written after these answers, approved by the founder on 30 December 20
 
 - "The amount to pay less the advance and the other payments comes to {due}, but the balance printed is {printed}." "Could you please check the balance and the payments counted in it?" (Q11)
 - "{place}: {item}, {amount}, is listed as a miscellaneous or sundry charge." "The bill may not say fully what this charge covers." "Could you tell us what it is for?" (Q8)
+- "Change only what we misread." and "Save", on the correction screen of a bill that is not checked, such as one with photos.
 
 ## Q1. A bill that is partly photos: are any points shown?
 

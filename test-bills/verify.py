@@ -100,9 +100,9 @@ def run(b):
         if l["item"] in DAILY and "unit" not in l: daily[l["item"]].append(l)
     if end:
         turns = lambda values: sum(a != b for a, b in zip(values, values[1:]))
-        moves = turns([l["item"] for l in L if l["item"] in ROOMS])
+        moves = turns([(l["item"], l["rate"]) for l in L if l["item"] in ROOMS])
         for rows in daily.values():      # the day of a move can be charged in both rooms
-            if sum(l["qty"] for l in rows) > nights + 1 + max(min(moves, len(rows) - 1), turns([l["rate"] for l in rows])): flag("DAILY-EXCESS", rows[-1]["no"])
+            if sum(l["qty"] for l in rows) > nights + 1 + max(moves if len(rows) > 1 else 0, turns([l["rate"] for l in rows])): flag("DAILY-EXCESS", rows[-1]["no"])
 
     # rooms
     rooms = [l for l in L if l["item"] in ROOMS]

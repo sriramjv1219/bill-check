@@ -82,11 +82,13 @@ export const hasBaby = (rooms: CheckLine[]) => {
   return ofBaby.length > 0 && ofBaby.length < rooms.length;
 };
 
-/** Whether a line or its heading has such a word. Dots are left out, for "L.S.C.S." and "C.Section". */
+/** Whether a line or its heading has such a word, as printed ("N.Delivery") or without its dots ("L.S.C.S."). */
 const speaksOf = (words: string) => {
   const word = new RegExp(words, "i");
   return ({ text, section }: CheckLine) =>
-    [text, section ?? ""].some((one) => word.test(one.replaceAll(".", "")));
+    [text, section ?? ""].some(
+      (one) => word.test(one) || word.test(one.replaceAll(".", "")),
+    );
 };
 const ofNewborn = speaksOf(words.newborn);
 const ofBirth = speaksOf(words.birth);

@@ -213,6 +213,36 @@ describe("DAILY-EXCESS", () => {
         atStakePaise: 80_000,
       });
   });
+
+  test("Q12 a move back, and one room name at two rates, are moves too", () => {
+    const back = [
+      room(1, "icu-bed", 2, 1, 3),
+      room(2, ward, 1, 3, 4),
+      room(3, "icu-bed", 2, 4, 6),
+    ];
+    const perRate = (days: number) => [
+      nursing(days, { at: 4, ratePaise: 150_000 }),
+      nursing(3, { at: 5 }),
+    ];
+    const rent = [
+      room(1, "room-rent", 2, 1, 3, 1_200_000),
+      room(2, "room-rent", 3, 3, 6),
+    ];
+    const perRoom = (days: number) => [
+      nursing(3, { at: 4 }),
+      nursing(days, { at: 5 }),
+    ];
+    for (const lines of [
+      [...back, ...perRate(5)],
+      [...rent, ...perRoom(4)],
+    ])
+      expect(run("DAILY-EXCESS", { lines }).found).toEqual([]);
+    for (const lines of [
+      [...back, ...perRate(6)],
+      [...rent, ...perRoom(5)],
+    ])
+      expect(run("DAILY-EXCESS", { lines }).found).toHaveLength(1);
+  });
 });
 
 describe("DAILY-EXCESS with a newborn", () => {

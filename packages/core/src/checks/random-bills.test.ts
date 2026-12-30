@@ -181,3 +181,84 @@ test("S39.3 1,000 random correct stays give no point about days or rooms", () =>
   }
   expect(wrong).toEqual([]);
 });
+
+/** A stay with moves, also back to a room. Nursing is charged in both rooms on the day of each, and on the last day. */
+function stayWithMoves(seed: number): CheckBill {
+  const { int, yes } = chance(seed);
+  const lines: CheckLine[] = [];
+  const add = (changes: Partial<CheckLine>) =>
+    lines.push(line({ at: lines.length + 1, perDay: true, ...changes }));
+  const kinds = [
+    { itemId: "icu-bed", ratePaise: 1_200_000 },
+    { itemId: "private-ward-bed", ratePaise: 500_000 },
+    { itemId: "room-rent", ratePaise: 400_000 },
+    { itemId: "room-rent", ratePaise: 300_000 },
+  ];
+  const ownRates = yes();
+  const care: { days: number; ratePaise: number }[] = [];
+  let nights = 0;
+  const rooms = int(2, 5);
+  for (let i = 0, kind = int(0, 3); i < rooms; i++) {
+    const count = int(1, 4);
+    const { itemId, ratePaise } = kinds[kind]!;
+    add({
+      category: kind === 0 ? "icu" : "room",
+      itemId,
+      text: itemId,
+      qtyMilli: count * 1000,
+      ratePaise,
+      amountPaise: count * ratePaise,
+    });
+    care.push({
+      days: count + 1,
+      ratePaise: ownRates ? 150_000 - kind * 20_000 : 80_000,
+    });
+    nights += count;
+    kind = (kind + int(1, 3)) % 4;
+  }
+  // Some bills add up the days of each rate.
+  const perRate = [...new Set(care.map(({ ratePaise }) => ratePaise))].map(
+    (ratePaise) => ({
+      ratePaise,
+      days: care
+        .filter((one) => one.ratePaise === ratePaise)
+        .reduce((sum, { days }) => sum + days, 0),
+    }),
+  );
+  for (const { days, ratePaise } of perRate.length > 1 && yes()
+    ? perRate
+    : care)
+    add({
+      category: "nursing",
+      itemId: "nursing-charge-per-day",
+      text: "Nursing Charge per day",
+      qtyMilli: days * 1000,
+      ratePaise,
+      amountPaise: days * ratePaise,
+    });
+  return emptyBill({
+    lines,
+    admitted: "2026-03-01",
+    discharged: new Date(Date.UTC(2026, 2, 1 + nights))
+      .toISOString()
+      .slice(0, 10),
+  });
+}
+
+test("Q12 1,000 random stays with moves give no point about nursing, and one day more does", () => {
+  const nursing = (bill: CheckBill) =>
+    runChecks(bill, all).findings.filter(
+      ({ checkId }) => checkId === "DAILY-EXCESS",
+    ).length;
+  const wrong = [];
+  const missed = [];
+  for (let seed = 1; seed <= 1000; seed++) {
+    const bill = stayWithMoves(seed);
+    if (nursing(bill)) wrong.push(seed);
+    const last = bill.lines.at(-1)!;
+    const more = { ...last, qtyMilli: last.qtyMilli! + 1000 };
+    if (!nursing({ ...bill, lines: [...bill.lines.slice(0, -1), more] }))
+      missed.push(seed);
+  }
+  expect({ wrong, missed }).toEqual({ wrong: [], missed: [] });
+});
