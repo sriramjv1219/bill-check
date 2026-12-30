@@ -29,6 +29,7 @@ playwright-report/
 test-bills/bills/
 test-bills/more/
 test-bills/checks/
+test-bills/photos/
 __pycache__/
 
 # the photo readers' files: copied from their packages when the site is built

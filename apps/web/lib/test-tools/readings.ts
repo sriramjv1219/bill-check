@@ -8,7 +8,10 @@ import { repository } from "./bills.ts";
 // What the real readers saw on the made-up photos, saved so that the rules can be tested on all of them in a second.
 // They are made again with: npm run read-photos
 
-const saved = join(repository, "test-bills", "readings.json.gz");
+/** "all" are the photos of the first 60 bills and the harder ones. "photos" are those that F5 added. */
+const names = { all: "readings.json.gz", photos: "photo-readings.json.gz" };
+type Saved = keyof typeof names;
+const placeOf = (which: Saved) => join(repository, "test-bills", names[which]);
 
 export type SavedPage = {
   paddle: PageText;
@@ -75,7 +78,10 @@ const unpack = (words: Words, shape: number): PageText => ({
   })),
 });
 
-export function saveReadings(pages: Record<string, SavedPage>) {
+export function saveReadings(
+  pages: Record<string, SavedPage>,
+  which: Saved = "all",
+) {
   const packed: Packed = {};
   for (const [name, page] of Object.entries(pages))
     packed[name] = {
@@ -85,17 +91,18 @@ export function saveReadings(pages: Record<string, SavedPage>) {
       tesseract: pack(page.tesseract),
     };
   writeFileSync(
-    saved,
+    placeOf(which),
     gzipSync(JSON.stringify({ readers: readersNow(), pages: packed }), {
       level: 9,
     }),
   );
 }
 
-export function loadReadings(): {
+export function loadReadings(which: Saved = "all"): {
   readers: Record<string, string>;
   pages: Map<string, SavedPage>;
 } {
+  const saved = placeOf(which);
   if (!existsSync(saved))
     throw new Error(
       "The saved readings are missing. Make them with: npm run read-photos",

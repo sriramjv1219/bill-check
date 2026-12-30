@@ -17,7 +17,13 @@ export type Tools = Record<string, ArrayBuffer>;
 /** A part of a page, from the top, as shares of its height. */
 export type Part = { from: number; to: number };
 
-export type SentPage = { file: number; at: number; half?: 1 | 2 };
+/** "parts" are the heights that a cut-out shows, in % of the page. */
+export type SentPage = {
+  file: number;
+  at: number;
+  half?: 1 | 2;
+  parts?: { top: number; bottom: number }[];
+};
 
 export type Phone = {
   now: () => number;

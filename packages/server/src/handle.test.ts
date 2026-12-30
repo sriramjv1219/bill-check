@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { ReadPage } from "@bill-check/core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   handleAllowance,
@@ -297,5 +298,85 @@ test("the made-up AI says what a test asks for", async () => {
   expect(reply.status).toBe(429);
   expect(await jsonOf(reply)).toEqual({
     error: { code: "DAILY_LIMIT", retryAfterSeconds: 21_600 },
+  });
+});
+
+describe("S49 S50 the made-up AI, asked to look again", () => {
+  const look = (want: string, more = {}) => ({
+    look: "check",
+    kind: "image",
+    why: {
+      rows: "rows_disagree",
+      totals: "total_doubtful",
+      dates: "dates_doubtful",
+    }[want],
+    firstForPage: false,
+    jpeg: "/9j/AAAA",
+    want,
+    items: [],
+    ...more,
+  });
+  const file = "bill-004-page-04.jpg";
+  const pageOf = async (body: unknown, about: Label) =>
+    (await jsonOf(await signed(body, about))).page as ReadPage;
+
+  test("a cut-out of rows holds only the rows that it shows, and nothing else", async () => {
+    const { lines } = key("bill-004") as {
+      lines: { no: number; page: number; top: number; bottom: number }[];
+    };
+    const row = lines.find(({ no }) => no === 129)!;
+    const parts = [{ top: row.top - 5, bottom: row.bottom + 0.5 }];
+    const page = await pageOf(look("rows"), { file, parts });
+    expect(page.rows.at(-1)?.serial).toBe(129);
+    expect(page.rows.length).toBeLessThan(6);
+    expect(page).toMatchObject({ header: null, totals: {}, subtotals: [] });
+    expect(page.rows[0]).toMatchObject({ section: null, top: null });
+  });
+
+  test("totals and dates have no rows", async () => {
+    const totals = await pageOf(look("totals"), {
+      file: "bill-004-page-06.jpg",
+    });
+    expect(totals.rows).toEqual([]);
+    expect(totals.totals.gross).toBe("91884.10");
+    const dates = await pageOf(look("dates"), { file: "bill-004-page-01.jpg" });
+    expect(dates).toMatchObject({
+      rows: [],
+      totals: {},
+      header: { admitted: "2026-10-07" },
+    });
+  });
+
+  test("it repeats a planted mistake in every look, or makes it in one only", async () => {
+    const wrong = { page: 4, line: 129, field: "amount", value: "53.50" };
+    const amounts = async (misreads: Label["misreads"]) =>
+      Promise.all(
+        [{ ...page }, look("rows"), look("rows", { look: "again" })].map(
+          async (body) =>
+            (await pageOf(body, { file, misreads })).rows.find(
+              ({ serial }) => serial === 129,
+            )?.amount,
+        ),
+      );
+    expect(await amounts([wrong])).toEqual(["53.50", "53.50", "53.50"]);
+    expect(await amounts([{ ...wrong, looks: ["check"] }])).toEqual([
+      "58.50",
+      "53.50",
+      "58.50",
+    ]);
+    expect(await amounts([{ ...wrong, value: "gone" }])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test("a second AI takes the second looks, if a test asks for one", async () => {
+    const about: Label = { file, secondReader: "other" };
+    const slot = async (body: unknown) =>
+      (await jsonOf(await signed(body, about))).ai.slot;
+    expect(await slot(page)).toBe("first");
+    expect(await slot(look("rows"))).toBe("second");
+    expect(await slot(look("rows", { look: "again" }))).toBe("first");
   });
 });

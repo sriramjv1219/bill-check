@@ -1,4 +1,4 @@
-import type { ErrorCode, Ink, PageText } from "@bill-check/core";
+import type { ErrorCode, Ink, Look, PageText } from "@bill-check/core";
 import { check } from "../check/browser";
 import { placesOf } from "../check/reading";
 import { browserPhone } from "../readers/browser-phone";
@@ -34,6 +34,19 @@ export type Forced = {
     | "the rules crash";
   /** What the made-up server says instead of a page, to any request or for some pages of the bill. */
   say?: ErrorCode | Record<number, ErrorCode>;
+  /** The same, only for cut-outs and second looks. */
+  sayOfLooks?: ErrorCode;
+  /** What becomes of each request to read, one after the other. "lost": no answer. Null, and after the last: the real one. */
+  answers?: (ErrorCode | "lost" | "late" | null)[];
+  /** What the made-up AI gets wrong, as packages/server/src/stand-in.ts reads it. */
+  misreads?: {
+    page: number;
+    line?: number;
+    field: string;
+    value: string | null;
+    looks?: Look[];
+  }[];
+  secondReader?: "same" | "other";
   /** The made-up AI does not know these pages, or knows them by another name. */
   file?: string;
   /** Everything that was asked of the phone, for the tests. */
@@ -47,7 +60,13 @@ declare global {
 }
 
 /** As packages/server/src/stand-in.ts reads it. */
-type Label = { file?: string; page?: number; half?: 1 | 2; say?: ErrorCode };
+type Label = Pick<Forced, "misreads" | "secondReader"> & {
+  file?: string;
+  page?: number;
+  half?: 1 | 2;
+  say?: ErrorCode;
+  parts?: SentPage["parts"];
+};
 
 const forced = () => window.forced ?? {};
 const log = (line: string) => (window.forced ??= {}).log?.push(line);
@@ -177,19 +196,30 @@ const realFetch = window.fetch;
 window.fetch = (address, options) => {
   if (typeof address !== "string" || !address.startsWith("/api/v1/"))
     return realFetch(address, options);
-  const { say, file } = forced();
-  const label: Label = {};
+  const { say, sayOfLooks, answers, file, misreads, secondReader } = forced();
+  const label: Label = { misreads, secondReader };
+  const { look } = JSON.parse(String(options?.body ?? "{}")) as { look?: Look };
   if (sending) {
     const { file: place, at } = sending;
     const { files } = check.getState();
     label.file = file ?? files.find((one) => one.place === place)?.name;
     label.page = at;
     label.half = sending.half;
+    label.parts = sending.parts;
     if (typeof say === "object") label.say = say[numberOf(sending)];
   }
   if (typeof say === "string") label.say = say;
-  return realFetch(address, {
+  if (sayOfLooks && (look === "check" || look === "again"))
+    label.say = sayOfLooks;
+  const answer = look && answers?.shift();
+  if (answer === "late") return never();
+  if (answer && answer !== "lost") label.say = answer;
+  const reply = realFetch(address, {
     ...options,
     headers: { ...options?.headers, "x-made-up": JSON.stringify(label) },
   });
+  // It has reached the server, and only its answer is lost.
+  return answer === "lost"
+    ? reply.then(() => Promise.reject(new TypeError("no connection")))
+    : reply;
 };

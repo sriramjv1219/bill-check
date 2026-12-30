@@ -4,7 +4,7 @@ import { standIn } from "@bill-check/server/stand-in";
 
 // The made-up AI of the test build. It takes the answers of the made-up bills from test-bills/, where they are in Git.
 
-const folders = ["answers", "more-answers"].map((name) =>
+const folders = ["answers", "more-answers", "photo-answers"].map((name) =>
   join(/* turbopackIgnore: true */ process.cwd(), "../../test-bills", name),
 );
 

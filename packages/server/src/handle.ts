@@ -31,6 +31,8 @@ export type Server = {
   now: () => number;
   /** Lets a test give an answer before anything else is done. */
   before?: (request: Request) => Promise<void>;
+  /** Who takes a second look. One AI does everything, until the trial of F8 has shown whether two are better. */
+  secondReader?: (request: Request) => AllowanceReply["secondReader"];
 };
 
 /** Without AI there is no use in asking again soon. */
@@ -71,7 +73,8 @@ export const handleAllowance = handler(
   async (request, server): Promise<AllowanceReply> => {
     checkToken(request, server);
     const pages = toAllowance(await bodyOf(request, 1024 * 1024));
-    return { pages, extraLooks: 2 * pages, secondReader: "same" };
+    const secondReader = server.secondReader?.(request) ?? "same";
+    return { pages, extraLooks: 2 * pages, secondReader };
   },
 );
 
@@ -80,6 +83,10 @@ export const handleRead = handler(
     checkToken(request, server);
     const asked = toReadRequest(await bodyOf(request));
     const page = await server.ai.read(asked, request);
-    return { page, ai: { slot: "first", tag: server.ai.tag } };
+    // With two AIs, the second one takes every "check".
+    const isSecond =
+      asked.look === "check" && server.secondReader?.(request) === "other";
+    const slot = isSecond ? "second" : "first";
+    return { page, ai: { slot, tag: server.ai.tag } };
   },
 );

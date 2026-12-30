@@ -1,4 +1,10 @@
-import type { ErrorCode, ReadPage, ReadRow, TotalName } from "@bill-check/core";
+import type {
+  ErrorCode,
+  Look,
+  ReadPage,
+  ReadRow,
+  TotalName,
+} from "@bill-check/core";
 import { Refusal } from "./errors";
 import type { PageReader, Server } from "./handle";
 
@@ -13,6 +19,24 @@ export type Label = {
   /** The upper or lower half of a long page. */
   half?: 1 | 2;
   say?: ErrorCode;
+  /** Which parts of the page a cut-out shows, in % of its height. The real AI sees them in the picture. */
+  parts?: { top: number; bottom: number }[];
+  /** What the made-up AI gets wrong. */
+  misreads?: Misread[];
+  /** Whether a second AI takes the second looks. */
+  secondReader?: "same" | "other";
+};
+
+/** One planted mistake: a figure of a line, a total by its name, or a stay date. */
+export type Misread = {
+  page: number;
+  /** The number of a line. Without it, "field" names a total, "admitted" or "discharged". */
+  line?: number;
+  field: string;
+  /** As AI writes it. Null: it did not see the figure. "gone": it did not see the row. "twice": it gave the row twice. */
+  value: string | null;
+  /** In which looks. Without it in all of them, as an AI does that repeats its mistake. */
+  looks?: Look[];
 };
 
 /** The answers of one made-up bill, as test-bills/ keeps them. */
@@ -28,6 +52,9 @@ type Key = {
     qty: number;
     rate: number;
     amount: number;
+    /** In paise, or a share such as "10%". Only on bills with a column for it. */
+    discount?: number | string;
+    tax?: number | string;
     mrp: number | null;
     date: string;
     end_date: string;
@@ -40,7 +67,69 @@ type Key = {
   };
 };
 
+/** The page with the mistakes that this look makes. */
+export function withMisreads(
+  found: ReadPage,
+  misreads: Misread[],
+  look: Look,
+): ReadPage {
+  const page = structuredClone(found);
+  for (const { line, field, value, looks } of misreads) {
+    if (looks && !looks.includes(look)) continue;
+    if (line !== undefined) {
+      const at = page.rows.findIndex(({ serial }) => serial === line);
+      if (at < 0) continue;
+      if (value === "gone") page.rows.splice(at, 1);
+      else if (value === "twice") page.rows.splice(at, 0, page.rows[at]!);
+      else Object.assign(page.rows[at]!, { [field]: value });
+    } else if (field === "admitted" || field === "discharged") {
+      if (page.header) page.header[field] = value;
+    } else {
+      const section = page.subtotals.find((one) => one.section === field);
+      const receipt = page.receipts.find(({ ref }) => ref === field);
+      if (section && value) section.amount = value;
+      else if (receipt && value) receipt.amount = value;
+      else if (field in page.totals) {
+        if (value === null) delete page.totals[field as TotalName];
+        else page.totals[field as TotalName] = value;
+      }
+    }
+  }
+  return page;
+}
+
+/** What a cut-out shows of a page. AI gives only what was asked for. */
+export function cutOut(
+  page: ReadPage,
+  want: "rows" | "totals" | "dates",
+  parts: Label["parts"],
+): ReadPage {
+  const isIn = ({ top, bottom }: ReadRow) =>
+    !parts ||
+    top === null ||
+    bottom === null ||
+    parts.some(
+      (part) =>
+        (top + bottom) / 2 > part.top && (top + bottom) / 2 < part.bottom,
+    );
+  const none = { rows: [], subtotals: [], totals: {}, receipts: [] };
+  const bare = { ...page, header: null, printedPage: null, printedPages: null };
+  if (want === "dates") return { ...bare, ...none, header: page.header };
+  if (want === "totals") return { ...bare, rows: [] };
+  return {
+    ...bare,
+    ...none,
+    // The heading of a section, and where a row lies on the page, are not in the picture.
+    rows: page.rows
+      .filter(isIn)
+      .map((row) => ({ ...row, section: null, top: null, bottom: null })),
+  };
+}
+
 const money = (paise: number) => (paise / 100).toFixed(2);
+
+const lessOf = (less: number | string | undefined) =>
+  typeof less === "number" ? money(less) : (less ?? null);
 
 const names: [string, TotalName][] = [
   ["gross", "gross"],
@@ -83,8 +172,8 @@ export function toPage(key: Key, page: number): ReadPage {
       rate: money(line.rate),
       mrp: line.mrp === null ? null : money(line.mrp),
       amount: money(line.amount),
-      discount: null,
-      tax: null,
+      discount: lessOf(line.discount),
+      tax: lessOf(line.tax),
       top: line.top ?? null,
       bottom: line.bottom ?? null,
     })),
@@ -124,12 +213,18 @@ export function standIn(keys: () => Promise<Key[]>): Server {
   const ai: PageReader = {
     tag: "made-up",
     async read(asked, request) {
-      const { file, page = 1, half } = labelOf(request);
+      const { file, page = 1, half, parts, misreads = [] } = labelOf(request);
       const key = (await keys()).find(({ files }) => files.includes(file!));
       if (!key) throw new Refusal("UNREADABLE");
       const number = key.files.length > 1 ? key.files.indexOf(file!) + 1 : page;
-      const found = toPage(key, number);
+      const found = withMisreads(
+        toPage(key, number),
+        misreads.filter((one) => one.page === number),
+        asked.look,
+      );
       if (asked.kind === "text") return { ...found, pdfCheck: "passed" };
+      if (asked.look === "check" || asked.look === "again")
+        return cutOut(found, asked.want, parts);
       if (asked.look !== "half") return found;
       const { rows } = found;
       const middle = Math.ceil(rows.length / 2);
@@ -147,6 +242,7 @@ export function standIn(keys: () => Promise<Key[]>): Server {
     ai,
     secret: "made-up, for tests only",
     now: () => Date.now(),
+    secondReader: (request) => labelOf(request).secondReader ?? "same",
     async before(request) {
       const { say } = labelOf(request);
       if (say) {

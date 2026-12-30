@@ -53,7 +53,8 @@ class Page:
     """Draws one bill of one or more pages, and remembers what is on it and where."""
 
     def __init__(self, seed, *, cols=BASIC, f=SANS, size=8.6, gap=19, per_page=26, pages=1, wide=False, ruled=False, dots=False, ink="#1d3b53", text="#111111", mrp=False, hindi=False,
-                 heads=True, sections=True, subtotals=True, totals=("gross", "discount", "net", "advance", "balance"), hospital="Lantern Hill Test Hospital", encrypt=None):
+                 heads=True, sections=True, subtotals=True, totals=("gross", "discount", "net", "advance", "balance"), hospital="Lantern Hill Test Hospital", encrypt=None,
+                 shade=False, two_lines=False, stamp=False):
         r = self.r = random.Random(SEED + seed); b = g.Bill(700 + seed, random.Random(SEED * 7 + seed), {"RX-01"} if mrp else set()); b.mrp = mrp
         self.size_pt = landscape(A4) if wide else A4; W, H = self.size_pt; self.pdf = BytesIO(); self.places = []
         c = Canvas(self.pdf, pagesize=self.size_pt, invariant=1, encrypt=encrypt); c.setTitle("Synthetic test bill"); right = W - 36
@@ -103,12 +104,17 @@ class Page:
             if l["section"] != section and sections and l["section"]:
                 if section: subtotal(section)
                 section = l["section"]; room(3); c.setFillColor(ink); c.setFont(f[1], size + .8); c.drawString(36, y, section.upper()); y -= gap * .8
-            room(1); l["page"] = self.pages; c.setFillColor(black); c.setFont(f[0], size); a, z = date.fromisoformat(l["date"]), date.fromisoformat(l["end_date"])
+            room(1); l["page"] = self.pages
+            if shade and l["no"] % 2: c.setFillColor(HexColor("#d4d4d4")); c.rect(36, y - .35 * gap, right - 36, gap, stroke=0, fill=1)
+            c.setFillColor(black); c.setFont(f[0], size); a, z = date.fromisoformat(l["date"]), date.fromisoformat(l["end_date"])
             for k, h, x, rt in cols:
                 s = {"date": f"{a:%d-%m-%y}" + (f" to {z:%d-%m-%y}" if z != a else ""), "batch": f"{r.choice('BKTX')}{r.randint(1000, 9999)}", "exp": f"{r.randint(1, 12):02d}/{r.randint(27, 29)}"}.get(k)
                 if s is None: s = g.rs(l[k]) if k in ("rate", "mrp", "amount") and l[k] else str(l[k] if l[k] is not None else "")
                 put(x, rt, s, y)
             place(l, y, size)
+            if two_lines and l["no"] % 3 == 1:                    # a long name goes on below, with nothing else on its line
+                more = r.choice(("for the ward", "as advised by doctor", "per patient")); l["item"] += f" {more}"; c.drawString(next(x for k, _, x, _ in cols if k == "item"), y - 9.5, more)
+                self.places[-1] = (l, self.pages, y + .75 * size, y - 9.5 - .22 * size)
             if ruled: c.setStrokeColor(ink); c.setLineWidth(.4); c.line(36, y - 5, right, y - 5)
             y -= gap
             if l["no"] in pick:                                  # a row that no English reader can read
@@ -116,6 +122,9 @@ class Page:
                 c.setFont("Hindi", size + 1); c.drawString(158, y, name); c.setFont(f[0], size); put(cols[-3][2], 1, "1", y); put(cols[-2][2], 1, g.rs(paise), y); put(cols[-1][2], 1, g.rs(paise), y)
                 place(u, y, size + 1); y -= gap
         if section: subtotal(section)
+        if stamp:                                                # over the figures of some rows
+            c.saveState(); c.translate(478, H * .55); c.rotate(16); violet = HexColor("#5a3fa0"); c.setStrokeColor(violet); c.setFillColor(violet); c.setStrokeAlpha(.75); c.setFillAlpha(.75)
+            c.setLineWidth(1.8); c.ellipse(-66, -24, 66, 26); c.setFont("Helvetica-Bold", 13); c.drawCentredString(0, 2, "TEST STAMP"); c.setFont("Helvetica-Bold", 8); c.drawCentredString(0, -10, "NOT A REAL BILL"); c.restoreState()
         grid(); gross = sum(l["amount"] for l in self.lines) + sum(u["amount"] for u in self.unread)
         self.totals = finish(c, y, right, f, black, gross, totals, room=lambda: None) if totals else {}
         footer(); c.showPage(); c.save()
@@ -142,21 +151,21 @@ def finish(c, y, right, f, black, gross, names, room=None):
     return dict(all_, discount_percent=5 if "discount" in names else 0)
 
 
-def save(name, kind, page, files, moves=None): (ANSWERS / f"{name}.json").write_text(json.dumps(page.answer(name, kind, files, moves), indent=1, ensure_ascii=False))
+def save(name, kind, page, files, moves=None, answers=ANSWERS): (answers / f"{name}.json").write_text(json.dumps(page.answer(name, kind, files, moves), indent=1, ensure_ascii=False))
 
 
 def pdf(name, page, data=None): (FILES / f"{name}.pdf").write_bytes(data or page.pdf.getvalue()); save(name, "pdf", page, [f"{name}.pdf"])
 
 
-def photos(name, page, seed, poor=False, turn=0):
+def photos(name, page, seed, poor=False, turn=0, files_in=FILES, answers=ANSWERS):
     """Turn is how far the paper lies turned in the photo, in degrees against the clock. Then the rows have no top and bottom."""
     files, moves = [], []
     for n in range(1, page.pages + 1):
         im, move = g.photo(page.picture(n), random.Random(SEED + seed * 100 + n), poor); moves.append(move)
         if turn: im = im.rotate(turn, expand=True)
-        im.save(FILES / f"{name}-page-{n:02d}.jpg", quality=66); files.append(f"{name}-page-{n:02d}.jpg")
+        im.save(files_in / f"{name}-page-{n:02d}.jpg", quality=66); files.append(f"{name}-page-{n:02d}.jpg")
     if turn: page.places = []
-    save(name, "poor-photo" if poor else "good-photo", page, files, moves)
+    save(name, "poor-photo" if poor else "good-photo", page, files, moves, answers)
 
 
 def scan(page, name, hidden_pages, moves=None):
