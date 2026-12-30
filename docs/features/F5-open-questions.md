@@ -115,6 +115,8 @@ The design gives two answers: two files say "read", two say "not read".
 - **Options:** (a) treat the tax as unknown: a row that is dearer than quantity × rate by up to 28% is "could not check"; (b) trust that there is none; (c) add a field to AI's answer.
 - **Choice:** (a), the same rule as F3 Q21 for columns that cannot be added up. (c) changes the format that F8 tests, so it is noted for F8.
 - **What a family would see with (b):** a point on a correct bill whose tax column AI left out.
+- **What it costs:** measured with a made-up AI that makes no mistake and reads every page first (`ai_first`). 113 of 160 real errors are shown. The other 47 are all in the five checks that have to know what AI left out: CAL-01, CAL-02, CAL-03, CAL-06 and CAL-07. Each says why it could not check. With the phone first, as the app is set today, this touches only pages that AI reads whole.
+- **What would bring them back:** (c), a field in which AI says which columns and lines of payment it saw. That is best decided before the AI trial in F8, because the trial would test the new format.
 - **Files:** `packages/core/src/checks/input.ts`. **Change:** small for (a) or (b), large for (c).
 - **Status:** assumed, waiting for the founder.
 
@@ -122,6 +124,7 @@ The design gives two answers: two files say "read", two say "not read".
 
 - **Options:** (a) 30% for one AI, and 30% shared by two; (b) another rate.
 - **Choice:** (a), the most the design allows ("at most 30% of the time"). With two AIs, the first one repeats 60% of its own misreads, as in the design. The results at 20%, 40% and 60% are reported beside it. F8 measures the real rate.
+- **What came out:** with the phone first, the rate makes no difference. With AI first and two AIs, "Worth asking" is right 70.0% of the time at a rate of 60%, below the target of 75%. All other rates pass. The table is in "Results of Stage 7" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
 - **What a family would see:** nothing.
 - **Files:** one line in the simulation. **Change:** small.
 - **Status:** assumed, waiting for the founder.
