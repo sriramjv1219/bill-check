@@ -1,7 +1,8 @@
 import type { LookTarget } from "./reading";
 
 // Decides what the finished pages still need, for the whole bill. nextReading decides how one page is read, and the two
-// never overlap: a page that the phone read has its cut-outs from there. Nothing else starts a second or third look.
+// never overlap: a page that the phone read has its cut-outs from there, and only an amount that began to wait after them is
+// asked about here. Nothing else starts a second or third look.
 
 export type LookState = LookTarget & {
   look: "check" | "again";
@@ -12,7 +13,7 @@ export type BillState = {
   pages: { page: number; ai: "ready" | "unavailable"; asked: boolean }[];
   looksLeft: number;
   secondReader: "same" | "other";
-  /** What is still doubtful on pages that AI read whole. */
+  /** What is still doubtful on pages that AI read whole, and amounts that wait for AI after the cut-outs of a page. */
   doubtful: LookTarget[];
   /** Amounts that AI has to read once more before a point is shown. */
   toConfirm: LookTarget[];

@@ -108,8 +108,14 @@ test("1. S48.3 on the screen of a point, a figure that a sum changed is said bes
     row(3, "Cotton Roll", "1", "40.00", "45.00", "40.00"),
     { name: "Grand Total", amount: "190.00" },
   ] as Parameters<typeof pageOf>[0]);
+  // F5 Q4: an amount is corrected only after AI has read it. It reads what the phone read.
+  const row1 = {
+    ...{ section: null, text: "Paracetamol 500 mg tablet", serial: 1 },
+    ...{ qty: "2", rate: "60.00", mrp: "50.00", amount: "720.00" },
+  };
   const { check, state } = await readingCheck([wholePhoto("a.jpg")], {
     sees: () => page,
+    replies: says([ofAi(part(1, 1, row1))]),
   });
   await check.read();
   const { bill, pages } = state().reading!;

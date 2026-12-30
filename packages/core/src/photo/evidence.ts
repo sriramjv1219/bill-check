@@ -7,12 +7,15 @@ import type { Figure, SeenPage, SeenRow } from "./types";
 import { isTrusted } from "./votes";
 
 // What is still doubtful, and has to be looked at once more. A doubtful figure that no check needs starts nothing.
-// F5 Q13: assumed. The targets are also what a family sees counted: the rows, the totals, and the stay dates as one.
+// F5 Q13: answered by the founder on 30 December 2026. The targets are also what a family sees counted: the rows, the totals, and the stay dates as one.
 
 export type Evidence = {
   /** For each page that the phone read. nextReading decides what becomes of them. */
   pages: Map<number, Doubts>;
-  /** For the pages that AI read whole, and for amounts to confirm. That is for nextStep. */
+  /**
+   * For the pages that AI read whole, for amounts to confirm, and for those that began to wait for AI after the cut-out
+   * of their page. That is for nextStep.
+   */
   doubtful: LookTarget[];
   toConfirm: LookTarget[];
   /** Every row, total and pair of dates that is doubtful now, also what was asked about already. */
@@ -208,7 +211,7 @@ export function doubtsOf(
     // There is one cut-out for each kind. Only the second half of one that was cut off can still be to come.
     const isOpen = (want: Target["want"]) => {
       const sent = crops.filter((crop) => crop.want === want);
-      return (id: string) =>
+      return (id: string): boolean =>
         !sent.length ||
         (sent.some(({ left }) => left?.includes(id)) &&
           !sent.some(({ ids }) => ids.includes(id)));
@@ -222,6 +225,18 @@ export function doubtsOf(
         hasStay && isOpen("dates")(stay),
       ),
     });
+    // An amount can begin to wait for AI when another figure of its group is settled. The cut-out of the rows is used up
+    // by then, so it gets a look of its own.
+    const late = rows
+      .filter(({ figures: { amount } }) => amount?.waits && !isTrusted(amount))
+      .map(({ id }) => id)
+      .filter((id) => !isOpen("rows")(id));
+    found.doubtful.push(
+      ...targets(late, [], false).map((target) => ({
+        ...target,
+        page: page.number,
+      })),
+    );
   }
   return found;
 }

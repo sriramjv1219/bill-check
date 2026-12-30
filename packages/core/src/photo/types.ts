@@ -35,6 +35,8 @@ export type Figure<T> = {
   proof?: Proof;
   /** Only if a money rule changed the value: what was read. */
   readAs?: T | null;
+  /** A money rule would change it, and AI has to read it first. */
+  waits?: true;
 };
 
 export type Money = Figure<number>;

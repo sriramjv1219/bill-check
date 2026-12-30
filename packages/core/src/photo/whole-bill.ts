@@ -72,7 +72,7 @@ function fixedRows(
       ({ file, at }) => file === edit.file && at === edit.at,
     );
     const page = pages[at];
-    // F5 Q16: assumed. If the line is read differently since, what the family typed is dropped.
+    // F5 Q16: answered by the founder on 30 December 2026. If the line is read differently since, what the family typed is dropped.
     if (!page?.photo || sourceOf(records[at]!) !== edit.was.source) continue;
     if (edit.row) {
       // The sums can work out a figure after another line was set right. So the row is known by what was read.

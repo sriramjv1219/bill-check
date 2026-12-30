@@ -413,7 +413,7 @@ export async function runBill(
     signal.throwIfAborted();
     if (!items) return null;
     const judged = judge(bill(), pages(), items);
-    // F5 Q18: assumed. A family that went on to the bill check may have set something right. That alone sends nothing, so
+    // F5 Q18: answered by the founder on 30 December 2026. A family that went on to the bill check may have set something right. That alone sends nothing, so
     // a page that was read before keeps what was doubtful then.
     const isKept = part === "pages" && bill().firstLookLeft;
     for (const [index, page] of pages().entries()) {

@@ -107,7 +107,7 @@ export function PossiblePoints({
       <h2 className="text-xl font-bold">{words.possible}</h2>
       {possible.length ? (
         <ul className="grid gap-3">
-          {/* F5 Q10: assumed. */}
+          {/* F5 Q10: answered by the founder on 30 December 2026. */}
           {possible.slice(0, settings.firstLookPoints).map((finding) => (
             <li
               key={`${finding.key} ${finding.lineIds.join()}`}

@@ -77,7 +77,6 @@ function withSaved(row: SeenRow, fits: boolean): SeenRow {
 /**
  * Decides for the whole bill what can be trusted, in the order of the design, after every reading: what one reading
  * proves by itself, what the printed total supports, total proof, the money rules, then total proof of what they left.
- * F5 Q4: assumed. The money rules come before AI is asked to confirm an amount.
  */
 export function settleBill(
   pages: SeenPage[],

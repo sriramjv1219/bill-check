@@ -4,7 +4,7 @@ import { partsOf, settle } from "../device-reading/settle";
 import { letters } from "./match-ai";
 import { dueOf, groupsOf, paiseOf, sumOf, type Group } from "./groups";
 import type { Money, SeenPage, SeenRow, SeenTotal } from "./types";
-import { isTrusted } from "./votes";
+import { isReadByAi, isTrusted } from "./votes";
 
 // The money rules, M0 to M4. A real error is carried into the next total of the bill, and a misread is not. If the next
 // total only works with another figure, the figure was misread. If two things could explain a gap, nothing is changed.
@@ -19,6 +19,8 @@ const isExact = (a: number, b: number) => a === b;
 export type Change =
   | { do: "move"; ids: string[]; section: string; sure: boolean }
   | { do: "amount"; id: string; paise: number; sure: boolean }
+  /** The amount waits for a look of AI. */
+  | { do: "wait"; id: string }
   | { do: "remove"; id: string }
   | { do: "total"; ids: string[]; paise: number; sure: boolean };
 
@@ -107,6 +109,15 @@ export function m0(pages: SeenPage[]): Change[] {
   ]);
 }
 
+/**
+ * F5 Q4: answered by the founder on 30 December 2026. AI is asked before an amount is corrected. Until it has read the
+ * amount, what was read stays and is doubtful: no point rests on it, nor on the sum of its group.
+ */
+const afterAi = (row: SeenRow, change: Change): Change =>
+  "id" in change && change.id && !isReadByAi(row.figures.amount)
+    ? { do: "wait", id: change.id }
+    : change;
+
 /** M1, wrong amount. A row adds up only if its amount changes by the gap of its group. */
 export function m1(group: Group): Change[] {
   const gap = gapOf(group);
@@ -122,7 +133,7 @@ export function m1(group: Group): Change[] {
     // With a discount or tax of its own, a row is right although its amount is not quantity x rate.
     const isPlain = !discount?.value && !tax?.value && !row.leftOver;
     return [
-      {
+      afterAi(row, {
         do: "amount",
         id: isPlain && canWorkOut(row) ? row.id : "",
         paise: due,
@@ -134,7 +145,7 @@ export function m1(group: Group): Change[] {
             ...aroundOf(group).map(({ figure }) => figure),
             ...amountsOf(group.rows.filter((one) => one !== row)),
           ]),
-      },
+      }),
     ];
   });
 }
@@ -453,6 +464,13 @@ const worked = (figure: Money, paise: number, sure: boolean): Money => ({
   readAs: figure.value,
 });
 
+/** The value is as it was read. Only the trust is gone. */
+const waiting = (figure: Money): Money => ({
+  ...figure,
+  trust: figure.trust === "disputed" ? "disputed" : "read_once",
+  waits: true,
+});
+
 function apply(pages: SeenPage[], change: Change): SeenPage[] {
   return pages.map((page) => {
     if (change.do === "remove") {
@@ -499,7 +517,10 @@ function apply(pages: SeenPage[], change: Change): SeenPage[] {
               ...row,
               figures: {
                 ...row.figures,
-                amount: worked(amount as Money, change.paise, change.sure),
+                amount:
+                  change.do === "wait"
+                    ? waiting(amount as Money)
+                    : worked(amount as Money, change.paise, change.sure),
               },
             }
           : row;

@@ -55,7 +55,7 @@ const sums = {
 export const hasNotes = ({ results, photo }: PageRecord) =>
   !!results.O1?.ok && !!photo?.notes?.length;
 
-/** F5 Q14: assumed. What one reader noted about payments, tax or discounts is enough to hold a check back. */
+/** F5 Q14: answered by the founder on 30 December 2026. What one reader noted about payments, tax or discounts is enough to hold a check back. */
 function notesOf(
   notes: NonNullable<PhotoReading["notes"]>,
   byAiAlone: boolean,
@@ -75,7 +75,7 @@ function notesOf(
       ...(payments && sums.size === 1 && notes.length > 1 && { payments }),
     }),
     ...(has("advanceUnclear") && { advanceUnclear: true }),
-    // F5 Q11: assumed. AI does not say whether there is a tax column.
+    // F5 Q11: answered by the founder on 30 December 2026. AI does not say whether there is a tax column.
     ...((has("taxUnclear") || byAiAlone) && { taxUnclear: true }),
     ...((has("partDiscount") || percents.size > 1) && { partDiscount: true }),
   };

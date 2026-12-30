@@ -255,7 +255,7 @@ export function FirstLook({
         <NotChecked reading={reading} bill={bill} />
       )}
       {unreadPdf.length === 0
-        ? // F5 Q15: assumed. A photo bill comes here while it is read, or if it was begun before photos were checked.
+        ? // F5 Q15: answered by the founder on 30 December 2026. A photo bill comes here while it is read, or if it was begun before photos were checked.
           (!photos || (!now && !canCheck(pages))) && (
             <p>{photos ? words.photos : words.pdf}</p>
           )

@@ -39,7 +39,7 @@ const isUnusable = ({ handledAs, results }: PageRecord) =>
 
 /**
  * F5 Q2: answered by the founder on 30 December 2026. A bill with photo pages is checked by the rules for photos, also if some of its pages are PDF text.
- * F5 Q15: assumed. A photo page that was begun before F5 lacks what the checks need, and is not checked.
+ * F5 Q15: answered by the founder on 30 December 2026. A photo page that was begun before F5 lacks what the checks need, and is not checked.
  */
 const hasAll = (pages: PageRecord[]) =>
   pages.length > 0 &&
@@ -322,7 +322,7 @@ function arePhotosOfOnePage(page: Line[], other: Line[]) {
 
 /**
  * Two photos of one page are never read exactly alike, so most of their rows have to be the same.
- * F5 Q21: assumed. F4 asks the family about it. Until then nothing is checked, as with two pages that are alike.
+ * F5 Q21: answered by the founder on 30 December 2026. F4 asks the family about it. Until then nothing is checked, as with two pages that are alike.
  */
 const hasPhotoTwice = (pages: Bill["pages"], isPhoto: boolean[]) =>
   pages.some((page, i) =>

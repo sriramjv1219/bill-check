@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { newPage, type PageRecord } from "../reading";
+import { newBill, newPage, type LookRecord, type PageRecord } from "../reading";
+import type { ReadPage } from "../schema";
+import { afterLooks, looksWanted } from "./after-looks";
 import {
+  firstRowByAi,
+  photoRecord,
   readOf,
   seenOf,
   settled,
@@ -8,9 +12,13 @@ import {
   type MadeUpPage,
   type MadeUpRow,
   type MadeUpTotal,
+  withFirstRowByAi,
 } from "./made-up-photo";
 import { seePage } from "./see-page";
 import { settleBill } from "./settle-bill";
+import type { AiReading } from "./types";
+import { items } from "../items";
+import { judge } from "./judge";
 
 const row = (
   name: string,
@@ -32,8 +40,9 @@ const subtotal = (value: number, of = "Pharmacy", more = {}): MadeUpTotal => ({
   ...more,
 });
 /** Everything that the money rules changed, in short. */
-const changes = (...pages: MadeUpPage[]) =>
-  settled(pages).flatMap(({ rows, totals, removed }) => [
+const changes = (...pages: MadeUpPage[]) => changesWith([], pages);
+const changesWith = (ai: AiReading[], pages: MadeUpPage[]) =>
+  settled(pages, ai).flatMap(({ rows, totals, removed }) => [
     ...rows.flatMap(({ text, section, figures: { amount } }) => [
       ...(section.readAs === undefined
         ? []
@@ -84,6 +93,9 @@ describe("S48.1 S48.2 M0, a missed heading", () => {
 
 describe("S48.1 S48.2 M1, a wrong amount", () => {
   const read = { amount: 53.5 };
+  /** AI looked at the row, and it reads the same. */
+  const afterAi = (page: MadeUpPage) =>
+    changesWith([firstRowByAi("Gauze", "5", "11.70", "53.50")], [page]);
   const bill = (more: Partial<MadeUpPage> = {}): MadeUpPage => ({
     rows: [row("Gauze", 5, 11.7, read), row("Syringe", 2, 10)],
     totals: [subtotal(78.5)],
@@ -91,17 +103,17 @@ describe("S48.1 S48.2 M1, a wrong amount", () => {
   });
 
   test("5 x 11.70 read as 53.50, and the section adds up with 58.50", () => {
-    expect(changes(bill())).toEqual(["Gauze: 53.5 > 58.5 adds_up by money"]);
+    expect(afterAi(bill())).toEqual(["Gauze: 53.5 > 58.5 adds_up by money"]);
   });
   test("off by more than one rupee: nothing", () => {
-    expect(changes(bill({ totals: [subtotal(80)] }))).toEqual([]);
+    expect(afterAi(bill({ totals: [subtotal(80)] }))).toEqual([]);
   });
   test("a missing row: nothing", () => {
-    expect(changes(bill({ gaps: [1] }))).toEqual([]);
+    expect(afterAi(bill({ gaps: [1] }))).toEqual([]);
   });
   test("two rows could explain the gap: nothing", () => {
     expect(
-      changes(
+      afterAi(
         bill({
           rows: [
             row("Gauze", 5, 11.7, read),
@@ -116,7 +128,7 @@ describe("S48.1 S48.2 M1, a wrong amount", () => {
   test("a row and its subtotal could both explain it: nothing", () => {
     const room = { ...row("Bed", 1, 500), section: "Room" };
     const both = (gross: number) =>
-      changes(
+      afterAi(
         bill({
           rows: [...bill().rows, room],
           totals: [
@@ -131,7 +143,7 @@ describe("S48.1 S48.2 M1, a wrong amount", () => {
   });
   test("a discount of the row explains its amount: nothing", () => {
     expect(
-      changes(
+      afterAi(
         bill({
           rows: [
             row("Gauze", 5, 11.7, { ...read, discount: 5 }),
@@ -143,15 +155,154 @@ describe("S48.1 S48.2 M1, a wrong amount", () => {
   });
   test("Q3: worked out from a figure that one reader has is shown, and not trusted", () => {
     expect(
-      changes(
-        bill({
-          rows: [
-            row("Gauze", 5, 11.7, { ...read, tesseract: { rate: 11.2 } }),
-            row("Syringe", 2, 10),
-          ],
-        }),
+      changesWith(
+        [firstRowByAi("Gauze", "5", null, "53.50")],
+        [
+          bill({
+            rows: [
+              row("Gauze", 5, 11.7, { ...read, tesseract: { rate: 11.2 } }),
+              row("Syringe", 2, 10),
+            ],
+          }),
+        ],
       ),
     ).toEqual(["Gauze: 53.5 > 58.5 read_once by money"]);
+  });
+
+  describe("F5 Q4 AI is asked first", () => {
+    const amountAfter = (page: MadeUpPage, ai: AiReading[]) =>
+      short(settled([page], ai)[0]!.rows[0]!.figures.amount);
+
+    test("before it has answered, the amount stays as it was read and is not trusted", () => {
+      expect(changes(bill())).toEqual([]);
+      expect(amountAfter(bill(), [])).toBe("53.5 read_once");
+    });
+    test.each(["53.50", "58.50"])("it reads %s: corrected", (amount) => {
+      expect(
+        amountAfter(bill(), [firstRowByAi("Gauze", "5", "11.70", amount)]),
+      ).toBe("58.5 adds_up by money");
+    });
+    test("it could not read the amount: still not corrected, and not trusted", () => {
+      expect(
+        amountAfter(bill(), [firstRowByAi("Gauze", "5", "11.70", null)]),
+      ).toBe("53.5 read_once");
+    });
+
+    const judged = (amount: number, answer?: string) => {
+      const page = photoRecord(
+        bill({
+          rows: [row("Gauze", 5, 11.7, { amount }), row("Syringe", 2, 10)],
+          totals: [subtotal(78.5), { name: "gross", value: 78.5 }],
+        }),
+      );
+      for (const { page: top } of page.photo!.headers)
+        Object.assign(top, { printedPage: 1, printedPages: 1 });
+      return judge(
+        newBill("t"),
+        [answer ? withFirstRowByAi(page, "Gauze", "5", "11.70", answer) : page],
+        items,
+      )!;
+    };
+    test.each([53.5, 88.5])(
+      "read as %s: no point rests on it, it is asked about, and it is named",
+      (amount) => {
+        const { findings, unconfirmed, evidence } = judged(amount);
+        expect(findings).toEqual([]);
+        expect(unconfirmed.length).toBeGreaterThan(0);
+        expect(evidence.pages.get(1)!.targets).toEqual([
+          { want: "rows", why: "rows_disagree", ids: ["1.p0"] },
+        ]);
+      },
+    );
+    test.each([
+      [53.5, "53.50"],
+      [53.5, "58.50"],
+      [88.5, "88.50"],
+      [88.5, "58.50"],
+    ])("read as %s, and AI reads %s: nothing is left", (amount, answer) => {
+      const { findings, unconfirmed, evidence } = judged(amount, answer);
+      expect([findings, unconfirmed]).toEqual([[], []]);
+      expect(evidence.unsettled.size).toBe(0);
+    });
+  });
+});
+
+describe("F5 Q4 an amount that begins to wait after the cut-out of its page", () => {
+  /** Both readers have 53.50 for Gauze. The other doubt hides that, until AI has settled it. */
+  const rows = [
+    row("Gauze", 5, 11.7, { amount: 53.5 }),
+    ...["Cotton", "Mask", "Bandage", "Swab", "Syringe"].map((name, i) =>
+      row(name, 2, 10 + i),
+    ),
+    row("Needle", 7, 131, { paddle: { amount: 911 } }),
+  ];
+  const total = 58.5 + 2 * (10 + 11 + 12 + 13 + 14) + 917;
+  const page = photoRecord({
+    rows,
+    totals: [subtotal(total), { name: "gross", value: total }],
+  });
+  for (const { page: top } of page.photo!.headers)
+    Object.assign(top, { printedPage: 1, printedPages: 1 });
+  const needle = { name: "Needle", qty: "7", rate: "131.00" };
+  const afterCut: PageRecord = {
+    ...page,
+    crops: [
+      {
+        want: "rows",
+        why: "rows_disagree",
+        ids: ["1.p6"],
+        around: ["1.p3", "1.p4", "1.p5", "1.p6"],
+        page: readOf([{ ...needle, amount: "917.00" }]),
+      },
+    ],
+    results: { ...page.results, O2: { ok: true, why: null } },
+  };
+  const bill = { ...newBill("t"), extraLooks: 2 };
+  const look = (reading: ReadPage | null): LookRecord => ({
+    ...{ page: 1, want: "rows", why: "rows_disagree", look: "check" },
+    ...{ file: 1, at: 1, ids: ["1.p0"], around: ["1.p0"] },
+    state: reading ? "read" : "failed",
+    reading,
+  });
+  const after = (record: PageRecord, looks: LookRecord[] = []) => {
+    const now = { ...bill, looks };
+    const judged = judge(now, [record], items)!;
+    return {
+      amount: short(judged.seen![0]!.rows[0]!.figures.amount),
+      wanted: looksWanted(now, [record], judged).targets.map(({ ids }) => ids),
+      ...afterLooks(now, [record], judged),
+    };
+  };
+
+  test("the first cut-out does not hold it", () => {
+    expect(after(page)).toMatchObject({
+      amount: "53.5 read_twice",
+      wanted: [["1.p6"]],
+    });
+  });
+  test("then it is asked about in a look of its own", () => {
+    expect(after(afterCut)).toMatchObject({
+      amount: "53.5 read_once",
+      wanted: [["1.p0"]],
+      open: true,
+      canRetry: true,
+    });
+  });
+  test.each(["53.50", "58.50"])("AI reads %s: corrected", (amount) => {
+    const gauze = { name: "Gauze", qty: "5", rate: "11.70", amount };
+    expect(after(afterCut, [look(readOf([gauze]))])).toMatchObject({
+      amount: "58.5 adds_up by money",
+      wanted: [],
+      open: false,
+    });
+  });
+  test("that look fails: it is not sent again by itself, and can be tried again", () => {
+    expect(after(afterCut, [look(null)])).toMatchObject({
+      amount: "53.5 read_once",
+      wanted: [],
+      failed: true,
+      canRetry: true,
+    });
   });
 });
 
@@ -365,7 +516,7 @@ test("S48.5 a figure that the family set right is not changed, and the rest is w
       totals: [subtotal(78.5)],
     },
   ];
-  const seen = seenOf(pages);
+  const seen = seenOf(pages, [firstRowByAi("Gauze", "5", "11.70", "53.50")]);
   const before = settleBill(seen)[0]!.rows.map(({ figures }) =>
     short(figures.amount),
   );

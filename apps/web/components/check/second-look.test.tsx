@@ -107,7 +107,7 @@ describe("S53 follow the first look", () => {
       secondLook.still,
     ])
       expect(shown).toContain(part);
-    // F5 Q10: assumed.
+    // F5 Q10: answered by the founder on 30 December 2026.
     expect(shown.split(`|${secondLook.tag}|`)).toHaveLength(
       settings.firstLookPoints + 1,
     );

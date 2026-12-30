@@ -1,6 +1,6 @@
 # F5 open questions
 
-Written while the founder was away, from 30 December 2026. Each is decided the way Claude would recommend. If two choices are equally good, the one that shows a family less is taken. The questions that matter most to families come first. **Only Q1, Q2 and Q3 are answered. None of the others is approved.** Which of them are already built is in "Progress" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
+Written while the founder was away, from 30 December 2026. Each is decided the way Claude would recommend. If two choices are equally good, the one that shows a family less is taken. The questions that matter most to families come first. **The founder answered all 21 on 30 December 2026.** Only Q4 differs from what was assumed. Which of them are already built is in "Progress" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
 
 "Small" means one setting, sentence or function. "Medium" means one function and several tests. "Large" means more than one part of the app.
 
@@ -52,10 +52,11 @@ F3 Q1 said no. Your F5 request asks what F5 replaces there.
 ## Q4. An amount does not fit quantity × rate, and the group is wrong by exactly that much. Correct it, or ask AI once more?
 
 - **Options:** (a) correct it by M1, marked "worked out from the total"; (b) always ask AI first.
-- **Choice:** (a), the order in the design. The printed total proves which amount was charged. `confirm` is used when the group does not add up in some other way.
+- **First choice:** (a), the order in the design. The printed total proves which amount was charged. `confirm` is used when the group does not add up in some other way.
 - **What a family would see with (b):** the same after AI has answered. Without AI, an amount that was read too high would be under "could not confirm".
-- **Files:** the order of steps in `packages/core/src/photo/settle-bill.ts`. **Change:** medium.
-- **Status:** assumed, waiting for the founder.
+- **As built now:** the amount stays as it was read, and counts as doubtful, until AI has read it. No point rests on it or on the sum of its group. If it begins to wait after the cut-out of its page was used, it gets a look of its own. Then the line is corrected as in (a). If AI does not answer or cannot read the amount, nothing is corrected and what depends on it is under "could not confirm". This also holds for an amount that was read too low, because the sum of its group could otherwise give a wrong point.
+- **Files:** `afterAi` in `packages/core/src/photo/money.ts`. **Change:** medium.
+- **Status:** answered by the founder on 30 December 2026: (b), always ask AI first. Built on the same day.
 
 ## Q5. A point on one page depends on words on another page that is a doubtful photo. Is it shown?
 
@@ -65,7 +66,7 @@ Example: a medicine is charged on a PDF page. A photo page has a line that one r
 - **Choice:** (a). It shows less. With (b), a correct bill could get a point because a photo row was misread.
 - **What a family would see with (b):** a few more points on bills that have both kinds of page.
 - **Files:** `packages/core/src/photo/versions.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q6. Only one reader found the MRP of a row. Is the row always listed under "could not confirm"?
 
@@ -73,7 +74,7 @@ Example: a medicine is charged on a PDF page. A photo page has a line that one r
 - **Choice:** (a). On a poor photo, one reader misses the MRP of many rows. With (b) the list would be long, and hide what matters.
 - **What a family would see with (b):** many more lines in that list, for prices that look right.
 - **Files:** `packages/core/src/photo/versions.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q7. When is a doubtful row listed under "could not confirm"?
 
@@ -82,7 +83,7 @@ Example: a medicine is charged on a PDF page. A photo page has a line that one r
 - **What a family would see:** with (b) a shorter list, with (c) a longer one.
 - **What is still not named:** three or more misreads that act together on one bill. In 24,000 random made-up bills with about ten times the measured mistakes, read by the phone alone, about 50 of 23,600 planted errors were neither shown nor named. No point was wrong. The rows themselves still count as doubtful, so AI is asked about them.
 - **Files:** `packages/core/src/photo/versions.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q8. More than 40% of a page is doubtful, and AI cannot help. What is the page?
 
@@ -92,7 +93,7 @@ The design gives two answers: two files say "read", two say "not read".
 - **Choice:** (b), as F2 does for a page with a missing row. Its lines are shown. Checks that need every page, such as the total of the bill and the advances, do not run, and a clearer photo is offered.
 - **What a family would see:** with (a) also points about the totals of such a bill, with (c) none of the lines of that page.
 - **Files:** `statusOf` in `packages/core/src/reading.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (b), partly read. Keep it.
 
 ## Q9. An amount looks one digit wrong, and there is no total to test it against. Is the point shown?
 
@@ -100,7 +101,7 @@ The design gives two answers: two files say "read", two say "not read".
 - **Choice:** (a). Without a total, a shared misread by both readers cannot be told from a billing error.
 - **What a family would see with (b):** the same points when AI is not available, instead of "could not confirm".
 - **Files:** `packages/core/src/photo/guard.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q10. How many possible points does the first look show while rows are read again?
 
@@ -108,7 +109,7 @@ The design gives two answers: two files say "read", two say "not read".
 - **Choice:** (a). Some of them can go away, and "This may change" stands above them.
 - **What a family would see:** with (b) a longer list that may shrink, with (c) fewer, and none that disappear.
 - **Files:** one number in `packages/core/src/data/reading.json`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q11. AI read a whole page alone, and does not say whether there is a tax column. What then?
 
@@ -118,7 +119,7 @@ The design gives two answers: two files say "read", two say "not read".
 - **What it costs:** measured with a made-up AI that makes no mistake and reads every page first (`ai_first`). 113 of 160 real errors are shown. The other 47 are all in the five checks that have to know what AI left out: CAL-01, CAL-02, CAL-03, CAL-06 and CAL-07. Each says why it could not check. With the phone first, as the app is set today, this touches only pages that AI reads whole.
 - **What would bring them back:** (c), a field in which AI says which columns and lines of payment it saw. That is best decided before the AI trial in F8, because the trial would test the new format.
 - **Files:** `packages/core/src/checks/input.ts`. **Change:** small for (a) or (b), large for (c).
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q12. How often does AI repeat its own misread, for the simulation?
 
@@ -127,28 +128,28 @@ The design gives two answers: two files say "read", two say "not read".
 - **What came out:** with the phone first, the rate makes no difference. With AI first and two AIs, "Worth asking" is right 70.0% of the time at a rate of 60%, below the target of 75%. All other rates pass. The table is in "Results of Stage 7" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
 - **What a family would see:** nothing.
 - **Files:** one line in the simulation. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q13. What does "2 of 7 done" count?
 
 - **Options:** (a) rows, totals and dates that are asked about; (b) requests; (c) rows only.
 - **Choice:** (a). A family thinks in things on the bill, not in requests. A total counts as one, and so do the stay dates.
 - **Files:** `packages/core/src/photo/evidence.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q14. A payment, a second tax line or a part discount seen by only one phone reader. Does it count?
 
 - **Options:** (a) yes, either reader is enough to hold a check back; (b) only if both saw it.
 - **Choice:** (a). It can only make a check silent, never make a point.
 - **Files:** `packages/core/src/photo/as-read.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q15. Is an old photo bill, saved on the phone before this version, checked?
 
 - **Options:** (a) no, it keeps the F2 screen; (b) it is read again.
 - **Choice:** (a). It lacks what the checks need. A bill lives on the phone for one visit only, so almost nobody has one.
 - **Files:** `canCheck` in `packages/core/src/checks/input.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q16. A family corrects a line, and "Try again" then reads that line differently. Which counts?
 
@@ -156,7 +157,7 @@ The design gives two answers: two files say "read", two say "not read".
 - **Choice:** (a), close to F3, which drops it when the whole page is read again. If the line is read the same, the correction stays. The design says that the family's figure "wins", which speaks for (b).
 - **What a family would see with (b):** their own figure, beside a newer reading.
 - **Files:** `fixedRows` in `packages/core/src/photo/whole-bill.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q17. A discount or tax on one line was seen by one phone reader only. Is the line looked at again?
 
@@ -166,7 +167,7 @@ The design's table of what is asked again does not name the discount or tax of a
 - **Choice:** (a). One more look can settle it, and a line without a possible point still starts none.
 - **What a family would see with (b):** a few more lines under "could not confirm", also when AI is available.
 - **Files:** `others` in `packages/core/src/photo/evidence.ts`, tested in `third-review.test.ts` (14). **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Never assumed
 
@@ -180,7 +181,7 @@ What needed the founder and was left out.
 - **Choice:** (a). The bill check stays as it is, and nothing is sent that they did not ask for. The box "Some rows could not be checked" stands above the points, with "Try again".
 - **What a family would see with (b):** the first look would open again by itself after a correction.
 - **Files:** `correct` and `keepOnResult` in `apps/web/lib/check/check.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q19. A bill has used all its looks, and doubtful rows are left. What is said?
 
@@ -188,7 +189,7 @@ What needed the founder and was left out.
 - **Choice:** (a). The box is approved, and the family can do nothing about a limit of ours.
 - **What a family would see with (b):** one more reason, in new words.
 - **Files:** `LooksFailed` in `apps/web/components/check/second-look.tsx`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q20. After a reload, a doubtful row stands in a scanned PDF with a password. Is the password asked for again?
 
@@ -196,7 +197,7 @@ What needed the founder and was left out.
 - **Choice:** (a). The password is never saved, and the row cannot be looked at without it. "No" is not counted as a failure, and "Try again" asks once more.
 - **What a family would see with (b):** no question, and a few points fewer until they tap "Try again".
 - **Files:** `lookAgain` in `apps/web/lib/readers/run-bill.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q21. Two photos look like the same page. What is checked?
 
@@ -206,4 +207,4 @@ A page that was photographed twice would make every charge on it look like a rep
 - **Choice:** (a) until F4 asks. Two pages count as the same if 8 of 10 rows agree in date, amount and name. On a short page one row can differ, but only if that row can be the same line misread, and a date or row number agrees on the others. So two days with the same two services stay two pages.
 - **What a family would see with (b):** the points of the other checks. Sums and totals over both pages would still be wrong.
 - **Files:** `arePhotosOfOnePage` in `packages/core/src/checks/input.ts`. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.

@@ -99,15 +99,31 @@ describe("S48.2 a rupee can hide a real difference", () => {
 
   test("a figure that fits only almost is worked out, and is not sure", () => {
     expect(
-      list([
-        {
-          rows: [
-            row("Gauze", 53, { qty: 5, rate: 11.7 }),
-            times("Cotton", 2, 10),
-          ],
-          totals: [subtotal(78)],
-        },
-      ]),
+      list(
+        [
+          {
+            rows: [
+              row("Gauze", 53, { qty: 5, rate: 11.7 }),
+              times("Cotton", 2, 10),
+            ],
+            totals: [subtotal(78)],
+          },
+        ],
+        [
+          cutOut(
+            ["1.p0"],
+            [
+              {
+                name: "Gauze",
+                section: "Pharmacy",
+                qty: "5",
+                rate: "11.70",
+                amount: "53.00",
+              },
+            ],
+          ),
+        ],
+      ),
     ).toEqual(["Gauze 58.5 read_once by money", "Cotton 20 read_twice"]);
   });
 });

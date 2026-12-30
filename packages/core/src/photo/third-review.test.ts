@@ -24,6 +24,7 @@ import {
   type MadeUpPage,
   type MadeUpRow,
   type MadeUpTotal,
+  withFirstRowByAi,
 } from "./made-up-photo";
 
 // What the third review of Stage 3 of F5 found. Each of these gave another answer before.
@@ -164,10 +165,13 @@ describe("3. a family sets only the name of a line right", () => {
   const linesOf = (records: PageRecord[], edits: LineEdit[]) =>
     toBill({ ...newBill("t"), edits }, records, items).pages[0]!.lines;
   const misread = [
-    photoRecord({
-      rows: [row("Gauze", 5, 11.7, { amount: 53.5 }), row("Cotton", 2, 10)],
-      totals: [total("subtotal", 78.5, { of: "Pharmacy" })],
-    }),
+    withFirstRowByAi(
+      photoRecord({
+        rows: [row("Gauze", 5, 11.7, { amount: 53.5 }), row("Cotton", 2, 10)],
+        totals: [total("subtotal", 78.5, { of: "Pharmacy" })],
+      }),
+      ...(["Gauze", "5", "11.70", "53.50"] as const),
+    ),
   ];
 
   test("the amount that was worked out stays", () => {

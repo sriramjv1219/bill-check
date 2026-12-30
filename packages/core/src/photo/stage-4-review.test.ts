@@ -7,7 +7,7 @@ import { newBill, type LineEdit } from "../reading";
 import type { Header } from "../schema";
 import { cutOutOf } from "./cut-outs";
 import { judge } from "./judge";
-import { photoRecord, type MadeUpRow } from "./made-up-photo";
+import { photoRecord, withFirstRowByAi, type MadeUpRow } from "./made-up-photo";
 
 // What the review of Stage 4 of F5 found in packages/core. Each of these gave another answer before.
 
@@ -130,10 +130,13 @@ test("a correction that is taken back is gone, also if a sum worked out another 
 
 test("6. a sum that is gone does not come back over an amount that both readers have", () => {
   const records = [
-    photoRecord({
-      rows: [row("Gauze", 5, 11.7, { amount: 53.5 }), row("Cotton", 2, 10)],
-      totals: [{ name: "subtotal", value: 78.5, of: "Pharmacy" }],
-    }),
+    withFirstRowByAi(
+      photoRecord({
+        rows: [row("Gauze", 5, 11.7, { amount: 53.5 }), row("Cotton", 2, 10)],
+        totals: [{ name: "subtotal", value: 78.5, of: "Pharmacy" }],
+      }),
+      ...(["Gauze", "5", "11.70", "53.50"] as const),
+    ),
   ];
   const lines = (edits: LineEdit[]) =>
     toBill({ ...newBill("t"), edits }, records, items).pages[0]!.lines;

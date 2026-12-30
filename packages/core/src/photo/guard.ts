@@ -54,7 +54,7 @@ export function isInTotal(pages: SeenPage[], row: SeenRow): boolean {
 /**
  * What a point of CAL-01 on a photo still needs. "drop": a slip of the quantity or rate explains it, and the same slip
  * can be in both readings. "confirm": a slip of the amount does, and no total speaks for the amount.
- * F5 Q9: assumed. Then AI has to read the same amount once more before anything is shown.
+ * F5 Q9: answered by the founder on 30 December 2026. Then AI has to read the same amount once more before anything is shown.
  */
 export function guard(
   bill: CheckBill,

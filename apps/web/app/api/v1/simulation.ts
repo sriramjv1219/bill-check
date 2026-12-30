@@ -38,7 +38,7 @@ export type Setup = {
   right: number;
   /** How often a misread comes back: when the same AI looks again (one), or when the other AI looks (two). */
   repeat: number;
-  /** F5 Q12: assumed. How often the first of two AIs repeats its own misread. */
+  /** F5 Q12: answered by the founder on 30 December 2026. How often the first of two AIs repeats its own misread. */
   own?: number;
   /** How often AI repeats what a reader of the phone has wrong, as if the photo misled both. */
   withPhone?: number;

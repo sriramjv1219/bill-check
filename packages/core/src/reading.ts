@@ -309,7 +309,7 @@ export function needsHelp(bill: BillRecord, page: PageRecord, number: number) {
 }
 
 /**
- * F5 Q8: assumed. Doubtful rows that nobody could look at again do not make a page less read: every row of it was seen,
+ * F5 Q8: answered by the founder on 30 December 2026. Doubtful rows that nobody could look at again do not make a page less read: every row of it was seen,
  * and each point names what it could not confirm.
  */
 function isOnlyDoubtful(state: PageState) {

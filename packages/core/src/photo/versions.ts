@@ -7,7 +7,7 @@ import type { Figure, SeenPage, SeenRow, SeenTotal } from "./types";
 import { isSeenTwice, isTrusted, readBy } from "./votes";
 
 // The bill as one reader has it, wherever the figures are not trusted.
-// F5 Q5: assumed. A point has to hold in every version, so that a misread row cannot make or hide one.
+// F5 Q5: answered by the founder on 30 December 2026. A point has to hold in every version, so that a misread row cannot make or hide one.
 
 const phone: readonly Reader[] = ["paddle", "tesseract"];
 
@@ -189,10 +189,10 @@ function withShortestStay(pages: SeenPage[]): SeenPage[] {
 }
 
 /**
- * F5 Q7: assumed. The mixes of all readings that are most likely to make a point about one row: too much for quantity x
+ * F5 Q7: answered by the founder on 30 December 2026. The mixes of all readings that are most likely to make a point about one row: too much for quantity x
  * rate, a rate too high for the MRP, and too many days for the stay. If these make none, no mix does. They only tell what
  * is possible.
- * F5 Q6: assumed. So a row with an MRP that one reader found is named only if that MRP is below the rate.
+ * F5 Q6: answered by the founder on 30 December 2026. So a row with an MRP that one reader found is named only if that MRP is below the rate.
  */
 export function worstOf(pages: SeenPage[]) {
   const names = namings(pages);
@@ -296,7 +296,7 @@ const withChanged = (pages: SeenPage[], changed: Map<string, SeenRow>) =>
   }));
 
 /**
- * F5 Q7: assumed. The mixes that make a point about two rows: one in which rows that can be the same say the same, and
+ * F5 Q7: answered by the founder on 30 December 2026. The mixes that make a point about two rows: one in which rows that can be the same say the same, and
  * one in which a medicine has its lowest rate on one row and its highest on the others. They only tell what is possible.
  */
 export function pairsOf(pages: SeenPage[]): SeenPage[][] {

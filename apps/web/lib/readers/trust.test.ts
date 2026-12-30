@@ -194,22 +194,18 @@ describe("S48.1 planted misreads that both readers make, before any AI", () => {
       }),
     );
     const { changed = [], changedTotals = [] } = one.expect;
-    const rows = settled.flatMap(({ rows }) =>
-      rows.flatMap(({ serial, figures: { amount } }) =>
-        amount?.readAs === undefined
-          ? []
-          : [
-              {
-                line: serial,
-                field: "amount",
-                value: amount.value,
-                readAs: amount.readAs,
-                sure: isTrusted(amount),
-              },
-            ],
-      ),
+    // F5 Q4: no amount is corrected before AI has read it. photo-planted.test.ts has what follows after that.
+    const amounts = settled.flatMap(({ rows }) =>
+      rows.map(({ serial, figures: { amount } }) => ({ serial, amount })),
     );
-    expect(rows).toEqual(changed.map((want) => ({ ...want, sure: true })));
+    expect(
+      amounts.filter(({ amount }) => amount?.readAs !== undefined),
+    ).toEqual([]);
+    for (const { line, readAs } of changed) {
+      const { amount } = amounts.find(({ serial }) => serial === line)!;
+      expect(amount!.value).toBe(readAs);
+      expect(isTrusted(amount)).toBe(false);
+    }
     const totals = settled.flatMap(({ totals }) =>
       totals.filter(({ figure }) => figure.readAs !== undefined),
     );

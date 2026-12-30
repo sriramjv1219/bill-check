@@ -22,6 +22,10 @@ export const isReadTwice = (figure: Figure<unknown> | undefined): boolean =>
 
 const isAi = ({ reader }: Vote<unknown>) => reader.startsWith("ai");
 
+/** AI looked at this figure and gave a value. An answer without one says nothing about it. */
+export const isReadByAi = (figure: Figure<unknown> | undefined): boolean =>
+  !!figure?.votes.some((vote) => isAi(vote) && vote.value !== null);
+
 /** How many different readings there are among some. */
 export const voices = (readers: Reader[]) => new Set(readers.map(voiceOf)).size;
 

@@ -17,6 +17,7 @@ import {
   short,
   type MadeUpPage,
   type MadeUpRow,
+  withFirstRowByAi,
 } from "./made-up-photo";
 import type { AiReading } from "./types";
 import { seeBill } from "./whole-bill";
@@ -214,10 +215,13 @@ describe("what the family set right", () => {
 
   test("10. a second correction holds, also of a line that the first one moved", () => {
     const records = [
-      photoRecord({
-        rows: [times("Gauze", 5, 11.7, 53.5), times("Cotton", 2, 10, 26)],
-        totals: [subtotal(78.5)],
-      }),
+      withFirstRowByAi(
+        photoRecord({
+          rows: [times("Gauze", 5, 11.7, 53.5), times("Cotton", 2, 10, 26)],
+          totals: [subtotal(78.5)],
+        }),
+        ...(["Gauze", "5", "11.70", "53.50"] as const),
+      ),
     ];
     let edits = typed(records, [], "Cotton", { amount: "20.00" });
     expect(linesOf(records, edits)).toEqual(["Gauze 58.5", "Cotton 20"]);

@@ -198,6 +198,35 @@ export const readOf = (
   ...more,
 });
 
+/** A cut-out of the first row of the first page, as AI answers. F5 Q4: before that, no amount is corrected. */
+export const firstRowByAi = (
+  name: string,
+  qty: string,
+  rate: string | null,
+  amount: string | null,
+): Extract<AiReading, { only: unknown }> & { page: ReadPage } => ({
+  reader: "ai_2",
+  page: readOf([{ name, section: "Pharmacy", qty, rate, amount }]),
+  only: { want: "rows", ids: ["1.p0"] },
+});
+
+/** The same, in a page that is kept. */
+export const withFirstRowByAi = (
+  record: PageRecord,
+  ...row: Parameters<typeof firstRowByAi>
+): PageRecord => ({
+  ...record,
+  crops: [
+    {
+      want: "rows",
+      why: "rows_disagree",
+      ids: ["1.p0"],
+      around: ["1.p0"],
+      page: firstRowByAi(...row).page,
+    },
+  ],
+});
+
 /** What was seen of each page, before anything is decided. AI saw the first page. */
 export function seenOf(pages: MadeUpPage[], ai: AiReading[] = []): SeenPage[] {
   let before: string | null = null;

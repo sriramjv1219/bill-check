@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { judge, nextFor, type ReadPage } from "@bill-check/core";
 import { items } from "@bill-check/core/items";
-import { aiPage, type Plan } from "../readers/made-up-phone";
+import { aiPage, pageWithRows, type Plan } from "../readers/made-up-phone";
 import {
+  misread,
   ofAi,
   open,
   part,
@@ -128,6 +129,74 @@ describe("S49 doubtful rows on a page that the phone read", () => {
       { stage: "looks", done: 0, all: 4 },
       { stage: "looks", done: 2, all: 4 },
     ]);
+  });
+});
+
+describe("F5 Q4 an amount that both readers have wrong waits for AI", () => {
+  /** Twelve rows and their total. Row 2 is 4.00, and both readers have 94.00. */
+  const page = (...wrong: number[]) => {
+    const seen = misread(pageWithRows(1, 12), 2, ...wrong);
+    const below = Math.max(...seen.words.map(({ top }) => top)) + 2;
+    const word = (text: string, left: number, right: number) => ({
+      ...{ text, left, right, top: below, bottom: below + 1 },
+      ...{ score: null, bold: false },
+    });
+    return {
+      ...seen,
+      words: [
+        ...seen.words,
+        word("Grand Total", 25, 35),
+        word("156.00", 88, 94),
+      ],
+    };
+  };
+  const row2 = (bill: Opened) => amounts(bill)[1];
+
+  test("it goes with the cut-out of its page, and is corrected after that", async () => {
+    const bill = open(photos(1), {
+      sees: () => page(),
+      replies: says([ofAi(part(1, 5))]),
+    });
+    await bill.read();
+    expect(row2(bill)).toBe("94 read_once");
+    await bill.look();
+    expect(requests(bill)).toEqual(["check rows rows_disagree first"]);
+    expect(row2(bill)).toBe("4 adds_up");
+  });
+
+  test("it begins to wait after that cut-out: one more look, and only one", async () => {
+    // The first reader has row 12 wrong too. That hides row 2 until AI has settled it.
+    const bill = await looked(photos(1), {
+      sees: (reader) => (reader === "paddle" ? page(12) : page()),
+      replies: says([ofAi(part(9, 12)), ofAi(part(1, 5))]),
+    });
+    expect(requests(bill)).toEqual([
+      "check rows rows_disagree first",
+      "check rows rows_disagree extra",
+    ]);
+    expect(bill.sent.at(-1)!.body.items).toEqual(["Gauze Swab B"]);
+    expect(row2(bill)).toBe("4 adds_up");
+    expect(evidence(bill).evidence.unsettled.size).toBe(0);
+  });
+
+  test("AI does not see the amount: it is asked once, and nothing is corrected", async () => {
+    const bill = await looked(photos(1), {
+      sees: () => page(),
+      replies: says([ofAi(part(1, 5, { amount: null }))]),
+    });
+    expect(requests(bill)).toHaveLength(1);
+    expect(row2(bill)).toBe("94 read_once");
+    expect(evidence(bill).findings).toEqual([]);
+  });
+
+  test("AI is busy: nothing is corrected, and no point rests on it", async () => {
+    const bill = await looked(photos(1), {
+      sees: () => page(),
+      replies: says(["BUSY"]),
+    });
+    expect(row2(bill)).toBe("94 read_once");
+    expect(evidence(bill).findings).toEqual([]);
+    expect(evidence(bill).unconfirmed.length).toBeGreaterThan(0);
   });
 });
 
