@@ -80,6 +80,7 @@ Example: a medicine is charged on a PDF page. A photo page has a line that one r
 - **Options:** (a) if any mix of its readings would make a point; (b) only if the value shown in the list would make one; (c) every doubtful row.
 - **Choice:** (a). (b) can stay silent about a real error. (c) lists rows that no point could rest on, and the design says not to.
 - **What a family would see:** with (b) a shorter list, with (c) a longer one.
+- **What is still not named:** three or more misreads that act together on one bill. In 24,000 random made-up bills with about ten times the measured mistakes, read by the phone alone, about 50 of 23,600 planted errors were neither shown nor named. No point was wrong. The rows themselves still count as doubtful, so AI is asked about them.
 - **Files:** `packages/core/src/photo/versions.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 

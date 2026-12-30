@@ -558,7 +558,10 @@ function addTotals(
   at: number,
 ): TotalDraft[] {
   let all = drafts;
+  /** What this reading has named so far. */
+  const named = new Set<string>();
   const vote = (one: TotalDraft, value: number) => {
+    named.add(one.id);
     all = all.map((other) =>
       other.id === one.id
         ? { ...other, votes: withVote(other.votes, reader, value) }
@@ -570,10 +573,12 @@ function addTotals(
     value: number,
     more: Pick<TotalDraft, "name" | "of" | "date">,
   ) => {
+    const own = `${page}.${only ? "b" : "a"}${at}.${id}`;
+    named.add(own);
     all = [
       ...all,
       {
-        id: `${page}.${only ? "b" : "a"}${at}.${id}`,
+        id: own,
         page,
         exact: false,
         top: null,
@@ -583,23 +588,29 @@ function addTotals(
       },
     ];
   };
+  /** An earlier look of this AI has it already. A second look at one total does not make two of it. */
+  const isKnown = (is: (one: TotalDraft) => boolean) => {
+    const known = all.find((one) => is(one) && !named.has(one.id));
+    if (known) named.add(known.id);
+    return !!known;
+  };
   for (const [name, text] of Object.entries(read.totals)) {
     const value = toMoney(text);
     if (value === null) continue;
-    const named = (one: TotalDraft) => one.name === name && !one.part;
+    const isIt = (one: TotalDraft) => one.name === name && !one.part;
     // A second "gross" is what has to be paid, see settle().
     const second = all.filter((one) => one.name === "gross" && !one.part)[1];
     const parts = all.filter((one) => one.name === name && one.part);
-    const own = pick(all, reader, value, named);
+    const own = pick(all, reader, value, isIt);
     if (own) vote(own, value);
-    else if (name === "net" && second && !all.some(named)) vote(second, value);
+    else if (name === "net" && second && !all.some(isIt)) vote(second, value);
     else if (parts.length) {
       // A later reading that comes to the same as the parts settles it.
       const isDoubted = !addParts(parts, value, vote);
       all = all.map((one) =>
         parts.some(({ id }) => id === one.id) ? { ...one, isDoubted } : one,
       );
-    } else if (!all.some(named))
+    } else if (!all.some(isIt))
       add(name, value, {
         name: name as TotalDraft["name"],
         of: null,
@@ -609,41 +620,30 @@ function addTotals(
   for (const [i, { section, amount }] of read.subtotals.entries()) {
     const value = toMoney(amount);
     if (value === null) continue;
-    const own = pick(
-      all,
-      reader,
-      value,
-      ({ name, of }) =>
-        name === "subtotal" && isSameHeading(of ?? "", section ?? ""),
-    );
+    const isIt = ({ name, of }: TotalDraft) =>
+      name === "subtotal" && isSameHeading(of ?? "", section ?? "");
+    const own = pick(all, reader, value, isIt);
     if (own) vote(own, value);
-    else add(`s${i}`, value, { name: "subtotal", of: section, date: null });
+    else if (!isKnown(isIt))
+      add(`s${i}`, value, { name: "subtotal", of: section, date: null });
   }
   for (const [i, { ref, date, amount }] of read.receipts.entries()) {
     const value = toMoney(amount);
     if (value === null) continue;
+    const isNumbered = ({ name, of, alsoOf }: TotalDraft) =>
+      name === "receipt" &&
+      !!sameNumber(ref) &&
+      [of, alsoOf].some((one) => sameNumber(one ?? "") === sameNumber(ref));
+    const isAlike = (one: TotalDraft) =>
+      one.name === "receipt" &&
+      has(one, value) &&
+      (!one.of || !ref) &&
+      (!one.date || !date || one.date === date);
     const own =
-      pick(
-        all,
-        reader,
-        value,
-        ({ name, of, alsoOf }) =>
-          name === "receipt" &&
-          !!sameNumber(ref) &&
-          [of, alsoOf].some((one) => sameNumber(one ?? "") === sameNumber(ref)),
-      ) ??
-      pick(
-        all,
-        reader,
-        value,
-        (one) =>
-          one.name === "receipt" &&
-          has(one, value) &&
-          (!one.of || !ref) &&
-          (!one.date || !date || one.date === date),
-      );
+      pick(all, reader, value, isNumbered) ?? pick(all, reader, value, isAlike);
     if (own) vote(own, value);
-    else add(`r${i}`, value, { name: "receipt", of: ref, date });
+    else if (!isKnown(isNumbered) && !isKnown(isAlike))
+      add(`r${i}`, value, { name: "receipt", of: ref, date });
   }
   return all;
 }

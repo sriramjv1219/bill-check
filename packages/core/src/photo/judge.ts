@@ -255,9 +255,11 @@ export function judge(
     );
   const versions = versionsOf(seen).map((pages) => found(run(pages)!));
   const held = versions.map((findings) => new Set(findings.map(sameAs)));
-  const [dearer, aboveMrp, longest] = worstOf(seen).map((pages) =>
-    found(run(pages)!),
-  );
+  const { dearer, aboveMrp, longest } = worstOf(seen);
+  const inAny = (versions: SeenPage[][], ...checkIds: Finding["checkId"][]) =>
+    versions
+      .flatMap((pages) => found(run(pages)!))
+      .filter(({ checkId }) => checkIds.includes(checkId));
   const [twice, twoRates] = pairsOf(seen).map((pages) => found(run(pages)!));
 
   const corrected = Object.keys(record.corrected ?? {});
@@ -333,11 +335,9 @@ export function judge(
   for (const finding of [
     ...verdicts.map(({ finding }) => finding),
     ...versions.flat(),
-    ...dearer!.filter(({ checkId }) => checkId === "CAL-01"),
-    ...aboveMrp!.filter(({ checkId }) => ["RX-01", "CON-04"].includes(checkId)),
-    ...longest!.filter(({ checkId }) =>
-      ["LOS-01", "ROOM-OVERLAP", "DAILY-EXCESS"].includes(checkId),
-    ),
+    ...inAny(dearer, "CAL-01"),
+    ...inAny(aboveMrp, "RX-01", "CON-04"),
+    ...inAny(longest, "LOS-01", "ROOM-OVERLAP", "DAILY-EXCESS"),
     ...twice!.filter(({ checkId }) => checkId === "DUP-01"),
     ...twoRates!.filter(({ checkId }) => ["RX-03", "RM-02"].includes(checkId)),
   ])

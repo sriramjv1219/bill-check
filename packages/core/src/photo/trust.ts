@@ -65,11 +65,18 @@ function withProof(
 const isFixed = (row: SeenRow) =>
   row.exact || three.some((name) => row.figures[name]?.trust === "corrected");
 
+/**
+ * With a discount or a tax of its own, a line does not have to come to quantity x rate. Then the sum speaks against what
+ * was read: a rate that is misread as the amount with its tax would fit.
+ */
+const isPlain = ({ figures }: SeenRow) =>
+  ![figures.discount, figures.tax].some((figure) =>
+    figure?.votes.some(({ value }) => value),
+  );
+
 /** One reading's quantity x rate is its amount, to the paisa, and no other reading says anything else. */
 export function byProduct(row: SeenRow): SeenRow {
-  if (isFixed(row)) return row;
-  // With a discount of its own, a line does not come to quantity x rate. Then the sum speaks against the amount.
-  if (row.figures.discount?.votes.some(({ value }) => value)) return row;
+  if (isFixed(row) || !isPlain(row)) return row;
   for (const reader of readers) {
     const own = threeOf(row, reader);
     if (!own || !multiplies(own)) continue;
@@ -100,6 +107,7 @@ export function byPrintedTotal(group: Group): SeenRow | null {
     !row ||
     open.length > 1 ||
     isFixed(row) ||
+    !isPlain(row) ||
     !isSeenTwice(row) ||
     !row.readers.some((reader) => reader.startsWith("ai"))
   )

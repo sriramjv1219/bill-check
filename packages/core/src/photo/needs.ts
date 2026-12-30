@@ -1,8 +1,9 @@
 import type { Category } from "../categories";
-import { returnedOn } from "../checks/shared";
+import { nameOf, returnedOn } from "../checks/shared";
 import { isCharged, isRoom } from "../checks/stay";
 import type { CheckBill, CheckLine, Finding } from "../checks/types";
 import type { TotalName } from "../schema";
+import { alike } from "../device-reading/columns";
 import { sameNumber } from "./drafts";
 import { totalsOf } from "./money";
 import { billTypeOf, pageFor, stayFields, type StayField } from "./stay";
@@ -206,20 +207,29 @@ export function totalsBehind({
     : ["gross", "discount", "tax", "roundOff", "net"];
 }
 
-/** The readers have two numbers for a receipt, and another one is of the same amount: it can be one, printed twice. */
+/** Two receipts that can be one on paper, printed or photographed twice. CAL-06 compares their numbers as they are. */
+function canBeOneReceipt(one: SeenTotal, other: SeenTotal): boolean {
+  if (one.exact && other.exact) return false;
+  const numbersOf = ({ of, alsoOf }: SeenTotal) =>
+    [of, alsoOf].flatMap((text) => sameNumber(text ?? "") || []);
+  const [a, b] = [numbersOf(one), numbersOf(other)];
+  // RO121 and R0121 are one number.
+  if (a.some((number) => b.includes(number))) return true;
+  const isAmount =
+    Math.abs(one.figure.value ?? 0) === Math.abs(other.figure.value ?? 0);
+  const isUnclear = (numbers: string[]) => new Set(numbers).size !== 1;
+  const isOtherDay = !!one.date && !!other.date && one.date !== other.date;
+  return isAmount && !isOtherDay && (isUnclear(a) || isUnclear(b));
+}
+
 function receiptNeeds(all: SeenTotal[]): Need[] {
   const receipts = all.filter(({ name }) => name === "receipt");
   return receipts.map((one) => {
     const need = totalNeed(one);
-    const isOneNumber =
-      one.alsoOf === undefined ||
-      sameNumber(one.alsoOf ?? "") === sameNumber(one.of ?? "");
     const hasTwin = receipts.some(
-      (other) =>
-        other !== one &&
-        Math.abs(other.figure.value ?? 0) === Math.abs(one.figure.value ?? 0),
+      (other) => other !== one && canBeOneReceipt(one, other),
     );
-    return { ...need, isSure: need.isSure && (isOneNumber || !hasTwin) };
+    return { ...need, isSure: need.isSure && !hasTwin };
   });
 }
 
@@ -293,40 +303,86 @@ function totalNeeds(
 }
 
 /** Checks about one row, or about two rooms that are both named. What was given back does not end them. */
-const withoutReturns = ["CAL-01", "RX-01", "CON-04", "RM-02", "UNEXPLAINED"];
+/** So alike are two readings of one name. */
+const likelySame = 0.7;
+
+/** The names that any reading has for a row. */
+const namesOf = ({ text }: SeenRow) =>
+  [text.value, ...text.votes.map(({ value }) => value)].flatMap((name) =>
+    name ? [name] : [],
+  );
+
+/** Any reading has the same name, or one so alike where the name is not sure: both readers can have a letter wrong. */
+const canBeNamed = (row: SeenRow, one: SeenRow) =>
+  namesOf(row).some((name) =>
+    namesOf(one).some((other) => {
+      const [a, b] = [nameOf({ text: name }), nameOf({ text: other })];
+      return a === b || (!isTrusted(row.text) && alike(a, b) >= likelySame);
+    }),
+  );
 
 /**
- * Rows on which any reading has an amount or a quantity below zero, and any reading a name like that of the point. If it
- * was given back, there is nothing to ask. One reader can have the name right, and another the sign.
+ * Rows on which any reading has an amount or a quantity below zero, and any reading a name like that of the point, if
+ * the row is not clear. If it was given back, there is nothing to ask. One reader can have the name right, and another
+ * the sign. What is clear, the check itself has seen. Only quantity x rate counts whatever was given back.
  */
 function returnNeeds({ checkId, lineIds }: Finding, pages: SeenPage[]): Need[] {
-  if (withoutReturns.includes(checkId)) return [];
+  if (checkId === "CAL-01") return [];
   const own = lineIds.map((id) => rowOfLine(pages, id));
-  const named = (row: SeenRow, amountPaise: number | null) =>
-    [row.text.value, ...row.text.votes.map(({ value }) => value)].flatMap(
-      (text) => (text ? [{ text, amountPaise } as CheckLine] : []),
+  const lineOf = (text: string, amountPaise: number | null) =>
+    ({ text, amountPaise }) as CheckLine;
+  const isSameName = (row: SeenRow, one: SeenRow) => {
+    const returned = returnedOn(namesOf(row).map((text) => lineOf(text, -1)));
+    return (
+      namesOf(one).some((name) => returned(lineOf(name, null))) ||
+      canBeNamed(row, one)
     );
+  };
   return pages
     .flatMap(({ rows }) => rows)
     .filter(
       (row) =>
         !own.includes(row) &&
-        (["qty", "amount"] as const).some((name) => {
-          const figure = row.figures[name];
-          return (
-            !isTrusted(figure) &&
-            figure?.votes.some(({ value }) => Number(value) < 0)
-          );
-        }) &&
-        own.some((one) => named(one, null).some(returnedOn(named(row, -1)))),
+        !row.exact &&
+        (["qty", "amount"] as const).some((name) =>
+          row.figures[name]?.votes.some(({ value }) => Number(value) < 0),
+        ) &&
+        !(
+          isTrusted(row.text) &&
+          isTrusted(row.figures.amount) &&
+          row.figures.amount?.value !== null
+        ) &&
+        own.some((one) => isSameName(row, one)),
     )
     .map((row) => ({
-      name: "amount",
+      name: isTrusted(row.figures.amount) ? "text" : "amount",
       page: row.page,
       photo: true,
       isSure: false,
       row,
     }));
+}
+
+/** The rate of every row of the medicine: one at a third of the others is another pack, and then none is compared. */
+function medicineNeeds(
+  { checkId, lineIds }: Finding,
+  pages: SeenPage[],
+): Need[] {
+  if (checkId !== "RX-03") return [];
+  const own = lineIds.map((id) => rowOfLine(pages, id));
+  const isOtherBatch = ({ figures: { mrp } }: SeenRow) =>
+    isTrusted(mrp) &&
+    isTrusted(own[0]!.figures.mrp) &&
+    mrp?.value !== own[0]!.figures.mrp?.value;
+  return pages
+    .flatMap(({ rows }) => rows)
+    .filter(
+      (row) =>
+        !own.includes(row) &&
+        !isOtherBatch(row) &&
+        own.some((one) => canBeNamed(row, one)),
+    )
+    .flatMap((row) => needOf(row, "rate", checkId));
 }
 
 const ofRooms: Record<string, Field[]> = {
@@ -408,6 +464,7 @@ export function needsOf(
     }),
     ...roomNeeds(finding, pages, bill),
     ...returnNeeds(finding, pages),
+    ...medicineNeeds(finding, pages),
     ...(ofStay.includes(checkId) ? stayNeeds(pages, corrected) : []),
   ];
 }

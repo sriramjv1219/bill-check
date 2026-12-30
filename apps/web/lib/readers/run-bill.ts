@@ -764,7 +764,8 @@ export async function runBill(
         continue;
       }
       // How much of a page is doubtful can depend on every other page, so it is known once the phone is done.
-      await findDoubts();
+      // F5 Q18: assumed. A family that went on to the bill check may have set something right. That alone sends nothing.
+      if (!bill().firstLookLeft) await findDoubts();
       const tasks = waiting().flatMap((index): Task[] => {
         const reading = next(index);
         return reading.do === "ai" ? [{ index, next: reading }] : [];

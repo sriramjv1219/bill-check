@@ -1,6 +1,8 @@
 import type { Reader } from "../schema";
 import { nameOf } from "../checks/shared";
+import { nightsBetween } from "../bill";
 import { isLacking } from "./groups";
+import { stayFields, type StayField } from "./stay";
 import type { Figure, SeenPage, SeenRow, SeenTotal } from "./types";
 import { isSeenTwice, isTrusted, readBy } from "./votes";
 
@@ -124,33 +126,94 @@ const numbersOf = (figure: Figure<unknown>) =>
     typeof value === "number" ? [value] : [],
   );
 
+/** What each figure is in a version. "open" ones can be anything, because the right figure can be the one nobody read. */
+type Way = { low?: string[]; high?: string[]; open?: string[] };
 const choose =
-  (low: readonly string[], high: readonly string[]): Pick =>
+  ({ low = [], high = [], open = [] }: Way, names: Pick): Pick =>
   <T>(figure: Figure<T>, name: string) => {
+    if (open.includes(name)) return null;
     const values = numbersOf(figure);
-    if (!values.length) return figure.value;
+    if (!values.length) return names(figure, name);
     if (low.includes(name)) return Math.min(...values) as T;
     return high.includes(name) ? (Math.max(...values) as T) : figure.value;
   };
 
-/**
- * F5 Q7: assumed. The mixes of all readings that are most likely to make a point about one row: too much for quantity x
- * rate, and a rate too high for the MRP. If these make none, no mix does. They only tell what is possible.
- * F5 Q6: assumed. So a row with an MRP that one reader found is named only if that MRP is below the rate.
- */
-export const worstOf = (pages: SeenPage[]): SeenPage[][] =>
-  [
-    choose(["qty", "rate"], ["amount"]),
-    choose(["qty", "mrp"], ["rate", "amount"]),
-    // As many days as any reading has.
-    choose([], ["qty"]),
-  ].map((pick) =>
-    pages.map((page) =>
-      page.photo
-        ? { ...page, rows: page.rows.map((row) => rowWith(row, pick)) }
-        : page,
+/** The names as they are shown, and as each reader has them that saw another one. */
+function namings(pages: SeenPage[]): Pick[] {
+  const others = new Set(
+    pages.flatMap(({ photo, rows }) =>
+      photo
+        ? rows.flatMap(({ text }) =>
+            isTrusted(text)
+              ? []
+              : text.votes.flatMap(({ reader, value }) =>
+                  value !== null && value !== text.value ? [reader] : [],
+                ),
+          )
+        : [],
     ),
   );
+  return [
+    ({ value }) => value,
+    ...[...others].map(
+      (reader): Pick =>
+        (figure, name) =>
+          name === "text" ? byReader(reader)(figure, name) : figure.value,
+    ),
+  ];
+}
+
+/** The shortest stay that the readings allow, with the admission of one and the discharge of another. */
+function withShortestStay(pages: SeenPage[]): SeenPage[] {
+  const [first, last] = stayFields(pages);
+  const datesOf = (name: StayField) => {
+    const figures = pages.map((page) => page[name]);
+    const sure = figures.filter((one) => one.value !== null && isTrusted(one));
+    return [...new Set((sure.length ? sure : figures).flatMap(canBe))];
+  };
+  const [found] = datesOf(first)
+    .flatMap((from) => datesOf(last).map((to) => ({ from, to })))
+    .flatMap(({ from, to }) => {
+      const nights = nightsBetween(from, to);
+      return nights === null ? [] : [{ from, to, nights }];
+    })
+    .sort((a, b) => a.nights - b.nights);
+  if (!found) return pages;
+  const one = (figure: Figure<string>, value: string) =>
+    figure.value === null ? figure : as(figure, value);
+  return pages.map((page) => ({
+    ...page,
+    [first]: one(page[first], found.from),
+    [last]: one(page[last], found.to),
+  }));
+}
+
+/**
+ * F5 Q7: assumed. The mixes of all readings that are most likely to make a point about one row: too much for quantity x
+ * rate, a rate too high for the MRP, and too many days for the stay. If these make none, no mix does. They only tell what
+ * is possible.
+ * F5 Q6: assumed. So a row with an MRP that one reader found is named only if that MRP is below the rate.
+ */
+export function worstOf(pages: SeenPage[]) {
+  const names = namings(pages);
+  const by = (way: Way, of = pages) =>
+    names.map((naming) =>
+      of.map((page) =>
+        page.photo
+          ? {
+              ...page,
+              rows: page.rows.map((row) => rowWith(row, choose(way, naming))),
+            }
+          : page,
+      ),
+    );
+  return {
+    dearer: by({ low: ["qty", "rate"], high: ["amount"] }),
+    // A quantity or amount that is misread can hide it, also if the right one was not read at all.
+    aboveMrp: by({ low: ["mrp"], high: ["rate"], open: ["qty", "amount"] }),
+    longest: by({ high: ["qty"] }, withShortestStay(pages)),
+  };
+}
 
 const together = ["qty", "rate", "amount", "mrp"] as const;
 type Shared = Partial<Record<string, unknown>>;
