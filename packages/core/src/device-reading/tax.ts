@@ -56,7 +56,8 @@ export function halvesMatch(columns: TaxColumn[]): boolean {
 export function taxOfRow(
   cells: { text: string; column: TaxColumn }[],
 ): string | null {
-  if (cells.length === 1) return cells[0]!.text;
+  // No figure is not a tax of zero.
+  if (cells.length <= 1) return cells[0]?.text ?? null;
   const percentOf = (text: string) =>
     /^(\d{1,2}(?:\.\d{1,2})?)\s*%?$/.exec(text.trim())?.[1];
   const kind = ({ text, column }: (typeof cells)[number]) =>
@@ -66,9 +67,15 @@ export function taxOfRow(
   const percents = cells.filter((cell) => kind(cell) === "percent");
   // Every percentage needs the amount of its own tax. "Cess Amt" says nothing of "IGST %".
   const inRupees = new Set(amounts.map(({ column }) => column.name));
+  // "GST %" has its rupees in "IGST Amt", or in "CGST Amt" and "SGST Amt" together.
+  const whole =
+    inRupees.has("igst") || (inRupees.has("cgst") && inRupees.has("sgst"));
   if (
     amounts.length &&
-    percents.every(({ column }) => inRupees.has(column.name))
+    percents.every(
+      ({ column: { name } }) =>
+        inRupees.has(name) || ((name === "gst" || name === "tax") && whole),
+    )
   ) {
     const paise = amounts.map(({ text }) => toMoney(text));
     return paise.some((one) => one === null)

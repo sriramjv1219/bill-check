@@ -41,12 +41,18 @@ describe("S37.5 Q21 columns of the tax", () => {
       ),
     ).toBe("300.00");
     expect(taxOfRow(cells(["GST", "5.00"]))).toBe("5.00");
+    expect(
+      taxOfRow(
+        cells(["GST %", "5"], ["CGST Amt", "150.00"], ["SGST Amt", "150.00"]),
+      ),
+    ).toBe("300.00");
+    expect(taxOfRow([])).toBeNull();
   });
 
   test("give nothing where a figure can be missing or its kind is not said", () => {
     expect(taxOfRow(cells(["CGST", "150.00"], ["SGST", "150.00"]))).toBeNull();
     expect(
-      taxOfRow(cells(["CGST %", "2.5"], ["SGST %", "2.5"], ["GST Amt", "3"])),
+      taxOfRow(cells(["CGST %", "2.5"], ["SGST %", "2.5"], ["Cess Amt", "3"])),
     ).toBeNull();
     expect(halvesMatch([taxColumnOf("CGST %")!])).toBe(false);
   });

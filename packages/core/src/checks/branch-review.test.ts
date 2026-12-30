@@ -281,3 +281,46 @@ test("S37.1 Q21 a tax heading close to Amount leaves the amount its column", () 
   expect(page.rows).toHaveLength(12);
   expect(page.rows[0]!.tax).toBe("5%");
 });
+
+test("S37.5 Q21 CGST and Amt as two texts are the heading of one column", () => {
+  const text = pageOf([
+    {
+      no: "#",
+      date: "Date",
+      name: "Particulars",
+      qty: "Qty",
+      rate: "Rate",
+      mrp: "CGST",
+      extra: "SGST",
+      amount: "Amount",
+    },
+    ...Array.from({ length: 5 }, (_, i) => ({
+      no: String(i + 1),
+      date: "07-10-26",
+      name: `Item ${String.fromCharCode(65 + i)}`,
+      qty: "10",
+      rate: "100.00",
+      mrp: i ? "0" : "25",
+      extra: i ? "0" : "25",
+      amount: i ? "1000.00" : "1050.00",
+    })),
+  ]);
+  // "Amt" stands a little after each tax, and the last columns move right to make room.
+  const words = text.words.flatMap((word) => {
+    const moved = { 87: 8, 94: 14 }[word.right] ?? 0;
+    const one = { ...word, left: word.left + moved, right: word.right + moved };
+    return ["CGST", "SGST"].includes(word.text)
+      ? [
+          one,
+          {
+            ...one,
+            text: "Amt",
+            left: one.right + 0.6,
+            right: one.right + 3.3,
+          },
+        ]
+      : [one];
+  });
+  const { page } = readPdfPage({ ...text, words }, firstPage);
+  expect(page.rows[0]!.tax).toBe("50.00");
+});

@@ -259,6 +259,20 @@ describe("CAL-07", () => {
       expect(with_({ balance: 50_000 }, changes).reasons).toContain(
         "payments_unclear",
       );
+    // "Paid by Patient" with the advance in it, and two payments that are the advance.
+    expect(
+      with_({ balance: 30_000 }, { paymentsPaise: [70_000] }).reasons,
+    ).toContain("payments_unclear");
+    expect(
+      with_(
+        { credited: 30_000, balance: 70_100 },
+        { paymentsPaise: [10_000, 20_000] },
+      ).reasons,
+    ).toContain("payments_unclear");
+    // A payment of nothing changes nothing.
+    expect(
+      with_({ balance: 20_000 }, { paymentsPaise: [50_000, 20_000, 0] }),
+    ).toEqual({ found: [], reasons: [] });
     // The amount to pay is after a payment already.
     expect(with_({ net: 50_000, balance: 30_000 }).reasons).toContain(
       "totals_unclear",

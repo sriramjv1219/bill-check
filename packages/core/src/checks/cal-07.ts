@@ -89,19 +89,25 @@ function mayCountTwice(
 ) {
   // More payments than this are not tried one by one.
   if (paymentsPaise.length > 8) return true;
-  const paid = [Math.abs(credited), ...receipts.map(({ paise }) => paise)];
-  if (paymentsPaise.some((one) => paid.includes(one))) return true;
-  const some = paymentsPaise.reduce<number[][]>(
+  const payments = paymentsPaise.filter((one) => one !== 0);
+  // Every choice of the payments, from none of them to all of them.
+  const choices = payments.reduce<number[][]>(
     (all, one) => [...all, ...all.map((set) => [...set, one])],
     [[]],
   );
-  return some
-    .filter((set) => set.length < paymentsPaise.length)
-    .some(
-      (set) =>
-        Math.abs(totals.net! - Math.abs(credited) - sum(set) - balance) <=
-        allowance,
+  const paid = [Math.abs(credited), ...receipts.map(({ paise }) => paise)];
+  const holds = (due: number) => Math.abs(due - balance) <= allowance;
+  return choices.some((set) => {
+    if (!set.length) return holds(totals.net! - Math.abs(credited));
+    const all = sum(set);
+    return (
+      paid.includes(all) ||
+      // A payment that has the advance in it.
+      holds(totals.net! - all) ||
+      (set.length < payments.length &&
+        holds(totals.net! - Math.abs(credited) - all))
     );
+  });
 }
 
 /** The amount to pay less the advance and the other payments against the balance. */
