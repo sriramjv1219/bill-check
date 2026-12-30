@@ -93,6 +93,8 @@ export type CheckLine = {
   tax: Less | null;
   /** Figures that are printed, but could not be read as a number. */
   unreadFigures: ("qty" | "rate" | "mrp")[];
+  /** On a photo: a figure with paise on the row belongs to no column that we know. */
+  unplaced?: boolean;
   /** The family changed it. */
   corrected: boolean;
 };
@@ -153,6 +155,7 @@ export type Reason =
   | "part_discount"
   | "hours"
   | "figure_not_read"
+  | "unplaced_figure"
   | "nested_subtotals"
   | "payments_unclear"
   | "totals_unclear"

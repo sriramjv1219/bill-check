@@ -1,0 +1,206 @@
+import type { Target } from "../device-reading/ladder";
+import type { Doubts, LookTarget, PageRecord } from "../reading";
+import { dueOf, groupsOf, isLacking, sumOf } from "./groups";
+import type { Need } from "./needs";
+import type { Figure, SeenPage, SeenRow } from "./types";
+import { isTrusted } from "./votes";
+
+// What is still doubtful, and has to be looked at once more. A doubtful figure that no check needs starts nothing.
+// F5 Q13: assumed. The targets are also what a family sees counted: the rows, the totals, and the stay dates as one.
+
+export type Evidence = {
+  /** For each page that the phone read. nextReading decides what becomes of them. */
+  pages: Map<number, Doubts>;
+  /** For the pages that AI read whole, and for amounts to confirm. That is for nextStep. */
+  doubtful: LookTarget[];
+  toConfirm: LookTarget[];
+};
+
+/** The stay dates are asked about as one thing. */
+export const stay = "stay";
+
+const three = ["qty", "rate", "amount"] as const;
+
+const hasDoubt = (row: SeenRow) =>
+  three.some((name) => row.figures[name] && !isTrusted(row.figures[name]));
+
+/** An MRP on which the readings do not agree, and one of them would make a point. */
+function hasDoubtfulMrp({ figures: { mrp, rate } }: SeenRow): boolean {
+  if (!mrp || isTrusted(mrp)) return false;
+  const numbers = (figure: Figure<number | string> | undefined) =>
+    (figure?.votes ?? []).flatMap(({ value }) =>
+      typeof value === "number" ? [value] : [],
+    );
+  const rates = isTrusted(rate) ? [Number(rate!.value)] : numbers(rate);
+  return numbers(mrp).some((one) => rates.some((rate) => one <= rate));
+}
+
+type StayDates = { from: string | null; to: string | null };
+
+/** A date on which the readings do not agree, and that a check would act on. */
+function hasDoubtfulDate(
+  row: SeenRow,
+  others: SeenRow[],
+  dates: StayDates,
+  hasDates: boolean,
+): boolean {
+  return [row.from, row.to].some((figure) => {
+    if (isTrusted(figure)) return false;
+    const seen = figure.votes.flatMap(({ value }) => value ?? []);
+    // On a page that prints dates, somebody should have seen one.
+    if (!seen.length) return hasDates && figure === row.from;
+    const isOutside = seen.some(
+      (date) =>
+        (dates.from && date < dates.from) || (dates.to && date > dates.to),
+    );
+    const isRepeat = others.some(
+      (other) =>
+        other !== row &&
+        other.text.value === row.text.value &&
+        other.figures.rate?.value === row.figures.rate?.value &&
+        seen.some((date) =>
+          other.from.votes.some(({ value }) => value === date),
+        ),
+    );
+    return isOutside || isRepeat;
+  });
+}
+
+const firstOf = (
+  pages: SeenPage[],
+  of: (page: SeenPage) => Figure<string>,
+): SeenPage | undefined => {
+  const seen = pages.filter((page) => of(page).value !== null);
+  return seen.find((page) => isTrusted(of(page))) ?? seen[0];
+};
+
+/** The photo page on which the stay dates have to be read once more, or null. */
+function pageOfStay(
+  pages: SeenPage[],
+  corrected: readonly string[],
+): number | null {
+  // Nothing on the bill has a date or is charged by the day.
+  if (!pages.some(({ rows }) => rows.some(({ from }) => from.value)))
+    return null;
+  const first = pages.find(({ photo }) => photo)?.number ?? null;
+  for (const name of ["admitted", "discharged"] as const) {
+    if (corrected.includes(name)) continue;
+    const page = firstOf(pages, (page) => page[name]);
+    if (!page) return pages[0]!.photo ? first : null;
+    if (!isTrusted(page[name])) return page.number;
+  }
+  return null;
+}
+
+const whyOf = {
+  rows: "rows_disagree",
+  totals: "total_doubtful",
+  dates: "dates_doubtful",
+} as const;
+
+/** In the order in which they are asked. */
+function targets(
+  rows: Iterable<string>,
+  totals: Iterable<string>,
+  hasStay: boolean,
+): Target[] {
+  const all = {
+    rows: [...rows],
+    totals: [...totals],
+    dates: hasStay ? [stay] : [],
+  };
+  return (["rows", "totals", "dates"] as const).flatMap((want) =>
+    all[want].length ? [{ want, why: whyOf[want], ids: all[want] }] : [],
+  );
+}
+
+/** "needs" is what the possible points rest on that could not be confirmed. */
+export function doubtsOf(
+  records: PageRecord[],
+  pages: SeenPage[],
+  needs: Need[],
+  corrected: readonly string[],
+): Omit<Evidence, "toConfirm"> {
+  const unsure = needs.filter(({ isSure, photo }) => photo && !isSure);
+  const rowsNeeded = new Set(unsure.flatMap(({ row }) => row?.id ?? []));
+  const names = new Set(
+    unsure.flatMap(({ row, name }) => (row && name === "text" ? [row.id] : [])),
+  );
+  const stayPage = pageOfStay(pages, corrected);
+  const all = pages.flatMap(({ rows }) => rows);
+  const dates = {
+    from: firstOf(pages, ({ admitted }) => admitted)?.admitted.value ?? null,
+    to:
+      firstOf(pages, ({ discharged }) => discharged)?.discharged.value ?? null,
+  };
+  const groups = groupsOf(pages);
+  const offRows = new Set(
+    groups
+      .filter((group) => {
+        const due = group.blocked ? null : dueOf(group);
+        return due !== null && due !== sumOf(group.rows);
+      })
+      .flatMap(({ rows }) => rows.filter(hasDoubt).map(({ id }) => id)),
+  );
+  const lacking = new Set(
+    groups.flatMap(({ rows, totals }) =>
+      totals.length ? rows.filter(isLacking).map(({ id }) => id) : [],
+    ),
+  );
+  const totalsOn = (page: SeenPage) => {
+    const own = unsure.filter((need) => need.page === page.number);
+    const discount = page.totals.find(({ name }) => name === "discount");
+    return new Set(
+      own.flatMap(({ total, name }) =>
+        total
+          ? [total.id]
+          : name === "percent"
+            ? [discount?.id ?? `${page.number}.percent`]
+            : [],
+      ),
+    );
+  };
+
+  const found: Omit<Evidence, "toConfirm"> = { pages: new Map(), doubtful: [] };
+  for (const [i, page] of pages.entries()) {
+    const { results, crops = [] } = records[i]!;
+    if (!page.photo) continue;
+    const hasStay = stayPage === page.number;
+    if (results.O3?.ok) {
+      const rows = page.rows.filter(
+        ({ id }) => rowsNeeded.has(id) || offRows.has(id) || lacking.has(id),
+      );
+      found.doubtful.push(
+        ...targets(
+          rows.map(({ id }) => id),
+          totalsOn(page),
+          hasStay,
+        ).map((target) => ({ ...target, page: page.number })),
+      );
+      continue;
+    }
+    if (!results.O1?.ok) continue;
+    const hasDates = page.rows.some(({ from }) => from.value !== null);
+    const rows = page.rows.filter(
+      (row) =>
+        hasDoubt(row) ||
+        row.leftOver ||
+        names.has(row.id) ||
+        hasDoubtfulMrp(row) ||
+        hasDoubtfulDate(row, all, dates, hasDates),
+    );
+    // What a cut-out was already sent for is not asked again.
+    const isOpen = (want: Target["want"]) => (id: string) =>
+      !crops.some((crop) => crop.want === want && crop.ids.includes(id));
+    found.pages.set(page.number, {
+      rows: page.rows.length,
+      doubtful: rows.length,
+      targets: targets(
+        rows.map(({ id }) => id).filter(isOpen("rows")),
+        [...totalsOn(page)].filter(isOpen("totals")),
+        hasStay && isOpen("dates")(stay),
+      ),
+    });
+  }
+  return found;
+}

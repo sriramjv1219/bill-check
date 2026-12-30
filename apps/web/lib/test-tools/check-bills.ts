@@ -9,6 +9,7 @@ import {
   toCheckBill,
   type Carry,
   type CheckBill,
+  type Checked,
   type CheckId,
   type PageRecord,
   type RulesFile,
@@ -140,7 +141,13 @@ export type Score = {
 
 /** One row for each check. "Extra" is a point that no answer key expects. */
 export function scoreSheet(
-  bills: { key: Answers; bill: CheckBill; lineNo: (id: string) => number }[],
+  bills: {
+    key: Answers;
+    bill: CheckBill;
+    lineNo: (id: string) => number;
+    /** The points of a photo bill, which are not only what the checks say. */
+    checked?: Checked;
+  }[],
 ) {
   const sheet = Object.fromEntries(
     checkIds.map((id) => [
@@ -155,8 +162,8 @@ export function scoreSheet(
       },
     ]),
   ) as unknown as Record<CheckId, Score>;
-  for (const { key, bill, lineNo } of bills) {
-    const { findings, notRun } = runChecks(bill, allLive);
+  for (const { key, bill, lineNo, checked } of bills) {
+    const { findings, notRun } = checked ?? runChecks(bill, allLive);
     const { expected_findings = [], may_also_flag = [] } = key;
     for (const id of checkIds) {
       const score = sheet[id];

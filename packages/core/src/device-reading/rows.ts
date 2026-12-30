@@ -891,7 +891,10 @@ export function readEntries(
     );
     if (receiptsHeading) {
       inReceipts = true;
-      inAdvances = /advance|deposit/i.test(receiptsHeading.text);
+      // A photo has "ADVANCE" and "RECEIPTS" as two pieces.
+      inAdvances = /advance|deposit/i.test(
+        loose ? textOf(line.pieces) : receiptsHeading.text,
+      );
     }
     if (!columns.length) continue;
     const row = readRow(line, columns, height, section, loose);

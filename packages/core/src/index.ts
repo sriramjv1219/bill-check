@@ -56,3 +56,6 @@ export * from "./photo/types";
 export { isTrusted } from "./photo/votes";
 export { seePage } from "./photo/see-page";
 export { settleBill } from "./photo/settle-bill";
+export { judge, type Judged, type Unconfirmed } from "./photo/judge";
+export { nextStep, type BillState, type NextStep } from "./next-step";
+export { seeBill } from "./photo/whole-bill";

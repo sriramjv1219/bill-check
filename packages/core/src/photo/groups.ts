@@ -65,7 +65,7 @@ export function withOneNameEach(pages: SeenPage[]): SeenPage[] {
 }
 
 /** Both readers of the phone saw it, AI read the page without it, and no second look has found it. */
-const isLacking = ({ readers, lackedBy }: SeenRow) =>
+export const isLacking = ({ readers, lackedBy }: SeenRow) =>
   lackedBy.includes("ai_1") &&
   readers.includes("paddle") &&
   readers.includes("tesseract") &&

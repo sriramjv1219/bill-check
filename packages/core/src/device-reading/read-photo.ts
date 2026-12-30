@@ -58,8 +58,25 @@ export type Notes = Pick<
   | "partDiscount"
 >;
 
-function notesOf({ layout, entries }: PhotoText): Notes {
-  const page = toPage(layout, entries, { pdfCheck: null });
+/**
+ * What a reader noted. A receipt stands in the list of advances if either reader found the heading of that list above
+ * it: the other one only missed the heading.
+ */
+function notesOf({ layout, entries }: PhotoText, other: PhotoText): Notes {
+  const isListed = ({ line }: { line: { top: number; bottom: number } }) =>
+    other.entries.some(
+      (one) =>
+        one.is === "receipt" &&
+        one.listed &&
+        one.line.top < line.bottom &&
+        one.line.bottom > line.top,
+    );
+  const known = entries.map((entry) =>
+    entry.is === "receipt" && isListed(entry)
+      ? { ...entry, listed: true }
+      : entry,
+  );
+  const page = toPage(layout, known, { pdfCheck: null });
   const { otherPayments, payments, advanceUnclear, taxUnclear } = page;
   return {
     discountPercent: page.discountPercent,
@@ -142,7 +159,13 @@ export function readPhotoPage(
         )[0] ?? null,
     notes: (["paddle", "tesseract"] as const)
       .filter((reader) => seen[reader])
-      .map((reader) => ({ reader, ...notesOf(readings[reader]) })),
+      .map((reader) => ({
+        reader,
+        ...notesOf(
+          readings[reader],
+          readings[reader === "paddle" ? "tesseract" : "paddle"],
+        ),
+      })),
     carry: {
       ...carry,
       // The headings of the page before go on only if this page has none.

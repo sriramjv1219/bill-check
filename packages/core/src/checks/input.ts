@@ -99,6 +99,7 @@ function checkLine(
   at: number,
   items: Items,
   rows: ReadRow[],
+  isUnplaced: boolean,
 ): CheckLine {
   const item = line.itemId ? items.find(line.text) : null;
   const { printed } = line;
@@ -129,6 +130,7 @@ function checkLine(
       ...unreadOnRow(line, rows),
       ...(printed?.mrp && mrpPaise === null ? (["mrp"] as const) : []),
     ],
+    ...(isUnplaced && { unplaced: true }),
     corrected: !!line.corrected,
   };
 }
@@ -167,14 +169,14 @@ function isProven(
   )
     return true;
   if (!hasTotal) return false;
-  // A number on a photo counts if two readings agree on it.
-  const isSure = seen?.every(({ rows }) =>
-    rows.every(({ serialTwice }) => serialTwice),
-  );
+  // A number on a photo counts if two readings agree on it. Between two that do, and that are as many rows apart as
+  // their numbers, no row can be missing.
+  const rows = seen?.flatMap(({ rows }) => rows);
+  const isSure = (i: number) => !rows || rows[i]!.serialTwice;
   if (
-    isSure !== false &&
     lines.length > 0 &&
-    lines.every(({ serial }, i) => serial === i + 1)
+    isSure(lines.length - 1) &&
+    lines.every(({ serial }, i) => serial === i + 1 || !isSure(i))
   )
     return true;
   // Whoever took photos can have left one out.
@@ -291,7 +293,13 @@ export function toCheckBill(
   const lines = bill.pages.flatMap((page) => {
     const { page: read, isPhoto } = pages[page.number - 1]!;
     return page.lines.map((line, i) =>
-      checkLine(line, i + 1, items, rowsOfLine(line, read, isPhoto)),
+      checkLine(
+        line,
+        i + 1,
+        items,
+        rowsOfLine(line, read, isPhoto),
+        isPhoto && !!seen?.[page.number - 1]?.rows[i]?.leftOver,
+      ),
     );
   });
   const reads = pages.map(({ page }) => page);
