@@ -39,6 +39,8 @@ export type Label = {
 
 /** One planted mistake: a figure of a line, a total by its name, or a stay date. */
 export type Misread = {
+  /** The file it is about, for a check with more than one made-up bill. Without it, the mistake is on every bill. */
+  file?: string;
   page: number;
   /** The number of a line. Without it, "field" names a total, "admitted" or "discharged". */
   line?: number;
@@ -80,26 +82,30 @@ const kept = ["gone", "twice"];
 
 /** Why a misread would change nothing. Such a test would pass without what it is about. */
 function whyNothing(
-  { line, field, value }: Misread,
+  { line, field, value, looks }: Misread,
   page: ReadPage | null,
   { notPrinted = [] }: Pick<Key, "notPrinted">,
 ): string | null {
   if (!page) return "no such page";
+  if (looks && !looks.length) return "in no look";
+  const orSame = (now: string | null | undefined) =>
+    (now ?? null) === value ? "it is printed so" : null;
   if (line !== undefined) {
     const row = page.rows.find(({ serial }) => serial === line);
     if (!row) return "no such line";
     if (kept.includes(value ?? "")) return null;
     if (!(field in row)) return "no such field";
-    return notPrinted.includes(field as keyof ReadRow) ? "not printed" : null;
+    if (notPrinted.includes(field as keyof ReadRow)) return "not printed";
+    return orSame(row[field as keyof ReadRow] as string | null);
   }
   if (kept.includes(value ?? "")) return "no line";
   if (field === "admitted" || field === "discharged")
-    return page.header ? null : "no dates on this page";
-  const isThere =
-    page.subtotals.some(({ section }) => section === field) ||
-    page.receipts.some(({ ref }) => ref === field) ||
-    field in page.totals;
-  return isThere ? null : "no such total";
+    return page.header ? orSame(page.header[field]) : "no dates on this page";
+  const printed =
+    page.subtotals.find(({ section }) => section === field)?.amount ??
+    page.receipts.find(({ ref }) => ref === field)?.amount ??
+    page.totals[field as TotalName];
+  return printed === undefined ? "no such total" : orSame(printed);
 }
 
 /** The page with the mistakes that this look makes. */
@@ -259,9 +265,18 @@ export function standIn(keys: () => Promise<Key[]>): Server {
     tag: "made-up",
     async read(asked, request) {
       const label = labelOf(request);
-      const { file, page = 1, half, parts, misreads = [] } = label;
+      const { file, page = 1, half, parts } = label;
       const key = (await keys()).find(({ files }) => files.includes(file!));
-      if (!key) throw new Refusal("UNREADABLE");
+      const all = label.misreads ?? [];
+      if (!key) {
+        // A mistake planned for a file that nobody knows would look like an AI that cannot read it.
+        if (all.some((one) => !one.file || one.file === file))
+          throw new MistakeOfTest(`${file} is not known`);
+        throw new Refusal("UNREADABLE");
+      }
+      const misreads = all.filter(
+        (one) => !one.file || key.files.includes(one.file),
+      );
       const number = key.files.length > 1 ? key.files.indexOf(file!) + 1 : page;
       for (const one of misreads) {
         const isPage = one.page >= 1 && one.page <= key.pages;

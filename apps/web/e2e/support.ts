@@ -167,7 +167,12 @@ export const stored = (page: Page) =>
     const all: Record<string, unknown> = {
       cookies: document.cookie,
       localStorage: { ...localStorage },
-      sessionStorage: { ...sessionStorage },
+      // Without what the tests themselves note there, see lib/test-tools/forced.ts.
+      sessionStorage: Object.fromEntries(
+        Object.entries(sessionStorage).filter(
+          ([name]) => !name.startsWith("forced "),
+        ),
+      ),
       caches: await caches.keys(),
     };
     for (const { name } of await indexedDB.databases()) {

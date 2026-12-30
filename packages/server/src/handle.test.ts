@@ -418,6 +418,9 @@ describe("S49 S50 what the made-up AI can get wrong", () => {
     { page: 4, line: 129, field: "rate", value: "1.00" },
     { page: 6, field: "gross", value: "gone" },
     { page: 6, field: "grosss", value: "1.00" },
+    { page: 4, line: 129, field: "amount", value: "58.50" },
+    { page: 4, line: 129, field: "tax", value: null },
+    { page: 4, line: 129, field: "amount", value: "1.00", looks: [] },
     // As the cases of planted.json have it.
     { line: 129, field: "amount", value: "1.00" } as Misread,
   ])("a mistake that would change nothing is an error: %o", async (one) => {
@@ -429,6 +432,24 @@ describe("S49 S50 what the made-up AI can get wrong", () => {
     expect(
       await codeOf(await signed(page, { file, misreads: [one] }, own)),
     ).toEqual([400, "BAD_REQUEST"]);
+  });
+
+  test("a mistake for one bill says nothing of another, and one for an unknown file is an error", async () => {
+    const wrong = {
+      page: 4,
+      line: 129,
+      field: "amount",
+      value: "1.00",
+      file: "bill-004-page-04.jpg",
+    };
+    const read = async (file: string, misread: Misread = wrong) =>
+      codeOf(await signed(page, { file, misreads: [misread] }));
+    expect(await read("bill-001.pdf")).toEqual([200, undefined]);
+    expect(await read("other.jpg")).toEqual([422, "UNREADABLE"]);
+    expect(await read("other.jpg", { ...wrong, file: "other.jpg" })).toEqual([
+      400,
+      "BAD_REQUEST",
+    ]);
   });
 
   test("a cut-out of a page whose rows have no place is an error", async () => {

@@ -156,8 +156,8 @@ test("S54.2 S54.3 no wrong total is agreed on by both readers, on any page style
 
 const letters = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** The whole name, with a wrong letter in ten at most. A word too many, or a second line that is missing, is more. */
-function isSame(a: string, b: string) {
+/** How many letters of two names differ. */
+function apart(a: string, b: string) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const now = [i];
@@ -171,7 +171,7 @@ function isSame(a: string, b: string) {
       );
     row = now;
   }
-  return row[b.length]! <= Math.floor(b.length / 10);
+  return row[b.length]!;
 }
 
 test("S54.3 for each new page style: the lines whose quantity, rate and amount both readers agree on, and the rows", () => {
@@ -193,10 +193,11 @@ test("S54.3 for each new page style: the lines whose quantity, rate and amount b
     for (const [line, row] of lines) {
       if (!row) continue;
       const name = letters(shownName(row));
-      if (isSame(name, letters(line.item))) continue;
-      // The number of the row stands before its name.
-      if (isSame(name, letters(`${line.no}${line.item}`))) numbered++;
-      else another++;
+      const own = apart(name, letters(line.item));
+      const withNumber = apart(name, letters(`${line.no}${line.item}`));
+      // One wrong letter in ten is still the name. A word too many, or a second line that is missing, is more.
+      if (Math.min(own, withNumber) > Math.floor(name.length / 10)) another++;
+      else if (withNumber < own) numbered++;
     }
     return [
       `${style}: ${agreed.length} of ${lines.length}, ${missed} missed, ${rows - lines.length + missed} not printed, ${another} with another name, ${numbered} with the row number in the name`,

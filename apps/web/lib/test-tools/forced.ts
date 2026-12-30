@@ -42,6 +42,7 @@ export type Forced = {
   answers?: (ErrorCode | "lost" | "late" | null)[];
   /** What the made-up AI gets wrong, as packages/server/src/stand-in.ts reads it. */
   misreads?: {
+    file?: string;
     page: number;
     line?: number;
     field: string;
