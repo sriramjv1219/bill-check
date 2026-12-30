@@ -1,6 +1,6 @@
 # F5 open questions
 
-Written while the founder was away, from 30 December 2026. Each is decided the way Claude would recommend. If two choices are equally good, the one that shows a family less is taken. The questions that matter most to families come first. **Only Q1 and Q2 are answered. None of the others is approved.** Which of them are already built is in "Progress" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
+Written while the founder was away, from 30 December 2026. Each is decided the way Claude would recommend. If two choices are equally good, the one that shows a family less is taken. The questions that matter most to families come first. **Only Q1, Q2 and Q3 are answered. None of the others is approved.** Which of them are already built is in "Progress" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
 
 "Small" means one setting, sentence or function. "Medium" means one function and several tests. "Large" means more than one part of the app.
 
@@ -47,7 +47,7 @@ F3 Q1 said no. Your F5 request asks what F5 replaces there.
 - **Choice:** (a). With (b), one reader's misread quantity and rate could prove a wrong amount. With (a) the figure is still shown as worked out, and the row is looked at again.
 - **What a family would see with (b):** a few more points, and fewer rows under "could not confirm". Also a small chance of a wrong one.
 - **Files:** `packages/core/src/photo/money.ts` and its tests. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q4. An amount does not fit quantity × rate, and the group is wrong by exactly that much. Correct it, or ask AI once more?
 

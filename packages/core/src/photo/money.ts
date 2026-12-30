@@ -31,7 +31,7 @@ const nameOf = ({ fixed, text }: SeenRow) =>
   letters(fixed?.text ?? text.value ?? "");
 
 const areTrusted = (figures: (Money | undefined)[]) =>
-  // F5 Q3: assumed. A figure that is worked out from one that nobody can be sure of is not sure either.
+  // F5 Q3: answered by the founder on 30 December 2026. A figure that is worked out from one that nobody can be sure of is not sure either.
   figures.every((figure) => !figure || isTrusted(figure));
 
 const amountsOf = (rows: SeenRow[]) =>
