@@ -1,8 +1,15 @@
 import { toMoney } from "../device-reading/figures";
-import type { IsoDate, Reader, ReadPage, TotalName, Vote } from "../schema";
+import type { Reader, ReadPage, TotalName, Vote } from "../schema";
 import { pageOf, type PageRecord } from "../reading";
 import { isRegional, rowOfPdf, rowsOfPhoto, totalsOfPhoto } from "./drafts";
-import type { AiReading, Gap, SeenPage, SeenRow, SeenTotal } from "./types";
+import type {
+  AiReading,
+  Figure,
+  Gap,
+  SeenPage,
+  SeenRow,
+  SeenTotal,
+} from "./types";
 import { exact, resolve } from "./votes";
 
 // One page with what every reading says of it.
@@ -82,6 +89,12 @@ function pdfPage(
     percent: exact(read.discountPercent),
     admitted: exact(read.header?.admitted ?? null),
     discharged: exact(read.header?.discharged ?? null),
+    billDate: exact(read.header?.billDate ?? null),
+    billType: exact(read.header?.billType ?? null),
+    printedPage: exact(read.printedPage),
+    printedPages: exact(read.printedPages),
+    section,
+    isUnfinished: false,
     removed: [],
   };
 }
@@ -107,7 +120,7 @@ export function seePage(
   const isNoBill = results.O3?.ok && !record.ai?.isBill;
   const phone = isNoBill ? null : photo;
   const looks = isNoBill ? [] : readings;
-  const { rows, gaps } = rowsOfPhoto(
+  const { rows, gaps, section } = rowsOfPhoto(
     phone,
     looks,
     number,
@@ -115,25 +128,22 @@ export function seePage(
     record.cutOff,
     isKnown,
   );
-  // A page that nobody finished can have more rows than those that were seen.
-  if (!results.O1?.ok && !results.O3?.ok) {
-    gaps.push({ after: null, reason: "other" });
-    if (rows.length) gaps.push({ after: rows.at(-1)!.id, reason: "other" });
-  }
-  const headers = looks.filter(({ only }) => !only || only.want === "dates");
-  const day = (field: "admitted" | "discharged") => {
-    const votes: Vote<IsoDate>[] = [
-      ...(phone?.headers ?? []).map(({ reader, page }) => ({
+  /** Something that the top of the page says. AI tells it of a whole page, and the stay also of a cut-out. */
+  const told = <T>(
+    of: (
+      page: Pick<ReadPage, "header" | "printedPage" | "printedPages">,
+    ) => T | null | undefined,
+    alsoOf?: "dates",
+  ): Figure<T> =>
+    resolve(
+      [
+        ...(phone?.headers ?? []),
+        ...looks.filter(({ only }) => !only || only.want === alsoOf),
+      ].map(({ reader, page }): Vote<T> => ({
         reader: reader as Reader,
-        value: page.header?.[field] ?? null,
+        value: of(page) ?? null,
       })),
-      ...headers.map(({ reader, page }) => ({
-        reader,
-        value: page.header?.[field] ?? null,
-      })),
-    ];
-    return resolve(votes);
-  };
+    );
   return {
     number,
     photo: true,
@@ -152,8 +162,14 @@ export function seePage(
       ],
       percentKey,
     ),
-    admitted: day("admitted"),
-    discharged: day("discharged"),
+    admitted: told(({ header }) => header?.admitted, "dates"),
+    discharged: told(({ header }) => header?.discharged, "dates"),
+    billDate: told(({ header }) => header?.billDate),
+    billType: told(({ header }) => header?.billType),
+    printedPage: told(({ printedPage }) => printedPage),
+    printedPages: told(({ printedPages }) => printedPages),
+    section: section ?? before,
+    isUnfinished: !results.O1?.ok && !results.O3?.ok,
     removed: [],
   };
 }

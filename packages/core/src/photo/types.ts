@@ -1,3 +1,4 @@
+import type { LineEdit } from "../reading";
 import type {
   FigureField,
   IsoDate,
@@ -61,6 +62,12 @@ export type SeenRow = {
   figures: Partial<Record<FigureField, Figure<number | string>>>;
   /** A figure with paise in the row belongs to no column. */
   leftOver: boolean;
+  /** Two readings agree on the printed row number. */
+  serialTwice: boolean;
+  /** Only for a row that the family set right. */
+  fixed?: Pick<LineEdit, "text" | "qtyMilli" | "ratePaise" | "amountPaise"> & {
+    was: Omit<LineEdit["was"], "source">;
+  };
 };
 
 export type SeenTotal = {
@@ -85,19 +92,33 @@ export type SeenPage = {
   photo: boolean;
   rows: SeenRow[];
   gaps: Gap[];
+  /** No reader finished it, so there can be more rows at its top and end than those that were seen. */
+  isUnfinished: boolean;
   totals: SeenTotal[];
   /** The discount in percent, as it is printed. */
   percent: Figure<string>;
   admitted: Figure<IsoDate>;
   discharged: Figure<IsoDate>;
+  billDate: Figure<IsoDate>;
+  billType: Figure<"interim" | "final">;
+  /** The printed page number, and how many pages it says there are. */
+  printedPage: Figure<number>;
+  printedPages: Figure<number>;
+  /** The heading that goes on after this page. */
+  section: string | null;
   /** Rows that a money rule took out, because they were read twice: the row that stands above each. */
   removed: (string | null)[];
 };
 
-/** What AI saw of a page: all of it, or a part that was cut out. */
-export type AiReading = {
-  reader: "ai_1" | "ai_2" | "ai_3";
-  page: ReadPage;
-  /** Null: the whole page. Otherwise the rows that the picture holds, from top to bottom. */
-  only: { want: "rows" | "totals" | "dates"; ids: string[] } | null;
-};
+/**
+ * What AI saw of a page: all of it, or a part that was cut out. "ai_1" is always the whole page. A cut-out is "ai_2",
+ * also if it is the first that AI sees of the page, and "ai_3" is the third look.
+ */
+export type AiReading =
+  | { reader: "ai_1"; page: ReadPage; only: null }
+  | {
+      reader: "ai_2" | "ai_3";
+      page: ReadPage;
+      /** The rows that the picture holds, from top to bottom. Null: all of the page. */
+      only: { want: "rows" | "totals" | "dates"; ids: string[] } | null;
+    };

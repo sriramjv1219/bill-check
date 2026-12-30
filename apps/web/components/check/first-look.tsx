@@ -62,7 +62,8 @@ export function FirstLook({
   );
   // Null for a bill with a photo page, and while anything is being read, so that no point is shown from half a bill.
   const checked = useMemo(() => {
-    const checkBill = !now && items && toCheckBill(record, pages, items);
+    const checkBill =
+      !now && items && canCheck(pages) && toCheckBill(record, pages, items);
     return checkBill ? { checkBill, ...runChecks(checkBill) } : null;
   }, [now, record, pages, items]);
   const [open, setOpen] = useState<Open>({ at: "result" });

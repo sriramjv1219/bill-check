@@ -78,17 +78,22 @@ export type MadeUpTotal = {
   value: number;
   /** What the second reader saw instead. Null: nothing. */
   second?: number | null;
+  /** The number of a receipt as the second reader has it, if it differs. */
+  otherOf?: string;
   /** The number of the row that it stands below. */
   below?: number;
 };
 
 const votedTotal = (
-  { name, of, part, value, second, below }: MadeUpTotal,
+  { name, of, part, value, second, below, otherOf }: MadeUpTotal,
   i: number,
 ): VotedTotal => ({
   name,
   ...(part && { part }),
   of: of ?? null,
+  ...(otherOf && {
+    other: { name, of: otherOf, date: null },
+  }),
   date: null,
   top: below === undefined ? 70 + 2 * i : 20 + 2 * below - 0.9,
   bottom: below === undefined ? 71 + 2 * i : 20 + 2 * below - 0.1,

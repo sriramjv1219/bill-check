@@ -22,11 +22,12 @@ const plain: MadeUpRow = { name: "Syringe", qty: 2, rate: 10, amount: 20 };
 const whole = (
   rows: Parameters<typeof readOf>[0],
   reader: AiReading["reader"] = "ai_1",
-): AiReading => ({ reader, page: readOf(rows), only: null });
+  more: Parameters<typeof readOf>[1] = {},
+): AiReading => ({ reader, page: readOf(rows, more), only: null });
 const cutOut = (
   rows: Parameters<typeof readOf>[0],
   ids = ["1.p0", "1.p1"],
-  reader: AiReading["reader"] = "ai_2",
+  reader: "ai_2" | "ai_3" = "ai_2",
 ): AiReading => ({ reader, page: readOf(rows), only: { want: "rows", ids } });
 const syringe = { name: "Syringe", qty: "2", rate: "10.00", amount: "20.00" };
 
@@ -94,10 +95,14 @@ describe("S46.3 S46.4 a whole page and the looks after it", () => {
         },
       ],
       [
-        whole([
-          { name: "Gauze swab", qty: "5", rate: "11.70", amount: "53.50" },
-          syringe,
-        ]),
+        whole(
+          [
+            { name: "Gauze swab", qty: "5", rate: "11.70", amount: "53.50" },
+            syringe,
+          ],
+          "ai_1",
+          { totals: { gross: "78.50" } },
+        ),
       ],
     );
     expect(short(page!.rows[0]!.figures.amount)).toBe(
@@ -294,14 +299,14 @@ describe("S46.7 the rows of AI are matched by text and order, then by their figu
     ).toEqual([0, 2, 3]);
   });
 
-  test("a row that is read as something else is still the same row if as many are left on both sides", () => {
+  test("a row that is read as something else is still the same row if as many are left on both sides, and a part of its name fits", () => {
     expect(
       matchRows(
         rows,
         read([
           ["Paracetamol 650", "10.00"],
           ["Paracetamol 650", "20.00"],
-          ["Xxxxx", "9.00"],
+          ["Pantxxxxxle", "9.00"],
           ["Ondansetron 4", "45.00"],
         ]),
       ),

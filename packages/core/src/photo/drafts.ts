@@ -22,13 +22,15 @@ import { exact, resolve } from "./votes";
 /** A row while votes are still added to it. */
 type Draft = Omit<
   SeenRow,
-  "section" | "text" | "from" | "to" | "figures" | "exact"
+  "section" | "text" | "from" | "to" | "figures" | "exact" | "serialTwice"
 > & {
   sections: Vote<string>[];
   names: Vote<string>[];
   from: Vote<IsoDate>[];
   to: Vote<IsoDate>[];
   numbers: Partial<Record<FigureField, Vote<number | string>[]>>;
+  /** The row number as each reading has it. */
+  serials: number[];
   /** Only the readers of the phone saw it, and it is in a language that they cannot read. */
   foreign: boolean;
 };
@@ -36,14 +38,36 @@ type Draft = Omit<
 const fields = ["qty", "rate", "mrp", "discount", "tax", "amount"] as const;
 
 const digits = (text: string) => text.replace(/\D/g, "");
-/** Two readings of one heading. A letter can be wrong, but "Ward 1" is not "Ward 2". */
-export const isSameHeading = (a: string, b: string) =>
-  digits(a) === digits(b) && alike(letters(a), letters(b)) >= 0.8;
+const isKnownHeading = (name: string) => isSection(name, [], false);
+/** Such as "Radiology" and "Cardiology", or "OT Charges" and "CT Charges": a word of its own, not a wrong letter. */
+function areTwoWords(a: string, b: string): boolean {
+  const [one, other] = [a, b].map((text) => simple(text).split(" "));
+  if (one!.length !== other!.length) return false;
+  return one!.some((word, i) => {
+    const second = other![i]!;
+    if (Math.min(word.length, second.length) <= 3) return word !== second;
+    return one!.length === 1 && alike(word, second) < 0.85;
+  });
+}
+
+/**
+ * Two readings of one heading. In a longer one a letter can be wrong. "Ward 1" is not "Ward 2", "Ward A" is not "Ward B",
+ * and two headings that differ in a whole word are two.
+ */
+export function isSameHeading(a: string, b: string): boolean {
+  if (letters(a) === letters(b)) return true;
+  return (
+    digits(a) === digits(b) &&
+    Math.min(letters(a).length, letters(b).length) >= 6 &&
+    !areTwoWords(a, b) &&
+    alike(letters(a), letters(b)) >= 0.8
+  );
+}
 
 /** What the readings say of the heading above a row. One that we know is written right. */
 export function headingOf(votes: Vote<string>[]): Figure<string> {
   const names = votes.flatMap(({ value }) => value ?? []);
-  const known = names.filter((name) => isSection(name, [], false));
+  const known = names.filter(isKnownHeading);
   const one = (value: string | null) =>
     value === null
       ? null
@@ -83,7 +107,9 @@ function fromPhone(
     page,
     readers,
     lackedBy: ran.filter((reader) => !readers.includes(reader)),
-    sections: row.sections ?? [],
+    // A page that was saved before F5 has only the one that is shown.
+    sections:
+      row.sections ?? readers.map((reader) => ({ reader, value: row.section })),
     names: row.text,
     from: row.dates.from,
     to: row.dates.to,
@@ -91,6 +117,7 @@ function fromPhone(
     top: row.top,
     bottom: row.bottom,
     unit: row.unit,
+    serials: row.serials,
     numbers: { ...row.numbers },
     leftOver: row.leftOver,
     foreign:
@@ -140,6 +167,8 @@ function withRow(
     from: withVote(draft.from, reader, row.from),
     to: withVote(draft.to, reader, row.to),
     serial: draft.serial ?? row.serial,
+    serials:
+      row.serial === null ? draft.serials : [...draft.serials, row.serial],
     unit: draft.unit ?? row.unit,
     // AI can read what the phone could not. Then it is a row like any other.
     foreign: row.text ? isRegional(row.text) : draft.foreign,
@@ -171,16 +200,24 @@ function withAi(
   at: number,
   before: string | null,
   ran: Reader[],
-): { drafts: Draft[]; of: (string | null)[] } {
+): {
+  drafts: Draft[];
+  of: (string | null)[];
+  edge: string | null;
+  gaps: Gap[];
+} {
   const { reader, only } = reading;
   const read = reading.page.rows;
   const headings = headingsOf(reading, before);
   const looked = only
     ? drafts.filter(({ id }) => only.ids.includes(id))
     : drafts;
-  const found = matchRows(looked.map(seen), read).map((i) =>
-    i === null ? null : looked[i]!.id,
+  const foreign = new Set(
+    looked.flatMap(({ id, foreign }) => (foreign ? [id] : [])),
   );
+  const found = matchRows(looked.map(seen), read, ({ id }) =>
+    foreign.has(id),
+  ).map((i) => (i === null ? null : looked[i]!.id));
   const mine = new Map(
     found.flatMap((id, i) => (id === null ? [] : [[id, i] as const])),
   );
@@ -193,14 +230,35 @@ function withAi(
   });
   const placed = hasPlaces(read);
   const of = [...found];
+  const gaps: Gap[] = [];
+  const at0 = drafts.findIndex(({ id }) => id === looked[0]?.id);
+  /** What stands above the first row of a cut-out. */
+  const edge = only ? (drafts[at0 - 1]?.id ?? null) : null;
   for (const [i, row] of read.entries()) {
     if (found[i] !== null) continue;
     const above = of.slice(0, i).findLast((id) => id !== null) ?? null;
     const below = found.slice(i + 1).find((id) => id !== null) ?? null;
     const where = above ? next.findIndex(({ id }) => id === above) + 1 : 0;
-    // In a cut-out, a row at the edge is cut off, and one between two blocks has no sure place.
-    if (only && (!above || !below || next[where]?.id !== below)) continue;
-    const id = only ? `${page}.b${at}.${i}` : `${page}.a${i}`;
+    const after = next[where];
+    if (only && (!above || !below || after?.id !== below)) {
+      // At the edge of a cut-out, the next row of the page can be half in the picture.
+      const next0 = above ? after : drafts[at0 - 1];
+      const isNext = !!next0 && matchRows([seen(next0)], [row])[0] === 0;
+      if (isNext) continue;
+      // Below the last row of the page it is a row like any other. Elsewhere it has no sure place.
+      if (!above || after) {
+        gaps.push({ after: above ?? edge, reason: "other" });
+        continue;
+      }
+    }
+    // Without a heading in the picture, a row between two of one section is most likely of it.
+    const sectionOf = (draft: Draft | undefined) =>
+      draft ? headingOf(draft.sections).value : null;
+    const around = sectionOf(next[where - 1]);
+    const heading =
+      headings[i] ??
+      (only && around === sectionOf(after ?? next[where - 1]) ? around : null);
+    const id = `${page}.${only ? "b" : "a"}${at}.${i}`;
     const draft: Draft = {
       id,
       page,
@@ -211,6 +269,7 @@ function withAi(
       from: [],
       to: [],
       serial: null,
+      serials: [],
       top: placed && !only ? row.top : null,
       bottom: placed && !only ? row.bottom : null,
       unit: null,
@@ -218,10 +277,10 @@ function withAi(
       leftOver: false,
       foreign: false,
     };
-    next = next.toSpliced(where, 0, withRow(draft, row, reader, headings[i]!));
+    next = next.toSpliced(where, 0, withRow(draft, row, reader, heading));
     of[i] = id;
   }
-  return { drafts: next, of };
+  return { drafts: next, of, edge, gaps };
 }
 
 /** The draft as a row. What is empty in every reading counts as printed if anything on the page is under that heading. */
@@ -248,6 +307,7 @@ const seen = (draft: Draft): SeenRow => {
       ]),
     ),
     leftOver: draft.leftOver,
+    serialTwice: draft.serials.filter((one) => one === serial).length > 1,
   };
 };
 
@@ -270,6 +330,25 @@ function withQuantityOfOne(row: SeenRow): SeenRow {
   };
 }
 
+const isOfAi = ({ readers }: Draft) =>
+  readers.every((reader) => reader.startsWith("ai"));
+
+/**
+ * Whether AI has the rows that the phone missed here. Two can be missing where it found one: then the row numbers tell.
+ * Without numbers, only AI that read the whole page can have seen all of them.
+ */
+function isFilled(drafts: Draft[], after: string | null): boolean {
+  const from = drafts.findIndex(({ id }) => id === after) + 1;
+  const count = drafts.slice(from).findIndex((draft) => !isOfAi(draft));
+  const found = drafts.slice(from, count < 0 ? undefined : from + count);
+  if (!found.length) return false;
+  const above = drafts[from - 1]?.serial ?? null;
+  const below = count < 0 ? null : drafts[from + count]!.serial;
+  return above !== null && below !== null
+    ? below - above - 1 === found.length
+    : found.every(({ readers }) => readers.includes("ai_1"));
+}
+
 /** All rows of a photo page that any reading has, and the places where something is that nobody could read. */
 export function rowsOfPhoto(
   photo: PhotoReading | null,
@@ -278,7 +357,7 @@ export function rowsOfPhoto(
   before: string | null,
   cutOff: boolean,
   isKnown: (name: string) => boolean,
-): { rows: SeenRow[]; gaps: Gap[] } {
+): { rows: SeenRow[]; gaps: Gap[]; section: string | null } {
   const ran = photo ? ranOn(photo) : [];
   let drafts = (photo?.rows ?? []).map((row, i) =>
     fromPhone(row, i, page, ran, isKnown),
@@ -289,6 +368,7 @@ export function rowsOfPhoto(
     if (reading.only && reading.only.want !== "rows") continue;
     const added = withAi(drafts, reading, page, at, before, ran);
     drafts = added.drafts;
+    gaps.push(...added.gaps);
     for (const { afterRow, reason } of reading.page.unread) {
       // AI gives the place. One that cannot be right is moved to the nearest end, because a missing row is never hidden.
       const place = Math.min(
@@ -296,7 +376,8 @@ export function rowsOfPhoto(
         added.of.length,
       );
       gaps.push({
-        after: added.of.slice(0, place).findLast((id) => id !== null) ?? null,
+        after:
+          added.of.slice(0, place).findLast((id) => id !== null) ?? added.edge,
         reason: reason === "language" ? "language" : "other",
       });
     }
@@ -305,10 +386,7 @@ export function rowsOfPhoto(
     place > 0 ? (first[place - 1]?.id ?? null) : null;
   for (const place of photo?.gaps ?? []) {
     const after = idBefore(place);
-    const next = drafts[drafts.findIndex(({ id }) => id === after) + 1];
-    // AI has a row there that no reader of the phone had.
-    if (!next || next.readers.some((reader) => !reader.startsWith("ai")))
-      gaps.push({ after, reason: "other" });
+    if (!isFilled(drafts, after)) gaps.push({ after, reason: "other" });
   }
   if (cutOff && drafts.length)
     gaps.push({ after: drafts.at(-1)!.id, reason: "other" });
@@ -318,11 +396,21 @@ export function rowsOfPhoto(
   );
   const rows: SeenRow[] = [];
   const gone = new Map<string, string | null>();
-  for (const draft of drafts) {
+  /** What stands above each line in another language. */
+  const foreign: {
+    after: string | null;
+    place: number;
+    byPhone: boolean;
+  }[] = [];
+  for (const [place, draft] of drafts.entries()) {
     if (draft.foreign) {
       const after = rows.at(-1)?.id ?? null;
       gone.set(draft.id, after);
-      gaps.push({ after, reason: "language" });
+      foreign.push({
+        after,
+        place,
+        byPhone: !draft.readers.some((reader) => reader.startsWith("ai")),
+      });
       continue;
     }
     const numbers = { ...draft.numbers };
@@ -333,12 +421,34 @@ export function rowsOfPhoto(
       }));
     rows.push(withQuantityOfOne(seen({ ...draft, numbers })));
   }
+  const said = gaps.map(({ after, reason }) => ({
+    after: after !== null && gone.has(after) ? gone.get(after)! : after,
+    reason,
+    place: drafts.findIndex(({ id }) => id === after) + 0.5,
+  }));
+  // AI can name the same line that only the phone gave as a row.
+  const lines = foreign.flatMap(({ after, byPhone }) =>
+    byPhone ? [after] : [],
+  );
+  const isNew = ({ after, reason }: Gap) => {
+    const at = reason === "language" ? lines.indexOf(after) : -1;
+    if (at >= 0) lines.splice(at, 1);
+    return at < 0;
+  };
+  const last = drafts.at(-1);
   return {
     rows,
-    gaps: gaps.map(({ after, reason }) => ({
-      after: after !== null && gone.has(after) ? gone.get(after)! : after,
-      reason,
-    })),
+    gaps: [
+      ...foreign.map(({ after, place }) => ({
+        after,
+        reason: "language" as const,
+        place,
+      })),
+      ...said.filter(isNew),
+    ]
+      .sort((a, b) => a.place - b.place)
+      .map(({ after, reason }): Gap => ({ after, reason })),
+    section: last ? headingOf(last.sections).value : null,
   };
 }
 
@@ -356,8 +466,10 @@ function totalsOfPhone(totals: VotedTotal[], page: number): TotalDraft[] {
       of,
       date,
     };
-    // The readers see two different labels here. Then each of them is a total that one reader saw.
-    return other
+    // The readers see two different labels here. Then each of them is a total that one reader saw. Two numbers of one
+    // printed receipt are still one payment.
+    const isOne = name === "receipt" && other?.name === "receipt";
+    return other && !isOne
       ? [
           { ...one, votes: votes.slice(0, 1) },
           { ...draft, id: `${page}.u${i}`, ...other, votes: votes.slice(1) },
@@ -365,6 +477,17 @@ function totalsOfPhone(totals: VotedTotal[], page: number): TotalDraft[] {
       : [{ ...one, votes }];
   });
 }
+
+/** The number of a receipt, without the letters and digits that are taken for each other. */
+const sameNumber = (of: string) =>
+  of
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .replace(/[OQD]/g, "0")
+    .replace(/[IL]/g, "1")
+    .replace(/S/g, "5")
+    .replace(/B/g, "8")
+    .replace(/Z/g, "2");
 
 const has = ({ votes }: TotalDraft, value: number) =>
   votes.some((vote) => vote.value === value);
@@ -388,6 +511,7 @@ function addTotals(
   drafts: TotalDraft[],
   { reader, page: read, only }: AiReading,
   page: number,
+  at: number,
 ): TotalDraft[] {
   let all = drafts;
   const vote = (one: TotalDraft, value: number) => {
@@ -405,7 +529,7 @@ function addTotals(
     all = [
       ...all,
       {
-        id: `${page}.${only ? "b" : "a"}${id}`,
+        id: `${page}.${only ? "b" : "a"}${at}.${id}`,
         page,
         exact: false,
         top: null,
@@ -455,7 +579,7 @@ function addTotals(
         reader,
         value,
         ({ name, of }) =>
-          name === "receipt" && letters(of ?? "") === letters(ref),
+          name === "receipt" && sameNumber(of ?? "") === sameNumber(ref),
       ) ??
       pick(
         all,
@@ -464,6 +588,7 @@ function addTotals(
         (one) =>
           one.name === "receipt" &&
           has(one, value) &&
+          (!one.of || !ref) &&
           (!one.date || !date || one.date === date),
       );
     if (own) vote(own, value);
@@ -491,9 +616,15 @@ export function totalsOfPhoto(
   page: number,
 ): SeenTotal[] {
   let drafts = totalsOfPhone(photo?.totals ?? [], page);
-  for (const reading of readings)
+  // A page on which AI found no total of the bill is not given one. The phone took something else for it.
+  const whole = readings.find(({ only }) => !only)?.page;
+  if (whole && !Object.keys(whole.totals).length)
+    drafts = drafts.filter(
+      ({ name }) => name === "subtotal" || name === "receipt",
+    );
+  for (const [at, reading] of readings.entries())
     if (!reading.only || reading.only.want === "totals")
-      drafts = addTotals(drafts, reading, page);
+      drafts = addTotals(drafts, reading, page, at);
   return drafts.map(({ votes, ...total }) => ({
     ...total,
     figure: resolve(votes),
@@ -527,5 +658,6 @@ export function rowOfPdf(
       ),
     ),
     leftOver: false,
+    serialTwice: true,
   };
 }

@@ -166,7 +166,11 @@ describe("S47.3 all readings differ, and AI has looked", () => {
       rows: [gauze, { ...row("Syringe", 2, 10), paddle: null }],
     };
     const only = [
-      { ...ai("56.50")[0]!, only: { want: "rows" as const, ids: ["1.p0"] } },
+      {
+        reader: "ai_2" as const,
+        page: ai("56.50")[0]!.page,
+        only: { want: "rows" as const, ids: ["1.p0"] },
+      },
     ];
     expect(amounts([other], only)[0]).not.toContain("adds_up");
   });

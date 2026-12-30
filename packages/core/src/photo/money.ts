@@ -1,5 +1,5 @@
 import type { TotalName } from "../schema";
-import { totalsOfBill } from "../bill-totals";
+import { totalsOfBill, withoutZero } from "../bill-totals";
 import { partsOf, settle } from "../device-reading/settle";
 import { letters } from "./match-ai";
 import { dueOf, groupsOf, paiseOf, sumOf, type Group } from "./groups";
@@ -13,6 +13,8 @@ import { isTrusted } from "./votes";
 /** "Adds up" allows one rupee here. */
 const allowance = 100;
 const fits = (a: number, b: number) => Math.abs(a - b) <= allowance;
+/** A figure that is worked out is sure only if the sum is exact. The rupee can also hide a real difference. */
+const isExact = (a: number, b: number) => a === b;
 
 export type Change =
   | { do: "move"; ids: string[]; section: string; sure: boolean }
@@ -35,6 +37,9 @@ function gapOf(group: Group): number | null {
   const due = group.blocked ? null : dueOf(group);
   return due === null || !group.rows.length ? null : due - sumOf(group.rows);
 }
+
+/** The printed lines that the rows of a group have to come to. */
+const aroundOf = ({ totals, between }: Group) => [totals[0]!, ...between];
 
 const isOff = (group: Group) => !fits(gapOf(group) ?? 0, 0);
 
@@ -69,19 +74,29 @@ export function m0(pages: SeenPage[]): Change[] {
               do: "move",
               ids: rows.map(({ id }) => id),
               section: empty.of!,
-              sure: areTrusted([
-                empty.figure,
-                group.totals[0]!.figure,
-                ...amountsOf(group.rows),
-              ]),
+              sure:
+                isExact(-gap, paise) &&
+                isExact(sumOf(rows), paise) &&
+                areTrusted([
+                  empty.figure,
+                  group.totals[0]!.figure,
+                  ...group.between.map(({ figure }) => figure),
+                  ...amountsOf(group.rows),
+                ]),
             },
           ]
         : [];
     });
   });
-  // The same subtotal can be printed again in a summary.
+  // The same subtotal can be printed again in a summary. If one of the two is sure, the move is.
+  const keyOf = (way: Change) => JSON.stringify({ ...way, sure: null });
+  const isSure = (way: Change) => "sure" in way && way.sure;
   return onlyOne([
-    ...new Map(ways.map((way) => [JSON.stringify(way), way])).values(),
+    ...new Map(
+      ways
+        .toSorted((a, b) => Number(isSure(a)) - Number(isSure(b)))
+        .map((way) => [keyOf(way), way]),
+    ).values(),
   ]);
 }
 
@@ -94,7 +109,9 @@ export function m1(group: Group): Change[] {
     if (typeof qty?.value !== "number" || typeof rate?.value !== "number")
       return [];
     const due = Math.round((qty.value * rate.value) / 1000);
-    if (!fits(due - paiseOf(row)!, gap)) return [];
+    const change = due - paiseOf(row)!;
+    // Within a rupee the row adds up already, such as an amount that is printed rounded.
+    if (fits(change, 0) || !fits(change, gap)) return [];
     // With a discount or tax of its own, a row is right although its amount is not quantity x rate.
     const isPlain = !discount?.value && !tax?.value && !row.leftOver;
     return [
@@ -102,13 +119,14 @@ export function m1(group: Group): Change[] {
         do: "amount",
         id: isPlain && canChange(row) ? row.id : "",
         paise: due,
-        sure: areTrusted([
-          qty as Money,
-          rate as Money,
-          group.totals[0]!.figure,
-          ...group.between.map(({ figure }) => figure),
-          ...amountsOf(group.rows.filter((one) => one !== row)),
-        ]),
+        sure:
+          isExact(change, gap) &&
+          areTrusted([
+            qty as Money,
+            rate as Money,
+            ...aroundOf(group).map(({ figure }) => figure),
+            ...amountsOf(group.rows.filter((one) => one !== row)),
+          ]),
       },
     ];
   });
@@ -131,15 +149,24 @@ function isAgain(row: SeenRow, above: SeenRow | undefined) {
   );
 }
 
-/** M2, row read twice. A row is identical to the one above, and without it the group adds up. */
+/**
+ * M2, row read twice. A row is identical to the one above, and without it the group adds up. A bill can charge the same
+ * twice, and nothing marks a doubt about a row that is gone. So everything else in the group has to be sure.
+ */
 export function m2(group: Group): Change[] {
   const gap = gapOf(group);
   if (gap === null || !isOff(group)) return [];
-  return group.rows.flatMap((row, i): Change[] =>
-    isAgain(row, group.rows[i - 1]) && fits(gap, -paiseOf(row)!)
-      ? [{ do: "remove", id: canChange(row) ? row.id : "" }]
-      : [],
-  );
+  return group.rows.flatMap((row, i): Change[] => {
+    if (!isAgain(row, group.rows[i - 1]) || !fits(gap, -paiseOf(row)!))
+      return [];
+    const isSure =
+      isExact(gap, -paiseOf(row)!) &&
+      areTrusted([
+        ...aroundOf(group).map(({ figure }) => figure),
+        ...amountsOf(group.rows.filter((one) => one !== row)),
+      ]);
+    return [{ do: "remove", id: isSure && canChange(row) ? row.id : "" }];
+  });
 }
 
 type Bill = { groups: Group[]; rows: SeenRow[]; totals: BillTotals };
@@ -178,13 +205,15 @@ export function m3(bill: Bill, group: Group): Change[] {
       do: "total",
       ids: idsOf(group.totals),
       paise: rows,
-      sure: areTrusted([
-        ...figuresOf(gross),
-        ...amountsOf(group.rows),
-        ...bill.groups
-          .filter((one) => one !== group)
-          .map(({ totals }) => totals[0]!.figure),
-      ]),
+      sure:
+        isExact(listed - printedOf(group) + rows, gross.value) &&
+        areTrusted([
+          ...figuresOf(gross),
+          ...amountsOf(group.rows),
+          ...bill.groups
+            .filter((one) => one !== group)
+            .map(({ totals }) => totals[0]!.figure),
+        ]),
     },
   ];
 }
@@ -201,6 +230,7 @@ const idsOf = (of: SeenTotal[]) =>
 
 /** The totals of the bill, each with where it is printed. */
 export function totalsOf(pages: SeenPage[]): BillTotals {
+  const isCharged = pages.some(({ rows }) => rows.some(paiseOf));
   return totalsOfBill<BillTotal>(
     pages.map(({ rows, totals }) => {
       const found = totals.flatMap(({ name, part, figure, ...one }) =>
@@ -217,7 +247,8 @@ export function totalsOf(pages: SeenPage[]): BillTotals {
               },
             ],
       );
-      return { lines: rows, ...onPage(found) };
+      const page = { lines: rows, ...onPage(found) };
+      return isCharged ? withoutZero(page) : page;
     }),
     sums,
   );
@@ -255,16 +286,20 @@ export function m4a(bill: Bill): Change[] {
   const { gross, net } = bill.totals;
   const listed = sumOfSubtotals(bill);
   if (!gross || !net || listed === null || fits(listed, gross.value)) return [];
+  // The total can be printed right although the subtotals do not come to it, such as before a discount.
+  if (works(bill.totals, gross.value, net.value)) return [];
   if (!fits(netOf(bill.totals, listed), net.value)) return [];
   return [
     {
       do: "total",
       ids: idsOf(gross.of),
       paise: listed,
-      sure: areTrusted([
-        ...used(bill.totals, ["discount", "tax", "roundOff", "net"]),
-        ...bill.groups.map(({ totals }) => totals[0]!.figure),
-      ]),
+      sure:
+        isExact(netOf(bill.totals, listed), net.value) &&
+        areTrusted([
+          ...used(bill.totals, ["discount", "tax", "roundOff", "net"]),
+          ...bill.groups.map(({ totals }) => totals[0]!.figure),
+        ]),
     },
   ];
 }
@@ -302,16 +337,18 @@ export function m4c({ totals }: Bill): Change[] {
       do: "total",
       ids: idsOf(net.of),
       paise: due,
-      sure: areTrusted(
-        used(totals, [
-          "gross",
-          "discount",
-          "tax",
-          "roundOff",
-          "credited",
-          "balance",
-        ]),
-      ),
+      sure:
+        isExact(due - Math.abs(credited.value), balance.value) &&
+        areTrusted(
+          used(totals, [
+            "gross",
+            "discount",
+            "tax",
+            "roundOff",
+            "credited",
+            "balance",
+          ]),
+        ),
     },
   ];
 }
@@ -331,10 +368,12 @@ export function m4d({ totals }: Bill, receipts: SeenTotal[]): Change[] {
       do: "total",
       ids: idsOf(credited.of),
       paise: Math.sign(credited.value) * paid || paid,
-      sure: areTrusted([
-        ...used(totals, ["net", "balance"]),
-        ...receipts.map(({ figure }) => figure),
-      ]),
+      sure:
+        isExact(net.value - paid, balance.value) &&
+        areTrusted([
+          ...used(totals, ["net", "balance"]),
+          ...receipts.map(({ figure }) => figure),
+        ]),
     },
   ];
 }

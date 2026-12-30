@@ -6,6 +6,7 @@ import {
   type Reading,
   type Results,
   type Step,
+  type Target,
   type Why,
 } from "./device-reading/ladder";
 import type { PdfReading } from "./device-reading/read-pdf";
@@ -25,6 +26,40 @@ export type DeviceUnfit =
   | "slow_network"
   | "interrupted";
 
+/** A part of a page that AI looks at once more. The rows are named by their ids, and "stay" is the stay dates. */
+export type LookTarget = {
+  page: number;
+  want: "rows" | "totals" | "dates";
+  why: "rows_disagree" | "total_doubtful" | "dates_doubtful" | "confirm";
+  ids: string[];
+};
+
+/** A cut-out of a page that the phone read. It is saved as soon as it has ended, and is not sent again. */
+export type Crop = Omit<LookTarget, "page" | "why"> & {
+  why: Exclude<LookTarget["why"], "confirm">;
+  /** Every row in the picture, from top to bottom. */
+  around: string[];
+  /** Null: it failed. */
+  page: ReadPage | null;
+};
+
+/** A second or third look, after AI read the whole page, or to confirm an amount. */
+export type LookRecord = LookTarget & {
+  look: "check" | "again";
+  around: string[];
+  /** "sent" is saved before the request leaves. If it is still there after a reload, the look is sent once more. */
+  state: "sent" | "read" | "failed";
+  reading: ReadPage | null;
+};
+
+/** What is doubtful on a page that the phone read, worked out for the whole bill. */
+export type Doubts = {
+  /** The rows of the page, and how many of them are doubtful. */
+  rows: number;
+  doubtful: number;
+  targets: Target[];
+};
+
 export type PageRecord = {
   /** The file it is in, and its number in that file, from 1. */
   file: number;
@@ -35,6 +70,8 @@ export type PageRecord = {
    * that has none of it, so its bill is not checked.
    */
   forChecks?: true;
+  /** The same for photos: the page was begun by a version that notes what the checks need of a photo. */
+  forPhotos?: true;
   results: Results;
   hasPieces: boolean;
   canDraw: boolean;
@@ -51,6 +88,8 @@ export type PageRecord = {
   photo: PhotoReading | null;
   /** The page as AI read it. Null also if AI said that it is no bill. */
   ai: ReadPage | null;
+  crops?: Crop[];
+  doubts?: Doubts;
   /** Why AI was asked, for the record of how each page was read. No text of the bill. */
   aiWhy: Why[];
   /** The step that is running now. If it is still here after a reload, it was interrupted. */
@@ -118,6 +157,10 @@ export type BillRecord = {
   extraLooks: number;
   looksUsed: number;
   noHelp: NoHelp | null;
+  /** The looks after the pages were read. */
+  looks?: LookRecord[];
+  /** Whether a second AI takes the second looks. The server says so. */
+  secondReader?: "same" | "other";
   /** What the family changed of the hospital and dates. A date they took out is null. */
   corrected: Partial<Stay> | null;
   /** Lines that the family set right. */
@@ -149,6 +192,7 @@ export const newPage = (
   at,
   handledAs,
   forChecks: true,
+  forPhotos: true,
   results: {},
   hasPieces: handledAs === "pdf",
   canDraw: true,

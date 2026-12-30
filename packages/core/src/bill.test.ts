@@ -319,14 +319,22 @@ describe("S31 the lines", () => {
     });
   });
 
-  test("S31.2 what AI read is shown before what the phone read", () => {
-    const page = photo(pageOf(plain));
-    page.photo!.rows[0]!.numbers.amount!.push(
-      { reader: "ai_1", value: 1 },
-      { reader: "ai_2", value: 2 },
-      { reader: "ai_3", value: null },
-    );
-    expect(bill([page]).pages[0]!.lines[0]!.amountPaise).toBe(2);
+  test("S31.2 S46.8 where the readings differ, what AI read is shown before what the phone read", () => {
+    const seen = pageOf(plain);
+    const page = photo(seen, swap(seen, "100.00", "160.00"));
+    const amountOf = (page: PageRecord) => {
+      const { amountPaise, notClear } = bill([page]).pages[0]!.lines[0]!;
+      return { amountPaise, notClear };
+    };
+    expect(amountOf(page)).toMatchObject({ amountPaise: 10000 });
+    const helped = {
+      ...byAi([aiRow("Paracetamol 650mg Tab", { amount: "190.00" })]),
+      photo: page.photo,
+    };
+    expect(amountOf(helped)).toEqual({
+      amountPaise: 19000,
+      notClear: expect.arrayContaining(["amount"]),
+    });
   });
 
   test("S31.3 a line in another language is no line, and the English ones around it stay", () => {

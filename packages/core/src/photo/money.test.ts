@@ -372,9 +372,26 @@ test("S48.5 a figure that the family set right is not changed, and the rest is w
   // Two amounts are wrong, so no rule can tell which.
   expect(before).toEqual(["53.5 read_twice", "26 read_twice"]);
   const fix = (id: string, qty: number, rate: number, amount: number) =>
-    settleBill(seen, new Map([[id, { qty, rate, amount }]]))[0]!.rows.map(
-      ({ figures }) => short(figures.amount),
-    );
+    settleBill(
+      seen,
+      new Map([
+        [
+          id,
+          {
+            text: "Gauze",
+            qtyMilli: qty,
+            ratePaise: rate,
+            amountPaise: amount,
+            was: {
+              text: "Gauze",
+              qtyMilli: null,
+              ratePaise: null,
+              amountPaise: null,
+            },
+          },
+        ],
+      ]),
+    )[0]!.rows.map(({ figures }) => short(figures.amount));
   expect(fix("1.p1", 2000, 1000, 2000)).toEqual([
     "58.5 adds_up by money",
     "20 corrected",

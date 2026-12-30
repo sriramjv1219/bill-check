@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
-  linesOf as readLines,
   newBill,
   statusOf,
+  toBill,
   type BillRecord,
   type PageRecord,
 } from "@bill-check/core";
@@ -31,7 +31,8 @@ import { createWork } from "./work";
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-const linesOf = (page: PageRecord) => readLines(page, items).lines;
+const linesOf = (page: PageRecord) =>
+  toBill(newBill("r"), [page], items).pages[0]!.lines;
 
 const seconds = (count: number) => count * 1000;
 const minutes = (count: number) => seconds(count * 60);

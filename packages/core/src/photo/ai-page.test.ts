@@ -195,16 +195,18 @@ describe("S50.6 a row that nobody could read", () => {
   });
   test("a photo that ends too early, and a page that nobody finished", () => {
     const record = photoRecord({ rows });
-    const gaps = (more: Partial<typeof record>) =>
-      seePage(1, { ...record, ...more }, [], null, () => false).gaps;
+    const see = (more: Partial<typeof record>) =>
+      seePage(1, { ...record, ...more }, [], null, () => false);
+    const gaps = (more: Partial<typeof record>) => see(more).gaps;
+    const isUnfinished = (more: Partial<typeof record>) =>
+      see(more).isUnfinished;
     expect(gaps({})).toEqual([]);
     expect(gaps({ cutOff: true })).toEqual([
       { after: "1.p1", reason: "other" },
     ]);
-    expect(gaps({ results: {} })).toEqual([
-      { after: null, reason: "other" },
-      { after: "1.p1", reason: "other" },
-    ]);
+    expect(gaps({ results: {} })).toEqual([]);
+    expect(isUnfinished({ results: {} })).toBe(true);
+    expect(isUnfinished({})).toBe(false);
   });
   test("a row in another language is seen and not read, unless AI can read it", () => {
     const record = photoRecord({ rows: [rows[0]!, { ...rows[1]!, name: "" }] });

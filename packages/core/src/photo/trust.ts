@@ -1,7 +1,7 @@
 import type { FigureField, Reader } from "../schema";
 import { dueOf, paiseOf, type Group } from "./groups";
 import type { Proof, SeenPage, SeenRow } from "./types";
-import { isReadTwice, isTrusted, readBy, voices } from "./votes";
+import { isReadTwice, isSeenTwice, isTrusted, readBy, voices } from "./votes";
 
 // Where a sum proves figures. Each of the three ways has its own strict limits, and none searches for a mix of readings
 // that works.
@@ -72,7 +72,8 @@ export function byProduct(row: SeenRow): SeenRow {
     const own = threeOf(row, reader);
     if (!own || !multiplies(own)) continue;
     const others = othersOf(row, reader);
-    const differs = others.some((other) =>
+    // Also another look of the same AI: if it says something else, nobody knows.
+    const differs = row.readers.some((other) =>
       three.some((name) => {
         const value = readBy(row.figures[name], other);
         return value !== null && value !== own[name];
@@ -97,6 +98,7 @@ export function byPrintedTotal(group: Group): SeenRow | null {
     !row ||
     open.length > 1 ||
     isFixed(row) ||
+    !isSeenTwice(row) ||
     !row.readers.some((reader) => reader.startsWith("ai"))
   )
     return null;
