@@ -15,9 +15,14 @@ import {
   toQuantity,
 } from "./figures";
 import { hospitalOf, readHeader } from "./header";
+import { halvesMatch, taxOfRow, type TaxColumn } from "./tax";
 import {
   isNoCharge,
+  saysWasPaid,
+  saysWhoPays,
+  speaksOfInsurer,
   isNamed,
+  namesPatientNumber,
   isSection,
   receiptOf,
   saysPaid,
@@ -54,6 +59,8 @@ export type Entry = {
       section: string | null;
       serial: number | null;
       figures: Partial<Record<FigureName, Piece>>;
+      /** Every figure that stands in a column of the tax, also the one in the figures. */
+      taxes: { piece: Piece; column: TaxColumn }[];
       text: Piece[];
       dates: Piece | null;
       /** The lines that a long name goes on in. */
@@ -75,7 +82,14 @@ export type Entry = {
       /** The label, if it is one discount of several or an amount before or after one. See settle.ts. */
       part?: string;
     }
-  | { is: "receipt"; ref: string; date: string | null; amount: Piece }
+  | {
+      is: "receipt";
+      ref: string;
+      date: string | null;
+      amount: Piece;
+      /** It stands in a list of advances or deposits, or says itself that it is one. */
+      listed: boolean;
+    }
 );
 
 export type Row = Extract<Entry, { is: "row" }>;
@@ -452,6 +466,7 @@ function readRow(
     section,
     serial: null,
     figures: {},
+    taxes: [],
     text: [],
     dates: null,
     more: [],
@@ -511,7 +526,15 @@ function readRow(
           /^\d+$/.test(piece.text)
         )
           row.serial = Number(piece.text);
-        else if (
+        else if (name === "tax" && (amount || percent || counted)) {
+          row.figures.tax ??= piece;
+          const tax = column.taxColumn ?? {
+            name: "tax",
+            kind: null,
+            half: null,
+          };
+          row.taxes.push({ piece, column: tax });
+        } else if (
           isFigure(name) &&
           !row.figures[name] &&
           (amount || (name === "qty" ? counted : percent))
@@ -532,7 +555,9 @@ function readRow(
       if (
         amount ||
         percent ||
-        (column && column !== "two" && column.name === "qty")
+        (column &&
+          column !== "two" &&
+          (column.name === "qty" || column.name === "tax"))
       )
         continue;
     }
@@ -789,6 +814,7 @@ export function readEntries(
   const sections = [...carry.sections];
   let section = carry.section;
   let inReceipts = false;
+  let inAdvances = false;
   const hospital = hospitalOf(layout);
 
   for (const [at, line] of lines.entries()) {
@@ -841,7 +867,14 @@ export function readEntries(
           .flatMap(({ text }) => text.split(/\s{1,}/))
           .map((word) => toDates(word)?.from)
           .find(Boolean);
-        entries.push({ is: "receipt", line, ref, date: date ?? null, amount });
+        entries.push({
+          is: "receipt",
+          line,
+          ref,
+          date: date ?? null,
+          amount,
+          listed: (inReceipts && inAdvances) || /advance|deposit/i.test(label),
+        });
         continue;
       }
       // The summary at the end of a bill names each section again. Without one, a charge can have the same name.
@@ -853,8 +886,13 @@ export function readEntries(
         continue;
       }
     }
-    if (line.pieces.some(({ text }) => isReceiptsHeading(text)))
+    const receiptsHeading = line.pieces.find(({ text }) =>
+      isReceiptsHeading(text),
+    );
+    if (receiptsHeading) {
       inReceipts = true;
+      inAdvances = /advance|deposit/i.test(receiptsHeading.text);
+    }
     if (!columns.length) continue;
     const row = readRow(line, columns, height, section, loose);
     if (row) {
@@ -906,7 +944,11 @@ export function readEntries(
 /** The numbers that a reading used, each one as often as it used it. */
 export const piecesOf = (entry: Entry): Piece[] =>
   entry.is === "row"
-    ? Object.values(entry.figures)
+    ? [
+        ...Object.values(entry.figures),
+        // The first figure of the tax is among the figures already.
+        ...entry.taxes.slice(1).map(({ piece }) => piece),
+      ]
     : [entry.amount, ...(entry.beside ?? [])];
 
 /** Turns the lines of a page into the form that every reader gives. */
@@ -928,6 +970,74 @@ export function toPage(
     receipts: [],
     unread: [],
   };
+  const used = new Set(entries.map((entry) => entry.line));
+  // "Insurance No 445566" is a number of the patient and no payment. Money with paise, or a line that says it was paid,
+  // is never taken for one.
+  const isAboutPatient = (line: Line) => {
+    const label = labelOf(line, onlyAmount(line, false));
+    return (
+      namesPatientNumber(label) &&
+      !saysWasPaid(label) &&
+      !line.pieces.some(({ text }) => hasPaise(text))
+    );
+  };
+  const hasMoney = (line: Line) =>
+    line.pieces.some(({ text }) => toMoney(text) !== null);
+  const isOfInsurer = (line: Line) =>
+    hasMoney(line) && speaksOfInsurer(labelOf(line, onlyAmount(line, false)));
+  // A charge, a total or a receipt is counted. Only a line that is none of them is left out.
+  const paying = layout.lines.filter(
+    (line) =>
+      !used.has(line) &&
+      !isAboutPatient(line) &&
+      (isPayment(line, false) ||
+        isOfInsurer(line) ||
+        (hasMoney(line) &&
+          saysWhoPays(labelOf(line, onlyAmount(line, false)), false))),
+  );
+  if (paying.length) {
+    page.otherPayments = true;
+    // Q11: decided by the founder. The amounts are kept only if each line has one amount and says that it was paid. The
+    // same line twice can be one payment that is printed twice.
+    const read = paying.map((line) => {
+      const amount = onlyAmount(line, false);
+      const label = labelOf(line, amount);
+      return amount &&
+        !isPayment(line, false) &&
+        toMoney(amount.text) !== null &&
+        saysWasPaid(label)
+        ? { key: `${simple(label)} ${toMoney(amount.text)}`, text: amount.text }
+        : null;
+    });
+    const found = read.flatMap((one) => one ?? []);
+    if (new Set(found.map(({ key }) => key)).size === paying.length)
+      page.payments = found.map(({ text }) => text);
+  }
+  // "TPA Settlement" in the column of the amounts is read as a charge, and can be a payment. Which of the two is not
+  // known, so nothing is said about the payments.
+  if ([...used].some((line) => isOfInsurer(line) && !isAboutPatient(line))) {
+    page.otherPayments = true;
+    delete page.payments;
+  }
+  if (
+    layout.lines.some(
+      (line) =>
+        !used.has(line) &&
+        // Money, with paise: "Tax Invoice No 4521" is no tax.
+        line.pieces.some(({ text }) => hasPaise(text)) &&
+        /\b([csiu]?gst|tax)\b/i.test(labelOf(line, onlyAmount(line, false))),
+    )
+  )
+    page.taxUnclear = true;
+  // Tax in a column of its own, such as "CGST %", is not read: then no row is known to be free of it.
+  if (
+    layout.tables.some(
+      ({ columns }) =>
+        columns.some(({ tax }) => tax) ||
+        !halvesMatch(columns.flatMap(({ taxColumn }) => taxColumn ?? [])),
+    )
+  )
+    page.taxUnclear = true;
   const totals: Found<string>[] = [];
   for (const entry of entries) {
     if (entry.is === "row") {
@@ -938,6 +1048,14 @@ export function toPage(
       );
       const qty = figures.qty && toQuantity(figures.qty.text);
       const figure = (name: FigureName) => figures[name]?.text ?? null;
+      const tax = taxOfRow(
+        entry.taxes.map(({ piece, column }) => ({ text: piece.text, column })),
+      );
+      if (
+        entry.taxes.length &&
+        (tax === null || !halvesMatch(entry.taxes.map(({ column }) => column)))
+      )
+        page.taxUnclear = true;
       page.rows.push({
         section,
         serial,
@@ -952,7 +1070,7 @@ export function toPage(
         mrp: figure("mrp"),
         amount: figure("amount"),
         discount: figure("discount"),
-        tax: figure("tax"),
+        tax: tax ?? figure("tax"),
         top: line.top,
         bottom: more.at(-1)?.bottom ?? line.bottom,
       });
@@ -963,18 +1081,34 @@ export function toPage(
       });
     else if (entry.is === "total") {
       const { name, percent, refund, amount, part } = entry;
-      if (name === "discount" && percent) page.discountPercent = percent;
+      if (name === "discount" && percent) {
+        if (page.discountPercent && page.discountPercent !== percent)
+          page.partDiscount = true;
+        page.discountPercent = percent;
+      }
+      if (name === "discount" && part) page.partDiscount = true;
       // Money back is below zero, however it is printed: "500.00", "(500.00)" or "500.00-".
       const text = refund
         ? `-${amount.text.replace(/\/-|[()−–—-]/g, "")}`
         : amount.text;
+      if (refund && toMoney(amount.text)) page.advanceUnclear = true;
+      if (totals.some((one) => one.name === name)) {
+        if (name === "tax") page.taxUnclear = true;
+        if (name === "credited") page.advanceUnclear = true;
+      }
       totals.push({ name, value: text, ...(part && { part }) });
-    } else
+    } else {
+      if (
+        !entry.listed ||
+        /refund|return|cancel/i.test(textOf(entry.line.pieces))
+      )
+        page.advanceUnclear = true;
       page.receipts.push({
         ref: entry.ref,
         date: entry.date,
         amount: entry.amount.text,
       });
+    }
   }
   const paiseOf = (text: string) => toMoney(text)!;
   page.totals = settle(totals, {

@@ -1,4 +1,12 @@
-import { stayProblem, type Items, type Stay } from "@bill-check/core";
+import {
+  stayProblem,
+  type Items,
+  type Stay,
+  type BillRecord,
+  type LineEdit,
+  type Mark,
+  withEdit,
+} from "@bill-check/core";
 import {
   addFiles,
   type Ask,
@@ -580,6 +588,37 @@ export function createCheck(vault: Vault, browser: Browser) {
     lastPassword = null;
   };
 
+  // The message of a save of this kind that failed. It goes once one works.
+  let unsaved: State["problem"] = null;
+
+  /** Changes what the family set on the result, while it is open and nothing is being read. */
+  const keepOnResult = async (
+    changes: (bill: BillRecord) => Partial<BillRecord>,
+  ) => {
+    const { screen, reading: view } = state;
+    if (saving || changing || left || screen !== "first_look" || view?.now)
+      return false;
+    const mine = visit;
+    saving = true;
+    // A message about the reading stays, with its "Try again".
+    try {
+      await changeBill(changes(view!.bill));
+      if (unsaved && state.problem === unsaved) set({ problem: null });
+      return true;
+    } catch (error) {
+      if (mine !== visit || left) return false;
+      if (error instanceof Gone) await reportGone();
+      // A message about the reading is not replaced, so that it is not cleared with this one.
+      else if (!state.problem || state.problem === unsaved) {
+        unsaved = { field: "failed" };
+        set({ problem: unsaved });
+      }
+      return false;
+    } finally {
+      saving = false;
+    }
+  };
+
   /** Adds files, and says which were refused. With "instead", a photo takes the place of a page. */
   const add = async (chosen: Chosen[], instead?: BillFile["instead"]) => {
     const mine = visit;
@@ -848,6 +887,28 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (mine === visit) set(changes);
     },
 
+    /** Sets one line right. It stays on this phone, and the checks run on it. False if it was not kept. */
+    saveLine: (edit: LineEdit) =>
+      keepOnResult(({ edits }) => ({ edits: withEdit(edits ?? [], edit) })),
+
+    /** "Will ask" or "Not pursuing" for one point, or null to take the mark away. */
+    mark: (keys: string[], mark: Mark | null) =>
+      keepOnResult(({ marks }) => {
+        const next = { ...marks };
+        for (const key of keys)
+          if (mark) next[key] = mark;
+          else delete next[key];
+        return { marks: next };
+      }),
+
+    /** "Add more pages". The result stays until the bill is read again. */
+    async addMorePages() {
+      const { screen, reading: view } = state;
+      if (saving || changing || left || screen !== "first_look" || view?.now)
+        return;
+      await saveAndOpen("upload", state.answers, vault.save, "failed");
+    },
+
     /** The password of the PDF that is asked about, or null to go on without that file. */
     givePassword(password: string | null) {
       const { asking } = state;
@@ -872,6 +933,9 @@ export function createCheck(vault: Vault, browser: Browser) {
           (file) => file.place === place || file.instead?.file === place,
         );
         await removeFiles(gone);
+        // A point of another file can stand where a marked one stood.
+        if (mine === visit && state.reading?.bill.marks)
+          await changeBill({ marks: {} });
       } catch {
         if (mine === visit) set({ problem: { field: "failed" } });
       } finally {

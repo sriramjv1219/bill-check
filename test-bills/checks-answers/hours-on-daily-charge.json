@@ -1,0 +1,106 @@
+{
+  "bill": "hours-on-daily-charge",
+  "synthetic": true,
+  "kind": "pdf",
+  "files": ["hours-on-daily-charge.pdf"],
+  "pages": 1,
+  "why": "A per-day nursing charge billed as 96 hours. DAILY-EXCESS does not run on that line.",
+  "amounts_in": "paise",
+  "header": {
+    "hospital": "Copper Fern Test Hospital",
+    "admitted": "2026-03-02",
+    "discharged": "2026-03-06",
+    "nights": 4,
+    "mrp_printed": false,
+    "bill_type": "final",
+    "bill_date": null
+  },
+  "lines": [
+    {
+      "section": "Room charges",
+      "item": "Private Ward Bed",
+      "qty": 4,
+      "rate": 500000,
+      "amount": 2000000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 1,
+      "page": 1
+    },
+    {
+      "section": "Nursing and daily care",
+      "item": "Nursing Charge per day",
+      "qty": 96,
+      "rate": 3500,
+      "amount": 336000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "unit": "hrs",
+      "no": 2,
+      "page": 1
+    },
+    {
+      "section": "Nursing and daily care",
+      "item": "Diet Charge per day",
+      "qty": 4,
+      "rate": 48000,
+      "amount": 192000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 3,
+      "page": 1
+    },
+    {
+      "section": "Professional fees",
+      "item": "Consultant Visit - Dr Test One",
+      "qty": 1,
+      "rate": 90000,
+      "amount": 90000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "no": 4,
+      "page": 1
+    },
+    {
+      "section": "Professional fees",
+      "item": "Consultant Visit - Dr Test One",
+      "qty": 1,
+      "rate": 90000,
+      "amount": 90000,
+      "mrp": null,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 5,
+      "page": 1
+    }
+  ],
+  "subtotals": {
+    "Room charges": 2000000,
+    "Nursing and daily care": 528000,
+    "Professional fees": 180000
+  },
+  "totals": {
+    "gross": 2708000,
+    "net": 2708000,
+    "receipts": [
+      {
+        "no": "R901",
+        "date": "2026-03-02",
+        "amount": 1000000
+      },
+      {
+        "no": "R902",
+        "date": "2026-03-03",
+        "amount": 500000
+      }
+    ],
+    "advance_credited": 1500000,
+    "balance": 1208000
+  },
+  "expected_findings": [],
+  "may_also_flag": []
+}

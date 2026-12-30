@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { say, wording } from "@bill-check/core";
+import { say, wording, checkScreen } from "@bill-check/core";
 import type { MadeUp } from "./made-up-files";
 import {
   atFirstLook,
@@ -14,7 +14,7 @@ import {
   readingsOf,
   takeSent,
 } from "./bills";
-import { expect, heading, test } from "./support";
+import { expect, heading, test, button } from "./support";
 
 // S27: the page is loaded again at each moment of the design's table, as a phone does when it closes a tab.
 
@@ -127,6 +127,7 @@ test("S27.1 while a PDF is read, and on the first look", async ({ page }) => {
   await atFirstLook(page);
   await page.reload();
   await atFirstLook(page);
+  await button(page, checkScreen.seeLines).click();
   await expect(page.getByRole("heading", { name: say.page(7) })).toBeVisible();
 });
 

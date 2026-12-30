@@ -56,6 +56,8 @@ type Case = {
   why: Why[];
   says: string | null;
   sent: string[];
+  /** A sentence that the first screen keeps. */
+  shows?: string;
 };
 const cases: Record<string, Case> = {
   "a PDF page without columns": {
@@ -111,6 +113,7 @@ const cases: Record<string, Case> = {
       O1: ok,
     },
     why: ["pdf_failed"],
+    shows: say.pdfNotChecked(1),
     says: say.helpingWith(1),
     sent: [...byAi, "read"],
   },
@@ -127,6 +130,7 @@ const cases: Record<string, Case> = {
       O1: ok,
     },
     why: ["pdf_failed"],
+    shows: say.pdfNotChecked(1),
     says: say.helpingWith(1),
     sent: byAi,
   },
@@ -190,9 +194,10 @@ const cases: Record<string, Case> = {
   },
 };
 
-for (const [name, { file, forced, results, why, says, sent }] of Object.entries(
-  cases,
-))
+for (const [
+  name,
+  { file, forced, results, why, says, sent, shows },
+] of Object.entries(cases))
   test(`S25.4 S25.6 ${name}`, async ({ page, watch, baseURL }) => {
     const seen: string[] = [];
     await page.exposeFunction("saw", (text: string) => void seen.push(text));
@@ -225,6 +230,7 @@ for (const [name, { file, forced, results, why, says, sent }] of Object.entries(
     const all = seen.join("\n");
     if (says) expect(all).toContain(says);
     else expect(all).not.toContain(wording.reading.helps);
+    if (shows) await expect(page.getByText(shows)).toBeVisible();
     expect(all).not.toMatch(/paddle|tesseract|wasm|crash|failed|[A-Z]_[A-Z]/i);
     await expect(
       page.getByText(wording.firstLook.notChecked.heading),

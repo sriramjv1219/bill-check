@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { say, wording } from "@bill-check/core";
+import { say, wording, checkScreen } from "@bill-check/core";
 import type { MadeUp } from "./made-up-files";
 import {
   atFirstLook,
@@ -98,13 +98,37 @@ const screens: Record<string, (page: Page) => Promise<unknown>> = {
     await atFirstLook(page);
     await expect(page.getByText(firstLook.notChecked.heading)).toBeVisible();
   },
-  "First look: a PDF bill": async (page) => {
+  "Bill check: a PDF bill": async (page) => {
     await readBill(page, [billFile("bill-011.pdf")]);
     await atFirstLook(page);
   },
-  "First look: lines in Hindi": async (page) => {
+  "Bill check: what could not be checked, open": async (page) => {
     await readBill(page, [billFile("hindi-rows.pdf")]);
     await atFirstLook(page);
+    await page.locator("summary").click();
+  },
+  "Bill check: a point": async (page) => {
+    await readBill(page, [billFile("bill-011.pdf")]);
+    await atFirstLook(page);
+    await page.locator("li > button").first().click();
+    await button(page, checkScreen.willAsk).click();
+  },
+  "Every line, in Hindi too": async (page) => {
+    await readBill(page, [billFile("hindi-rows.pdf")]);
+    await atFirstLook(page);
+    await button(page, checkScreen.seeLines).click();
+  },
+  "Correct a line": async (page) => {
+    await readBill(page, [billFile("hindi-rows.pdf")]);
+    await atFirstLook(page);
+    await button(page, checkScreen.seeLines).click();
+    await page
+      .getByRole("button", { name: checkScreen.correctShort })
+      .first()
+      .click();
+    await page.getByLabel(checkScreen.fields.amount).fill("x");
+    await button(page, checkScreen.save).click();
+    await expect(page.getByText(checkScreen.problems.amount)).toBeVisible();
   },
   "Change the hospital or dates": async (page) => {
     await readBill(page, [billFile("hindi-rows.pdf")]);

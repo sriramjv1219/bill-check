@@ -3,6 +3,7 @@ import { toBill } from "../bill";
 import { items } from "../items";
 import { newBill, newPage, type PageRecord } from "../reading";
 import type { PageText, Word } from "../schema";
+import { headingOf } from "./columns";
 import { readPdfPage } from "./read-pdf";
 import { readPhotoPage } from "./read-photo";
 import { firstPage } from "./rows";
@@ -118,4 +119,87 @@ describe("a page with a list of advances", () => {
       expect(photo(text).why, charge.join()).toBe("no_columns");
     }
   });
+});
+
+describe("S37 the mark that somebody else pays", () => {
+  const charge = [
+    "07-10-2026",
+    "Insurance Processing Charges",
+    "1",
+    "500.00",
+    "500.00",
+  ];
+  const heading = ["Date", "Particulars", "Qty", "Rate", "Amount"];
+  const marked = (...lines: string[][]) =>
+    readPdfPage(page(heading, ...lines), firstPage).page.otherPayments ?? false;
+
+  test("is not set by a charge or a printed total", () => {
+    expect(marked(charge, ["Gross Total", "500.00"])).toBe(false);
+    expect(
+      marked(
+        charge,
+        ["Gross Total", "500.00"],
+        ["Less: Amount Received", "200.00"],
+      ),
+    ).toBe(false);
+  });
+
+  test("Q11 the amounts are kept only if every such line says what was paid", () => {
+    const paid = (...lines: string[][]) =>
+      readPdfPage(
+        page(heading, charge, ["Gross Total", "500.00"], ...lines),
+        firstPage,
+      ).page.payments;
+    expect(
+      paid(["Paid by TPA", "200.00"], ["Paid by Patient", "100.00"]),
+    ).toEqual(["200.00", "100.00"]);
+    for (const lines of [
+      [["TPA Approved Amount", "200.00"]],
+      [["Patient Payable", "200.00"]],
+      [["Paid by TPA (approved)", "200.00"]],
+      [["Not paid by Insurance", "200.00"]],
+      [
+        ["Paid by TPA", "200.00"],
+        ["Patient Share", "100.00"],
+      ],
+      [
+        ["Paid by TPA", "200.00"],
+        ["Paid by TPA", "200.00"],
+      ],
+    ])
+      expect(paid(...lines), lines.join()).toBeUndefined();
+  });
+
+  test("is set by a line that says who pays", () => {
+    expect(
+      marked(charge, ["Gross Total", "500.00"], ["Paid by TPA", "200.00"]),
+    ).toBe(true);
+  });
+});
+
+test("a number of the insurance is no payment", () => {
+  const heading = ["Date", "Particulars", "Qty", "Rate", "Amount"];
+  const charge = ["07-10-2026", "Dressing Kit", "1", "500.00", "500.00"];
+  const read = (...above: string[][]) =>
+    readPdfPage(
+      page(...above, heading, charge, ["Gross Total", "500.00"]),
+      firstPage,
+    ).page.otherPayments;
+  expect(read(["Insurance No", "4455667"])).toBeUndefined();
+  expect(read(["TPA Name: Made Up TPA", "445566"])).toBeUndefined();
+  expect(read(["Paid by TPA", "200"])).toBe(true);
+  expect(read(["Policy No", "4455667"])).toBeUndefined();
+  expect(read(["TPA Approved Amount", "200.00"])).toBe(true);
+  // A payment above the table can be printed without paise.
+  expect(read(["TPA Approved", "50000"])).toBe(true);
+  expect(read(["Insurer Approved", "50000"])).toBe(true);
+});
+
+test("S39.1 a column of expiry dates is no column of charge dates", () => {
+  for (const heading of ["Exp Date", "Exp. Date", "Exp Dt", "Expiry Dt"])
+    expect(headingOf(heading, true), heading).toBe("expiry");
+});
+
+test("S39.1 an expiry date and a quantity in one heading keep the quantity", () => {
+  expect(headingOf("Exp Date Qty", false)).not.toBe("expiry");
 });

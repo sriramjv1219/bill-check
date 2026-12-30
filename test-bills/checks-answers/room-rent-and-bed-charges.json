@@ -1,0 +1,124 @@
+{
+  "bill": "room-rent-and-bed-charges",
+  "synthetic": true,
+  "kind": "pdf",
+  "files": ["room-rent-and-bed-charges.pdf"],
+  "pages": 1,
+  "why": "Room Rent and Bed Charges for the same dates: 8 room days for 4 nights. Neither says which room, so no overlap, no rate change, no repeat.",
+  "amounts_in": "paise",
+  "header": {
+    "hospital": "Copper Fern Test Hospital",
+    "admitted": "2026-03-02",
+    "discharged": "2026-03-06",
+    "nights": 4,
+    "mrp_printed": false,
+    "bill_type": "final",
+    "bill_date": null
+  },
+  "lines": [
+    {
+      "section": "Room charges",
+      "item": "Room Rent",
+      "qty": 4,
+      "rate": 500000,
+      "amount": 2000000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 1,
+      "page": 1
+    },
+    {
+      "section": "Room charges",
+      "item": "Bed Charges",
+      "qty": 4,
+      "rate": 100000,
+      "amount": 400000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 2,
+      "page": 1
+    },
+    {
+      "section": "Nursing and daily care",
+      "item": "Nursing Charge per day",
+      "qty": 4,
+      "rate": 85000,
+      "amount": 340000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 3,
+      "page": 1
+    },
+    {
+      "section": "Nursing and daily care",
+      "item": "Diet Charge per day",
+      "qty": 4,
+      "rate": 48000,
+      "amount": 192000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 4,
+      "page": 1
+    },
+    {
+      "section": "Professional fees",
+      "item": "Consultant Visit - Dr Test One",
+      "qty": 1,
+      "rate": 90000,
+      "amount": 90000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "no": 5,
+      "page": 1
+    },
+    {
+      "section": "Professional fees",
+      "item": "Consultant Visit - Dr Test One",
+      "qty": 1,
+      "rate": 90000,
+      "amount": 90000,
+      "mrp": null,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 6,
+      "page": 1
+    }
+  ],
+  "subtotals": {
+    "Room charges": 2400000,
+    "Nursing and daily care": 532000,
+    "Professional fees": 180000
+  },
+  "totals": {
+    "gross": 3112000,
+    "net": 3112000,
+    "receipts": [
+      {
+        "no": "R901",
+        "date": "2026-03-02",
+        "amount": 1000000
+      },
+      {
+        "no": "R902",
+        "date": "2026-03-03",
+        "amount": 500000
+      }
+    ],
+    "advance_credited": 1500000,
+    "balance": 1612000
+  },
+  "expected_findings": [
+    {
+      "check": "LOS-01",
+      "line": 2,
+      "page": 1,
+      "class": "Worth asking"
+    }
+  ],
+  "may_also_flag": []
+}

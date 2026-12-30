@@ -1,6 +1,7 @@
 import headings from "../data/headings.json" with { type: "json" };
 import reading from "../data/reading.json" with { type: "json" };
 import { hasPaise, toDates, toPaise, toQuantity } from "./figures";
+import { taxColumnOf, type TaxColumn } from "./tax";
 import { isNumber, median, type Line, type Piece } from "./lines";
 
 // Finds the columns of a table: by their headings, otherwise by quantity x rate = amount, otherwise by the total.
@@ -12,6 +13,10 @@ export type Column = {
   name: ColumnName | "unknown";
   left: number;
   right: number;
+  /** An unknown heading that names a tax: what stands under it is not kept. */
+  tax?: true;
+  /** What a column of the tax holds. */
+  taxColumn?: TaxColumn;
   /** The column of the last days, beside one of the first days. */
   ends?: true;
 };
@@ -56,6 +61,8 @@ export function alike(a: string, b: string): number {
 /** The column that a heading names. On a photo, most of its letters are enough. */
 export function headingOf(text: string, loose: boolean): ColumnName | null {
   const found = tidy(text);
+  // "Exp Date" is when a medicine expires, and no date of a charge.
+  if (/^exp(iry)?(date|dt)$/.test(found)) return "expiry";
   const exact = known.get(found);
   if (exact || !loose || found.length < 3) return exact ?? null;
   let best: ColumnName | null = null;
@@ -67,17 +74,30 @@ export function headingOf(text: string, loose: boolean): ColumnName | null {
   return best;
 }
 
+/** Dots are left out, for "C.G.S.T". */
+const namesTax = (text: string) =>
+  /(gst|tax|cess|vat)(?![a-z])|(gst|tax|cess|vat)(amt|amount|rate)/i.test(
+    text.replaceAll(".", ""),
+  );
+
+/** "GST Rate" is one heading of a tax, and not "GST" beside "Rate". */
+const isTaxRate = (text: string) =>
+  /^\W*((central|state|service)\W*)?(((c|s|i|ut)?gst|tax|cess|vat)\W*)+rate\W*$/i.test(
+    text.replaceAll(".", ""),
+  );
+
 /** The texts of two or more headings that came as one, or null. "Service CodeServices" is without a space between them. */
 function headingsIn(text: string, loose: boolean): string[] | null {
+  const isOne = (one: string) => !!headingOf(one, loose) || !!taxColumnOf(one);
   const cuts = [...text.matchAll(/\s+|(?<=[a-z])(?=[A-Z])/g)].map(
     ({ index }) => index,
   );
   // The longest first heading counts: "Service Code" and not "Service".
   for (const cut of cuts.toReversed()) {
     const first = text.slice(0, cut);
-    if (!headingOf(first, loose)) continue;
+    if (!isOne(first)) continue;
     const rest = text.slice(cut).trim();
-    const others = headingOf(rest, loose) ? [rest] : headingsIn(rest, loose);
+    const others = isOne(rest) ? [rest] : headingsIn(rest, loose);
     if (others) return [first, ...others];
   }
   return null;
@@ -85,7 +105,12 @@ function headingsIn(text: string, loose: boolean): string[] | null {
 
 /** Headings that stand so close that they came as one text, such as "Sl No Date". */
 function apart(piece: Piece, loose: boolean): Piece[] {
-  if (headingOf(piece.text, false)) return [piece];
+  if (
+    headingOf(piece.text, false) ||
+    isTaxRate(piece.text) ||
+    taxColumnOf(piece.text)
+  )
+    return [piece];
   // Headings that are right to the letter count before those that are only much alike.
   const found =
     headingsIn(piece.text, false) ??
@@ -125,9 +150,28 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       const isOwn = name && headingOf(pieces[end]!.text, false);
       const longer = headingOf(text, loose && !isOwn);
       if (longer) [name, taken] = [longer, end - at + 1];
+      // Then the "Rate" is that of the tax, and no column of its own.
+      // "IGST" close to "Amount" is two headings. "CGST Amt" is one, if the amount of the row stands further right.
+      else if (
+        isTaxRate(text) ||
+        (taxColumnOf(text) &&
+          (!headingOf(pieces[end]!.text, false) ||
+            pieces
+              .slice(end + 1)
+              .some((piece) => headingOf(piece.text, false) === "amount")))
+      )
+        [name, taken] = [null, end - at + 1];
     }
     const { left } = pieces[at]!;
     const { right } = pieces[at + taken - 1]!;
+    const text = pieces
+      .slice(at, at + taken)
+      .map((piece) => piece.text)
+      .join(" ");
+    // Q21: decided by the founder. A column of the tax is read.
+    const taxColumn = !name || name === "tax" ? taxColumnOf(text) : null;
+    if (taxColumn) name = "tax";
+    const isTax = !name && namesTax(text);
     at += taken;
     const last = found.at(-1);
     // "Service Description" is one heading, although each of its words is one too.
@@ -141,6 +185,8 @@ function readHeadings(line: Piece[], height: number, loose: boolean) {
       left,
       right,
       ...(name === "date" && isTo && { ends: true }),
+      ...(isTax && { tax: true }),
+      ...(taxColumn && { taxColumn }),
     });
   }
   return found;

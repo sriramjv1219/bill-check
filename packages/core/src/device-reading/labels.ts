@@ -179,6 +179,60 @@ export function isNoCharge(text: string, loose: boolean): boolean {
   );
 }
 
+/** Whether a line says who pays a part of the bill. */
+export function saysWhoPays(text: string, loose: boolean): boolean {
+  const found = simple(text).replace(/ (rs|inr)$/, "");
+  return (
+    // Show less: any of these words means that the balance cannot be worked out.
+    /\b(paid by|payable by|tpa|insurer|insurance|patient (share|payable)|patient paid|amount (paid|received)|approved amount)\b/.test(
+      found,
+    ) ||
+    payers.some((label) =>
+      same(found, label, loose && label !== "patient share"),
+    )
+  );
+}
+
+/**
+ * Whether a line speaks of an insurer, a scheme or a claim, however it is worded. A fee of the hospital for its work on
+ * a claim is a charge.
+ */
+export function speaksOfInsurer(text: string): boolean {
+  const found = simple(text);
+  return (
+    /\b(tpa|insurer|insurance|mediclaim|cashless|claims?|pmjay|ayushman|cghs|echs|esic?)\b/.test(
+      found,
+    ) && // A quantity can touch the name: "Charges1".
+    !/\b(charge|fee)s?(?![a-z])/.test(found)
+  );
+}
+
+/** Whether a line gives a number or a name of the patient's cover, such as "Policy No", and no money. */
+export function namesPatientNumber(text: string): boolean {
+  const found = simple(text);
+  return (
+    /\b(no|number|id|ref|reference|code|name|policy|card)\b/.test(found) &&
+    // "Approval No" and "Claim No" are numbers. "Policy Claim" is money.
+    !/\b(amount|amt|approved|paid|payable|payment|share|received|deducted|settled|settlement|credit|credited|less|adjusted|(approval|claim)(?! (no|number|id|ref|reference|code)\b))\b/.test(
+      found,
+    )
+  );
+}
+
+/**
+ * Whether such a line says what was paid. An amount that is only approved, claimed, payable or a share is not money
+ * that was paid.
+ */
+export function saysWasPaid(text: string): boolean {
+  const found = simple(text);
+  return (
+    /\b(paid by|patient paid)\b/.test(found) &&
+    !/\b(not|to be|approved|estimated?|claim(ed)?|payable|share|pending|expected|refund(ed)?|will|due|awaited)\b/.test(
+      found,
+    )
+  );
+}
+
 /** A receipt number such as R0121, RCP-2291 or 004512/26. */
 const reference = /\b(?=[a-z0-9/-]*\d{3})[a-z]{0,5}[-/]?\d{3,}(?:[-/]\d+)*\b/i;
 const day = new RegExp(

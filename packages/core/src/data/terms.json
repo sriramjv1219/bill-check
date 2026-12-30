@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "terms": [
+    {
+      "words": ["MRP"],
+      "meaning": "The highest price printed on a pack, taxes included."
+    },
+    {
+      "words": ["Advance", "Deposit"],
+      "notBefore": ["life", "cardiac"],
+      "meaning": "Money paid to the hospital before the final bill."
+    },
+    {
+      "words": ["Discount", "Concession"],
+      "meaning": "An amount taken off the price."
+    },
+    {
+      "words": ["Gross total", "Gross amount"],
+      "meaning": "The full amount before any discount or advance is taken off."
+    },
+    {
+      "words": ["Net amount", "Net total", "Net payable"],
+      "meaning": "The amount to pay after discounts and taxes."
+    },
+    {
+      "words": ["Balance"],
+      "meaning": "What is still to be paid after the advance."
+    },
+    {
+      "words": ["Subtotal", "Sub total"],
+      "meaning": "The total of one part of the bill."
+    },
+    {
+      "words": ["Round off", "Round-off"],
+      "meaning": "A few paise added or taken off to make a whole figure."
+    },
+    { "words": ["GST"], "meaning": "A tax that is added to some charges." },
+    {
+      "words": ["HSN", "SAC"],
+      "meaning": "A code used for tax on an item or a service."
+    },
+    {
+      "words": ["Interim bill"],
+      "meaning": "A bill for part of the stay, given before the final one."
+    },
+    {
+      "words": ["Final bill"],
+      "meaning": "The bill for the whole stay, given at the end."
+    },
+    {
+      "words": ["Itemised bill"],
+      "meaning": "A bill that lists every charge on its own line, with quantity and rate."
+    },
+    { "words": ["Qty"], "meaning": "Quantity: how many, or how many times." },
+    {
+      "words": ["Batch"],
+      "meaning": "The number that shows which lot of a product a pack came from."
+    },
+    {
+      "words": ["Expiry"],
+      "meaning": "The date after which a product should not be used."
+    },
+    {
+      "words": ["Consumables"],
+      "meaning": "Items used once during care, such as gloves, syringes and dressings."
+    },
+    {
+      "words": ["Disposable", "Disposables"],
+      "meaning": "An item that is used once and then thrown away."
+    },
+    {
+      "words": ["Pharmacy"],
+      "meaning": "The hospital's medicine counter, or what was supplied from it."
+    },
+    {
+      "words": ["ICU"],
+      "meaning": "Intensive care unit: a ward with closer watch and more staff."
+    },
+    {
+      "words": ["ICCU", "CCU"],
+      "meaning": "Intensive care unit for heart patients."
+    },
+    { "words": ["NICU"], "meaning": "Intensive care unit for newborn babies." },
+    { "words": ["PICU"], "meaning": "Intensive care unit for children." },
+    {
+      "words": ["HDU"],
+      "meaning": "High dependency unit: more care than a ward, less than intensive care."
+    },
+    {
+      "words": ["OT", "Operation theatre"],
+      "meaning": "The room where operations are done."
+    },
+    {
+      "words": ["General ward"],
+      "meaning": "A room that many patients share."
+    },
+    {
+      "words": ["Semi private", "Semi-private"],
+      "meaning": "A room shared by a small number of patients, often two."
+    },
+    {
+      "words": ["Deluxe"],
+      "meaning": "The hospital's name for a costlier room."
+    },
+    {
+      "words": ["Attendant"],
+      "meaning": "A person who stays with the patient."
+    },
+    {
+      "words": ["Consultation", "Consultant"],
+      "meaning": "A doctor seeing and advising a patient, or the doctor who does so."
+    },
+    {
+      "words": [
+        "Professional fee",
+        "Professional fees",
+        "Professional charges"
+      ],
+      "meaning": "The fee for a doctor's own work."
+    },
+    {
+      "words": ["Visit charges", "Doctor visit"],
+      "meaning": "A charge for a doctor coming to see the patient."
+    },
+    {
+      "words": ["Anaesthetist", "Anaesthesia"],
+      "meaning": "The doctor or charge for anaesthesia during a procedure."
+    },
+    { "words": ["Nursing"], "meaning": "Care given by nurses." },
+    {
+      "words": ["Investigation", "Investigations"],
+      "meaning": "A test or a scan."
+    },
+    {
+      "words": ["Radiology"],
+      "meaning": "The department that does scans and X-rays."
+    },
+    {
+      "words": ["Implant", "Implants"],
+      "meaning": "A part that is placed inside the body and stays there."
+    },
+    {
+      "words": ["Procedure", "Procedures"],
+      "meaning": "Something a doctor or nurse does as treatment or testing."
+    },
+    {
+      "words": ["Package"],
+      "meaning": "One fixed price for a set of charges."
+    },
+    {
+      "words": ["Registration", "Admission fee", "Admission charges"],
+      "meaning": "A one-time charge for opening the hospital record."
+    },
+    {
+      "words": ["MRD", "Medical records"],
+      "meaning": "The hospital's records department."
+    },
+    {
+      "words": ["Sundries", "Sundry", "Miscellaneous", "Misc"],
+      "meaning": "Small charges grouped under one name."
+    },
+    {
+      "words": ["Day care"],
+      "meaning": "Treatment that does not need a night in hospital."
+    }
+  ]
+}

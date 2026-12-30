@@ -26,6 +26,8 @@ export {
 export * from "./device-reading/ladder";
 export * from "./reading";
 export * from "./bill";
+export * from "./correction";
+export * from "./terms";
 export * from "./breakdown";
 export { categories, type Category } from "./categories";
 export type { CatalogueItem, Items } from "./items";
@@ -33,3 +35,20 @@ export { day, quantity, rupees } from "./show";
 export { joinHalves } from "./halves";
 export * from "./api";
 export { toReadPage } from "./read-page-shape";
+export * from "./checks/types";
+export { canCheck, pdfPagesNotRead, toCheckBill } from "./checks/input";
+export {
+  amountInQuestion,
+  markKeys,
+  runChecks,
+  type Checked,
+} from "./checks/run";
+export { rulesFile } from "./checks/rules";
+export { checkScreen, sayCheck } from "./wording/check";
+export {
+  papers,
+  place,
+  points,
+  whoToAsk,
+  type Template,
+} from "./wording/points";

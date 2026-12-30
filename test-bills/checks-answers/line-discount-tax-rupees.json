@@ -1,0 +1,196 @@
+{
+  "bill": "line-discount-tax-rupees",
+  "synthetic": true,
+  "kind": "pdf",
+  "files": ["line-discount-tax-rupees.pdf"],
+  "pages": 1,
+  "why": "Discount and GST in rupees on each line, taken into the amount.",
+  "amounts_in": "paise",
+  "header": {
+    "hospital": "Copper Fern Test Hospital",
+    "admitted": "2026-03-02",
+    "discharged": "2026-03-06",
+    "nights": 4,
+    "mrp_printed": true,
+    "bill_type": "final",
+    "bill_date": null
+  },
+  "lines": [
+    {
+      "section": "Room charges",
+      "item": "Private Ward Bed",
+      "qty": 4,
+      "rate": 500000,
+      "amount": 2000000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 1,
+      "page": 1
+    },
+    {
+      "section": "Nursing and daily care",
+      "item": "Nursing Charge per day",
+      "qty": 4,
+      "rate": 85000,
+      "amount": 340000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 2,
+      "page": 1
+    },
+    {
+      "section": "Nursing and daily care",
+      "item": "Diet Charge per day",
+      "qty": 4,
+      "rate": 48000,
+      "amount": 192000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 3,
+      "page": 1
+    },
+    {
+      "section": "Professional fees",
+      "item": "Consultant Visit - Dr Test One",
+      "qty": 1,
+      "rate": 90000,
+      "amount": 90000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "no": 4,
+      "page": 1
+    },
+    {
+      "section": "Professional fees",
+      "item": "Consultant Visit - Dr Test One",
+      "qty": 1,
+      "rate": 90000,
+      "amount": 90000,
+      "mrp": null,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 5,
+      "page": 1
+    },
+    {
+      "section": "Investigations",
+      "item": "Complete Blood Count",
+      "qty": 1,
+      "rate": 42000,
+      "amount": 42000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "no": 6,
+      "page": 1
+    },
+    {
+      "section": "Investigations",
+      "item": "Serum Creatinine",
+      "qty": 1,
+      "rate": 28000,
+      "amount": 28000,
+      "mrp": null,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 7,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Ceftriaxone 1g Inj",
+      "qty": 4,
+      "rate": 6000,
+      "amount": 24000,
+      "mrp": 7000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "no": 8,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Pantoprazole 40mg Inj",
+      "qty": 2,
+      "rate": 5000,
+      "amount": 10000,
+      "mrp": 6000,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 9,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Normal Saline 500ml",
+      "qty": 3,
+      "rate": 4000,
+      "amount": 12000,
+      "mrp": 4500,
+      "date": "2026-03-04",
+      "end_date": "2026-03-04",
+      "no": 10,
+      "page": 1
+    },
+    {
+      "section": "Consumables",
+      "item": "Syringe 5ml",
+      "qty": 10,
+      "rate": 800,
+      "amount": 7560,
+      "mrp": 1000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "discount": 800,
+      "tax": 360,
+      "no": 11,
+      "page": 1
+    },
+    {
+      "section": "Consumables",
+      "item": "IV Infusion Set",
+      "qty": 2,
+      "rate": 12000,
+      "amount": 24200,
+      "mrp": 15000,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "discount": 1000,
+      "tax": 1200,
+      "no": 12,
+      "page": 1
+    }
+  ],
+  "subtotals": {
+    "Room charges": 2000000,
+    "Nursing and daily care": 532000,
+    "Professional fees": 180000,
+    "Investigations": 70000,
+    "Pharmacy": 46000,
+    "Consumables": 31760
+  },
+  "totals": {
+    "gross": 2859760,
+    "net": 2859760,
+    "receipts": [
+      {
+        "no": "R901",
+        "date": "2026-03-02",
+        "amount": 1000000
+      },
+      {
+        "no": "R902",
+        "date": "2026-03-03",
+        "amount": 500000
+      }
+    ],
+    "advance_credited": 1500000,
+    "balance": 1359760
+  },
+  "expected_findings": [],
+  "may_also_flag": []
+}

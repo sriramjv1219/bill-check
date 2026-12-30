@@ -74,6 +74,16 @@ export type ReadPage = {
   receipts: { ref: string; date: IsoDate | null; amount: string }[];
   /** Rows that are there, but could not be read. */
   unread: { afterRow: number; reason: "language" | "blurred" | "cut_off" }[];
+  /** Only from the phone: a line says that somebody pays or has paid, and its amount is not kept. */
+  otherPayments?: boolean;
+  /** Only from the phone: the amounts of those lines, if every one of them clearly says what was paid. */
+  payments?: string[];
+  /** Only from the phone: the advances cannot be added up, such as with a refund or a receipt outside their list. */
+  advanceUnclear?: boolean;
+  /** Only from the phone: tax is printed in more than one line, or in a line whose amount is not kept. */
+  taxUnclear?: boolean;
+  /** Only from the phone: more than one percentage or a discount on a part is printed. */
+  partDiscount?: boolean;
 };
 
 /** Who gave a reading. ai_1 is the first AI reading of a figure, ai_2 the next. */

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { rupees, wording } from "@bill-check/core";
+import { rupees, wording, runChecks, sayCheck } from "@bill-check/core";
+import { billOfKey } from "../lib/test-tools/check-bills";
 import { answer, billFile, takeSent } from "./bills";
 import { addPages, button, expect, heading, openUpload, test } from "./support";
 
@@ -97,8 +98,9 @@ test("S19.5 S34.2 a PDF bill is read on the live build, and nothing is sent", as
   await openUpload(page);
   await addPages(page, wording.upload.choosePdf, [billFile("bill-001.pdf")]);
   await button(page, wording.upload.read).click();
-  await expect(heading(page)).toHaveText(wording.firstLook.heading);
-  await expect(page.getByText(wording.firstLook.pdf)).toBeVisible();
+  await expect(heading(page)).toHaveText(
+    sayCheck.points(runChecks(billOfKey(answer("bill-001"))).findings.length),
+  );
 });
 
 test("S22.1 S34.2 a photo is read on the live build by the real readers, and nothing is sent", async ({

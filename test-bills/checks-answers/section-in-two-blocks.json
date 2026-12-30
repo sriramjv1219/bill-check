@@ -1,0 +1,169 @@
+{
+  "bill": "section-in-two-blocks",
+  "synthetic": true,
+  "kind": "pdf",
+  "files": ["section-in-two-blocks.pdf"],
+  "pages": 1,
+  "why": "Pharmacy stands in two blocks, each with a subtotal. The second is Rs 90 too high. CAL-02 must not run for Pharmacy. The total is right.",
+  "amounts_in": "paise",
+  "header": {
+    "hospital": "Copper Fern Test Hospital",
+    "admitted": "2026-03-02",
+    "discharged": "2026-03-06",
+    "nights": 4,
+    "mrp_printed": true,
+    "bill_type": "final",
+    "bill_date": null
+  },
+  "lines": [
+    {
+      "section": "Room charges",
+      "item": "Private Ward Bed",
+      "qty": 4,
+      "rate": 500000,
+      "amount": 2000000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-05",
+      "no": 1,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Ceftriaxone 1g Inj",
+      "qty": 4,
+      "rate": 6000,
+      "amount": 24000,
+      "mrp": 7000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "no": 2,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Pantoprazole 40mg Inj",
+      "qty": 2,
+      "rate": 5000,
+      "amount": 10000,
+      "mrp": 6000,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 3,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Normal Saline 500ml",
+      "qty": 3,
+      "rate": 4000,
+      "amount": 12000,
+      "mrp": 4500,
+      "date": "2026-03-04",
+      "end_date": "2026-03-04",
+      "no": 4,
+      "page": 1
+    },
+    {
+      "section": "Investigations",
+      "item": "Complete Blood Count",
+      "qty": 1,
+      "rate": 42000,
+      "amount": 42000,
+      "mrp": null,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "no": 5,
+      "page": 1
+    },
+    {
+      "section": "Investigations",
+      "item": "Serum Creatinine",
+      "qty": 1,
+      "rate": 28000,
+      "amount": 28000,
+      "mrp": null,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 6,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Ondansetron 4mg Inj",
+      "qty": 2,
+      "rate": 1500,
+      "amount": 3000,
+      "mrp": 2000,
+      "date": "2026-03-05",
+      "end_date": "2026-03-05",
+      "no": 7,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Tramadol 50mg Inj",
+      "qty": 1,
+      "rate": 3000,
+      "amount": 3000,
+      "mrp": 3500,
+      "date": "2026-03-05",
+      "end_date": "2026-03-05",
+      "no": 8,
+      "page": 1
+    },
+    {
+      "section": "Consumables",
+      "item": "Syringe 5ml",
+      "qty": 5,
+      "rate": 800,
+      "amount": 4000,
+      "mrp": 1000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "no": 9,
+      "page": 1
+    },
+    {
+      "section": "Consumables",
+      "item": "IV Infusion Set",
+      "qty": 1,
+      "rate": 12000,
+      "amount": 12000,
+      "mrp": 15000,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 10,
+      "page": 1
+    }
+  ],
+  "subtotals": {
+    "Room charges": 2000000,
+    "Investigations": 70000,
+    "Consumables": 16000
+  },
+  "totals": {
+    "gross": 2138000,
+    "net": 2138000,
+    "receipts": [
+      {
+        "no": "R901",
+        "date": "2026-03-02",
+        "amount": 1000000
+      },
+      {
+        "no": "R902",
+        "date": "2026-03-03",
+        "amount": 500000
+      }
+    ],
+    "advance_credited": 1500000,
+    "balance": 638000
+  },
+  "expected_findings": [],
+  "may_also_flag": [],
+  "repeated_subtotals": {
+    "Pharmacy": [46000, 15000]
+  },
+  "expected_not_run": ["CAL-02 Pharmacy"]
+}

@@ -709,3 +709,52 @@ test("S17 'Read my bill' waits until a removed file is erased", async () => {
   expect(state().reading!.pages).toHaveLength(1);
   expect(state().screen).toBe("first_look");
 });
+
+test("S42.5 S44.5 marks are kept and taken away, and more pages can be added", async () => {
+  const opened = await readingCheck([madeUpPdf("a.pdf", "2 pages")]);
+  const { check, state, store } = opened;
+  await check.read();
+  expect(await check.mark(["a", "b"], "ask")).toBe(true);
+  expect(await check.mark(["b"], null)).toBe(true);
+  expect(state().reading!.bill.marks).toEqual({ a: "ask" });
+
+  // The message of a save that failed goes once a save works.
+  const { update } = store;
+  store.update = () => Promise.reject(new Error("full"));
+  expect(await check.mark(["a"], "not_pursuing")).toBe(false);
+  expect(state().problem).toEqual({ field: "failed" });
+  store.update = update;
+  expect(await check.mark(["a"], "not_pursuing")).toBe(true);
+  expect(state().problem).toBeNull();
+
+  // Any other message stays, with its "Try again".
+  store.update = () => Promise.reject(new Error("full"));
+  await check.addMorePages();
+  store.update = update;
+  expect(state().screen).toBe("first_look");
+  expect(await check.mark(["b"], "ask")).toBe(true);
+  expect(state().problem).toEqual({ field: "failed" });
+  // Also after a save that failed and then worked.
+  store.update = () => Promise.reject(new Error("full"));
+  await check.mark(["b"], "ask");
+  store.update = update;
+  await check.mark(["b"], "ask");
+  expect(state().problem).toEqual({ field: "failed" });
+
+  await check.addMorePages();
+  expect(state().screen).toBe("upload");
+  const again = await openAgain(opened);
+  expect(again.state().reading!.bill.marks).toEqual({
+    a: "not_pursuing",
+    b: "ask",
+  });
+});
+
+test("S42.5 a mark does not move to the bill of another file", async () => {
+  const { check, state } = await readingCheck([madeUpPdf("a.pdf", "2 pages")]);
+  await check.read();
+  await check.mark(["CAL-01@1.1"], "not_pursuing");
+  await check.addMorePages();
+  await check.removeFile(state().files[0]!.place);
+  expect(state().reading!.bill.marks).toEqual({});
+});

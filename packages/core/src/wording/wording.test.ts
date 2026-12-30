@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 import { say, wording } from ".";
+import { checkScreen, sayCheck } from "./check";
+import { papers, place, points, whoToAsk } from "./points";
 
 // Words that accuse, or that promise something. See docs/PRODUCT.md, "Never".
 const blocked =
-  /\b(fraud\w*|scam\w*|cheat\w*|illegal\w*|overcharg\w*|guilt\w*|refund\w*|sav(ed|ings?)\b.*₹)|!/i;
+  /\b(fraud\w*|scam\w*|cheat\w*|illegal\w*|overcharg\w*|guilt\w*|refund\w*|sav(ed|ings?)\b.*₹|you\s+(have\s+)?saved|money\s+saved)|!/i;
 
 const sentences = (part: unknown): string[] =>
   typeof part !== "object"
@@ -24,9 +26,37 @@ test("no sentence contains a blocked word or an exclamation mark", () => {
   ).toEqual([]);
 });
 
+test("S37.1 no sentence of a point contains a blocked word or an exclamation mark", () => {
+  // Every blank is filled with its own name.
+  const values = new Proxy({}, { get: (_, name) => String(name) });
+  const all = [
+    place(2, 14, 1),
+    place(2, null, 3),
+    ...Object.values(papers),
+    ...Object.values(whoToAsk),
+    ...Object.values(points).flatMap(({ what, why, ask }) => [
+      what(values),
+      why,
+      ask,
+    ]),
+  ];
+  expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
+});
+
+test("S45.2 no sentence of the bill check screens contains a blocked word or an exclamation mark", () => {
+  const all = [
+    ...sentences(checkScreen),
+    ...Object.values(sayCheck).flatMap((say) =>
+      [1, 2].map((n) => (say as (a: number, b: number) => string)(n, n)),
+    ),
+  ];
+  expect(all.filter((sentence) => blocked.test(sentence))).toEqual([]);
+});
+
 test("the guard catches the words it is for", () => {
   for (const bad of [
     "You were overcharged",
+    "You saved money",
     "This is a scam",
     "Cheated",
     "Hurry!",
@@ -236,6 +266,7 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
     say.clearerPhoto(4),
     say.monthLimit("1 January"),
     say.helpingWith(1, 2, 7),
+    say.pdfNotChecked(4),
   ]).toEqual([
     "Page 4 is hard to read",
     "The other pages are fine. A clearer photo of page 4 will let us check it.",
@@ -249,6 +280,7 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
     "Add a clearer photo of page 4",
     "The AI service has reached its limit for this month. It is available again from 1 January. We have checked everything your phone could read, and listed the rest below.",
     "An AI service is helping to read pages 1, 2 and 7.",
+    "Page 4 could not be read well enough to check. So we have not checked the bill for possible errors.",
   ]);
   expect(wording.nothingRead).toEqual({
     heading: "We could not read this bill today",
@@ -269,6 +301,8 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
       rest: "Read the remaining pages",
     },
     photos: "Findings from photos are not checked yet.",
+    mixed:
+      "Some pages of this bill are photos. We cannot check a bill that mixes PDF and photo pages yet.",
     pdf: "This shows what is on the bill. We have not checked it for possible errors yet.",
     pageNotRead: "This page was not read.",
     notRead: "Not read",
