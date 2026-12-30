@@ -274,9 +274,10 @@ test("S37.5 Q21 a row with one half of the tax missing is no point", () => {
 test("S37.1 Q21 a tax heading close to Amount leaves the amount its column", () => {
   const { why, page } = taxed({ mrp: "IGST" }, (words) =>
     words.map((word) =>
-      word.text === "IGST" ? { ...word, left: 82.9, right: 86.5 } : word,
+      word.text === "Amount" ? { ...word, left: 82.9, right: 88.3 } : word,
     ),
   );
   expect(why).toBe(null);
   expect(page.rows).toHaveLength(12);
+  expect(page.rows[0]!.tax).toBe("5%");
 });
