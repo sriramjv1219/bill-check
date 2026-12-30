@@ -46,7 +46,12 @@ export async function force(page: Page, forced: Forced) {
   );
 }
 export const change = (page: Page, forced: Forced) =>
-  page.evaluate((forced) => void Object.assign(window.forced!, forced), forced);
+  page.evaluate((forced) => {
+    // A new list of answers begins with its first.
+    for (const name of Object.keys(forced))
+      sessionStorage.removeItem(`forced ${name}`);
+    Object.assign(window.forced!, forced);
+  }, forced);
 export const logOf = (page: Page) =>
   page.evaluate(() => window.forced!.log ?? []);
 

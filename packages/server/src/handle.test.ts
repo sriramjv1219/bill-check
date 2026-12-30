@@ -8,7 +8,14 @@ import {
   type PageReader,
   type Server,
 } from "./handle";
-import { label, standIn, toPage, withMisreads, type Label } from "./stand-in";
+import {
+  label,
+  standIn,
+  toPage,
+  withMisreads,
+  type Label,
+  type Misread,
+} from "./stand-in";
 
 const key = (name: string) =>
   JSON.parse(
@@ -403,13 +410,50 @@ describe("S49 S50 what the made-up AI can get wrong", () => {
     );
   });
 
-  test("a mistake about something that is not on the page is an error of the test", () => {
-    expect(() =>
-      withMisreads(found, [wrong("qty", "1", 999)], "first"),
-    ).toThrow("line 999");
-    expect(() => withMisreads(found, [wrong("grosss", "1")], "first")).toThrow(
-      "grosss",
-    );
+  test.each([
+    { page: 4, line: 999, field: "amount", value: "1.00" },
+    { page: 4, line: 129, field: "amout", value: "1.00" },
+    { page: 99, line: 129, field: "amount", value: "1.00" },
+    { page: 4, field: "admitted", value: "2026-10-01" },
+    { page: 4, line: 129, field: "rate", value: "1.00" },
+    { page: 6, field: "gross", value: "gone" },
+    { page: 6, field: "grosss", value: "1.00" },
+    // As the cases of planted.json have it.
+    { line: 129, field: "amount", value: "1.00" } as Misread,
+  ])("a mistake that would change nothing is an error: %o", async (one) => {
+    const own = standIn(async () => [
+      { ...key("bill-004"), notPrinted: ["rate"] },
+    ]);
+    const file = "bill-004-page-04.jpg";
+    // Not "BUSY": the app goes on without AI then, and the test could pass.
+    expect(
+      await codeOf(await signed(page, { file, misreads: [one] }, own)),
+    ).toEqual([400, "BAD_REQUEST"]);
+  });
+
+  test("a cut-out of a page whose rows have no place is an error", async () => {
+    const { lines, ...bill } = key("bill-004");
+    const own = standIn(async () => [
+      {
+        ...bill,
+        lines: lines.map((line: object) => ({ ...line, top: undefined })),
+      },
+    ]);
+    const body = {
+      ...page,
+      look: "check",
+      why: "rows_disagree",
+      firstForPage: false,
+      want: "rows",
+      items: [],
+    };
+    const file = "bill-004-page-04.jpg";
+    const parts = [{ top: 10, bottom: 12 }];
+    expect(await codeOf(await signed(body, { file, parts }, own))).toEqual([
+      400,
+      "BAD_REQUEST",
+    ]);
+    expect((await signed(body, { file }, own)).status).toBe(200);
   });
 
   test("it gives a row twice, and differently", () => {

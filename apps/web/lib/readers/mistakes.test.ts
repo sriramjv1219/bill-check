@@ -154,6 +154,26 @@ test("S54.2 S54.3 no wrong total is agreed on by both readers, on any page style
   expect(wrong).toEqual([]);
 });
 
+const letters = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** The whole name, with a wrong letter in ten at most. A word too many, or a second line that is missing, is more. */
+function isSame(a: string, b: string) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const now = [i];
+    for (let j = 1; j <= b.length; j++)
+      now.push(
+        Math.min(
+          row[j]! + 1,
+          now[j - 1]! + 1,
+          row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+        ),
+      );
+    row = now;
+  }
+  return row[b.length]! <= Math.floor(b.length / 10);
+}
+
 test("S54.3 for each new page style: the lines whose quantity, rate and amount both readers agree on, and the rows", () => {
   const found = [...styles].flatMap(([style, pages]) => {
     if (!pages.some(({ key }) => photoSets.has(key.bill))) return [];
@@ -168,25 +188,28 @@ test("S54.3 for each new page style: the lines whose quantity, rate and amount b
       0,
     );
     const missed = lines.filter(([, row]) => !row).length;
-    const joined = lines.filter(
-      ([line, row]) =>
-        row &&
-        !shownName(row)
-          .replace(/\W/g, "")
-          .includes(line.item.replace(/\W/g, "").slice(0, 6)),
-    ).length;
+    let another = 0;
+    let numbered = 0;
+    for (const [line, row] of lines) {
+      if (!row) continue;
+      const name = letters(shownName(row));
+      if (isSame(name, letters(line.item))) continue;
+      // The number of the row stands before its name.
+      if (isSame(name, letters(`${line.no}${line.item}`))) numbered++;
+      else another++;
+    }
     return [
-      `${style}: ${agreed.length} of ${lines.length}, ${missed} missed, ${rows - lines.length + missed} not printed, ${joined} with another name`,
+      `${style}: ${agreed.length} of ${lines.length}, ${missed} missed, ${rows - lines.length + missed} not printed, ${another} with another name, ${numbered} with the row number in the name`,
     ];
   });
   expect(found).toMatchInlineSnapshot(`
     [
-      "fresh good-photo: 160 of 160, 0 missed, 0 not printed, 0 with another name",
-      "fresh poor-photo: 76 of 80, 0 missed, 0 not printed, 0 with another name",
-      "names-on-two-lines-photo: 14 of 14, 0 missed, 0 not printed, 0 with another name",
-      "shaded-rows-photo: 14 of 14, 0 missed, 0 not printed, 0 with another name",
-      "small-print-photo: 26 of 26, 0 missed, 0 not printed, 0 with another name",
-      "stamp-over-figures-photo: 12 of 14, 0 missed, 0 not printed, 0 with another name",
+      "fresh good-photo: 160 of 160, 0 missed, 0 not printed, 0 with another name, 0 with the row number in the name",
+      "fresh poor-photo: 76 of 80, 0 missed, 0 not printed, 0 with another name, 8 with the row number in the name",
+      "names-on-two-lines-photo: 14 of 14, 0 missed, 0 not printed, 0 with another name, 0 with the row number in the name",
+      "shaded-rows-photo: 14 of 14, 0 missed, 0 not printed, 0 with another name, 0 with the row number in the name",
+      "small-print-photo: 26 of 26, 0 missed, 0 not printed, 0 with another name, 0 with the row number in the name",
+      "stamp-over-figures-photo: 12 of 14, 0 missed, 0 not printed, 0 with another name, 0 with the row number in the name",
     ]
   `);
 });

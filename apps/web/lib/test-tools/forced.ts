@@ -195,6 +195,18 @@ Object.assign(browserPhone, {
   },
 } satisfies Partial<typeof browserPhone>);
 
+/**
+ * The next of a list of answers. A reload sets window.forced once more, so how many are used up is kept outside it.
+ * change() in e2e/bills.ts begins again.
+ */
+function next<T>(name: "answers" | "sayOfAllowance", list: T[] = []) {
+  if (!list.length) return undefined;
+  const place = `forced ${name}`;
+  const used = Number(sessionStorage.getItem(place));
+  sessionStorage.setItem(place, String(used + 1));
+  return list[used];
+}
+
 /** The label that tells the made-up server which made-up page it gets. */
 const realFetch = window.fetch;
 window.fetch = (address, options) => {
@@ -216,15 +228,26 @@ window.fetch = (address, options) => {
   if (typeof say === "string") label.say = say;
   if (sayOfLooks && (look === "check" || look === "again"))
     label.say = sayOfLooks;
-  const refused = address.endsWith("/allowance") && sayOfAllowance?.shift();
+  const refused =
+    address.endsWith("/allowance") && next("sayOfAllowance", sayOfAllowance);
   if (refused) label.say = refused;
-  const answer = look && answers?.shift();
+  const answer = look && next("answers", answers);
   if (answer === "late") return never();
   if (answer && answer !== "lost") label.say = answer;
   const reply = realFetch(address, {
     ...options,
     headers: { ...options?.headers, "x-made-up": JSON.stringify(label) },
   });
+  // The app never sends a bad request, so the test planned something that cannot be. "weberror" makes it fail.
+  void reply.then(
+    ({ status }) => {
+      if (status === 400 && !label.say)
+        reportError(
+          new Error("The made-up server says: a mistake of the test"),
+        );
+    },
+    () => {},
+  );
   // It has reached the server, and only its answer is lost.
   return answer === "lost"
     ? reply.then(() => Promise.reject(new TypeError("no connection")))

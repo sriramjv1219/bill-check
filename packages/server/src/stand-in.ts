@@ -11,6 +11,14 @@ import type { PageReader, Server } from "./handle";
 // Stands in for the AI until F8. It knows the answers of the made-up bills, and gives any other answer on request. Only
 // the test build uses it: on the live site it would show invented figures for a real bill.
 
+/** The test asked for something that cannot be. The app never causes this answer, and forced.ts reports it. */
+export class MistakeOfTest extends Refusal {
+  constructor(what: string) {
+    super("BAD_REQUEST");
+    this.message = `A mistake of the test: ${what}`;
+  }
+}
+
 /** What the test build adds to a request: which made-up page it is, and what the server should say. */
 export const label = "x-made-up";
 export type Label = {
@@ -68,6 +76,32 @@ type Key = {
   };
 };
 
+const kept = ["gone", "twice"];
+
+/** Why a misread would change nothing. Such a test would pass without what it is about. */
+function whyNothing(
+  { line, field, value }: Misread,
+  page: ReadPage | null,
+  { notPrinted = [] }: Pick<Key, "notPrinted">,
+): string | null {
+  if (!page) return "no such page";
+  if (line !== undefined) {
+    const row = page.rows.find(({ serial }) => serial === line);
+    if (!row) return "no such line";
+    if (kept.includes(value ?? "")) return null;
+    if (!(field in row)) return "no such field";
+    return notPrinted.includes(field as keyof ReadRow) ? "not printed" : null;
+  }
+  if (kept.includes(value ?? "")) return "no line";
+  if (field === "admitted" || field === "discharged")
+    return page.header ? null : "no dates on this page";
+  const isThere =
+    page.subtotals.some(({ section }) => section === field) ||
+    page.receipts.some(({ ref }) => ref === field) ||
+    field in page.totals;
+  return isThere ? null : "no such total";
+}
+
 /** The page with the mistakes that this look makes. */
 export function withMisreads(
   found: ReadPage,
@@ -79,11 +113,8 @@ export function withMisreads(
     if (looks && !looks.includes(look)) continue;
     if (line !== undefined) {
       const at = page.rows.findIndex(({ serial }) => serial === line);
-      if (at < 0) {
-        // Another misread of this look can have taken the row out.
-        if (found.rows.some(({ serial }) => serial === line)) continue;
-        throw new Error(`Nothing to misread: line ${line}`);
-      }
+      // Another misread of this look can have taken the row out.
+      if (at < 0) continue;
       if (value === "gone") page.rows.splice(at, 1);
       // What is planted on this line after it changes the upper of the two.
       else if (value === "twice")
@@ -100,10 +131,8 @@ export function withMisreads(
       else if (receipt && value) receipt.amount = value;
       else if (receipt)
         page.receipts = page.receipts.filter((one) => one !== receipt);
-      else if (field in page.totals) {
-        if (value === null) delete page.totals[field as TotalName];
-        else page.totals[field as TotalName] = value;
-      } else throw new Error(`Nothing to misread: ${field}`);
+      else if (value === null) delete page.totals[field as TotalName];
+      else page.totals[field as TotalName] = value;
     }
   }
   return page;
@@ -115,14 +144,13 @@ export function cutOut(
   want: "rows" | "totals" | "dates",
   parts: Label["parts"],
 ): ReadPage {
-  const isIn = ({ top, bottom }: ReadRow) =>
-    !parts ||
-    top === null ||
-    bottom === null ||
-    parts.some(
-      (part) =>
-        (top + bottom) / 2 > part.top && (top + bottom) / 2 < part.bottom,
-    );
+  const isIn = ({ top, bottom }: ReadRow) => {
+    if (!parts) return true;
+    // The answers of a turned photo do not say where its rows are. To give all of them would hide a wrong cut-out.
+    if (top === null || bottom === null) throw new MistakeOfTest("no places");
+    const middle = (top + bottom) / 2;
+    return parts.some((part) => middle > part.top && middle < part.bottom);
+  };
   const none = { rows: [], subtotals: [], totals: {}, receipts: [] };
   const bare = { ...page, header: null, printedPage: null, printedPages: null };
   if (want === "dates") return { ...bare, ...none, header: page.header };
@@ -235,6 +263,11 @@ export function standIn(keys: () => Promise<Key[]>): Server {
       const key = (await keys()).find(({ files }) => files.includes(file!));
       if (!key) throw new Refusal("UNREADABLE");
       const number = key.files.length > 1 ? key.files.indexOf(file!) + 1 : page;
+      for (const one of misreads) {
+        const isPage = one.page >= 1 && one.page <= key.pages;
+        const why = whyNothing(one, isPage ? toPage(key, one.page) : null, key);
+        if (why) throw new MistakeOfTest(`${JSON.stringify(one)}: ${why}`);
+      }
       const found = asPrinted(
         withMisreads(
           toPage(key, number),
