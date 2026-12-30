@@ -82,16 +82,29 @@ export const hasBaby = (rooms: CheckLine[]) => {
   return ofBaby.length > 0 && ofBaby.length < rooms.length;
 };
 
-/** Whether anything on the bill speaks of a newborn, such as "Baby Cot". */
-export const speaksOfNewborn = ({ lines }: CheckBill) => {
-  const word = new RegExp(words.newborn, "i");
-  return lines.some(
+const newbornWord = new RegExp(words.newborn, "i");
+const bedWord = new RegExp(words.bed, "i");
+
+/** Whether anything on the bill speaks of a newborn or a birth, such as "Baby Cot" or "Maternity Suite". */
+export const speaksOfNewborn = ({ lines }: CheckBill) =>
+  lines.some(
     ({ itemId, text, section }) =>
       words.baby.includes(itemId ?? "") ||
-      word.test(text) ||
-      word.test(section ?? ""),
+      newbornWord.test(text) ||
+      newbornWord.test(section ?? ""),
   );
-};
+
+/** Whether every bed on the bill is a newborn's intensive care, so that the baby is the only patient. */
+export function isOnlyBaby({ lines }: CheckBill) {
+  const beds = lines.filter(
+    (line) =>
+      isRoom(line) || bedWord.test(line.text) || line.category === "package",
+  );
+  return (
+    beds.length > 0 &&
+    beds.every(({ itemId }) => words.baby.includes(itemId ?? ""))
+  );
+}
 
 /**
  * The rooms that do not say which room they are, where the bill has rooms at more than one rate. They cannot be compared.

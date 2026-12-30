@@ -193,12 +193,27 @@ export function saysWhoPays(text: string, loose: boolean): boolean {
   );
 }
 
+/**
+ * Whether a line speaks of an insurer, a scheme or a claim, however it is worded. A fee of the hospital for its work on
+ * a claim is a charge.
+ */
+export function speaksOfInsurer(text: string): boolean {
+  const found = simple(text);
+  return (
+    /\b(tpa|insurer|insurance|mediclaim|cashless|claims?|pmjay|ayushman|cghs|echs|esic?)\b/.test(
+      found,
+    ) && // A quantity can touch the name: "Charges1".
+    !/\b(charge|fee)s?(?![a-z])/.test(found)
+  );
+}
+
 /** Whether a line gives a number or a name of the patient's cover, such as "Policy No", and no money. */
 export function namesPatientNumber(text: string): boolean {
   const found = simple(text);
   return (
-    /\b(no|number|id|name|policy|card)\b/.test(found) &&
-    !/\b(amount|amt|approved|approval|paid|payable|payment|share|received|deducted)\b/.test(
+    /\b(no|number|id|ref|reference|code|name|policy|card)\b/.test(found) &&
+    // "Approval No" and "Claim No" are numbers. "Policy Claim" is money.
+    !/\b(amount|amt|approved|paid|payable|payment|share|received|deducted|settled|settlement|credit|credited|less|adjusted|(approval|claim)(?! (no|number|id|ref|reference|code)\b))\b/.test(
       found,
     )
   );

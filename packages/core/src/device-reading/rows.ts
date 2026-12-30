@@ -20,6 +20,7 @@ import {
   isNoCharge,
   saysWasPaid,
   saysWhoPays,
+  speaksOfInsurer,
   isNamed,
   namesPatientNumber,
   isSection,
@@ -980,13 +981,18 @@ export function toPage(
       !line.pieces.some(({ text }) => hasPaise(text))
     );
   };
+  const hasMoney = (line: Line) =>
+    line.pieces.some(({ text }) => toMoney(text) !== null);
+  const isOfInsurer = (line: Line) =>
+    hasMoney(line) && speaksOfInsurer(labelOf(line, onlyAmount(line, false)));
   // A charge, a total or a receipt is counted. Only a line that is none of them is left out.
   const paying = layout.lines.filter(
     (line) =>
       !used.has(line) &&
       !isAboutPatient(line) &&
       (isPayment(line, false) ||
-        (line.pieces.some(({ text }) => toMoney(text) !== null) &&
+        isOfInsurer(line) ||
+        (hasMoney(line) &&
           saysWhoPays(labelOf(line, onlyAmount(line, false)), false))),
   );
   if (paying.length) {
@@ -1006,6 +1012,12 @@ export function toPage(
     const found = read.flatMap((one) => one ?? []);
     if (new Set(found.map(({ key }) => key)).size === paying.length)
       page.payments = found.map(({ text }) => text);
+  }
+  // "TPA Settlement" in the column of the amounts is read as a charge, and can be a payment. Which of the two is not
+  // known, so nothing is said about the payments.
+  if ([...used].some((line) => isOfInsurer(line) && !isAboutPatient(line))) {
+    page.otherPayments = true;
+    delete page.payments;
   }
   if (
     layout.lines.some(

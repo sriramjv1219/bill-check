@@ -5,7 +5,8 @@
   "unnamed": ["room-rent"],
   "notPerDay": ["feed-charges"],
   "byMeal": "\\b(meals?|food|feeds?)\\b",
-  "newborn": "\\b(nicu|baby|new[ -]?born|neonat\\w*)\\b",
+  "newborn": "\\b(nicu|sncu|bab(y|ies)|b\\/o|infants?|nursery|incubator|cradle|new[ -]?borns?|neo[ -]?nat\\w*|photo[ -]?therapy|radiant warmer|maternity|lscs|ca?esarean|c[ -]section|labou?r|delivery|obstetrics?)\\b",
+  "bed": "\\b(room|suite|ward|bed|cabin|stay|accommodation)\\b",
   "complexWords": ["icu", "iccu", "ccu", "nicu", "picu"],
   "vagueWords": ["miscellaneous", "misc", "sundry", "sundries"],
   "vague": [

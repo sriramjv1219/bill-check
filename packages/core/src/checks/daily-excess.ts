@@ -2,10 +2,9 @@ import { cannot, nothing, placeOf, sum } from "./shared";
 import {
   byTheDay,
   daysOf,
-  hasBaby,
   isCharged,
+  isOnlyBaby,
   isReturn,
-  isRoom,
   overLines,
   speaksOfNewborn,
   stayOf,
@@ -27,9 +26,9 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
   if (!daily.length) return result;
   const stay = stayOf(bill);
   if (!stay) return cannot("dates_unknown");
-  // The rows of a mother and her baby cannot be told apart, and would be added up.
-  if (hasBaby(bill.lines.filter((line) => isRoom(line) && isCharged(line))))
-    return cannot("totals_unclear");
+  // The days of a mother and her baby can stand on one row or on several, and cannot be told apart.
+  const newborn = speaksOfNewborn(bill);
+  const onlyBaby = isOnlyBaby(bill);
   const left: [Reason, CheckLine][] = [];
   for (const item of new Set(daily.map(({ itemId }) => itemId!))) {
     const lines = daily.filter(({ itemId }) => itemId === item);
@@ -38,8 +37,7 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
     if (
       lines.some(isReturn) ||
       names.size > 1 ||
-      // The mother's room is not always known as one. With a newborn, two rows of a charge can be of two patients.
-      (lines.length > 1 && speaksOfNewborn(bill))
+      (newborn && (lines.length > 1 || !onlyBaby))
     ) {
       left.push(
         ...lines.map((line): [Reason, CheckLine] => ["totals_unclear", line]),

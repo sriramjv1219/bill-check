@@ -186,8 +186,9 @@ Each shows a family less where two readings were possible. The number in bracket
 - LOS-03 says nothing about a date more than 60 days from the stay, such as when a medicine expires.
 - A row that costs nothing is no day that is charged. A single day at half the usual rate or less can be a part of a day, so RM-02 does not run for that room.
 - One named room under two names can be a bed and a fee: LOS-01, RM-02 and ROOM-OVERLAP do not run.
-- A newborn's intensive care beside another room can mean two patients: LOS-01, ROOM-OVERLAP and DAILY-EXCESS do not run.
-- Where anything on the bill speaks of a newborn, DAILY-EXCESS leaves out a daily charge that stands on two or more rows.
+- A newborn's intensive care beside another room can mean two patients: LOS-01 and ROOM-OVERLAP do not run.
+- Where anything on the bill speaks of a newborn or a birth, DAILY-EXCESS does not run. It still does for one row of a charge where every bed is a newborn's intensive care, because the baby is then the only patient.
+- Where a line with an amount speaks of an insurer, a scheme or a claim, CAL-06 and the balance part of CAL-07 do not run, also if the line was read as a charge. A clear number, such as "Policy No", and a fee for work on a claim do not count. The balance still runs if every such line clearly says what was paid.
 - A bill saved on the phone before the checks existed is not checked: it lacks what the checks need to know, such as tax that was not read.
 - A daily charge under two names can be a charge and a fee: DAILY-EXCESS leaves it out.
 - A quantity counted in anything but days or nights, such as shifts or visits, is not counted.
