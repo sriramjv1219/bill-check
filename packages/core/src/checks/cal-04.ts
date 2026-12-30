@@ -1,6 +1,6 @@
 import { rupees } from "../show";
 import { cannot, nothing, sum } from "./shared";
-import type { Check, CheckLine } from "./types";
+import { pageOfTotal, type Check, type CheckLine } from "./types";
 
 /** The amount of a line without its tax. */
 function beforeTax({ amountPaise, tax }: CheckLine) {
@@ -49,6 +49,7 @@ export const cal04: Check = (bill, { allowancePaise }) => {
           percent: `${discountBasisPoints / 100}%`,
           due: rupees(due),
           given: rupees(Math.abs(discount)),
+          ...pageOfTotal(bill, "discount"),
         },
       },
     ],

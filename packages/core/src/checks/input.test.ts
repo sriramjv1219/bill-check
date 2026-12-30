@@ -3,6 +3,7 @@ import { saysWhoPays } from "../device-reading/labels";
 import { items } from "../items";
 import { newBill, newPage, type PageRecord } from "../reading";
 import type { ReadPage, ReadRow } from "../schema";
+import { points } from "../wording/points";
 import { toCheckBill } from "./input";
 import { rulesFile } from "./rules";
 import { runChecks } from "./run";
@@ -233,4 +234,47 @@ test("S41.1 a subtotal that a summary lists first is named on the page of its ro
 test("S41.6 two pages with the same rows are marked", () => {
   expect(bill(page([row(1)]), page([row(1)])).repeatedPages).toBe(true);
   expect(bill(page([row(1)]), page([row(2)])).repeatedPages).toBe(false);
+});
+
+describe("S42.3 a point about a total names the page that prints it", () => {
+  const rows = [row(1), row(2)];
+  const said = (...pages: ReadPage[]) => {
+    const checkBill = bill(...pages);
+    return runChecks(checkBill)
+      .findings.flatMap(({ cases }) => cases)
+      .filter(({ template }) => template === "totalOfRows")
+      .map(({ values }) => points.totalOfRows.what(values));
+  };
+
+  test("the gross total on the second page", () => {
+    expect(
+      said(
+        page(rows, { printedPage: 1, printedPages: 2 }),
+        page([], {
+          printedPage: 2,
+          printedPages: 2,
+          totals: { gross: "990.00" },
+        }),
+      ),
+    ).toEqual([expect.stringMatching(/^Page 2: the rows add up to /)]);
+  });
+
+  test("printed on two pages, the last one is named", () => {
+    const totals = { totals: { gross: "990.00" } };
+    expect(bill(page(rows, totals), page([], totals)).totalPages.gross).toBe(2);
+  });
+
+  test("two pages with different figures: the page of the figure used", () => {
+    const first = page(rows, { totals: { gross: "990.00" } });
+    const second = page([], { totals: { gross: "20.00" } });
+    const { totals, totalPages } = bill(first, second);
+    expect(totalPages.gross).toBe(totals.gross === 99_000 ? 1 : 2);
+  });
+
+  test("a total that no page prints has no page", () => {
+    expect(bill(page(rows)).totalPages).toEqual({});
+    expect(points.totalOfRows.what({ sum: "₹1.00", printed: "₹2.00" })).toMatch(
+      /^The rows add up to /,
+    );
+  });
 });

@@ -6,12 +6,15 @@ import {
   type CheckBill,
   type Raw,
   type Reason,
+  pageOfTotal,
 } from "./types";
 
 /** "Amount to pay" and "Balance" are the two parts. Each is named where it could not run. */
 type Part = Raw | Reason | null;
 
 const point = (
+  bill: CheckBill,
+  total: "net" | "balance",
   group: string,
   template: string,
   due: number,
@@ -22,14 +25,16 @@ const point = (
   perLine: {},
   atStakePaise: printed - due,
   template,
-  values: { due: rupees(due), printed: rupees(printed) },
+  values: {
+    due: rupees(due),
+    printed: rupees(printed),
+    ...pageOfTotal(bill, total),
+  },
 });
 
 /** Gross - discount + tax + round-off against the amount to pay. */
-function amountToPay(
-  { totals, discountInLines, partDiscount, taxUnclear, lines }: CheckBill,
-  allowance: number,
-): Part {
+function amountToPay(bill: CheckBill, allowance: number): Part {
+  const { totals, discountInLines, partDiscount, taxUnclear, lines } = bill;
   const { gross, discount, tax = 0, roundOff = 0, net } = totals;
   if (gross === undefined || net === undefined) return "not_printed";
   if (discount === undefined && partDiscount) return "part_discount";
@@ -58,7 +63,7 @@ function amountToPay(
       (discount && net >= gross - allowance && gross - rows > allowance))
   )
     return "totals_unclear";
-  return point("Amount to pay", "net", most, net);
+  return point(bill, "net", "Amount to pay", "net", most, net);
 }
 
 /**
@@ -135,9 +140,11 @@ function balanceDue(bill: CheckBill, allowance: number): Part {
   if (Math.abs(balance - net) <= allowance && !isWhole(bill, allowance))
     return "totals_unclear";
   if (!againstFamily(balance, due, allowance)) return null;
-  if (!paidByOthers) return point("Balance", "balance", due, balance);
+  if (!paidByOthers)
+    return point(bill, "balance", "Balance", "balance", due, balance);
   // A payment can still change when the insurer settles.
-  return { ...point("Balance", "balancePaid", due, balance), soft: true };
+  const paid = point(bill, "balance", "Balance", "balancePaid", due, balance);
+  return { ...paid, soft: true };
 }
 
 /** CAL-07: the final figures of the bill. */

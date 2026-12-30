@@ -343,3 +343,49 @@ describe.each(["RX-01", "CON-04"] as const)("%s", (id) => {
     ).toEqual(["not_printed"]);
   });
 });
+
+describe("S42.3 each point about a total takes the page of its own total", () => {
+  const totalPages = {
+    gross: 1,
+    discount: 2,
+    credited: 3,
+    net: 4,
+    balance: 5,
+  };
+  const pageSaid = (id: CheckId, changes: Partial<CheckBill>) =>
+    run(id, { totalPages, ...changes }).found.flatMap(({ cases }) =>
+      cases.map(({ values }) => values.page),
+    );
+
+  test("discount", () => {
+    const totals = { gross: 100_000, discount: 5_000 };
+    expect(pageSaid("CAL-04", { totals, discountBasisPoints: 1000 })).toEqual([
+      "2",
+    ]);
+  });
+
+  test("advance", () => {
+    const receipts = [
+      { ref: "A1", date: null, paise: 1_000, page: 1 },
+      { ref: "A2", date: null, paise: 2_000, page: 1 },
+    ];
+    expect(
+      pageSaid("CAL-06", { receipts, totals: { credited: 1_000 } }),
+    ).toEqual(["3"]);
+  });
+
+  test("amount to pay and balance", () => {
+    const totals = { gross: 100_000, net: 120_000 };
+    expect(pageSaid("CAL-07", { totals })).toEqual(["4"]);
+    expect(
+      pageSaid("CAL-07", {
+        totals: {
+          gross: 100_000,
+          net: 100_000,
+          credited: 10_000,
+          balance: 95_000,
+        },
+      }),
+    ).toEqual(["5"]);
+  });
+});

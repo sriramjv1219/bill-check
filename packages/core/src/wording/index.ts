@@ -358,6 +358,9 @@ export const say = {
   /** Some of their lines are shown. */
   partlyRead: (...numbers: number[]) =>
     `Some of ${pages(numbers)} could not be read, so some checks are not complete.`,
+  /** Pages of a PDF whose text we could not use for a check. The numbers are those of the bill, not of a file. */
+  pdfNotChecked: (...numbers: number[]) =>
+    `${capital(pages(numbers))} could not be read well enough to check. So we have not checked the bill for possible errors.`,
   /** The family stopped waiting for them. */
   notRead: (...numbers: number[]) =>
     `${capital(pages(numbers))} ${numbers.length === 1 ? "was" : "were"} not read, so some checks are not complete.`,

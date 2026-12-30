@@ -266,6 +266,7 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
     say.clearerPhoto(4),
     say.monthLimit("1 January"),
     say.helpingWith(1, 2, 7),
+    say.pdfNotChecked(4),
   ]).toEqual([
     "Page 4 is hard to read",
     "The other pages are fine. A clearer photo of page 4 will let us check it.",
@@ -279,6 +280,7 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
     "Add a clearer photo of page 4",
     "The AI service has reached its limit for this month. It is available again from 1 January. We have checked everything your phone could read, and listed the rest below.",
     "An AI service is helping to read pages 1, 2 and 7.",
+    "Page 4 could not be read well enough to check. So we have not checked the bill for possible errors.",
   ]);
   expect(wording.nothingRead).toEqual({
     heading: "We could not read this bill today",

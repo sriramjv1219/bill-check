@@ -7,7 +7,7 @@ import {
   nothing,
   sum,
 } from "./shared";
-import { againstFamily, type Check } from "./types";
+import { againstFamily, pageOfTotal, type Check } from "./types";
 
 /** CAL-03: the subtotals against the gross total. Without subtotals, all rows against it. */
 export const cal03: Check = (bill, { allowancePaise }) => {
@@ -52,7 +52,11 @@ export const cal03: Check = (bill, { allowancePaise }) => {
         perLine: {},
         atStakePaise: gross - Math.max(added, rows + extra),
         template: covered ? "totalOfSubtotals" : "totalOfRows",
-        values: { sum: rupees(added), printed: rupees(gross) },
+        values: {
+          sum: rupees(added),
+          printed: rupees(gross),
+          ...pageOfTotal(bill, "gross"),
+        },
         soft: lines.some(({ corrected }) => corrected),
       },
     ],

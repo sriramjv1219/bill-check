@@ -36,7 +36,7 @@ export { joinHalves } from "./halves";
 export * from "./api";
 export { toReadPage } from "./read-page-shape";
 export * from "./checks/types";
-export { canCheck, toCheckBill } from "./checks/input";
+export { canCheck, pdfPagesNotRead, toCheckBill } from "./checks/input";
 export {
   amountInQuestion,
   markKeys,

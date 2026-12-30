@@ -59,6 +59,10 @@ export function billOfKey(key: Answers): CheckBill {
       paise,
       page: key.pages,
     })),
+    // As for the subtotals: the made-up bills print their totals on the last page.
+    totalPages: Object.fromEntries(
+      Object.keys(totals).map((name) => [name, key.pages]),
+    ),
     totals: {
       ...(has("gross") && { gross: totals.gross }),
       ...(totals.discount && { discount: totals.discount }),

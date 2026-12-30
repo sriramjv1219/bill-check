@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   checkScreen,
   hasRows,
+  pdfPagesNotRead,
   rulesFile,
   runChecks,
   toCheckBill,
@@ -140,6 +141,7 @@ export function FirstLook({
       />
     );
   }
+  const unreadPdf = pdfPagesNotRead(pages);
   const photos = pages.some(({ handledAs }) => handledAs === "photo");
   const mixed = pages.some(({ handledAs }) => handledAs === "pdf");
   return (
@@ -164,7 +166,12 @@ export function FirstLook({
       ) : (
         <NotChecked reading={reading} bill={bill} />
       )}
-      <p>{photos ? (mixed ? words.mixed : words.photos) : words.pdf}</p>
+      {unreadPdf.length === 0 ? (
+        <p>{photos ? (mixed ? words.mixed : words.photos) : words.pdf}</p>
+      ) : (
+        // While the page is still being read as a picture, it is too early to say that it could not be.
+        !now && <p>{say.pdfNotChecked(...unreadPdf)}</p>
+      )}
       {bill && (
         <>
           <Overview bill={bill} still={!!now} />

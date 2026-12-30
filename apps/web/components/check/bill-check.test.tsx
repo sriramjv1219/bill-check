@@ -239,6 +239,35 @@ describe("S42 see the bill check", () => {
     expect(shown).toContain(wording.firstLook.mixed);
     expect(shown).not.toContain(checkScreen.why);
   });
+
+  test("S41.8 Q1 a PDF page whose text could not be read is not called a photo", () => {
+    const unread = {
+      ...pdfPage(wrong(2)),
+      handledAs: "photo" as const,
+      results: { P1: { ok: false, why: "no_columns" as const } },
+    };
+    const shown = show([pdfPage(wrong(1)), unread]);
+    expect(shown).toContain(say.pdfNotChecked(2));
+    expect(shown).not.toContain(wording.firstLook.mixed);
+    expect(shown).not.toContain(wording.firstLook.photos);
+    expect(shown).not.toContain(checkScreen.why);
+
+    // With a photo of another page too, the bill is a mixed one.
+    const both = show([
+      pdfPage(wrong(1)),
+      unread,
+      { ...pdfPage(wrong(3)), handledAs: "photo", results: {} },
+    ]);
+    expect(both).toContain(wording.firstLook.mixed);
+
+    // A scan is a PDF page without text of its own: it is a photo.
+    const scan = show({
+      ...pdfPage(wrong(1)),
+      handledAs: "photo",
+      results: { P1: { ok: false, why: null } },
+    });
+    expect(scan).toContain(wording.firstLook.photos);
+  });
 });
 
 test("S41.3 the card of a grouped point says which other rows it covers", () => {

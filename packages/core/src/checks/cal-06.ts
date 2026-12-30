@@ -1,6 +1,6 @@
 import { rupees } from "../show";
 import { cannot, nothing, sum } from "./shared";
-import type { Check } from "./types";
+import { pageOfTotal, type Check } from "./types";
 
 /** CAL-06: the advance receipts printed on the bill against the advance credited. */
 export const cal06: Check = (bill, { allowancePaise }) => {
@@ -40,7 +40,11 @@ export const cal06: Check = (bill, { allowancePaise }) => {
         atStakePaise: more ? 0 : missing,
         ...(more && { soft: true }),
         template: more ? "advanceMore" : "advance",
-        values: { sum: rupees(paid), credited: rupees(Math.abs(credited)) },
+        values: {
+          sum: rupees(paid),
+          credited: rupees(Math.abs(credited)),
+          ...pageOfTotal(bill, "credited"),
+        },
       },
     ],
   };

@@ -1,7 +1,7 @@
 import { toBill, type Bill, type Line } from "../bill";
 import { toBreakdown } from "../breakdown";
 import { toMoney, toQuantity } from "../device-reading/figures";
-import type { ReadPage } from "../schema";
+import type { ReadPage, TotalName } from "../schema";
 import type { Items } from "../items";
 import { pageOf, type BillRecord, type PageRecord } from "../reading";
 import type { CheckBill, CheckLine, Less } from "./types";
@@ -29,6 +29,21 @@ function lessOf(text: string | null | undefined): Less | null {
  */
 export const canCheck = (pages: PageRecord[]) =>
   pages.length > 0 && pages.every(({ handledAs }) => handledAs === "pdf");
+
+/**
+ * The pages of a PDF whose text was there but could not be read for a check, if nothing but these keeps the bill from
+ * one. Empty if a page is a photo or a scan.
+ */
+export function pdfPagesNotRead(pages: PageRecord[]): number[] {
+  const numbers: number[] = [];
+  for (const [i, { handledAs, results }] of pages.entries()) {
+    if (handledAs === "pdf") continue;
+    // Only a page with real text of its own has a reason. A scan has none, and a photo has no such result.
+    if (!results.P1?.why) return [];
+    numbers.push(i + 1);
+  }
+  return numbers;
+}
 
 /** The rows that can be this line. A row number that nobody read is filled in on the line, so it can be empty here. */
 const rowsOfLine = (line: Line, read: ReadPage | null) => {
@@ -261,6 +276,11 @@ export function toCheckBill(
   const totals = Object.fromEntries(
     Object.entries(bill.totals).map(([name, { value }]) => [name, value]),
   );
+  const totalPages: CheckBill["totalPages"] = {};
+  for (const { number, page } of pages)
+    for (const [name, text] of Object.entries(page?.totals ?? {}))
+      if (toMoney(text) === totals[name])
+        totalPages[name as TotalName] = number;
   const severalDiscounts = pages.some(
     ({ page }) =>
       page?.partDiscount ||
@@ -271,6 +291,7 @@ export function toCheckBill(
     lines,
     subtotals: subtotalsOf(pages, lines),
     totals,
+    totalPages,
     discountBasisPoints:
       percents.size === 1 && percent ? Math.round(Number(percent) * 100) : null,
     partDiscount:

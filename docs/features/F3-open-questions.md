@@ -34,6 +34,17 @@ Written overnight on 29 December 2026. The founder answered every question on 30
 
 One sentence written after an audit of the criteria, which the founder has not seen: "The bill does not say which room a charge is for." (under "what we could not check")
 
+**Three gaps from the audit, decided by the founder on 30 December 2026.**
+
+- A PDF page whose text cannot be used for a check still turns off every point, and the screen now says which page could not be read instead of talking about photos.
+- A point about a total names the page that prints the total.
+- "Anaesthesia" no longer says what a medicine does: "The doctor or charge for anaesthesia during a procedure." (approved as worded)
+
+The founder has not seen the exact words of the other two:
+
+- "Page {page} could not be read well enough to check. So we have not checked the bill for possible errors."
+- The sentences about totals now begin with "Page {page}: ", such as "Page 3: the rows add up to {sum}, but the total of the bill is {printed}."
+
 Sentences written after these answers, approved by the founder on 30 December 2026:
 
 - "The advance receipts on the bill add up to {sum}, but the advance taken off is {credited}, which is more." "Some receipts may not be listed on the bill." "Could you please confirm the advance amount?" (Q4)
@@ -276,7 +287,7 @@ Copied from `packages/core/src/data/terms.json`.
 - **Consultation, Consultant:** A doctor seeing and advising a patient, or the doctor who does so.
 - **Professional fee, Professional fees, Professional charges:** The fee for a doctor's own work.
 - **Visit charges, Doctor visit:** A charge for a doctor coming to see the patient.
-- **Anaesthetist, Anaesthesia:** Medicine that stops pain during a procedure, and the doctor who gives it.
+- **Anaesthetist, Anaesthesia:** The doctor or charge for anaesthesia during a procedure.
 - **Nursing:** Care given by nurses.
 - **Investigation, Investigations:** A test or a scan.
 - **Radiology:** The department that does scans and X-rays.

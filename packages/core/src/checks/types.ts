@@ -97,10 +97,21 @@ export type CheckLine = {
   corrected: boolean;
 };
 
+/** The page on which a total is printed, for the sentence of a point about it. */
+export const pageOfTotal = (
+  { totalPages }: CheckBill,
+  name: TotalName,
+): { page?: string } => {
+  const page = totalPages[name];
+  return page === undefined ? {} : { page: String(page) };
+};
+
 export type CheckBill = {
   lines: CheckLine[];
   subtotals: { section: string | null; paise: number; page: number }[];
   totals: Partial<Record<TotalName, number>>;
+  /** The last page that prints each of these totals. None where no page prints the figure under that name. */
+  totalPages: Partial<Record<TotalName, number>>;
   discountBasisPoints: number | null;
   /** More than one discount or percentage is printed, or the percentage names only a part of the bill. */
   partDiscount: boolean;

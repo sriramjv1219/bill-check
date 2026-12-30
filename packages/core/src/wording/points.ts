@@ -9,8 +9,14 @@ export type Point = { what: (v: Values) => string; why: string; ask: string };
 const rowsAgree = "The quantity, rate and amount on one row should agree.";
 const finalAgree = "The final figures of the bill should agree.";
 const checkThis = "Could you please check this?";
+/** A sentence about a total, with the page on which it is printed, if that is known. */
+const onPage = (v: Values, text: string) =>
+  v.page ? `Page ${v.page}: ${text[0]!.toLowerCase()}${text.slice(1)}` : text;
 const total = (v: Values, what: string) =>
-  `The ${what} add up to ${v.sum}, but the total of the bill is ${v.printed}.`;
+  onPage(
+    v,
+    `The ${what} add up to ${v.sum}, but the total of the bill is ${v.printed}.`,
+  );
 const nights = (v: Values) => `${v.nights} night${v.nights === "1" ? "" : "s"}`;
 const rate = (v: Values) =>
   `${v.place}: the rate is ${v.rate}, and the MRP printed on the bill is ${v.mrp}.`;
@@ -50,19 +56,28 @@ export const points = {
   },
   discount: {
     what: (v) =>
-      `The bill says a discount of ${v.percent}, which is ${v.due}. The discount given appears to be ${v.given}.`,
+      onPage(
+        v,
+        `The bill says a discount of ${v.percent}, which is ${v.due}. The discount given appears to be ${v.given}.`,
+      ),
     why: "The discount given is less than the percentage printed.",
     ask: "Could you please check the discount?",
   },
   advance: {
     what: (v) =>
-      `The advance receipts on the bill add up to ${v.sum}, but the advance taken off is ${v.credited}.`,
+      onPage(
+        v,
+        `The advance receipts on the bill add up to ${v.sum}, but the advance taken off is ${v.credited}.`,
+      ),
     why: "Each advance paid should be taken off the bill.",
     ask: "Could you please check that every advance is counted?",
   },
   balancePaid: {
     what: (v) =>
-      `The amount to pay less the advance and the other payments comes to ${v.due}, but the balance printed is ${v.printed}.`,
+      onPage(
+        v,
+        `The amount to pay less the advance and the other payments comes to ${v.due}, but the balance printed is ${v.printed}.`,
+      ),
     why: finalAgree,
     ask: "Could you please check the balance and the payments counted in it?",
   },
@@ -74,19 +89,28 @@ export const points = {
   },
   advanceMore: {
     what: (v) =>
-      `The advance receipts on the bill add up to ${v.sum}, but the advance taken off is ${v.credited}, which is more.`,
+      onPage(
+        v,
+        `The advance receipts on the bill add up to ${v.sum}, but the advance taken off is ${v.credited}, which is more.`,
+      ),
     why: "Some receipts may not be listed on the bill.",
     ask: "Could you please confirm the advance amount?",
   },
   net: {
     what: (v) =>
-      `The total, discount, tax and round-off come to ${v.due}, but the amount to pay is ${v.printed}.`,
+      onPage(
+        v,
+        `The total, discount, tax and round-off come to ${v.due}, but the amount to pay is ${v.printed}.`,
+      ),
     why: finalAgree,
     ask: "Could you please check the final amount?",
   },
   balance: {
     what: (v) =>
-      `The amount to pay less the advance comes to ${v.due}, but the balance printed is ${v.printed}.`,
+      onPage(
+        v,
+        `The amount to pay less the advance comes to ${v.due}, but the balance printed is ${v.printed}.`,
+      ),
     why: finalAgree,
     ask: "Could you please check the final amount?",
   },

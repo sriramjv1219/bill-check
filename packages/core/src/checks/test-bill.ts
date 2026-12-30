@@ -37,6 +37,7 @@ export function emptyBill(changes: Partial<CheckBill> = {}): CheckBill {
     lines: [],
     subtotals: [],
     totals: {},
+    totalPages: {},
     discountBasisPoints: null,
     partDiscount: false,
     discountInLines: false,
