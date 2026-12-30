@@ -1,6 +1,6 @@
 # F5 open questions
 
-Written while the founder was away, from 30 December 2026. Each is decided the way Claude would recommend. If two choices are equally good, the one that shows a family less is taken. The questions that matter most to families come first. **None of these is approved.** Which of them are already built is in "Progress" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
+Written while the founder was away, from 30 December 2026. Each is decided the way Claude would recommend. If two choices are equally good, the one that shows a family less is taken. The questions that matter most to families come first. **Only Q2 is answered. None of the others is approved.** Which of them are already built is in "Progress" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
 
 "Small" means one setting, sentence or function. "Medium" means one function and several tests. "Large" means more than one part of the app.
 
@@ -39,7 +39,7 @@ F3 Q1 said no. Your F5 request asks what F5 replaces there.
 - **Not changed:** a PDF page whose text could not be used still turns off every point, as you decided on 30 December 2026.
 - **What a family would see with (b):** the sentence of F3, "We cannot check a bill that mixes PDF and photo pages yet."
 - **Files:** `canCheck` in `packages/core/src/checks/input.ts` and its tests. **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), keep it.
 
 ## Q3. When a money rule works out a figure, is it trusted?
 

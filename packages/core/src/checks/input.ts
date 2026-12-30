@@ -38,7 +38,7 @@ const isUnusable = ({ handledAs, results }: PageRecord) =>
   handledAs !== "pdf" && !!results.P1?.why;
 
 /**
- * F5 Q2: assumed. A bill with photo pages is checked by the rules for photos, also if some of its pages are PDF text.
+ * F5 Q2: answered by the founder on 30 December 2026. A bill with photo pages is checked by the rules for photos, also if some of its pages are PDF text.
  * F5 Q15: assumed. A photo page that was begun before F5 lacks what the checks need, and is not checked.
  */
 const hasAll = (pages: PageRecord[]) =>
@@ -52,7 +52,7 @@ const hasAll = (pages: PageRecord[]) =>
 
 /**
  * Whether a family is shown points.
- * F5 Q2: assumed. Also if some pages are PDF text and others photos.
+ * F5 Q2: answered by the founder on 30 December 2026. Also if some pages are PDF text and others photos.
  */
 export const canCheck = hasAll;
 
