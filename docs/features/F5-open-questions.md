@@ -19,6 +19,7 @@ Approved sentences are used exactly as they are. These are new. All are in `pack
 | Could not check, a figure that fits no column                         | "A figure on the row belongs to no column that we know."                                                                                                                                                  |
 | Every line, a figure that was worked out                              | "{Figure} worked out from the total. We read {read}.", or "We could not read it." where nothing was read                                                                                                  |
 | The totals, a figure that was worked out                              | "Worked out from the other figures. We read {read}.", or "We could not read it."                                                                                                                          |
+| On a point about a total that was worked out                          | "{Total}: worked out from the other figures. We read {read}."                                                                                                                                             |
 | Under "What we could not confirm"                                     | "These are left out of the points above." The approved sentence goes on with ", the letters and the summary". It comes back in full with F6                                                               |
 | Every line, a row that was read twice                                 | "One row here was read twice, so it is counted once."                                                                                                                                                     |
 | Above the points, on a bill with PDF and photo pages                  | "Some pages of this bill were read from photos. Points from those pages say "Worth asking"."                                                                                                              |
@@ -191,4 +192,14 @@ What needed the founder and was left out.
 - **Choice:** (a). The password is never saved, and the row cannot be looked at without it. "No" is not counted as a failure, and "Try again" asks once more.
 - **What a family would see with (b):** no question, and a few points fewer until they tap "Try again".
 - **Files:** `lookAgain` in `apps/web/lib/readers/run-bill.ts`. **Change:** small.
+- **Status:** assumed, waiting for the founder.
+
+## Q21. Two photos look like the same page. What is checked?
+
+A page that was photographed twice would make every charge on it look like a repeat. Two photos are never read exactly alike, so the rule from F3 for two equal pages did not catch it.
+
+- **Options:** (a) nothing is checked, and it says that two pages are the same, as for two equal pages today; (b) only the check for repeated charges is left out; (c) the family is asked, which is a story of F4.
+- **Choice:** (a) until F4 asks. Two pages count as the same if 8 of 10 rows agree in date, amount and name. On a short page, one row can differ.
+- **What a family would see with (b):** the points of the other checks. Sums and totals over both pages would still be wrong.
+- **Files:** `hasPhotoTwice` in `packages/core/src/checks/input.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.

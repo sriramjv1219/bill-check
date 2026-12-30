@@ -12,6 +12,7 @@ import {
   nameAndDates,
   toDates,
   toPaise,
+  timeUnitOf,
   toQuantity,
 } from "./figures";
 import { simple } from "./labels";
@@ -144,6 +145,14 @@ function printed(readings: Readings): Set<FigureField> {
 }
 
 /** All rows that either reader saw, with a vote of each. */
+/** What a quantity is counted in. Hours count whoever saw them, so that they are never taken for days. */
+function unitIn(texts: string[]) {
+  const units = texts.flatMap(
+    (text) => toQuantity(text)?.unit ?? timeUnitOf(text) ?? [],
+  );
+  return units.find(timeUnitOf) ?? units[0] ?? null;
+}
+
 export function compareRows(readings: Readings): VotedRow[] {
   // With a stamp over its label, a receipt can look like a row that has only an amount. The other reader knows better.
   const [paddle, tesseract] = readers.map((name) =>
@@ -174,7 +183,6 @@ export function compareRows(readings: Readings): VotedRow[] {
     const saw = readers.flatMap((reader, i) =>
       both[i] ? [{ reader, row: both[i], ...read(both[i]) }] : [],
     );
-    const first = saw[0]!;
     const numbers: VotedRow["numbers"] = {};
     for (const name of figureNames)
       if (onPage.has(name))
@@ -196,9 +204,11 @@ export function compareRows(readings: Readings): VotedRow[] {
         ...saw.map(({ row }) => (row.more.at(-1) ?? row.line).bottom),
       ),
       numbers,
-      unit: first.row.figures.qty
-        ? (toQuantity(first.row.figures.qty.text)?.unit ?? null)
-        : null,
+      unit: unitIn(
+        saw.flatMap(({ row }) =>
+          row.figures.qty ? [row.figures.qty.text] : [],
+        ),
+      ),
       dates: {
         from: vote(({ from }) => from),
         to: vote(({ to }) => to),

@@ -23,6 +23,7 @@ import {
 } from "./reading";
 import { readRowOf } from "./photo/as-read";
 import { isRegional } from "./photo/drafts";
+import { pageFor } from "./photo/stay";
 import type { Figure, SeenPage } from "./photo/types";
 import { isTrusted } from "./photo/votes";
 import { seeBill } from "./photo/whole-bill";
@@ -324,11 +325,17 @@ function dateOf(
   seen: SeenPage[] | null,
   field: "admitted" | "discharged",
 ): Shown<string> | null {
+  if (seen) {
+    // The page that the trust in the date is decided on. One reading alone never comes before two that agree.
+    const figure = pageFor(seen, (page) => page[field])?.[field];
+    return figure?.value
+      ? { value: figure.value, clear: isClear(figure) }
+      : null;
+  }
   return sureFirst(
-    pages.flatMap((page, i) => {
-      const figure = seen?.[i]?.photo ? seen[i][field] : null;
-      const value = figure ? figure.value : pageOf(page)?.header?.[field];
-      return value ? [{ value, clear: figure ? isClear(figure) : true }] : [];
+    pages.flatMap((page) => {
+      const value = pageOf(page)?.header?.[field];
+      return value ? [{ value, clear: true }] : [];
     }),
   );
 }

@@ -1,5 +1,6 @@
 import { toBill, type Bill, type Line } from "../bill";
 import { toBreakdown } from "../breakdown";
+import { alike } from "../device-reading/columns";
 import {
   isNothing,
   timeUnitOf,
@@ -13,6 +14,7 @@ import { seeBill } from "../photo/whole-bill";
 import type { ReadPage, ReadRow, TotalName } from "../schema";
 import type { Items } from "../items";
 import { pageOf, type BillRecord, type PageRecord } from "../reading";
+import { nameOf } from "./shared";
 import type { CheckBill, CheckLine, Less } from "./types";
 
 // The bill as the checks see it. Nothing here chooses a figure.
@@ -255,7 +257,7 @@ function subtotalsOf(
  * Whether two pages have the same rows: a page that is here twice would be counted twice. The rows are compared as they
  * were read, so that setting one copy right does not hide the other.
  */
-function repeats({ pages }: Bill) {
+function repeats({ pages }: Bill, isPhoto: boolean[]) {
   const all = pages
     .filter(({ lines }) => lines.length > 0)
     .map(({ lines }) =>
@@ -266,7 +268,42 @@ function repeats({ pages }: Bill) {
         }),
       ),
     );
-  return new Set(all).size < all.length;
+  return new Set(all).size < all.length || hasPhotoTwice(pages, isPhoto);
+}
+
+/** So much of two pages has to be the same. */
+const mostlySame = 0.8;
+
+/**
+ * Two photos of one page are never read exactly alike, so most of their rows have to be the same.
+ * F5 Q21: assumed. F4 asks the family about it. Until then nothing is checked, as with two pages that are alike.
+ */
+function hasPhotoTwice(pages: Bill["pages"], isPhoto: boolean[]) {
+  const isSame = (one: Line, other: Line) => {
+    const [a, b] = [one.corrected ?? one, other.corrected ?? other];
+    return (
+      (one.serial === null ||
+        other.serial === null ||
+        one.serial === other.serial) &&
+      (one.printed?.from ?? null) === (other.printed?.from ?? null) &&
+      a.amountPaise === b.amountPaise &&
+      alike(nameOf(a), nameOf(b)) >= mostlySame
+    );
+  };
+  return pages.some((page, i) =>
+    pages.slice(i + 1).some((other, j) => {
+      if (!isPhoto[i] && !isPhoto[i + 1 + j]) return false;
+      const left = [...other.lines];
+      for (const line of page.lines) {
+        const at = left.findIndex((one) => isSame(line, one));
+        if (at >= 0) left.splice(at, 1);
+      }
+      const same = other.lines.length - left.length;
+      const most = Math.max(page.lines.length, other.lines.length);
+      // On a short page, one row that is misread is a large part of it.
+      return same >= 2 && same >= Math.min(mostlySame * most, most - 1);
+    }),
+  );
 }
 
 /** Null if the bill cannot be checked. */
@@ -387,7 +424,10 @@ export function toCheckBill(
     pageNumbersSkip: skipsPages(reads),
     gapPages,
     unreadRows: unreadRows(bill, lines, seen),
-    repeatedPages: repeats(bill),
+    repeatedPages: repeats(
+      bill,
+      pages.map((page) => page.isPhoto),
+    ),
     pagesProven:
       !gapPages.length &&
       isProven(

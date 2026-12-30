@@ -80,6 +80,8 @@ export type SeenTotal = {
   part?: string;
   /** The section of a subtotal, or the number of a receipt. */
   of: string | null;
+  /** The number of a receipt as the second reader has it, if it is another one. */
+  alsoOf?: string | null;
   date: IsoDate | null;
   top: number | null;
   bottom: number | null;

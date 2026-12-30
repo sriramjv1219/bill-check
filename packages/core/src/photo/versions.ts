@@ -1,4 +1,5 @@
 import type { Reader } from "../schema";
+import { nameOf } from "../checks/shared";
 import { isLacking } from "./groups";
 import type { Figure, SeenPage, SeenRow, SeenTotal } from "./types";
 import { isSeenTwice, isTrusted, readBy } from "./votes";
@@ -141,6 +142,8 @@ export const worstOf = (pages: SeenPage[]): SeenPage[][] =>
   [
     choose(["qty", "rate"], ["amount"]),
     choose(["qty", "mrp"], ["rate", "amount"]),
+    // As many days as any reading has.
+    choose([], ["qty"]),
   ].map((pick) =>
     pages.map((page) =>
       page.photo
@@ -148,3 +151,117 @@ export const worstOf = (pages: SeenPage[]): SeenPage[][] =>
         : page,
     ),
   );
+
+const together = ["qty", "rate", "amount", "mrp"] as const;
+type Shared = Partial<Record<string, unknown>>;
+
+/** What a figure can be: only its value if that is trusted, otherwise all that was read. */
+const canBe = <T>(figure: Figure<T> | undefined): T[] => {
+  if (!figure || figure.value === null) return [];
+  if (isTrusted(figure)) return [figure.value];
+  return [figure.value, ...figure.votes.flatMap(({ value }) => value ?? [])];
+};
+
+/** A value that both rows can have. Undefined: none. Null: nobody read it on either. What was not read can be any. */
+function common<T>(
+  a: Figure<T> | undefined,
+  b: Figure<T> | undefined,
+  keyOf: (value: T) => string = String,
+): T | null | undefined {
+  const [one, other] = [canBe(a), canBe(b)];
+  if (!one.length && !other.length) return null;
+  if (!one.length) return a && a.votes.length ? other[0] : undefined;
+  if (!other.length) return b && b.votes.length ? one[0] : undefined;
+  const keys = new Set(other.map(keyOf));
+  return one.find((value) => keys.has(keyOf(value)));
+}
+
+const sameName = (text: string) => nameOf({ text });
+
+/** What two rows would both say if they were one charge, printed twice. Null if they cannot be. */
+function sharedOf(a: SeenRow, b: SeenRow, names: readonly string[]) {
+  const shared: Shared = { text: common(a.text, b.text, sameName) };
+  if (typeof shared.text !== "string") return null;
+  for (const name of names)
+    shared[name] =
+      name === "from" || name === "to"
+        ? // A row without a date is no repeat of one that has it.
+          canBe(a[name]).length === 0 && canBe(b[name]).length > 0
+          ? undefined
+          : canBe(b[name]).length === 0 && canBe(a[name]).length > 0
+            ? undefined
+            : common(a[name], b[name])
+        : common(
+            a.figures[name as (typeof together)[number]],
+            b.figures[name as (typeof together)[number]],
+          );
+  return Object.values(shared).includes(undefined) ? null : shared;
+}
+
+const withShared = (row: SeenRow, shared: Shared) =>
+  rowWith(row, <T>(figure: Figure<T>, name: string) =>
+    name in shared ? (shared[name] as T | null) : figure.value,
+  );
+
+const withChanged = (pages: SeenPage[], changed: Map<string, SeenRow>) =>
+  pages.map((page) => ({
+    ...page,
+    rows: page.rows.map((row) => changed.get(row.id) ?? row),
+  }));
+
+/**
+ * F5 Q7: assumed. The mixes that make a point about two rows: one in which rows that can be the same say the same, and
+ * one in which a medicine has its lowest rate on one row and its highest on the others. They only tell what is possible.
+ */
+export function pairsOf(pages: SeenPage[]): SeenPage[][] {
+  const rows = pages.flatMap(({ rows }) => rows);
+  const isOpen = (row: SeenRow) =>
+    !row.exact &&
+    [
+      row.text,
+      row.from,
+      row.to,
+      ...together.flatMap((name) => row.figures[name] ?? []),
+    ].some((figure) => figure.votes.length > 0 && !isTrusted(figure));
+  const twice = new Map<string, SeenRow>();
+  const rates = new Map<string, SeenRow>();
+  const lowest = ({ figures: { rate } }: SeenRow) =>
+    Math.min(...(canBe(rate) as number[]));
+  const highest = ({ figures: { rate } }: SeenRow) =>
+    Math.max(...(canBe(rate) as number[]));
+  for (const [i, a] of rows.entries())
+    for (const b of rows.slice(i + 1)) {
+      if (!isOpen(a) && !isOpen(b)) continue;
+      if (!twice.has(a.id) && !twice.has(b.id)) {
+        const shared = sharedOf(a, b, ["from", "to", ...together]);
+        if (shared?.from) {
+          twice.set(a.id, withShared(a, shared));
+          twice.set(b.id, withShared(b, shared));
+        }
+      }
+      if (rates.has(a.id) || rates.has(b.id)) continue;
+      const shared = sharedOf(a, b, ["mrp"]);
+      if (!shared) continue;
+      const [low, high] =
+        highest(b) - lowest(a) >= highest(a) - lowest(b) ? [a, b] : [b, a];
+      if (highest(high) <= lowest(low)) continue;
+      const amounts = (row: SeenRow) => canBe(row.figures.amount) as number[];
+      rates.set(
+        low.id,
+        withShared(low, {
+          ...shared,
+          rate: lowest(low),
+          amount: amounts(low).length ? Math.min(...amounts(low)) : null,
+        }),
+      );
+      rates.set(
+        high.id,
+        withShared(high, {
+          ...shared,
+          rate: highest(high),
+          amount: amounts(high).length ? Math.max(...amounts(high)) : null,
+        }),
+      );
+    }
+  return [withChanged(pages, twice), withChanged(pages, rates)];
+}

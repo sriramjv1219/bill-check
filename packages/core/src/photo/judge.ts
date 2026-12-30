@@ -19,7 +19,7 @@ import { figureOf, matchRows } from "./match-ai";
 import { needsOf, rowOfLine, type Need, type NeedName } from "./needs";
 import { strengthOf } from "./strength";
 import type { SeenPage, SeenRow } from "./types";
-import { versionsOf, worstOf } from "./versions";
+import { pairsOf, versionsOf, worstOf } from "./versions";
 import { seeBill } from "./whole-bill";
 
 // The points of a bill, with what a photo is worth: which points hold, which are only possible, and what has to be
@@ -217,14 +217,17 @@ export function judge(
     );
   const versions = versionsOf(seen).map((pages) => found(run(pages)!));
   const held = versions.map((findings) => new Set(findings.map(sameAs)));
-  const [dearer, aboveMrp] = worstOf(seen).map((pages) => found(run(pages)!));
+  const [dearer, aboveMrp, longest] = worstOf(seen).map((pages) =>
+    found(run(pages)!),
+  );
+  const [twice, twoRates] = pairsOf(seen).map((pages) => found(run(pages)!));
 
   const corrected = Object.keys(record.corrected ?? {});
   const { allowancePaise } = rulesFile.rules.find(
     ({ checkId }) => checkId === "CAL-01",
   )!;
   const verdicts = checked.findings.map((finding): Verdict => {
-    const needs = needsOf(finding, seen, corrected);
+    const needs = needsOf(finding, seen, corrected, bill);
     const isHeld = held.every((version) => version.has(sameAs(finding)));
     const soft = (is: Verdict["is"], one: Finding = finding) => ({
       finding: one,
@@ -290,12 +293,17 @@ export function judge(
     ...versions.flat(),
     ...dearer!.filter(({ checkId }) => checkId === "CAL-01"),
     ...aboveMrp!.filter(({ checkId }) => ["RX-01", "CON-04"].includes(checkId)),
+    ...longest!.filter(({ checkId }) =>
+      ["LOS-01", "ROOM-OVERLAP", "DAILY-EXCESS"].includes(checkId),
+    ),
+    ...twice!.filter(({ checkId }) => checkId === "DUP-01"),
+    ...twoRates!.filter(({ checkId }) => checkId === "RX-03"),
   ])
     if (!isKnown(finding) && !open.has(keyOf(finding)))
       open.set(keyOf(finding), { ...finding, class: "worth_asking" });
   const left = [...open.values()].map((finding) => ({
     finding,
-    needs: needsOf(finding, seen, corrected),
+    needs: needsOf(finding, seen, corrected, bill),
   }));
 
   const findings = inGroups(sure.map(({ finding }) => finding))

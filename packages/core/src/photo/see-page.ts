@@ -1,7 +1,13 @@
 import { toMoney } from "../device-reading/figures";
 import type { Reader, ReadPage, TotalName, Vote } from "../schema";
 import { pageOf, type PageRecord } from "../reading";
-import { isRegional, rowOfPdf, rowsOfPhoto, totalsOfPhoto } from "./drafts";
+import {
+  isRegional,
+  percentKey,
+  rowOfPdf,
+  rowsOfPhoto,
+  totalsOfPhoto,
+} from "./drafts";
 import type {
   AiReading,
   Figure,
@@ -98,9 +104,6 @@ function pdfPage(
     removed: [],
   };
 }
-
-const percentKey = (text: string) =>
-  /^\s*(\d+(?:\.\d+)?)\s*%?\s*$/.exec(text)?.[1]?.replace(/\.0+$/, "") ?? text;
 
 /**
  * A page as all its readings see it. "readings" is what AI saw of it. "before" is the heading that goes on from the page

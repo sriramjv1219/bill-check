@@ -439,8 +439,9 @@ export async function runBill(
       if (!picture) {
         // What the phone read of it stays, if only its password is not known any more.
         if (part === "looks" && locked.has(pages()[index]!.file)) return;
-        // The phone has read this page already. Only this look failed.
-        if (part === "looks") return await save(failed("BAD_READING"), null);
+        // The phone has read this page already, and that stays. Only the help failed.
+        if (part === "looks" || pages()[index]!.results.O1?.ok)
+          return await save(failed("BAD_READING"), null);
         return await savePage(index, cannotDraw(pages()[index]!));
       }
       await savePage(index, { handledAs: "photo" });

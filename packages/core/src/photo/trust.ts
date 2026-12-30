@@ -68,6 +68,8 @@ const isFixed = (row: SeenRow) =>
 /** One reading's quantity x rate is its amount, to the paisa, and no other reading says anything else. */
 export function byProduct(row: SeenRow): SeenRow {
   if (isFixed(row)) return row;
+  // With a discount of its own, a line does not come to quantity x rate. Then the sum speaks against the amount.
+  if (row.figures.discount?.votes.some(({ value }) => value)) return row;
   for (const reader of readers) {
     const own = threeOf(row, reader);
     if (!own || !multiplies(own)) continue;

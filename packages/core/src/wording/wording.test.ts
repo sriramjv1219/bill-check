@@ -71,6 +71,7 @@ test("S52.3 no sentence about a photo bill contains a blocked word or an exclama
     saySecondLook.notConfirmed(3),
     saySecondLook.workedOut("Amount", "₹1.00"),
     saySecondLook.workedOut("Amount", null),
+    saySecondLook.totalWorkedOut("roundOff", "₹1.00"),
     saySecondLook.weRead("₹1.00"),
     saySecondLook.weRead(null),
   ];
@@ -128,6 +129,9 @@ test("S52.1 S48.3 F5 Q1 what could not be confirmed or was worked out", () => {
   ]);
   expect(saySecondLook.workedOut("Amount", "₹720.00")).toBe(
     "Amount worked out from the total. We read ₹720.00.",
+  );
+  expect(saySecondLook.totalWorkedOut("roundOff", "₹0.50")).toBe(
+    "Round-off: worked out from the other figures. We read ₹0.50.",
   );
   expect(saySecondLook.workedOut("Quantity", null)).toBe(
     "Quantity worked out from the total. We could not read it.",

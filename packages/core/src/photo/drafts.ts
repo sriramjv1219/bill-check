@@ -37,6 +37,12 @@ type Draft = Omit<
 
 const fields = ["qty", "rate", "mrp", "discount", "tax", "amount"] as const;
 
+/** A percentage without the zeros at its end. */
+export const percentKey = (text: string) => {
+  const number = /^\s*(\d+(?:\.\d+)?)\s*%?\s*$/.exec(text)?.[1];
+  return number === undefined ? text : `${Number(number)}%`;
+};
+
 const digits = (text: string) => text.replace(/\D/g, "");
 const isKnownHeading = (name: string) => isSection(name, [], false);
 /** Two letters that a reader takes for one: "Roorn" is "Room". */
@@ -182,10 +188,14 @@ function withRow(
         ? draft.serials
         : [...draft.serials, { reader, value: row.serial }],
     unit:
+      // Hours count whoever saw them.
+      timeUnitOf(draft.unit) ??
+      timeUnitOf(row.unit) ??
+      timeUnitOf(row.qty) ??
       draft.unit ??
       row.unit ??
       toQuantity(row.qty)?.unit ??
-      timeUnitOf(row.qty),
+      null,
     // AI can read what the phone could not. Then it is a row like any other.
     foreign: row.text ? isRegional(row.text) : draft.foreign,
   };
@@ -299,6 +309,10 @@ function withAi(
   return { drafts: next, of, edge, gaps };
 }
 
+/** "5%" and "5.00 %" are one figure. */
+const figureKey = (value: number | string) =>
+  typeof value === "number" ? String(value) : percentKey(value);
+
 /** The draft as a row. What is empty in every reading counts as printed if anything on the page is under that heading. */
 const seen = (draft: Draft): SeenRow => {
   const { id, page, readers, lackedBy, serial, top, bottom, unit } = draft;
@@ -319,7 +333,7 @@ const seen = (draft: Draft): SeenRow => {
     figures: Object.fromEntries(
       Object.entries(draft.numbers).map(([name, votes]) => [
         name,
-        resolve(votes),
+        resolve(votes, figureKey),
       ]),
     ),
     leftOver: draft.leftOver,
@@ -478,8 +492,6 @@ export function rowsOfPhoto(
 
 type TotalDraft = Omit<SeenTotal, "figure"> & {
   votes: Vote<number>[];
-  /** The number of a receipt as the second reader has it. */
-  alsoOf?: string | null;
   /** AI has another sum of the parts of a discount, and nobody knows which part is wrong. */
   isDoubted?: boolean;
 };
@@ -509,7 +521,7 @@ function totalsOfPhone(totals: VotedTotal[], page: number): TotalDraft[] {
 }
 
 /** The number of a receipt, without the letters and digits that are taken for each other. */
-const sameNumber = (of: string) =>
+export const sameNumber = (of: string) =>
   of
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
@@ -672,10 +684,8 @@ export function totalsOfPhoto(
       drafts = addTotals(drafts, reading, page, at);
   return drafts.map(({ votes, isDoubted, ...draft }) => {
     const figure = resolve(votes);
-    const total = { ...draft };
-    delete total.alsoOf;
     return {
-      ...total,
+      ...draft,
       figure: isDoubted ? { ...figure, trust: "disputed" as const } : figure,
     };
   });

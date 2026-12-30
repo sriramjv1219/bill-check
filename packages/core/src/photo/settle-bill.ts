@@ -32,7 +32,14 @@ function withFixed(row: SeenRow, fixed: Fixed): SeenRow {
     };
     figures[name] = figure;
   }
-  return { ...row, figures, fixed: own };
+  return {
+    ...row,
+    figures,
+    ...(own.text !== own.was.text && {
+      text: { ...row.text, value: own.text, trust: "corrected" as const },
+    }),
+    fixed: own,
+  };
 }
 
 /**
