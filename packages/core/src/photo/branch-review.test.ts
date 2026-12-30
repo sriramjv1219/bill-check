@@ -98,6 +98,24 @@ describe("1. S51.1 one receipt that stands on two photos is one payment", () => 
       expect(open(...pages)).toContain("CAL-06 total");
     },
   );
+  test("a date that one reader misread makes no second payment", () => {
+    const dated = (at: number, date: string, ...numbers: [string, string?]) => {
+      const page = summary(at, ...numbers);
+      for (const total of page.photo!.totals)
+        if (total.name === "receipt") total.date = date;
+      return page;
+    };
+    for (const pages of [
+      [
+        dated(2, "2026-03-01", "R0121"),
+        dated(3, "2026-03-07", "R0127", "R0721"),
+      ],
+      [dated(2, "2026-03-01", ""), dated(3, "2026-03-07", "")],
+    ]) {
+      expect(shown(first, ...pages)).not.toContain("CAL-06");
+      expect(open(first, ...pages)).toContain("CAL-06 total");
+    }
+  });
   test("two receipts with two clear numbers are two payments", () => {
     expect(shown(first, summary(2, "R0121"), summary(3, "R0345"))).toContain(
       "CAL-06",
@@ -246,6 +264,31 @@ test("3. two subtotals of one name in one answer stay two", () => {
   expect(judged([record]).seen![0]!.totals).toHaveLength(2);
 });
 
+test.each([[["80.00", "150.00"]], [["150.00", "80.00"]]])(
+  "3. a later look that sees one more of them adds only that one: %s",
+  (seen) => {
+    const record = photo({ rows: [row("Gauze", 2, 75)] });
+    const answer = (amounts: string[]) => ({
+      subtotals: amounts.map((amount) => ({ section: "Pharmacy", amount })),
+    });
+    record.ai = readOf(
+      [{ name: "Gauze", qty: "2", rate: "75.00", amount: "150.00" }],
+      answer(["150.00"]),
+    );
+    record.results.O3 = { ok: true, why: null };
+    const look = (amounts: string[]) => ({
+      ...{ file: 0, at: 1, page: 1, want: "totals", why: "total_doubtful" },
+      ...{ look: "check", ids: ["1.a0.s0"], around: [], state: "read" },
+      reading: readOf([], answer(amounts)),
+    });
+    const looks = [look(["150.00"]), look(seen)] as BillRecord["looks"];
+    const { seen: pages } = judged([record], { ...newBill("t"), looks });
+    expect(pages![0]!.totals.map(({ figure }) => figure.value).sort()).toEqual([
+      15000, 8000,
+    ]);
+  },
+);
+
 describe("4. S52.1 days that are too many for the stay, with the dates and the row misread by different readers", () => {
   const wide = [
     { admitted: "2026-03-01", discharged: "2026-03-17" },
@@ -327,4 +370,32 @@ describe("6. S51.10 a row that can take the point away has to be clear", () => {
       shown(photo({ rows: [row(name, 3, 160), row(name, 10, 260)] })),
     ).toEqual(["RX-03"]);
   });
+});
+
+test("7. S51.5 a row that only AI has twice is no charge that was made twice", () => {
+  const line = { from: "2026-03-04", serial: 1 };
+  const record = photo({
+    rows: [row("Gauze", 2, 75, line), row("Cotton", 1, 20)],
+  });
+  const read = {
+    ...{ name: "Gauze", section: "Pharmacy", serial: 1, from: "2026-03-04" },
+    ...{ to: "2026-03-04", qty: "2", rate: "75.00", amount: "150.00" },
+  };
+  const other = { name: "Cotton", qty: "1", rate: "20.00", amount: "20.00" };
+  record.ai = readOf([read, read, other]);
+  record.results.O3 = { ok: true, why: null };
+  const { id } = judged([record]).seen![0]!.rows.find(({ readers }) =>
+    readers.every((reader) => reader.startsWith("ai")),
+  )!;
+  const looks = [
+    {
+      ...{ file: 0, at: 1, page: 1, want: "rows", why: "rows_disagree" },
+      ...{ look: "check", ids: [id], around: [id], state: "read" },
+      reading: readOf([read]),
+    },
+  ] as BillRecord["looks"];
+  const bill = { ...newBill("t"), secondReader: "other" as const, looks };
+  const { findings, unconfirmed } = judged([record], bill);
+  expect(findings).toEqual([]);
+  expect(unconfirmed.map(({ checkId }) => checkId)).toContain("DUP-01");
 });

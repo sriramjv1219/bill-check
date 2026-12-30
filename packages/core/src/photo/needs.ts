@@ -97,6 +97,15 @@ const seenNeed = (row: SeenRow): Need => ({
   row,
 });
 
+/**
+ * AI can give one row twice, and find it again when it is asked. So a charge that is there twice needs a reader of the
+ * phone that saw both rows, where the phone read the page.
+ */
+const isOnlyOfAi = ({ lackedBy }: SeenRow) =>
+  (["paddle", "tesseract"] as const).every((reader) =>
+    lackedBy.includes(reader),
+  );
+
 const totalNeed = (total: SeenTotal): Need => ({
   name: "total",
   page: total.page,
@@ -218,8 +227,8 @@ function canBeOneReceipt(one: SeenTotal, other: SeenTotal): boolean {
   const isAmount =
     Math.abs(one.figure.value ?? 0) === Math.abs(other.figure.value ?? 0);
   const isUnclear = (numbers: string[]) => new Set(numbers).size !== 1;
-  const isOtherDay = !!one.date && !!other.date && one.date !== other.date;
-  return isAmount && !isOtherDay && (isUnclear(a) || isUnclear(b));
+  // Another date says nothing: only one reader is known to have it.
+  return isAmount && (isUnclear(a) || isUnclear(b));
 }
 
 function receiptNeeds(all: SeenTotal[]): Need[] {
@@ -455,8 +464,11 @@ export function needsOf(
   return [
     ...lineIds.flatMap((id): Need[] => {
       const row = rowOfLine(pages, id);
+      const seen = seenNeed(row);
       return [
-        seenNeed(row),
+        checkId === "DUP-01" && isOnlyOfAi(row) && !row.fixed
+          ? { ...seen, isSure: false }
+          : seen,
         ...ofRows[checkId]!.filter(
           (name) => name !== "mrp" || !isWithoutMrp(row, id, bill),
         ).flatMap((name) => needOf(row, name, checkId)),

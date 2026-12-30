@@ -588,9 +588,26 @@ function addTotals(
       },
     ];
   };
+  /** Those with an amount that another reading has too come first. So none is taken for the total beside it. */
+  const inTurn = <T extends { amount: string }>(
+    list: T[],
+    name: TotalDraft["name"],
+  ) => {
+    const isSeen = ({ amount }: T) => {
+      const value = toMoney(amount);
+      return (
+        value !== null &&
+        all.some((one) => one.name === name && has(one, value))
+      );
+    };
+    return [...list.entries()].sort(
+      ([, a], [, b]) => Number(isSeen(b)) - Number(isSeen(a)),
+    );
+  };
   /** An earlier look of this AI has it already. A second look at one total does not make two of it. */
-  const isKnown = (is: (one: TotalDraft) => boolean) => {
-    const known = all.find((one) => is(one) && !named.has(one.id));
+  const isKnown = (is: (one: TotalDraft) => boolean, value: number) => {
+    const open = all.filter((one) => is(one) && !named.has(one.id));
+    const known = open.find((one) => has(one, value)) ?? open[0];
     if (known) named.add(known.id);
     return !!known;
   };
@@ -617,17 +634,17 @@ function addTotals(
         date: null,
       });
   }
-  for (const [i, { section, amount }] of read.subtotals.entries()) {
+  for (const [i, { section, amount }] of inTurn(read.subtotals, "subtotal")) {
     const value = toMoney(amount);
     if (value === null) continue;
     const isIt = ({ name, of }: TotalDraft) =>
       name === "subtotal" && isSameHeading(of ?? "", section ?? "");
     const own = pick(all, reader, value, isIt);
     if (own) vote(own, value);
-    else if (!isKnown(isIt))
+    else if (!isKnown(isIt, value))
       add(`s${i}`, value, { name: "subtotal", of: section, date: null });
   }
-  for (const [i, { ref, date, amount }] of read.receipts.entries()) {
+  for (const [i, { ref, date, amount }] of inTurn(read.receipts, "receipt")) {
     const value = toMoney(amount);
     if (value === null) continue;
     const isNumbered = ({ name, of, alsoOf }: TotalDraft) =>
@@ -642,7 +659,7 @@ function addTotals(
     const own =
       pick(all, reader, value, isNumbered) ?? pick(all, reader, value, isAlike);
     if (own) vote(own, value);
-    else if (!isKnown(isNumbered) && !isKnown(isAlike))
+    else if (!isKnown(isNumbered, value) && !isKnown(isAlike, value))
       add(`r${i}`, value, { name: "receipt", of: ref, date });
   }
   return all;

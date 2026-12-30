@@ -413,7 +413,11 @@ export async function runBill(
     signal.throwIfAborted();
     if (!items) return null;
     const judged = judge(bill(), pages(), items);
+    // F5 Q18: assumed. A family that went on to the bill check may have set something right. That alone sends nothing, so
+    // a page that was read before keeps what was doubtful then.
+    const isKept = part === "pages" && bill().firstLookLeft;
     for (const [index, page] of pages().entries()) {
+      if (isKept && page.doubts) continue;
       const doubts = judged?.evidence.pages.get(index + 1);
       if (JSON.stringify(doubts) !== JSON.stringify(page.doubts))
         await savePage(index, { doubts });
@@ -764,8 +768,7 @@ export async function runBill(
         continue;
       }
       // How much of a page is doubtful can depend on every other page, so it is known once the phone is done.
-      // F5 Q18: assumed. A family that went on to the bill check may have set something right. That alone sends nothing.
-      if (!bill().firstLookLeft) await findDoubts();
+      await findDoubts();
       const tasks = waiting().flatMap((index): Task[] => {
         const reading = next(index);
         return reading.do === "ai" ? [{ index, next: reading }] : [];
