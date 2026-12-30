@@ -139,6 +139,13 @@ test("1. S48.3 on the screen of a point, a figure that a sum changed is said bes
       totalsReadAs: { gross: 90_000 },
     }),
   ).toContain("Total: worked out from the other figures. We read ₹900.00.");
+  // One that this point does not compare is not named beside it.
+  expect(
+    screen(ofTotal as never, {
+      ...judged.checkBill,
+      totalsReadAs: { balance: 90_000 },
+    }),
+  ).not.toContain("worked out");
 });
 
 test("2. S53.1 a phone that is full keeps nobody on the first look", async () => {

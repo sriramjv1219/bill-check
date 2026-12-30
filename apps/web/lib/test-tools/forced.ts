@@ -1,4 +1,10 @@
-import type { ErrorCode, Ink, Look, PageText } from "@bill-check/core";
+import {
+  ladderSettings,
+  type ErrorCode,
+  type Ink,
+  type Look,
+  type PageText,
+} from "@bill-check/core";
 import { check } from "../check/browser";
 import { placesOf } from "../check/reading";
 import { browserPhone } from "../readers/browser-phone";
@@ -17,6 +23,8 @@ export type MadeUpReading = {
 type Failure = "crash" | "hang" | "no start";
 
 export type Forced = {
+  /** READING_ROUTE, which is a setting in the data of the app. */
+  route?: "device_first" | "ai_first";
   lacks?: "no_wasm" | "low_memory";
   saves?: "data_saver" | "slow_network";
   /** Made-up readers. They answer with these at once, or after some time. */
@@ -88,6 +96,9 @@ function numberOf({ file, at }: SentPage) {
 }
 
 let sending: SentPage | undefined;
+
+if (typeof window !== "undefined" && window.forced?.route)
+  ladderSettings.route = window.forced.route;
 
 Object.assign(browserPhone, {
   lacks: () => forced().lacks ?? real.lacks(),

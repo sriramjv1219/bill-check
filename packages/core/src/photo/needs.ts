@@ -7,7 +7,7 @@ import { sameNumber } from "./drafts";
 import { totalsOf } from "./money";
 import { billTypeOf, pageFor, stayFields, type StayField } from "./stay";
 import type { Figure, SeenPage, SeenRow, SeenTotal } from "./types";
-import { isReadTwice, isSeenTwice, isTrusted } from "./votes";
+import { isReadTwice, isSeenEmpty, isSeenTwice, isTrusted } from "./votes";
 
 // What a point rests on, by the table "What must be trusted" of the design.
 
@@ -71,11 +71,13 @@ function needOf(row: SeenRow, name: Field, checkId: string) {
     !figure ||
     ((figure.value === null || figure.value === 0) &&
       figure.votes.every(({ value }) => value === null || value === 0));
+  // What a PDF does not say is known not to be there.
   const isSure =
-    checkId === "CAL-01" && name === "amount"
+    row.exact ||
+    (checkId === "CAL-01" && name === "amount"
       ? // A total proves which amount was charged, and not that it was read right. So it never supports CAL-01.
         isReadTwice(figure)
-      : isTrusted(figure);
+      : isTrusted(figure));
   return isEmpty && !["qty", "rate", "mrp", "amount"].includes(name)
     ? []
     : figure
@@ -148,13 +150,61 @@ const amountNeeds = (rows: SeenRow[], checkId: string) =>
   rows.flatMap((row): Need[] => [
     seenNeed(row),
     ...needOf(row, "amount", checkId),
-    ...lessNeed(row, "discount"),
-    ...lessNeed(row, "tax"),
-    // Quantity x rate is what a line with a discount came to before it.
-    ...(row.figures.discount?.value
-      ? [...needOf(row, "qty", checkId), ...needOf(row, "rate", checkId)]
-      : []),
+    ...extraNeeds(row, checkId),
   ]);
+
+/** A percentage, or a small bare figure that can be one, says nothing without the amount that it is of. */
+const canBePercent = (figure: Figure<number | string> | undefined) =>
+  !!figure &&
+  [figure.value, ...figure.votes.map(({ value }) => value)].some(
+    (value) =>
+      typeof value === "string" ||
+      (!!value && Math.abs(Number(value)) <= mostPercent),
+  );
+/** 30.00, as in lessOf(). */
+const mostPercent = 3000;
+
+const taxNeeds = (row: SeenRow, checkId: string): Need[] => [
+  ...lessNeed(row, "tax"),
+  ...(canBePercent(row.figures.tax) ? needOf(row, "amount", checkId) : []),
+];
+
+/** What a total can come to beside the amounts themselves. */
+const extraNeeds = (row: SeenRow, checkId: string): Need[] => [
+  ...taxNeeds(row, checkId),
+  ...lessNeed(row, "discount"),
+  // Quantity x rate is what a line with a discount came to before it.
+  ...(row.figures.discount?.value
+    ? [...needOf(row, "qty", checkId), ...needOf(row, "rate", checkId)]
+    : []),
+];
+
+/** Where lines are printed with their tax, one that nobody read can have some too, and so can a page. */
+function unreadTaxNeeds(pages: SeenPage[], bill: CheckBill): Need[] {
+  if (!pages.some(({ rows }) => rows.some(({ figures }) => figures.tax)))
+    return [];
+  const places = [...bill.gapPages, ...bill.unreadRows.map(({ page }) => page)];
+  return [...new Set(places)].map((page) => ({
+    name: "row",
+    page,
+    photo: pages[page - 1]!.photo,
+    isSure: false,
+  }));
+}
+
+/** The totals of the bill that a point about one of them compares. */
+export function totalsBehind({
+  checkId,
+  key,
+}: Pick<Finding, "checkId" | "key">): TotalName[] {
+  if (checkId === "CAL-03") return ["gross", "tax", "roundOff"];
+  if (checkId === "CAL-04") return ["gross", "discount"];
+  if (checkId === "CAL-06") return ["credited"];
+  if (checkId !== "CAL-07") return [];
+  return key.endsWith("Balance")
+    ? ["net", "credited", "balance"]
+    : ["gross", "discount", "tax", "roundOff", "net"];
+}
 
 /** The readers have two numbers for a receipt, and another one is of the same amount: it can be one, printed twice. */
 function receiptNeeds(all: SeenTotal[]): Need[] {
@@ -175,14 +225,17 @@ function receiptNeeds(all: SeenTotal[]): Need[] {
 
 /** Everything that a point about a total rests on. */
 function totalNeeds(
-  { checkId, key, cases }: Finding,
+  finding: Finding,
   pages: SeenPage[],
+  bill: CheckBill,
 ): Need[] {
+  const { checkId, key, cases } = finding;
   const all = pages.flatMap(({ totals }) => totals);
   const rows = pages.flatMap(({ rows }) => rows);
   const totals = totalsOf(pages);
-  const of = (...names: TotalName[]) =>
-    names.flatMap((name) => totals[name]?.of ?? []).map(totalNeed);
+  const own = totalsBehind(finding)
+    .flatMap((name) => totals[name]?.of ?? [])
+    .map(totalNeed);
   const named = (name: SeenTotal["name"]) =>
     all.filter((one) => one.name === name).map(totalNeed);
   if (checkId === "CAL-02") {
@@ -200,14 +253,17 @@ function totalNeeds(
   }
   if (checkId === "CAL-03")
     return [
-      ...of("gross", "tax", "roundOff"),
+      ...own,
       ...(cases[0]!.template === "totalOfSubtotals"
-        ? named("subtotal")
+        ? [
+            ...named("subtotal"),
+            ...rows.flatMap((row) => extraNeeds(row, checkId)),
+          ]
         : amountNeeds(rows, checkId)),
     ];
   if (checkId === "CAL-04")
     return [
-      ...of("gross", "discount"),
+      ...own,
       // The discount can be of the amounts before tax.
       ...rows.flatMap((row) => [
         ...needOf(row, "amount", checkId),
@@ -226,12 +282,13 @@ function totalNeeds(
             ],
       ),
     ];
-  if (checkId === "CAL-06") return [...of("credited"), ...receiptNeeds(all)];
+  if (checkId === "CAL-06") return [...own, ...receiptNeeds(all)];
   return key.endsWith("Balance")
-    ? of("net", "credited", "balance")
+    ? own
     : [
-        ...of("gross", "discount", "tax", "roundOff", "net"),
-        ...rows.flatMap((row) => lessNeed(row, "tax")),
+        ...own,
+        ...rows.flatMap((row) => taxNeeds(row, checkId)),
+        ...unreadTaxNeeds(pages, bill),
       ];
 }
 
@@ -286,7 +343,8 @@ function roomNeeds(
   { lines }: CheckBill,
 ): Need[] {
   const fields = ofRooms[checkId];
-  if (!fields) return [];
+  // Moves between rooms count only where the charge stands on several rows.
+  if (!fields || (checkId === "DAILY-EXCESS" && lineIds.length < 2)) return [];
   return [
     ...lines
       .filter(
@@ -297,7 +355,7 @@ function roomNeeds(
         seenNeed(row),
         ...fields.flatMap((name) => needOf(row, name, checkId)),
       ]),
-    ...(checkId === "DAILY-EXCESS" && lineIds.length > 1
+    ...(checkId === "DAILY-EXCESS"
       ? pages
           .filter(
             ({ photo, gaps, rows }) => photo && (gaps.length || !rows.length),
@@ -315,14 +373,18 @@ function roomNeeds(
 /** Things that are sold with an MRP on them. */
 const withMrp: readonly Category[] = ["medicines", "consumables", "implants"];
 
-/** A blood test or a dressing has no MRP. Where nobody read one either, there is nothing to be sure of. */
+/**
+ * A blood test or a dressing has no MRP. Where nobody read one either, there is nothing to be sure of. On other things
+ * the phone can have missed it, until AI looked too.
+ */
 const isWithoutMrp = (
   { figures: { mrp } }: SeenRow,
   id: string,
   { lines }: CheckBill,
 ) =>
   !!mrp?.votes.every(({ value }) => value === null) &&
-  !lines.some((line) => line.id === id && withMrp.includes(line.category));
+  (isSeenEmpty(mrp.votes) ||
+    !lines.some((line) => line.id === id && withMrp.includes(line.category)));
 
 /** Everything that a point rests on. "corrected" are the stay dates that the family set right. */
 export function needsOf(
@@ -333,7 +395,7 @@ export function needsOf(
   bill: CheckBill,
 ): Need[] {
   const { checkId, lineIds } = finding;
-  if (!lineIds.length) return totalNeeds(finding, pages);
+  if (!lineIds.length) return totalNeeds(finding, pages, bill);
   return [
     ...lineIds.flatMap((id): Need[] => {
       const row = rowOfLine(pages, id);

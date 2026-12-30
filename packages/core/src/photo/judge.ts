@@ -339,7 +339,7 @@ export function judge(
       ["LOS-01", "ROOM-OVERLAP", "DAILY-EXCESS"].includes(checkId),
     ),
     ...twice!.filter(({ checkId }) => checkId === "DUP-01"),
-    ...twoRates!.filter(({ checkId }) => checkId === "RX-03"),
+    ...twoRates!.filter(({ checkId }) => ["RX-03", "RM-02"].includes(checkId)),
   ])
     if (!isKnown(finding) && !open.has(keyOf(finding)))
       open.set(keyOf(finding), { ...finding, class: "worth_asking" });

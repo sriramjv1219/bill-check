@@ -81,4 +81,5 @@ export {
   type AfterLooks,
 } from "./photo/after-looks";
 
+export { totalsBehind } from "./photo/needs";
 export { renumbered } from "./photo/renumber";

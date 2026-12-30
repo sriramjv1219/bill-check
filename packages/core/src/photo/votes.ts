@@ -20,14 +20,23 @@ export const isTrusted = (figure: Figure<unknown> | undefined): boolean =>
 export const isReadTwice = (figure: Figure<unknown> | undefined): boolean =>
   isTrusted(figure) && figure!.trust !== "adds_up";
 
+const isAi = ({ reader }: Vote<unknown>) => reader.startsWith("ai");
+
 /** How many different readings there are among some. */
 export const voices = (readers: Reader[]) => new Set(readers.map(voiceOf)).size;
+
+/**
+ * AI and another reading looked, and nobody saw anything but a dash or a zero. The phone alone does not tell: it reads a
+ * dash and a figure that is too faint in the same way.
+ */
+export const isSeenEmpty = (votes: Vote<unknown>[]) =>
+  votes.every(({ value }) => value === null || value === 0) &&
+  votes.some(isAi) &&
+  voices(votes.map(({ reader }) => reader)) > 1;
 
 /** Two different readings have the row. */
 export const isSeenTwice = ({ exact, readers }: SeenRow) =>
   exact || voices(readers) > 1;
-
-const isAi = ({ reader }: Vote<unknown>) => reader.startsWith("ai");
 
 /** The value to show while the readings differ: the newest of AI, otherwise the first reader's of the phone. */
 const newest = <T>(votes: Vote<T>[]) =>

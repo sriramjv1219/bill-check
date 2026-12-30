@@ -271,40 +271,68 @@ function repeats({ pages }: Bill, isPhoto: boolean[]) {
   return new Set(all).size < all.length || hasPhotoTwice(pages, isPhoto);
 }
 
-/** So much of two pages has to be the same. */
+/** So much of two pages has to be the same, and so alike have two names to be. */
 const mostlySame = 0.8;
+
+/** How two lines of two photos can be one line on paper. "date" and "number" say more than a name and an amount. */
+function sameLine(one: Line, other: Line) {
+  const [a, b] = [one.corrected ?? one, other.corrected ?? other];
+  const [from, otherFrom] = [one, other].map(
+    ({ printed }) => printed?.from ?? null,
+  );
+  const isNumbered = one.serial !== null && one.serial === other.serial;
+  const isPriced = a.amountPaise === b.amountPaise && from === otherFrom;
+  const isOtherNumber =
+    !isNumbered && one.serial !== null && other.serial !== null;
+  // Comparing names is slow, so it comes last.
+  const isNamed = () => alike(nameOf(a), nameOf(b)) >= mostlySame;
+  return {
+    is: () => isPriced && !isOtherNumber && isNamed(),
+    /** One of the photos can have a figure or the name wrong. */
+    canBe: () => !isOtherNumber && (isNumbered || isPriced || isNamed()),
+    isSure: isNumbered || (from !== null && from === otherFrom),
+  };
+}
+
+function arePhotosOfOnePage(page: Line[], other: Line[]) {
+  const left = [...other];
+  const alone: Line[] = [];
+  let same = 0;
+  let sure = 0;
+  for (const line of page) {
+    const at = left.findIndex((one) => sameLine(line, one).is());
+    if (at < 0) {
+      alone.push(line);
+      continue;
+    }
+    same++;
+    if (sameLine(line, left[at]!).isSure) sure++;
+    left.splice(at, 1);
+  }
+  const most = Math.max(page.length, other.length);
+  if (!same) return false;
+  if (same >= mostlySame * most) return true;
+  // On a short page, one row that is misread is a large part of it. Then the others have to say more.
+  const [one] = alone;
+  const [two] = left;
+  return (
+    same >= most - 1 && sure > 0 && (!one || !two || sameLine(one, two).canBe())
+  );
+}
 
 /**
  * Two photos of one page are never read exactly alike, so most of their rows have to be the same.
  * F5 Q21: assumed. F4 asks the family about it. Until then nothing is checked, as with two pages that are alike.
  */
-function hasPhotoTwice(pages: Bill["pages"], isPhoto: boolean[]) {
-  const isSame = (one: Line, other: Line) => {
-    const [a, b] = [one.corrected ?? one, other.corrected ?? other];
-    return (
-      (one.serial === null ||
-        other.serial === null ||
-        one.serial === other.serial) &&
-      (one.printed?.from ?? null) === (other.printed?.from ?? null) &&
-      a.amountPaise === b.amountPaise &&
-      alike(nameOf(a), nameOf(b)) >= mostlySame
-    );
-  };
-  return pages.some((page, i) =>
-    pages.slice(i + 1).some((other, j) => {
-      if (!isPhoto[i] && !isPhoto[i + 1 + j]) return false;
-      const left = [...other.lines];
-      for (const line of page.lines) {
-        const at = left.findIndex((one) => isSame(line, one));
-        if (at >= 0) left.splice(at, 1);
-      }
-      const same = other.lines.length - left.length;
-      const most = Math.max(page.lines.length, other.lines.length);
-      // On a short page, one row that is misread is a large part of it.
-      return same >= 2 && same >= Math.min(mostlySame * most, most - 1);
-    }),
+const hasPhotoTwice = (pages: Bill["pages"], isPhoto: boolean[]) =>
+  pages.some((page, i) =>
+    pages.some(
+      (other, j) =>
+        j > i &&
+        (isPhoto[i] || isPhoto[j]) &&
+        arePhotosOfOnePage(page.lines, other.lines),
+    ),
   );
-}
 
 /** Null if the bill cannot be checked. */
 export function toCheckBill(

@@ -12,13 +12,13 @@ import {
   say,
   sayCheck,
   saySecondLook,
+  totalsBehind,
   whoToAsk,
   type CheckBill,
   type CheckLine,
   type Finding,
   type Mark,
   type Template,
-  type TotalName,
 } from "@bill-check/core";
 import { Explained } from "@/components/explained";
 import { Screen } from "@/components/screen";
@@ -174,14 +174,19 @@ export function FindingScreen({
           </>
         )}
         {lines.length === 0 &&
-          Object.entries(bill.totalsReadAs ?? {}).map(([name, read]) => (
-            <p key={name} className="text-muted-foreground">
-              {saySecondLook.totalWorkedOut(
-                name as TotalName,
-                read === null ? null : rupees(read),
-              )}
-            </p>
-          ))}
+          totalsBehind(finding).map((name) => {
+            const read = bill.totalsReadAs?.[name];
+            return (
+              read !== undefined && (
+                <p key={name} className="text-muted-foreground">
+                  {saySecondLook.totalWorkedOut(
+                    name,
+                    read === null ? null : rupees(read),
+                  )}
+                </p>
+              )
+            );
+          })}
         {finding.atStakePaise !== 0 && (
           <Row strong label={words.atStake}>
             {rupees(finding.atStakePaise)}

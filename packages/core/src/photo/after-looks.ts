@@ -6,6 +6,7 @@ import {
   type LookTarget,
   type PageRecord,
 } from "../reading";
+import { stay } from "./evidence";
 import type { Judged } from "./judge";
 
 // How far the second looks are, for the loop that sends them and for the screens that tell about them.
@@ -141,13 +142,16 @@ export function afterLooks(
   const rows = new Map(
     (seen ?? []).flatMap(({ rows }) => rows.map((row) => [row.id, row])),
   );
+  const known = new Set([
+    ...rows.keys(),
+    ...(seen ?? []).flatMap(({ totals }) => totals.map(({ id }) => id)),
+    stay,
+  ]);
   /** Since then the family set it right, or another figure proved it. */
-  const isSettled = (id: string, why: LookTarget["why"]) => {
-    const row = rows.get(id);
-    return (
-      !!row && (why === "confirm" ? !!row.fixed : !evidence.unsettled.has(id))
-    );
-  };
+  const isSettled = (id: string, why: LookTarget["why"]) =>
+    why === "confirm"
+      ? !!rows.get(id)?.fixed
+      : known.has(id) && !evidence.unsettled.has(id);
   const failed = [...crops, ...looks].filter(
     ({ isFailed, ids, why }) =>
       isFailed && !ids.every((id) => isSettled(id, why)),

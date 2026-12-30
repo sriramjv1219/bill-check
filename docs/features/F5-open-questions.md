@@ -199,7 +199,7 @@ What needed the founder and was left out.
 A page that was photographed twice would make every charge on it look like a repeat. Two photos are never read exactly alike, so the rule from F3 for two equal pages did not catch it.
 
 - **Options:** (a) nothing is checked, and it says that two pages are the same, as for two equal pages today; (b) only the check for repeated charges is left out; (c) the family is asked, which is a story of F4.
-- **Choice:** (a) until F4 asks. Two pages count as the same if 8 of 10 rows agree in date, amount and name. On a short page, one row can differ.
+- **Choice:** (a) until F4 asks. Two pages count as the same if 8 of 10 rows agree in date, amount and name. On a short page one row can differ, but only if that row can be the same line misread, and a date or row number agrees on the others. So two days with the same two services stay two pages.
 - **What a family would see with (b):** the points of the other checks. Sums and totals over both pages would still be wrong.
-- **Files:** `hasPhotoTwice` in `packages/core/src/checks/input.ts`. **Change:** small.
+- **Files:** `arePhotosOfOnePage` in `packages/core/src/checks/input.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.

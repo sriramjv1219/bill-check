@@ -153,7 +153,11 @@ const isBare = /^(?:admission|admitted|discharged?)[\s.:-]*$/i;
 const saysDate =
   /\b(?:date|dt|on\b|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)/i;
 const isOtherField = (start: string, rest: string) =>
-  isBare.test(start) && !saysDate.test(rest) && /#|[a-z]{2}/i.test(rest);
+  isBare.test(start) &&
+  // "07-Oet-2026" is a date with a wrong letter.
+  !/^\W*\d/.test(rest) &&
+  !saysDate.test(rest) &&
+  /#|[a-z]{2}/i.test(rest);
 
 /** The lines with the dates of the stay and of the bill, each with the line below it if the date stands there. */
 export function stayLines({ lines, tables }: Layout) {

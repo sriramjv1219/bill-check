@@ -200,7 +200,10 @@ export function cutOutOf(
   }
 
   const at = rows.flatMap(({ id }, i) => (ids.includes(id) ? [i] : []));
-  const names = at.map((i) => withoutFigures(nameOfRow(rows[i]!, items)));
+  const names = at.map((i) =>
+    // What the family typed stays on the phone.
+    withoutFigures(rows[i]!.fixed?.was.text ?? nameOfRow(rows[i]!, items)),
+  );
   if (!at.every((i) => hasPlace(rows[i]!)))
     return whole(
       rows.map(({ id }) => id),

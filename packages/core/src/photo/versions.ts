@@ -182,6 +182,8 @@ const sameName = (text: string) => nameOf({ text });
 function sharedOf(a: SeenRow, b: SeenRow, names: readonly string[]) {
   const shared: Shared = { text: common(a.text, b.text, sameName) };
   if (typeof shared.text !== "string") return null;
+  // Under another heading it can be another doctor or place.
+  shared.section = common(a.section, b.section, sameName);
   for (const name of names)
     shared[name] =
       name === "from" || name === "to"
@@ -196,6 +198,27 @@ function sharedOf(a: SeenRow, b: SeenRow, names: readonly string[]) {
             b.figures[name as (typeof together)[number]],
           );
   return Object.values(shared).includes(undefined) ? null : shared;
+}
+
+/** Three times the rate is another pack, so RX-03 does not compare the two. */
+const anotherPack = 3;
+
+/** The two rates that are furthest apart, one of each row, as far as they can be compared. */
+function twoRates(a: SeenRow, b: SeenRow) {
+  const of = ({ figures: { rate } }: SeenRow) => canBe(rate) as number[];
+  const ways = of(a).flatMap((one) =>
+    of(b).map((other) =>
+      one < other
+        ? { low: a, high: b, rates: [one, other] as const }
+        : { low: b, high: a, rates: [other, one] as const },
+    ),
+  );
+  return ways
+    .filter(
+      ({ rates: [least, most] }) =>
+        least > 0 && most > least && most < anotherPack * least,
+    )
+    .sort((x, y) => y.rates[1] / y.rates[0] - x.rates[1] / x.rates[0])[0];
 }
 
 const withShared = (row: SeenRow, shared: Shared) =>
@@ -225,10 +248,6 @@ export function pairsOf(pages: SeenPage[]): SeenPage[][] {
     ].some((figure) => figure.votes.length > 0 && !isTrusted(figure));
   const twice = new Map<string, SeenRow>();
   const rates = new Map<string, SeenRow>();
-  const lowest = ({ figures: { rate } }: SeenRow) =>
-    Math.min(...(canBe(rate) as number[]));
-  const highest = ({ figures: { rate } }: SeenRow) =>
-    Math.max(...(canBe(rate) as number[]));
   /** The rows by each name that they can have. Only those that share one are compared. */
   const byName = new Map<string, number[]>();
   for (const [i, row] of rows.entries())
@@ -252,15 +271,19 @@ export function pairsOf(pages: SeenPage[]): SeenPage[][] {
       if (rates.has(a.id) || rates.has(b.id)) continue;
       const shared = sharedOf(a, b, ["mrp"]);
       if (!shared) continue;
-      const [low, high] =
-        highest(b) - lowest(a) >= highest(a) - lowest(b) ? [a, b] : [b, a];
-      if (highest(high) <= lowest(low)) continue;
+      const found = twoRates(a, b) ?? null;
+      if (!found) continue;
+      const {
+        low,
+        high,
+        rates: [least, most],
+      } = found;
       const amounts = (row: SeenRow) => canBe(row.figures.amount) as number[];
       rates.set(
         low.id,
         withShared(low, {
           ...shared,
-          rate: lowest(low),
+          rate: least,
           amount: amounts(low).length ? Math.min(...amounts(low)) : null,
         }),
       );
@@ -268,7 +291,7 @@ export function pairsOf(pages: SeenPage[]): SeenPage[][] {
         high.id,
         withShared(high, {
           ...shared,
-          rate: highest(high),
+          rate: most,
           amount: amounts(high).length ? Math.max(...amounts(high)) : null,
         }),
       );

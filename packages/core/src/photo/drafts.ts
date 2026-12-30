@@ -14,7 +14,7 @@ import type {
 } from "../schema";
 import { figureOf, isSameRow, letters, matchRows } from "./match-ai";
 import type { AiReading, Figure, Gap, SeenRow, SeenTotal } from "./types";
-import { exact, resolve, voices } from "./votes";
+import { exact, isSeenEmpty, resolve, voices } from "./votes";
 
 // Puts what AI saw beside what the readers of the phone saw: rows and totals, each with a vote of every reading.
 // Nothing is decided here. That is resolve().
@@ -333,7 +333,9 @@ const seen = (draft: Draft): SeenRow => {
     figures: Object.fromEntries(
       Object.entries(draft.numbers).map(([name, votes]) => [
         name,
-        resolve(votes, figureKey),
+        (name === "discount" || name === "tax") && isSeenEmpty(votes)
+          ? { value: 0, trust: "read_twice", votes }
+          : resolve(votes, figureKey),
       ]),
     ),
     leftOver: draft.leftOver,
