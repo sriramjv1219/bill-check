@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  day,
   checkScreen as words,
   papers,
   markKeys,
@@ -131,6 +132,21 @@ export function FindingScreen({
                   {line.qtyMilli !== null && line.ratePaise !== null && (
                     <p className="text-muted-foreground tabular-nums">
                       {quantity(line.qtyMilli)} × {rupees(line.ratePaise)}
+                    </p>
+                  )}
+                  {(line.from !== null || line.mrpPaise !== null) && (
+                    <p className="text-muted-foreground tabular-nums">
+                      {[
+                        line.from &&
+                          words.lineDates(
+                            day(line.from),
+                            line.to && day(line.to),
+                          ),
+                        line.mrpPaise !== null &&
+                          words.lineMrp(rupees(line.mrpPaise)),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
                   )}
                   <Button

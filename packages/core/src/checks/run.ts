@@ -1,4 +1,5 @@
 import type { Category } from "../categories";
+import words from "../data/words.json" with { type: "json" };
 import { registry } from "./registry";
 import { rulesFile } from "./rules";
 import { cannot } from "./shared";
@@ -22,6 +23,9 @@ const complexGroups: readonly Category[] = [
   "anaesthesia",
   "blood",
 ];
+
+/** "ICU Nursing Charges" is nursing, and it is still of the ICU. */
+const complexWord = new RegExp(`\\b(${words.complexWords.join("|")})\\b`, "i");
 
 export type Checked = { findings: Finding[]; notRun: NotRun[] };
 
@@ -72,7 +76,10 @@ function toFinding(
     places: of.map(({ page, serial, at }) => ({ page, serial, at })),
     atStakePaise: raws.reduce((sum, { atStakePaise }) => sum + atStakePaise, 0),
     perLine,
-    complex: of.some(({ category }) => complexGroups.includes(category)),
+    complex: of.some(
+      ({ category, text }) =>
+        complexGroups.includes(category) || complexWord.test(text),
+    ),
     cases: raws.map(({ template, values, lineIds }) => ({
       template,
       values,

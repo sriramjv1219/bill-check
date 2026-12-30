@@ -146,7 +146,8 @@ export type Reason =
   | "payments_unclear"
   | "totals_unclear"
   | "repeated_page"
-  | "switched_off";
+  | "switched_off"
+  | "room_not_named";
 
 export type NotRun = {
   checkId: CheckId;

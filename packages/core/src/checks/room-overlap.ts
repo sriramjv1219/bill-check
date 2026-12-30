@@ -1,6 +1,6 @@
 import { nightsBetween } from "../bill";
 import { day } from "../show";
-import { cannot, nothing, placeOf, sum } from "./shared";
+import { cannot, placeOf, sum } from "./shared";
 import {
   daysOf,
   hasBaby,
@@ -9,6 +9,7 @@ import {
   isReturn,
   isRoom,
   namesRoom,
+  notNamed,
   overLines,
   stayOf,
   unchecked,
@@ -33,7 +34,15 @@ export function nightsOf({ from, to }: CheckLine, days: number) {
 export const roomOverlap: Check = (bill) => {
   const rooms = bill.lines.filter((line) => isRoom(line) && isCharged(line));
   if (new Set(rooms.filter(namesRoom).map(({ itemId }) => itemId)).size < 2)
-    return nothing();
+    return {
+      found: [],
+      notRun: unchecked(
+        notNamed(rooms).map((line): [Reason, CheckLine] => [
+          "room_not_named",
+          line,
+        ]),
+      ),
+    };
   const stay = stayOf(bill);
   if (!stay) return cannot("dates_unknown");
   if (rooms.some(isReturn) || hasTwoNames(rooms) || hasBaby(rooms))
@@ -48,7 +57,10 @@ export const roomOverlap: Check = (bill) => {
       continue;
     }
     days += count;
-    if (!namesRoom(line)) continue;
+    if (!namesRoom(line)) {
+      left.push(["room_not_named", line]);
+      continue;
+    }
     const nights = nightsOf(line, count);
     if (!nights) left.push(["dates_unknown", line]);
     for (const night of nights ?? [])

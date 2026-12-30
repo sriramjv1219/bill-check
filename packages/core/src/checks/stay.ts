@@ -82,6 +82,14 @@ export const hasBaby = (rooms: CheckLine[]) => {
   return ofBaby.length > 0 && ofBaby.length < rooms.length;
 };
 
+/**
+ * The rooms that do not say which room they are, where the bill has rooms at more than one rate. They cannot be compared.
+ */
+export const notNamed = (rooms: CheckLine[]) =>
+  new Set(rooms.map(({ ratePaise }) => ratePaise)).size > 1
+    ? rooms.filter((line) => !namesRoom(line))
+    : [];
+
 /** A row that costs nothing is no day that is charged. */
 export const isCharged = ({ amountPaise, ratePaise }: CheckLine) =>
   amountPaise !== 0 && ratePaise !== 0;

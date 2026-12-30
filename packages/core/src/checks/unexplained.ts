@@ -13,13 +13,13 @@ export const unexplained: Check = (bill) => {
   const result = nothing();
   const returned = returnedOn(bill.lines);
   for (const line of bill.lines) {
-    const name = nameOf(line);
     const amount = line.amountPaise ?? 0;
     // Q8: decided by the founder. Such a word counts wherever it stands in the name.
     const isVague = vague.has(bare(line.text)) || vagueWord.test(line.text);
     if (!isVague || amount <= 0 || returned(line)) continue;
     result.found.push({
-      group: name,
+      // With or without a full stop it is one name.
+      group: bare(line.text),
       lineIds: [line.id],
       perLine: { [line.id]: amount },
       atStakePaise: amount,

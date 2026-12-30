@@ -24,6 +24,9 @@ export const checkScreen = {
   paper: "Paper to ask for",
   who: "Who to ask",
   fromBill: "From your bill",
+  lineDates: (from: string, to: string | null) =>
+    to === null || to === from ? from : `${from} to ${to}`,
+  lineMrp: (mrp: string) => `MRP ${mrp}`,
   marks: "Would you like to ask about this?",
   willAsk: "Will ask",
   notPursuing: "Not pursuing",
@@ -87,6 +90,7 @@ export const checkScreen = {
     missing_page: "A page of the bill is missing or was not read.",
     pages_unproven: "We could not tell whether every page of the bill is here.",
     not_printed: "The bill does not print a figure that this needs.",
+    room_not_named: "The bill does not say which room a charge is for.",
     unread_row: "A row could not be read.",
     dates_unknown: "The dates that this needs could not be read from the bill.",
     part_discount: "A discount covers only part of the bill.",

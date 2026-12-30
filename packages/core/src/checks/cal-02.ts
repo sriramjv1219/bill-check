@@ -1,5 +1,12 @@
 import { rupees } from "../show";
-import { amountsOf, fullOf, hasOwnSubtotal, nothing, sum } from "./shared";
+import {
+  amountsOf,
+  cannot,
+  fullOf,
+  hasOwnSubtotal,
+  nothing,
+  sum,
+} from "./shared";
 import {
   againstFamily,
   type Check,
@@ -89,7 +96,7 @@ function blocked(
 /** CAL-02: the rows of a printed section against its subtotal. */
 export const cal02: Check = (bill, { allowancePaise }) => {
   const result = nothing();
-  if (!bill.subtotals.length) return result;
+  if (!bill.subtotals.length) return cannot("not_printed");
   const sections = new Set(
     bill.subtotals.flatMap(({ section }) => section ?? []),
   );

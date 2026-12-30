@@ -12,6 +12,8 @@ export const los03: Check = (bill) => {
   const dated = bill.lines.filter(
     ({ from, amountPaise }) => from !== null && (amountPaise ?? 0) > 0,
   );
+  // With no date on any charge, nothing was compared.
+  if (!dated.length) return cannot("not_printed");
   const outside = dated.flatMap((line) => {
     const date =
       line.from! < stay.from

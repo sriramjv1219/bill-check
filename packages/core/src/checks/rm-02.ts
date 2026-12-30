@@ -7,6 +7,7 @@ import {
   isReturn,
   isRoom,
   namesRoom,
+  notNamed,
   stayOf,
   unchecked,
 } from "./stay";
@@ -18,7 +19,9 @@ export const rm02: Check = (bill) => {
   const rooms = bill.lines.filter(
     (line) => isRoom(line) && namesRoom(line) && line.itemId,
   );
-  const left: [Reason, CheckLine][] = [];
+  const left: [Reason, CheckLine][] = notNamed(
+    bill.lines.filter((line) => isRoom(line) && isCharged(line)),
+  ).map((line) => ["room_not_named", line]);
   for (const kind of new Set(rooms.map(({ itemId }) => itemId!))) {
     const lines = rooms.filter(({ itemId }) => itemId === kind);
     if (lines.some(isReturn)) {

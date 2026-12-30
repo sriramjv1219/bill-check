@@ -5,7 +5,7 @@ import { papers, place, points, whoToAsk } from "./points";
 
 // Words that accuse, or that promise something. See docs/PRODUCT.md, "Never".
 const blocked =
-  /\b(fraud\w*|scam\w*|cheat\w*|illegal\w*|overcharg\w*|guilt\w*|refund\w*|sav(ed|ings?)\b.*₹)|!/i;
+  /\b(fraud\w*|scam\w*|cheat\w*|illegal\w*|overcharg\w*|guilt\w*|refund\w*|sav(ed|ings?)\b.*₹|you\s+(have\s+)?saved|money\s+saved)|!/i;
 
 const sentences = (part: unknown): string[] =>
   typeof part !== "object"
@@ -56,6 +56,7 @@ test("S45.2 no sentence of the bill check screens contains a blocked word or an 
 test("the guard catches the words it is for", () => {
   for (const bad of [
     "You were overcharged",
+    "You saved money",
     "This is a scam",
     "Cheated",
     "Hurry!",

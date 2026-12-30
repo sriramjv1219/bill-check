@@ -8,6 +8,7 @@ import {
   points,
   rulesFile,
   runChecks,
+  say,
   sayCheck,
   toCheckBill,
   whoToAsk,
@@ -197,6 +198,30 @@ describe("S42 see the bill check", () => {
       checkScreen.addPages,
     ])
       expect(shown).toContain(part);
+  });
+
+  test("S42.7 a page that was not read is named, with a way to read it", () => {
+    const failed: PageRecord = {
+      ...newPage(2, 2, "photo"),
+      results: { O1: { ok: false, why: "too_doubtful" } },
+      leftOut: "stopped",
+    };
+    const shown = show([pdfPage([row(1)]), failed]);
+    for (const part of [
+      wording.firstLook.notChecked.heading,
+      wording.firstLook.notChecked.rest,
+    ])
+      expect(shown).toContain(part);
+    const lost = show([pdfPage([row(1)]), { ...failed, leftOut: "family" }]);
+    expect(lost).toContain(say.clearerPhoto(2));
+  });
+
+  test("S42.3 the row of a point shows its date and its MRP", () => {
+    expect(checkScreen.lineDates("1 March", "3 March")).toBe(
+      "1 March to 3 March",
+    );
+    expect(checkScreen.lineDates("1 March", "1 March")).toBe("1 March");
+    expect(checkScreen.lineMrp("₹5.00")).toBe("MRP ₹5.00");
   });
 
   test("S41.8 a bill with a photo page shows no point", () => {

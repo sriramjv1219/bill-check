@@ -38,6 +38,10 @@ function valueOf(rest: string, line: Line, at: number, below?: Line) {
   );
 }
 
+/** A title that says by itself that the bill is for a part of the stay. */
+const interimTitle =
+  /^\W*(?:(?:in-?patient|ip)\s+)?interim\s+(?:bill|invoice)(?:\s+of\s+supply)?\W*$/i;
+
 /** Where the time begins behind a date: "02-10-2026 (10:30 AM)", "- 10:30", "at 10.30". A second date is no time. */
 const timeBehind =
   /\s*[,(]|\s+(?:(?:[-–—|@]|at)\s*)?(?=\d{1,2}(?::\d{2}|\.\d{2}(?!\.|\d))).*/i;
@@ -143,16 +147,19 @@ export function readHeader(
         if (value && fits) found[field] = value;
         break;
       }
-  const type = found.billType?.toLowerCase();
+  const titled = lines.some(({ pieces, top }) =>
+    pieces.some(({ text }) => top < 25 && interimTitle.test(text)),
+  );
+  const type = found.billType?.toLowerCase() ?? (titled ? "interim" : "");
   const header: Header = {
     hospital: hospitalOf(layout),
     city: null,
     admitted: found.admitted ? justDate(found.admitted) : null,
     discharged: found.discharged ? justDate(found.discharged) : null,
     billDate: found.billDate ? justDate(found.billDate) : null,
-    billType: type?.includes("interim")
+    billType: type.includes("interim")
       ? "interim"
-      : type?.includes("final")
+      : type.includes("final")
         ? "final"
         : null,
   };
