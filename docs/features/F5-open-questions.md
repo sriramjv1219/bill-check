@@ -14,7 +14,7 @@ Approved sentences are used exactly as they are. These are new. All are in `pack
 | The same, for a row with no printed number                            | "We could not read the {figure} on page {page}, line {line} clearly, so we left it out."                                                                                                                  |
 | Could not confirm, a total                                            | "We could not read the {total} on page {page} clearly, so we left it out." {total} is: subtotal, total, discount, tax, round-off, amount to pay, advance, advance receipt, balance                        |
 | Could not confirm, the stay                                           | "We could not read the stay dates on page {page} clearly, so we left out what depends on them."                                                                                                           |
-| Could not confirm, a row where one digit could explain the difference | "We could not be sure of the figures on page {page}, row {row}, so we left it out."                                                                                                                       |
+| Could not confirm, a row where one digit could explain the difference | "We could not be sure of the figures on page {page}, row {row}, so we left it out.", or "line {line}" where no row number is printed                                                                      |
 | Could not check, a figure that fits no column                         | "A figure on the row belongs to no column that we know."                                                                                                                                                  |
 | Every line, a figure that was worked out                              | "{Figure} worked out from the total. We read {read}."                                                                                                                                                     |
 | The totals, a figure that was worked out                              | "Worked out from the other figures. We read {read}."                                                                                                                                                      |
@@ -147,7 +147,7 @@ The design gives two answers: two files say "read", two say "not read".
 ## Q16. A family corrects a line, and "Try again" then reads that line differently. Which counts?
 
 - **Options:** (a) the correction is dropped, as in F3 when a page is read again; (b) the correction stays.
-- **Choice:** (a), the rule of F3. If the line is read the same, the correction stays.
+- **Choice:** (a), close to F3, which drops it when the whole page is read again. If the line is read the same, the correction stays. The design says that the family's figure "wins", which speaks for (b).
 - **What a family would see with (b):** their own figure, beside a newer reading.
 - **Files:** `edited` in `packages/core/src/bill.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.

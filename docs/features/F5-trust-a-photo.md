@@ -38,7 +38,9 @@ A bill read only from PDF text looks exactly as it did in F3.
 - **Reading:** what one reader saw. The phone has two readers. AI can add up to three.
 - **Trusted:** `exact_text` (copied from PDF text), `read_twice` (two readings agree), `adds_up` (the design's strict sums, or a money rule), or `corrected` (the family changed it). `read_once` and `disputed` are not trusted.
 - **Group:** the rows of one printed section, or the whole bill if it prints no subtotals.
-- **Blocked group:** a group whose total cannot be used, because a row of it is known to be there and nobody could read it, a row has no amount in any reading, only one reading has a row, or both phone readers saw a row that AI lacks.
+- **Blocked group:** a row of it is missing. Nobody could read it, no reading has its amount, or both phone readers saw it and AI lacks it. No money rule and no total proof runs, and nothing rests on its total.
+- **A row in one reading only,** where two readings covered that part of the page: no point rests on that row or on the total of its group. The money rules still run, so a row that was read twice can be found.
+- **Unusable PDF page:** a page with real text of its own that our rules could not use (`P1.why` is set). A scan has no such text. It is a photo page.
 
 ## How to read the stories
 
@@ -50,7 +52,7 @@ Each story has criteria (S46.1) that a test names. "Bill" always means a made-up
 - **S46.2** With an AI cut-out, any two of three equal readings win. If both phone readers agree and AI differs on a cut-out, the phone's value stays `read_twice`.
 - **S46.3** With a whole page read by AI, there is still one table of votes. If both phone readers agree and AI differs, the figure is `disputed`, unless a sum that the printed group total supports settles it.
 - **S46.4** After a second look, the value with at least two votes wins if no other value also has two. With two AIs, the first and third look come from one AI and count as one vote.
-- **S46.5** A row that both phone readers saw and AI's whole page lacks stays, is doubtful, and blocks its group until it is settled. A row that only one reading has, also one that only AI sees in a cut-out, stays in the list as `read_once`. No point rests on it or on the total of its group. With two AIs, the third look can confirm it.
+- **S46.5** A row that both phone readers saw and AI's whole page lacks stays, is doubtful, and blocks its group until the second look settles it. A row that only one reading has, also one that only AI sees in a cut-out, stays in the list as `read_once`. No point rests on it or on the total of its group. With two AIs, the third look can confirm it.
 - **S46.6** A column is "not printed" only if neither reader found its heading and neither found a value in it on that page. If the heading or one value was seen, an empty figure is doubtful.
 - **S46.7** AI's rows are matched by item text and order, then amount, rate, quantity and date. Never by row number.
 - **S46.8** A figure that is `disputed` to the end is shown with AI's value, otherwise PaddleOCR's, marked "not clear".
@@ -61,7 +63,7 @@ Each story has criteria (S46.1) that a test names. "Bill" always means a made-up
 - **S47.1** One reading's quantity, rate and amount become `adds_up` only if they multiply to the paisa, the other reader saw the row, and it has no different number for any of the three.
 - **S47.2** For a quantity of 1, 10, 100 or 1,000, the other reader must also have the same rate or the same amount. On every route.
 - **S47.3** When all readings differ, a reading that multiplies is used only if the printed group total supports its amount: two readings of that total agree, no row is missing, every other amount in the group is trusted, and the group fits exactly. Otherwise `disputed`.
-- **S47.4** Total proof: amounts become `adds_up` only if one reader has an amount on every row of the group, the other has no extra row, no row is missing, those amounts come from that reader alone over all pages of the section, and they add up exactly to a total that two readings agree on. If the two readers' amounts differ and both add up, nothing is proven. A discount or tax line between the rows and the total stops it, unless that line is read twice and the sum is exact with it.
+- **S47.4** Total proof: amounts become `adds_up` only if one reader has an amount on every row of the group, the other has no extra row, no row is missing, those amounts come from that reader alone over all pages of the section, and they add up exactly to a total that two readings agree on. If the two readers' amounts differ and both add up, nothing is proven. The reader may have a row that the other lacks. A discount or tax line between the rows and the total stops it, unless that line is read twice and the sum is exact with it.
 - **S47.5** Every case in the design's table "Total proof" is a named test and gives the expected result, as does "both add up". An amount with a real error is reported by CAL-01 only if it was also read twice. If only the total proves it, the row is "could not confirm". Two misreads by one reader that cancel out are counted and reported on every photo set. Target 0.
 - **S47.6** Total proof covers amounts only. It can support CAL-02 and CAL-03 of other groups and the breakdown, never CAL-01.
 
@@ -71,22 +73,23 @@ Each story has criteria (S46.1) that a test names. "Bill" always means a made-up
 - **S48.2** Each rule has a test where it applies, one where the gap is off by more than ₹1, one with a missing row, and one where two things could explain the gap. In the last three, nothing changes.
 - **S48.3** Every change can be seen, beside what was read: "worked out from the total" on a line, and the sentence of Q1 on a total. A row that was read twice is named where it was taken out. A row that moved to its own heading has no changed figure, so it has no mark.
 - **S48.4** A real error carried into the printed total is never repaired: 5 × ₹11.70 charged as ₹91.50 stays, and CAL-01 reports it.
-- **S48.5** A figure or date that the family corrected is never changed by a money rule or a reading, and starts no look. As in F3 (S44.5), a correction is dropped if that line is read differently later.
+- **S48.5** No money rule changes a figure or date that the family corrected, and it starts no look. If a later reading of that line differs from the one that was corrected, the correction is dropped (Q16).
 - **S48.6** On all 60 answer keys, read without a mistake, the money rules hide no expected finding and add none.
 
 ## S49. Have only the doubtful parts looked at again
 
-- **S49.1** On a page the phone read, a figure is doubtful by the table "What is still doubtful?". On a page AI read whole, only these are: a row or total behind a possible point, any row of a group that does not add up, and the stay dates. A doubtful figure that no check needs starts no request.
+- **S49.1** On a page the phone read, a figure is doubtful by the table "What is still doubtful?". On a page AI read whole, only these are: a row or total behind a possible point, any row of a group that does not add up, a row that both phone readers saw and AI lacks if a check needs its group, and the stay dates. A doubtful figure that no check needs starts no request.
 - **S49.2** Up to 40% doubtful rows on a page sends only cut-outs (`rows_disagree`, `total_doubtful`, `dates_doubtful`). More than 40% sends the whole page (`too_doubtful`). Tested at exactly 40% and just above.
 - **S49.3** A photo bill that needs no AI sends nothing at all: no page, no cut-out, no allowance request.
 - **S49.4** `nextReading` alone starts a page's reading and its cut-outs. `nextStep` alone starts a second look after a whole page, a third look, and `confirm`. A test searches the code for any other caller.
 - **S49.5** `nextStep` passes the design's 19 cases and 10,000 random bills. No item is sent twice for one look, except after a reload or a retry.
-- **S49.6** At most three requests for a page's cut-outs, in the order rows, totals, dates. The first uses the page's first reading, unless AI was already asked about this page. The others are extra looks.
-- **S49.7** A rows cut-out holds the doubtful rows and three rows on each side, from the full-size photo, turned and straightened, with the heading line above. Rows more than 10 rows apart are stacked blocks. Checked against the row positions in the answer keys, on straight, tilted and turned photos.
+- **S49.6** At most three cut-outs for a page, in the order rows, totals, dates. The first uses the page's first reading, unless AI was already asked about this page. The others are extra looks. A split (S50.4) or a retry adds a request, each as an extra look.
+- **S49.7** A rows cut-out holds the doubtful rows and three rows on each side, from the full-size photo, turned and straightened, with the heading line above. Rows more than 10 rows apart are stacked blocks. Checked against the row positions in the answer keys, on straight, tilted and turned photos. At least 98% of the cut-outs hold the right rows. AI's own positions are measured in F8.
 - **S49.8** A totals cut-out goes from the first to the last doubtful total with two lines on each side. A dates cut-out has the lines with the stay dates. If they were not found on a page the phone read, it is the top quarter of page 1. A total with no position, and on a page AI read whole also a date with none, sends the whole page and asks only for that.
 - **S49.9** On a page AI read whole, the place of a row comes from a phone reader if one saw it. Otherwise it comes from AI, if AI's places run in order and do not overlap. If they do not, the whole page is sent.
-- **S49.10** A request for another look has the item names and what is wanted. It never has a figure that was read, and never says that readers disagreed.
-- **S49.11** With one AI, there is no third look. With two, the first AI reads the same cut-out once more when the readings differ.
+- **S49.10** A rows or totals cut-out never holds the top of the page with the patient's details. Only a dates cut-out or a whole page can.
+- **S49.11** A request for another look has the item names and what is wanted. It never has a figure that was read, and never says that readers disagreed.
+- **S49.12** With one AI, there is no third look. With two, the first AI reads the same cut-out once more when the readings differ.
 
 ## S50. Lose nothing when AI help fails
 
@@ -112,7 +115,7 @@ Each story has criteria (S46.1) that a test names. "Bill" always means a made-up
 - **S51.9** `04-checks.md` "When a check says could not check" holds for photo pages too, including tax or discount columns that nobody could read.
 - **S51.10** A point must hold under each reader's version of the doubtful figures and names that its check reads: its rows, its group, returns, insurer and newborn words, room names and stay dates. Text that would silence a check silences it if any reading has it, also for a point on a PDF page of a mixed bill (Q5).
 - **S51.11** On photo pages, page numbers and row numbers prove that every page is here only if two readings agree on them. Otherwise the pages are not proven, and a total above its rows is "could not check".
-- **S51.12** A bill with a PDF page whose text could not be used stays as in F3: no points, no possible points, no look is sent, and the approved sentence names the page. With and without photos in the bill.
+- **S51.12** A bill with an unusable PDF page stays as in F3: no points, no possible points, no look is sent, and the approved sentence names the page. With and without photos in the bill. A scanned PDF is not such a page: it follows the photo rules.
 - **S51.13** The same readings always give the same points, the same lists and the same next look.
 
 ## S52. See what could not be confirmed
@@ -125,9 +128,9 @@ Each story has criteria (S46.1) that a test names. "Bill" always means a made-up
 
 ## S53. Follow the first look
 
-- **S53.1** A bill with a photo page opens on "First look at your bill". Two bills do not: one saved before F5 (Q15), and one of S51.12. While rows are looked at again, possible points stand under "Possible points, still being checked", with "Still checking. These points cannot be downloaded yet." and no button to go on. When the looks are finished, given up or not needed, the button "See the bill check" appears and the list of possible points goes. The screen never moves on by itself.
-- **S53.2** If no row needs another look, it opens finished: "Your bill check is ready", "No rows needed to be read again.", with the button there from the start. After looks, the heading is "The second look is finished", with "We read the doubtful rows again." If AI help was not available, it says "Some of the bill was not checked. See below." A bill read only from PDF text skips this screen.
-- **S53.3** While rows are read again: "2 of 7 done", "This may change", and nothing to do. The progress is announced to screen readers.
+- **S53.1** A bill with a photo page opens on "First look at your bill". Two bills do not: one saved before F5 (Q15), and one of S51.12. While rows are looked at again, the first three possible points (Q10) stand under "Possible points, still being checked", with "Still checking. These points cannot be downloaded yet." and no button to go on. When the looks are finished, given up or not needed, the button "See the bill check" appears and the list of possible points goes. The screen never moves on by itself.
+- **S53.2** The text of the finished screen, the first that fits: if AI help was not available, a look failed, or a page was not read, the heading stays "First look at your bill", with "Some of the bill was not checked. See below." If no row needed another look, it opens finished with "Your bill check is ready" and "No rows needed to be read again." Otherwise "The second look is finished" and "We read the doubtful rows again." A bill read only from PDF text skips this screen.
+- **S53.3** While rows are read again: "2 of 7 done", "This may change", and nothing to do. It counts the rows, totals and stay dates that were asked about (Q13). The progress is announced to screen readers.
 - **S53.4** First-look points are marked in the data as not allowed in downloads or letters.
 - **S53.5** After a reload, the family is on the screen they were on.
 - **S53.6** On a bill with a photo page, the first look opens again after a page is added or retaken, or after "Try again". If a whole page is waiting, "Try again" goes to reading first. The current result stays until the new one is ready.
@@ -174,15 +177,16 @@ The table "Finished means" of [F1](F1-start-a-private-check.md) holds for every 
 
 ## Build order
 
-| Stage                             | Stories                                                                             |
-| --------------------------------- | ----------------------------------------------------------------------------------- |
-| 1. This document                  | Two reviews against the design: 26, then 15 findings. All accepted and changed here |
-| 2. Test material and measurements | S54.2, S54.3, the stand-in for S49 and S50                                          |
-| 3. What can be trusted            | S46, S47, S48                                                                       |
-| 4. What is looked at again        | S49, S50                                                                            |
-| 5. Findings from photos           | S51, and the data of S52                                                            |
-| 6. The screens                    | S52, S53, S48.3                                                                     |
-| 7. Simulation and final tests     | S54                                                                                 |
+| Stage                             | Stories                                                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. This document                  | Done. Three reviews against the design: 26, then 15, then 10 findings. All fixed. The fixes of the third review were not reviewed again: three rounds is the limit |
+| 2. Test material                  | Next                                                                                                                                                               |
+| 2. Test material and measurements | S54.2, S54.3, the stand-in for S49 and S50                                                                                                                         |
+| 3. What can be trusted            | S46, S47, S48                                                                                                                                                      |
+| 4. What is looked at again        | S49, S50                                                                                                                                                           |
+| 5. Findings from photos           | S51, and the data of S52                                                                                                                                           |
+| 6. The screens                    | S52, S53, S48.3                                                                                                                                                    |
+| 7. Simulation and final tests     | S54                                                                                                                                                                |
 
 ## Where the documents disagree, and what we do
 
@@ -200,7 +204,9 @@ The table "Finished means" of [F1](F1-start-a-private-check.md) holds for every 
 | `08`: CAL-01 still reports an error in an amount that the total proves. `01`: such an amount can never support CAL-01                                               | Both hold if the amount was also read twice (S47.5)                                                                                       |
 | `02` puts `money.ts`, `trust.ts` and `evidence.ts` in three places                                                                                                  | One folder, `packages/core/src/photo/`, so each rule is easy to find                                                                      |
 | `01` says a failed look is never sent again. `05` and the mockup offer "Try again" after a failed look, and `08` allows a retry                                     | "Try again" is the one exception (S50.1)                                                                                                  |
-| The table "What is still doubtful?" and the text on the second look give two meanings of doubtful                                                                   | One for each route (S49.1)                                                                                                                |
+| The table "What is still doubtful?" and the text on the second look give two meanings of doubtful, and only another table names a row that AI lacks                 | One meaning for each route, with that row in it (S49.1)                                                                                   |
+| `02`: a corrected figure of the family "wins". F3 (S44.5) drops a correction if its page is read again                                                              | It is dropped only if that line is read differently (Q16)                                                                                 |
+| "At most three requests" for cut-outs, and a cut-off one is split in two                                                                                            | Three cut-outs, and a split adds a request (S49.6)                                                                                        |
 | The design's simulation misreads whole rows. The phone's own mistakes come from saved readings                                                                      | Both are used: measured rates for the phone, the invented model for AI                                                                    |
 | The plan says F5 runs before F4, and `nextStep` can ask about pages                                                                                                 | It is built and answers "not sure". No question is shown                                                                                  |
 | The PRD (FR7.4) lets "confirmed" points into downloads. F6 is not built                                                                                             | The mark is in the data (S53.4). F6 proves the rest                                                                                       |
@@ -245,4 +251,5 @@ Kept up to date while building, so a new session can continue from here.
 | Stage             | State                                                                                                                                                                                           |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0. Starting point | Done on 30 December 2026. Local main brought up to date with a fast-forward to d13bb8b. `npm run check` passed, and `npm run e2e` had 826 passed, 14 skipped. Branch `f5-trust-a-photo` created |
-| 1. This document  | Two reviews against the design: 26, then 15 findings. All accepted and changed here                                                                                                             |
+| 1. This document  | Done. Three reviews against the design: 26, then 15, then 10 findings. All fixed. The fixes of the third review were not reviewed again: three rounds is the limit                              |
+| 2. Test material  | Next                                                                                                                                                                                            |
