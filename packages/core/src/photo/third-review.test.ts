@@ -370,6 +370,8 @@ test("10. a tax that only AI read stays in every version of the bill", () => {
         why: "total_doubtful",
         ids: [],
         look: "check",
+        file: 0,
+        at: 1,
         around: [],
         state: "read",
         reading: again,

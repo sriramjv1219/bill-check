@@ -184,3 +184,11 @@ What needed the founder and was left out.
 - **What a family would see with (b):** one more reason, in new words.
 - **Files:** `LooksFailed` in `apps/web/components/check/second-look.tsx`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
+
+## Q20. After a reload, a doubtful row stands in a scanned PDF with a password. Is the password asked for again?
+
+- **Options:** (a) yes, once, as for a page that is not read yet; (b) no, the row stays under "could not confirm" until "Try again".
+- **Choice:** (a). The password is never saved, and the row cannot be looked at without it. "No" is not counted as a failure, and "Try again" asks once more.
+- **What a family would see with (b):** no question, and a few points fewer until they tap "Try again".
+- **Files:** `lookAgain` in `apps/web/lib/readers/run-bill.ts`. **Change:** small.
+- **Status:** assumed, waiting for the founder.

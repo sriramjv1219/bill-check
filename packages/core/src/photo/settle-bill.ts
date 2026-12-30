@@ -1,7 +1,8 @@
-import { groupsOf, withOneNameEach } from "./groups";
+import { dueOf, groupsOf, sumOf, withOneNameEach } from "./groups";
 import { followMoney } from "./money";
 import { byPrintedTotal, byProduct, byTotal, withRows } from "./trust";
 import type { Money, SeenPage, SeenRow } from "./types";
+import { isTrusted } from "./votes";
 
 /** The rows that the family set right, by their id. */
 export type Fixed = Map<string, NonNullable<SeenRow["fixed"]>>;
@@ -38,13 +39,15 @@ function withFixed(row: SeenRow, fixed: Fixed): SeenRow {
  * An amount that a sum had worked out, on a line that the family saved with it. If the sum is gone since, such as after
  * they set another figure right, the line still says what they saved. Nothing proves it any more.
  */
-function withSaved(row: SeenRow): SeenRow {
+function withSaved(row: SeenRow, fits: boolean): SeenRow {
   const { fixed, read, figures } = row;
   const amount = figures.amount as Money | undefined;
   if (
     !fixed ||
     !amount ||
     fixed.amountPaise !== fixed.was.amountPaise ||
+    // It is sure now, and its group adds up with it. So no sum is missing.
+    (isTrusted(amount) && fits) ||
     fixed.amountPaise === read?.amountPaise ||
     fixed.amountPaise === amount.value
   )
@@ -87,7 +90,14 @@ export function settleBill(
   const proven = withRows(supported, groupsOf(supported).flatMap(byTotal));
   const followed = followMoney(proven);
   const settled = withRows(followed, groupsOf(followed).flatMap(byTotal));
-  return fixed.size
-    ? settled.map((page) => ({ ...page, rows: page.rows.map(withSaved) }))
-    : settled;
+  if (!fixed.size) return settled;
+  const fits = new Set(
+    groupsOf(settled)
+      .filter((group) => !group.blocked && sumOf(group.rows) === dueOf(group))
+      .flatMap(({ rows }) => rows.map(({ id }) => id)),
+  );
+  return settled.map((page) => ({
+    ...page,
+    rows: page.rows.map((row) => withSaved(row, fits.has(row.id))),
+  }));
 }

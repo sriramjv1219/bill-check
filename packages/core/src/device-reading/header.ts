@@ -148,6 +148,8 @@ function pageNumber(lines: Line[]) {
   return { printedPage: null, printedPages: null };
 }
 
+const isNumber = /^(?:no|number|id|type|reg)\b/i;
+
 /** The lines with the dates of the stay and of the bill, each with the line below it if the date stands there. */
 export function stayLines({ lines, tables }: Layout) {
   const table = Math.min(
@@ -162,8 +164,8 @@ export function stayLines({ lines, tables }: Layout) {
         const rest = text.slice(start.length).trim();
         if (justDate(valueOf(rest, line, at)) !== null)
           return [{ field, lines: [line] }];
-        // "Admission charges" in the table is something that was charged.
-        if (i >= table) return [];
+        // "Admission charges" in the table is something that was charged, and "Admission No" is no date.
+        if (i >= table || isNumber.test(rest)) return [];
         // A date that nobody could read is still beside its label or below it.
         const below = lines[i + 1];
         return [{ field, lines: below ? [line, below] : [line] }];

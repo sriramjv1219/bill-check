@@ -73,6 +73,7 @@ describe("every made-up photo bill, with AI that reads right", () => {
           "check rows rows_disagree": 35,
           "first page too_doubtful": 4,
           "points": "39 of 47",
+          "retake page too_doubtful": 2,
         },
       }
     `);

@@ -64,6 +64,9 @@ export type Now =
 /** Why reading stopped. "done" can still mean that pages were not read. */
 export type Outcome = "done" | "signal" | "download";
 
+/** The password of a PDF is not known any more, after a reload, and the family did not give it again. */
+class Locked extends Error {}
+
 type AiReading = Extract<Reading, { do: "ai" }>;
 type Task = { index: number; next: AiReading };
 /** A page that needs AI. */
@@ -96,10 +99,20 @@ const worked: StepResult = { ok: true, why: null };
  */
 export async function runBill(
   book: Book,
-  desk: Desk,
+  given: Desk,
   part: "pages" | "looks" = "pages",
 ): Promise<Outcome> {
-  const { phone, signal } = desk;
+  const { phone, signal } = given;
+  /** The PDFs whose password the family did not give this time. */
+  const locked = new Set<number>();
+  const desk: Desk = {
+    ...given,
+    async password(file, wrong) {
+      const password = await given.password(file, wrong);
+      if (password === null) locked.add(file);
+      return password;
+    },
+  };
   const runner = createPageRunner(desk);
   const ai = createAi(phone, signal);
   const screenMayTurnOff = phone.keepScreenOn();
@@ -392,8 +405,14 @@ export async function runBill(
    */
   async function findDoubts(): Promise<Judged | null> {
     if (!pages().some(({ handledAs }) => handledAs === "photo")) return null;
-    const judged = judge(bill(), pages(), await desk.items());
+    const items = await desk.items().catch((error) => {
+      // While the pages are read, they go on without it. The result waits for it, and then this is worked out.
+      if (part === "looks" || signal.aborted) throw error;
+      return null;
+    });
     signal.throwIfAborted();
+    if (!items) return null;
+    const judged = judge(bill(), pages(), items);
     for (const [index, page] of pages().entries()) {
       const doubts = judged?.evidence.pages.get(index + 1);
       if (JSON.stringify(doubts) !== JSON.stringify(page.doubts))
@@ -417,7 +436,11 @@ export async function runBill(
         return await save(result, page);
       }
       const picture = await runner.pictureOf(pages()[index]!);
-      if (!picture) return await savePage(index, cannotDraw(pages()[index]!));
+      if (!picture) {
+        // What the phone read of it stays, if only its password is not known any more.
+        if (part === "looks" && locked.has(pages()[index]!.file)) return;
+        return await savePage(index, cannotDraw(pages()[index]!));
+      }
       await savePage(index, { handledAs: "photo" });
       const { result, page } = await sendPage(task, picture);
       await save(result, page);
@@ -456,7 +479,8 @@ export async function runBill(
   ): Promise<ReadPage> {
     const page = pages()[index]!;
     const picture = await runner.pictureOf(page);
-    if (!picture) throw new Refused("BAD_READING");
+    if (!picture)
+      throw locked.has(page.file) ? new Locked() : new Refused("BAD_READING");
     let drawn = false;
     for (const [i, height] of heights.entries()) {
       const job = parts
@@ -501,6 +525,8 @@ export async function runBill(
       return await sendPart(...what);
     } catch (error) {
       if (error instanceof NoAnswer) return "failed";
+      // Nobody was asked, so nothing is noted. "Try again" asks for the password once more.
+      if (error instanceof Locked) return "no help";
       // The result is there already. So the family is not made to wait for a signal.
       if (error instanceof NoSignal) {
         await noHelp(new Refused("BUSY"), true);
@@ -548,7 +574,13 @@ export async function runBill(
     const { aiWhy } = page();
     if (!aiWhy.includes(why)) await savePage(index, { aiWhy: [...aiWhy, why] });
     const cut = (ids: string[]) =>
-      cutOutOf(judged.seen![index]!, page(), { want, ids }, items);
+      cutOutOf(
+        judged.seen![index]!,
+        page(),
+        { want, ids },
+        items,
+        judged.seen!,
+      );
     let own = cut(target!.ids);
     let left: string[] | undefined;
     let answer = await askPart(index, { look: "check", why }, own);
@@ -598,8 +630,11 @@ export async function runBill(
         pages()[index]!,
         { want, ids },
         items,
+        judged.seen!,
       );
       const record = {
+        file: pages()[index]!.file,
+        at: pages()[index]!.at,
         ...{ page: number, want, why, look, ids, around: cut.around },
         ...(half && { half: true as const }),
       };
@@ -632,17 +667,33 @@ export async function runBill(
       signal.throwIfAborted();
       const judged = await findDoubts();
       if (!judged) return "done";
-      const { cuts, targets } = looksWanted(bill(), pages(), judged);
+      const open = pages().map((page): PageRecord =>
+        locked.has(page.file) ? { ...page, leftOut: "family" } : page,
+      );
+      const { cuts, targets } = looksWanted(bill(), open, judged);
       const names = new Set(namesOf(targets));
       for (const name of names) all.add(name);
       const tasks = [...new Set(targets.map(({ page }) => page - 1))].map(
         (index) => ({ index }),
       );
+      // A cut-out can show that more of its page is doubtful than was known. Then the whole page is read after all.
+      const whole = open.flatMap((page, index) => {
+        const reading = next(index);
+        return !page.leftOut && reading.do === "ai" && !isLookNext(reading)
+          ? [{ index, next: reading }]
+          : [];
+      });
+      tasks.push(...whole);
       needy = () => tasks.map(({ index }) => index);
-      const [crop] = cuts;
-      const step = crop ? null : nextStep(billStateOf(bill(), pages(), judged));
+      const [crop] = whole.length ? [] : cuts;
+      const step =
+        crop || whole.length
+          ? null
+          : nextStep(billStateOf(bill(), open, judged));
       const index =
-        crop?.index ?? (step?.do === "look" ? step.targets[0]!.page - 1 : null);
+        whole[0]?.index ??
+        crop?.index ??
+        (step?.do === "look" ? step.targets[0]!.page - 1 : null);
       if (index === null) return "done";
       runner.stopReaders();
       book.show({ stage: "looks", done: all.size - names.size, all: all.size });
@@ -654,7 +705,16 @@ export async function runBill(
         });
         continue;
       }
-      if (crop) {
+      if (whole[0]) {
+        const { aiWhy } = pages()[index]!;
+        const { why } = whole[0].next;
+        if (!aiWhy.includes(why))
+          await savePage(index, { aiWhy: [...aiWhy, why] });
+        await withHelp(whole[0]).catch((error) => {
+          if (!(error instanceof NoSignal)) throw error;
+          return noHelp(new Refused("BUSY"), true);
+        });
+      } else if (crop) {
         await sendCrop(index, crop.next, judged);
         const after = await findDoubts();
         const { crops = [], doubts, results } = pages()[index]!;

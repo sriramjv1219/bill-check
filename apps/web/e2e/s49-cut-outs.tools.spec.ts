@@ -79,3 +79,32 @@ test("S49.7 a cut-out of a straight, a tilted and a turned photo holds the rows,
     ).toEqual([]);
   }
 });
+
+test("S49.7 a phone that draws nothing sends no empty picture", async ({
+  page,
+}) => {
+  await page.route("**/made-up-photo/*", (route) =>
+    route.fulfill({
+      contentType: "image/jpeg",
+      body: billFile("bill-004-page-02.jpg").buffer,
+    }),
+  );
+  await page.goto("/");
+  await page.waitForFunction(() => window.testTools);
+  // Short of memory, a browser does this without saying so.
+  const said = await page.evaluate(async () => {
+    CanvasRenderingContext2D.prototype.drawImage = () => {};
+    return window
+      .testTools!.readCutOut(
+        "/made-up-photo/any",
+        { turn: 0, tilt: 0 },
+        [{ top: 10, bottom: 20 }],
+        1000,
+      )
+      .then(
+        () => "a picture",
+        () => "nothing",
+      );
+  });
+  expect(said).toBe("nothing");
+});

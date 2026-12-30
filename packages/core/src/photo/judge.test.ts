@@ -128,6 +128,8 @@ describe("S51.2 one small misread that would explain a point of CAL-01", () => {
         {
           ...first!,
           look: "again",
+          file: 0,
+          at: 1,
           around: [],
           state,
           reading:
@@ -287,6 +289,8 @@ describe("S51.7 Likely error, only when the photo test is passed", () => {
       {
         ...first!,
         look: "again" as const,
+        file: 0,
+        at: 1,
         around: [],
         state: "read" as const,
         reading: readOf([

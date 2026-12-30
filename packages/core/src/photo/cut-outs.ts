@@ -99,6 +99,8 @@ export function cutOutOf(
   record: PageRecord,
   { want, ids }: Pick<Target, "want" | "ids">,
   items: Items,
+  /** The whole bill: another page can say that it is an interim one, which ends on another date. */
+  bill: SeenPage[] = [page],
 ): CutOut {
   const byPhone = ({ readers }: SeenRow) =>
     readers.some((one) => one === "paddle" || one === "tesseract");
@@ -127,7 +129,7 @@ export function cutOutOf(
   });
 
   if (want === "dates") {
-    const fields = stayFields([page]);
+    const fields = stayFields(bill);
     const asked = fields.map((name) => namesOfDates[name]);
     const found = stay.filter(({ field }) =>
       fields.some((name) => name === field),

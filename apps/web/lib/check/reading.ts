@@ -2,6 +2,7 @@ import {
   isFinished,
   newBill,
   newPage,
+  renumbered,
   statusOf,
   type BillRecord,
   type Items,
@@ -217,18 +218,19 @@ export function createReading({
         ({ leftOut }) =>
           takeRest && leftOut === "stopped" ? { leftOut: null } : null,
       );
+      const own = renumbered(bill, pages);
       return {
         // A new try: AI may be able to help again, a download that failed can work, and one that was declined is
         // asked about again. What this phone lacks does not change.
         bill: {
-          ...bill,
+          ...own.bill,
           // Something can be read again, so the first look opens again.
           firstLookLeft: false,
           noHelp: null,
           deviceUnfit: again ? null : deviceUnfit,
           download: download === "declined" ? null : download,
         },
-        pages,
+        pages: own.pages,
         now: null,
         carriedOn: null,
       } satisfies ReadingView;
@@ -276,9 +278,9 @@ export function createReading({
         });
       const done = pages.map((page, i) => isFinished(now, page, i + 1));
       const from = done.indexOf(false) + 1;
+      // Pages can have been taken out since the bill was read.
       return {
-        bill: now,
-        pages,
+        ...renumbered(now, pages),
         now: null,
         carriedOn: from > 1 ? from : null,
       };

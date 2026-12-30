@@ -79,3 +79,5 @@ export {
   namesOf,
   type AfterLooks,
 } from "./photo/after-looks";
+
+export { renumbered } from "./photo/renumber";

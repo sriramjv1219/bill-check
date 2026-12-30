@@ -47,6 +47,9 @@ export type Crop = Omit<LookTarget, "page" | "why"> & {
 
 /** A second or third look, after AI read the whole page, or to confirm an amount. */
 export type LookRecord = LookTarget & {
+  /** The page it belongs to, whatever its number is now: its file, and its number in that file. */
+  file: number;
+  at: number;
   look: "check" | "again";
   around: string[];
   /** "sent" is saved before the request leaves. If it is still there after a reload, the look is sent once more. */

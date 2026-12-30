@@ -44,6 +44,7 @@ export function open(
   names: string[],
   changes: Partial<Plan> = {},
   kept?: Kept,
+  getItems = async () => items,
 ) {
   const made = madeUpPhone(changes);
   const files = names.map((name, i): BillFile => ({
@@ -94,7 +95,7 @@ export function open(
       asked.push([name, wrong]);
       return answers.shift() ?? null;
     },
-    items: async () => items,
+    items: getItems,
     opened: () => {},
   });
   /** "Read my bill", or carrying on after a reload. It does not let the time pass. */

@@ -74,8 +74,6 @@ export async function cutOut(
     canvas.height = plan.height;
     const context = canvas.getContext("2d");
     if (!context) throw new CannotOpen();
-    context.fillStyle = "white";
-    context.fillRect(0, 0, plan.width, plan.height);
     context.imageSmoothingQuality = "high";
     for (const { from, to, tall } of plan.strips) {
       context.save();
@@ -88,6 +86,12 @@ export async function cutOut(
       context.drawImage(image, -naturalWidth / 2, -naturalHeight / 2);
       context.restore();
     }
+    // A phone that is short of memory, or a damaged photo: the browser draws nothing without saying so.
+    const { data } = context.getImageData(0, 0, plan.width, plan.height);
+    if (!data.some((value) => value)) throw new CannotOpen();
+    context.globalCompositeOperation = "destination-over";
+    context.fillStyle = "white";
+    context.fillRect(0, 0, plan.width, plan.height);
     const drawn = await new Promise<Blob | null>((done) =>
       canvas.toBlob(done, "image/jpeg", 0.85),
     );
