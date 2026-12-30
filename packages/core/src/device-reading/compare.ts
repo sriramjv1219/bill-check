@@ -7,6 +7,7 @@ import type {
 } from "../schema";
 import { alike } from "./columns";
 import {
+  isNothing,
   hasPaise,
   nameAndDates,
   toDates,
@@ -104,7 +105,11 @@ const letters = (text: string) => simple(text).replaceAll(" ", "");
 
 /** What a printed figure says: paise, thousandths or a percentage. */
 function valueOf(name: FigureField, text: string): number | string | null {
-  if (/%$/.test(text)) return text.replace(/\s/g, "");
+  if (/%$/.test(text)) {
+    // "0%" says the same as "0.00": there is none.
+    const isNone = (name === "discount" || name === "tax") && isNothing(text);
+    return isNone ? 0 : text.replace(/\s/g, "");
+  }
   return name === "qty" ? (toQuantity(text)?.milli ?? null) : toPaise(text);
 }
 

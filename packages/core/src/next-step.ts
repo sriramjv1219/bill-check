@@ -27,10 +27,10 @@ export type NextStep =
   | { do: "ask_pages"; section: string | null; gapPaise: number }
   | { do: "report" };
 
-export function nextStep(s: BillState): NextStep {
-  // First, so that no look is spent on a missing page.
-  if (s.pageGap && !s.askedPages) return { do: "ask_pages", ...s.pageGap };
+type Looks = { look: "check" | "again"; targets: LookTarget[] };
 
+/** Every look that is still to come, in the order in which they are sent. */
+export function looksToCome(s: BillState): Looks[] {
   const canAsk = (page: number) => {
     const { ai, asked } = s.pages.find((one) => one.page === page)!;
     return ai === "ready" && (!asked || s.looksLeft > 0);
@@ -59,17 +59,22 @@ export function nextStep(s: BillState): NextStep {
     ids: target.ids.filter((id) => past(target, "check", id) === "read"),
   });
 
+  const all: Looks[] = [];
   // Rows are settled before their totals.
   for (const want of ["rows", "totals", "dates"] as const) {
     const list = s.doubtful.filter((target) => target.want === want);
-    const second = open("check", list);
-    if (second.length) return { do: "look", look: "check", targets: second };
+    all.push({ look: "check", targets: open("check", list) });
     // One AI that looks a third time adds nothing.
-    const third =
-      s.secondReader === "other" ? open("again", list.map(seen)) : [];
-    if (third.length) return { do: "look", look: "again", targets: third };
+    if (s.secondReader === "other")
+      all.push({ look: "again", targets: open("again", list.map(seen)) });
   }
-  const sure = open("again", s.toConfirm);
-  if (sure.length) return { do: "look", look: "again", targets: sure };
-  return { do: "report" };
+  all.push({ look: "again", targets: open("again", s.toConfirm) });
+  return all.filter(({ targets }) => targets.length);
+}
+
+export function nextStep(s: BillState): NextStep {
+  // First, so that no look is spent on a missing page.
+  if (s.pageGap && !s.askedPages) return { do: "ask_pages", ...s.pageGap };
+  const [first] = looksToCome(s);
+  return first ? { do: "look", ...first } : { do: "report" };
 }

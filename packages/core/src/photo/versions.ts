@@ -1,6 +1,7 @@
 import type { Reader } from "../schema";
+import { isLacking } from "./groups";
 import type { Figure, SeenPage, SeenRow, SeenTotal } from "./types";
-import { isTrusted, readBy } from "./votes";
+import { isSeenTwice, isTrusted, readBy } from "./votes";
 
 // The bill as one reader has it, wherever the figures are not trusted.
 // F5 Q5: assumed. A point has to hold in every version, so that a misread row cannot make or hide one.
@@ -11,9 +12,12 @@ type Pick = <T>(figure: Figure<T>, name: string) => T | null;
 
 /** The figure with another value. Its votes go with it, so that a name stands for what this version calls it. */
 function as<T>(figure: Figure<T>, value: T | null): Figure<T> {
-  return isTrusted(figure)
-    ? figure
-    : { ...figure, value, votes: [{ reader: "paddle", value }] };
+  if (isTrusted(figure)) return figure;
+  // Whether AI has a figure matters where it read the whole page.
+  const reader =
+    figure.votes.find((vote) => vote.reader.startsWith("ai"))?.reader ??
+    "paddle";
+  return { ...figure, value, votes: [{ reader, value }] };
 }
 
 function rowWith(row: SeenRow, pick: Pick): SeenRow {
@@ -51,6 +55,10 @@ const readAll = ({ rows, totals }: SeenPage, reader: Reader) =>
       figure.votes.some((vote) => vote.reader === reader),
     ));
 
+/** Nobody has to doubt that it is a row, although one reader missed it. */
+const isSure = (row: SeenRow) =>
+  !!row.fixed || (isSeenTwice(row) && !isLacking(row));
+
 function pageOf(page: SeenPage, reader: Reader): SeenPage {
   if (!page.photo) return page;
   const pick = byReader(reader);
@@ -61,11 +69,24 @@ function pageOf(page: SeenPage, reader: Reader): SeenPage {
           (vote) => vote.reader === reader && vote.value !== null,
         );
   const one = <T>(figure: Figure<T>) => as(figure, pick(figure, ""));
+  const isHere = (row: SeenRow) =>
+    isSure(row) || !row.lackedBy.includes(reader);
+  /** The row above a gap can be gone. Then the gap goes to one of the same section, above it or else below. */
+  const nearest = (id: string | null) => {
+    const at = page.rows.findIndex((row) => row.id === id);
+    if (at < 0 || isHere(page.rows[at]!)) return id;
+    const above = page.rows.slice(0, at).filter(isHere);
+    const below = page.rows.slice(at).filter(isHere);
+    const isSame = ({ section }: SeenRow) =>
+      section.value === page.rows[at]!.section.value;
+    return (
+      (above.findLast(isSame) ?? below.find(isSame) ?? above.at(-1))?.id ?? null
+    );
+  };
   return {
     ...page,
-    rows: page.rows
-      .filter(({ lackedBy }) => !lackedBy.includes(reader))
-      .map((row) => rowWith(row, pick)),
+    rows: page.rows.filter(isHere).map((row) => rowWith(row, pick)),
+    gaps: page.gaps.map((gap) => ({ ...gap, after: nearest(gap.after) })),
     totals: page.totals
       .filter(has)
       .map((total) => ({ ...total, figure: one(total.figure) })),

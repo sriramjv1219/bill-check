@@ -28,6 +28,26 @@ test("S25.1 only run-page.ts starts a reader, and only the steps of nextReading 
   expect(filesWith(/\bnextReading\(/)).toEqual([]);
 });
 
+test("S49.4 only run-bill.ts asks nextReading and nextStep, and only they start a look", () => {
+  const door = ["lib/readers/run-bill.ts"];
+  expect(filesWith(/\bnextStep\(/)).toEqual(door);
+  expect(filesWith(/\blooksToCome\(/)).toEqual(door);
+  expect(filesWith(/\.cutOut\(/)).toEqual(door);
+  // Whoever could send a request has to go through them.
+  expect(filesWith(/\bcreateAi\(/).sort()).toEqual([
+    "lib/readers/ask-ai.ts",
+    ...door,
+  ]);
+  expect(filesWith(/\brunBill\(/).sort()).toEqual([
+    "lib/check/reading.ts",
+    ...door,
+  ]);
+  // The cut-outs of a page, and the looks of the bill, each start at one place.
+  const { text } = code.find(({ name }) => name === door[0])!;
+  expect(text.match(/\bawait sendCrop\(/g)).toHaveLength(1);
+  expect(text.match(/\bawait sendLook\(/g)).toHaveLength(1);
+});
+
 test("S28.5 a reader never gets the key, the token or the locked storage", () => {
   const workers = code.filter(({ name }) => name.endsWith("worker.ts"));
   expect(workers.length).toBeGreaterThan(2);

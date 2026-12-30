@@ -1,6 +1,7 @@
 import { settings } from "@bill-check/core";
 import { openPdf } from "../check/pdf";
 import { redraw } from "../check/picture";
+import { cutOut } from "./cut-out";
 import { getTools, haveTools } from "./download";
 import type { Phone } from "./phone";
 import { startReader } from "./readers";
@@ -62,6 +63,8 @@ export const browserPhone: Phone = {
   openPdf,
 
   toSend: (picture, height, part) => redraw(picture, height, Infinity, part),
+
+  cutOut,
 
   keepScreenOn() {
     let lock: WakeLockSentinel | undefined;

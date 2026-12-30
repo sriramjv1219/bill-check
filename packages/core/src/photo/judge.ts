@@ -7,6 +7,7 @@ import {
   type Checked,
 } from "../checks/run";
 import { rulesFile } from "../checks/rules";
+import { placeOf } from "../checks/shared";
 import type { CheckBill, CheckId, Finding, NotRun } from "../checks/types";
 import settings from "../data/reading.json" with { type: "json" };
 import type { Items } from "../items";
@@ -86,22 +87,42 @@ const sameAs = ({ checkId, lineIds, atStakePaise, cases }: Finding) =>
 const keyOf = ({ checkId, key, lineIds }: Finding) =>
   lineIds.length ? `${checkId}@${lineIds.join()}` : key;
 
-/** The point with the ids of the lines as they are shown. A version can have fewer rows. */
+/** The point with its lines as they are shown. A version can have fewer rows, so that another one is "line 2" there. */
 function asShown(
   finding: Finding,
-  pages: SeenPage[],
+  { pages, bill }: Version,
   shown: Map<string, string>,
+  now: CheckBill,
 ): Finding {
   const idOf = (id: string) => shown.get(rowOfLine(pages, id).id)!;
+  const lines = new Map(now.lines.map((line) => [line.id, line]));
+  const placed = new Map(
+    bill.lines.map((line) => [
+      placeOf(line),
+      placeOf(lines.get(idOf(line.id))!),
+    ]),
+  );
   return {
     ...finding,
     lineIds: finding.lineIds.map(idOf),
+    places: finding.lineIds.map((id) => {
+      const { page, serial, at } = lines.get(idOf(id))!;
+      return { page, serial, at };
+    }),
     perLine: Object.fromEntries(
       Object.entries(finding.perLine).map(([id, paise]) => [idOf(id), paise]),
     ),
     cases: finding.cases.map((one) => ({
       ...one,
       lineIds: one.lineIds.map(idOf),
+      values: Object.fromEntries(
+        Object.entries(one.values).map(([name, value]) => [
+          name,
+          name === "place" || name === "other"
+            ? (placed.get(value) ?? value)
+            : value,
+        ]),
+      ),
     })),
   };
 }
@@ -127,6 +148,18 @@ function confirmation({ looks = [] }: BillRecord, row: SeenRow) {
     ? "same"
     : "different";
 }
+
+/** Two readings can make one point in two ways, such as 6 or 7 days. Only the first of them counts. */
+const oneOfEach = (findings: Finding[]) =>
+  findings.filter(
+    ({ key, lineIds }, i) =>
+      !findings
+        .slice(0, i)
+        .some(
+          (one) =>
+            one.key === key && one.lineIds.some((id) => lineIds.includes(id)),
+        ),
+  );
 
 type Verdict = {
   finding: Finding;
@@ -173,8 +206,10 @@ export function judge(
       rows.map(({ id }, i): [string, string] => [id, `${number}.${i + 1}`]),
     ),
   );
-  const found = ({ checked, pages }: Version) =>
-    checked.findings.map((finding) => asShown(finding, pages, shown));
+  const found = (version: Version) =>
+    version.checked.findings.map((finding) =>
+      asShown(finding, version, shown, bill),
+    );
   const versions = versionsOf(seen).map((pages) => found(run(pages)!));
   const held = versions.map((findings) => new Set(findings.map(sameAs)));
   const [dearer, aboveMrp] = worstOf(seen).map((pages) => found(run(pages)!));
@@ -268,10 +303,12 @@ export function judge(
     findings,
     notRun: checked.notRun,
     unconfirmed: listOf(left, bill, shown),
-    possible: inGroups([
-      ...sure.map(({ finding }) => finding),
-      ...left.map(({ finding }) => finding),
-    ])
+    possible: inGroups(
+      oneOfEach([
+        ...sure.map(({ finding }) => finding),
+        ...left.map(({ finding }) => finding).sort(inOrder),
+      ]),
+    )
       .map((finding) => ({ ...finding, mayLeave: false as const }))
       .sort(inOrder),
     evidence: {

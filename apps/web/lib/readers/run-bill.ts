@@ -1,13 +1,22 @@
 import {
   carryTo,
+  cutOutOf,
+  halvesOf,
   isFinished,
   isTooSlow,
   joinHalves,
+  judge,
   hasRows,
+  looksToCome,
   mostPages,
   mostPicture,
   nextFor,
+  nextStep,
   type BillRecord,
+  type BillState,
+  type CutOut,
+  type Judged,
+  type LookTarget,
   type NoHelp,
   type PageRecord,
   type ReadPage,
@@ -18,7 +27,7 @@ import {
 } from "@bill-check/core";
 import { CannotOpen } from "../check/picture";
 import { createAi, NoAnswer, NoSignal, Refused } from "./ask-ai";
-import type { Part } from "./phone";
+import type { Part, SentPage } from "./phone";
 import { cannotDraw, createPageRunner, Unfit, type Desk } from "./run-page";
 
 // Reads a whole bill: every page on the phone first, then AI help for what is left. For each page it does what
@@ -43,6 +52,8 @@ export type Now =
   | { stage: "device"; page: number; longer: boolean }
   /** AI helps with these pages. */
   | { stage: "help"; pages: number[] }
+  /** Doubtful rows, totals and dates are looked at once more. */
+  | { stage: "looks"; done: number; all: number }
   /** These pages wait for a signal. */
   | { stage: "signal"; pages: number[] }
   /** The family is asked whether to download the readers on mobile data. */
@@ -53,6 +64,10 @@ export type Outcome = "done" | "signal" | "download";
 
 type AiReading = Extract<Reading, { do: "ai" }>;
 type Task = { index: number; next: AiReading };
+/** A page that needs AI. */
+type Needy = Pick<Task, "index">;
+/** What a request says about its page beside the picture. */
+type About = Pick<SentPage, "half" | "parts">;
 
 const wholePage: Part = { from: 0, to: 1 };
 /** Two halves that share about five rows. */
@@ -63,6 +78,9 @@ const halves: Part[] = [
 /** The heights in which a page can be sent. A smaller one only if the larger is too much. */
 const heights = [2000, 1600, 1200];
 
+/** The widths of a cut-out, in the same way. */
+const widths = [3000, 2000, 1200];
+
 const failed = (error: StepResult["error"]): StepResult => ({
   ok: false,
   why: null,
@@ -70,7 +88,15 @@ const failed = (error: StepResult["error"]): StepResult => ({
 });
 const worked: StepResult = { ok: true, why: null };
 
-export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
+/**
+ * "pages" reads every page. "looks" comes after the family has seen the first look: it has the doubtful parts looked at
+ * once more. What is looked at is decided by nextReading and nextStep, in packages/core.
+ */
+export async function runBill(
+  book: Book,
+  desk: Desk,
+  part: "pages" | "looks" = "pages",
+): Promise<Outcome> {
   const { phone, signal } = desk;
   const runner = createPageRunner(desk);
   const ai = createAi(phone, signal);
@@ -83,6 +109,16 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       if (page.leftOut) return [];
       return isFinished(bill(), page, index + 1) ? [] : [index];
     });
+  const isLookNext = (reading: Reading) =>
+    reading.do === "ai" && reading.step === "O2";
+
+  /** The pages that still need AI, also those of which only a part is looked at again. */
+  let needy = () => [
+    ...waiting(),
+    ...pages().flatMap((page, index) =>
+      !page.leftOut && isLookNext(next(index)) ? [index] : [],
+    ),
+  ];
   const noHelp = (error: Refused, all: boolean) => {
     const known = ["DAILY_LIMIT", "MONTHLY_LIMIT", "COST_LIMIT"] as const;
     const code = known.find((one) => one === error.code) ?? "BUSY";
@@ -149,7 +185,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
   }
 
   /** Asks for help with all pages that need it. Returns false if it was refused. */
-  async function reserve(tasks: Task[], again = false): Promise<boolean> {
+  async function reserve(tasks: Needy[], again = false): Promise<boolean> {
     try {
       const token = (!again && bill().token) || (await ai.session());
       const added = tasks.filter(
@@ -160,9 +196,10 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       if (token !== bill().token) await saveBill({ token });
       // Pages that were removed or replaced since still count, but a bill never needs more than this.
       const total = Math.min(mostPages, before + added.length);
-      const { extraLooks } = await ai.allowance(token, total);
+      const { extraLooks, secondReader } = await ai.allowance(token, total);
       await saveBill({
         extraLooks,
+        secondReader,
         pagesReserved: total,
         ...(again ? { looksUsed: 0 } : {}),
       });
@@ -185,10 +222,9 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
 
   /** Sends one request. It is noted before, so after a reload it is known that the first look may be used up. */
   async function ask(
-    tasks: Task[],
     index: number,
     request: Omit<ReadRequest, "firstForPage">,
-    half?: 1 | 2,
+    about: About = {},
   ): Promise<ReadPage> {
     let renewed = false;
     for (;;) {
@@ -202,7 +238,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
         const page = await ai.read(
           token!,
           { ...request, firstForPage: first } as ReadRequest,
-          { file, at, half },
+          { file, at, ...about },
         );
         desk.progress();
         return page;
@@ -216,7 +252,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
         }
         if (code !== "BAD_TOKEN" || renewed) throw error;
         renewed = true;
-        const left = tasks.filter(({ index }) => waiting().includes(index));
+        const left = needy().map((index) => ({ index }));
         if (!(await reserve(left, true)) || !pages()[index]!.reserved)
           throw new Refused("BUSY");
       }
@@ -239,7 +275,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
 
   /** Asks once more after a bad answer or none. The signal can be gone although the phone does not say so. */
   async function askTwice(...what: Parameters<typeof ask>): Promise<ReadPage> {
-    const index = what[1];
+    const [index] = what;
     let before = used(index);
     try {
       try {
@@ -263,7 +299,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
     }
   }
 
-  async function sendText(tasks: Task[], { index, next }: Task) {
+  async function sendText({ index, next }: Task) {
     const text = await runner.textOf(pages()[index]!);
     signal.throwIfAborted();
     const pieces = (text?.words ?? []).map((word, n): TextPiece => ({
@@ -273,7 +309,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       y: word.top,
     }));
     if (!pieces.length) return { result: { ok: false, why: null }, page: null };
-    const page = await askTwice(tasks, index, {
+    const page = await askTwice(index, {
       look: "first",
       kind: "text",
       why: next.why,
@@ -284,7 +320,6 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
   }
 
   async function sendPicture(
-    tasks: Task[],
     { index, next }: Task,
     picture: Blob,
     half?: 1 | 2,
@@ -303,7 +338,6 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       if (jpeg.length > mostPicture) continue;
       try {
         return await askTwice(
-          tasks,
           index,
           {
             look: half ? "half" : next.look,
@@ -311,7 +345,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
             why: next.why,
             jpeg: toBase64(jpeg),
           } as Omit<ReadRequest, "firstForPage">,
-          half,
+          { half },
         );
       } catch (error) {
         const tooLarge =
@@ -323,9 +357,9 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
     throw new Refused(drawn ? "BAD_REQUEST" : "BAD_READING");
   }
 
-  async function sendPage(tasks: Task[], task: Task, picture: Blob) {
+  async function sendPage(task: Task, picture: Blob) {
     try {
-      const page = await sendPicture(tasks, task, picture);
+      const page = await sendPicture(task, picture);
       return { result: worked, page };
     } catch (error) {
       if (!(error instanceof Refused) || error.code !== "PAGE_CUT_OFF")
@@ -335,7 +369,7 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       let notBill: Refused | null = null;
       for (const half of [1, 2] as const)
         try {
-          read.push(await sendPicture(tasks, task, picture, half));
+          read.push(await sendPicture(task, picture, half));
         } catch (error) {
           if (!(error instanceof Refused) || error.code !== "NOT_A_BILL")
             throw error;
@@ -350,8 +384,24 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
     }
   }
 
+  /**
+   * Works out for the whole bill what is still doubtful, and keeps it with each page, where nextReading finds it. Null
+   * for a bill of PDF text, and for one that cannot be checked: then nothing is looked at again.
+   */
+  async function findDoubts(): Promise<Judged | null> {
+    if (!pages().some(({ handledAs }) => handledAs === "photo")) return null;
+    const judged = judge(bill(), pages(), await desk.items());
+    signal.throwIfAborted();
+    for (const [index, page] of pages().entries()) {
+      const doubts = judged?.evidence.pages.get(index + 1);
+      if (JSON.stringify(doubts) !== JSON.stringify(page.doubts))
+        await savePage(index, { doubts });
+    }
+    return judged;
+  }
+
   /** Has AI read one page. A result is saved only if AI answered, or was asked as often as it can be. */
-  async function withHelp(tasks: Task[], task: Task) {
+  async function withHelp(task: Task) {
     const { index, next } = task;
     const { step } = next;
     const save = (result: StepResult, page: ReadPage | null) =>
@@ -361,13 +411,13 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
       });
     try {
       if (step === "P2") {
-        const { result, page } = await sendText(tasks, task);
+        const { result, page } = await sendText(task);
         return await save(result, page);
       }
       const picture = await runner.pictureOf(pages()[index]!);
       if (!picture) return await savePage(index, cannotDraw(pages()[index]!));
       await savePage(index, { handledAs: "photo" });
-      const { result, page } = await sendPage(tasks, task, picture);
+      const { result, page } = await sendPage(task, picture);
       await save(result, page);
     } catch (error) {
       if (error instanceof NoAnswer) return save(failed("BAD_READING"), null);
@@ -396,7 +446,280 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
     }
   }
 
+  /** A picture of some strips of a page, or of all of it. */
+  async function sendPart(
+    index: number,
+    { look, why }: { look: "check" | "again"; why: LookTarget["why"] },
+    { want, parts, items }: CutOut,
+  ): Promise<ReadPage> {
+    const page = pages()[index]!;
+    const picture = await runner.pictureOf(page);
+    if (!picture) throw new Refused("BAD_READING");
+    let drawn = false;
+    for (const [i, height] of heights.entries()) {
+      const job = parts
+        ? phone.cutOut(picture, page.pose, parts, widths[i]!)
+        : phone.toSend(picture, height, wholePage);
+      const jpeg = await job.catch((error) => {
+        if (error instanceof CannotOpen) return null;
+        throw error;
+      });
+      signal.throwIfAborted();
+      if (!jpeg) continue;
+      drawn = true;
+      if (jpeg.length > mostPicture) continue;
+      const request = {
+        look,
+        kind: "image",
+        why,
+        jpeg: toBase64(jpeg),
+        want,
+        items,
+      } as Omit<ReadRequest, "firstForPage">;
+      try {
+        return await askTwice(index, request, {
+          ...(parts && { parts }),
+        });
+      } catch (error) {
+        const tooLarge =
+          error instanceof Refused && error.code === "PAGE_TOO_LARGE";
+        if (!tooLarge) throw error;
+      }
+    }
+    throw new Refused(drawn ? "BAD_REQUEST" : "BAD_READING");
+  }
+
+  /** What came of a request for a part. "cut off" is an answer too: then the rows are asked for in two halves. */
+  type Answer = ReadPage | "failed" | "cut off" | "no help";
+
+  async function askPart(
+    ...what: Parameters<typeof sendPart>
+  ): Promise<Answer> {
+    try {
+      return await sendPart(...what);
+    } catch (error) {
+      if (error instanceof NoAnswer) return "failed";
+      // The result is there already. So the family is not made to wait for a signal.
+      if (error instanceof NoSignal) {
+        await noHelp(new Refused("BUSY"), true);
+        return "no help";
+      }
+      if (!(error instanceof Refused)) throw error;
+      switch (error.code) {
+        case "PAGE_CUT_OFF":
+          return "cut off";
+        case "NOT_A_BILL":
+        case "UNREADABLE":
+        case "BAD_READING":
+        case "BAD_REQUEST":
+        case "PAGE_TOO_LARGE":
+          return "failed";
+        case "NO_LOOKS_LEFT":
+          await saveBill({ looksUsed: bill().extraLooks });
+          return "no help";
+        default:
+          await noHelp(error, true);
+          return "no help";
+      }
+    }
+  }
+
+  /** The rows in two halves, if the answer about all of them was cut off and there are looks for both. */
+  const splitIn = (
+    target: Pick<LookTarget, "want" | "ids">,
+    isHalf: boolean,
+  ) =>
+    !isHalf && bill().extraLooks - bill().looksUsed >= 2
+      ? halvesOf(target)
+      : null;
+
+  /** One cut-out of a page that the phone read. It is saved as soon as it has ended. */
+  async function sendCrop(
+    index: number,
+    { targets: [target] }: AiReading,
+    judged: Judged,
+  ) {
+    const { want, why } = target!;
+    const items = await desk.items();
+    const page = () => pages()[index]!;
+    const crops = () => page().crops ?? [];
+    const { aiWhy } = page();
+    if (!aiWhy.includes(why)) await savePage(index, { aiWhy: [...aiWhy, why] });
+    const cut = (ids: string[]) =>
+      cutOutOf(judged.seen![index]!, page(), { want, ids }, items);
+    let own = cut(target!.ids);
+    let left: string[] | undefined;
+    let answer = await askPart(index, { look: "check", why }, own);
+    if (answer === "cut off") {
+      const isHalf = crops().some((crop) => crop.want === want);
+      const halves = splitIn(target!, isHalf);
+      if (halves) {
+        [, left] = halves;
+        own = cut(halves[0]);
+        answer = await askPart(index, { look: "check", why }, own);
+      }
+    }
+    if (answer === "no help") return;
+    const read = typeof answer === "object" ? answer : null;
+    const { ids, around } = own;
+    await savePage(index, {
+      crops: [
+        ...crops(),
+        { want, why, ids, around, page: read, ...(left && { left }) },
+      ],
+    });
+  }
+
+  /** A second or third look, after AI read the whole page, or to confirm an amount. */
+  async function sendLook(
+    look: "check" | "again",
+    target: LookTarget,
+    judged: Judged,
+  ) {
+    const { page: number, want, why } = target;
+    const index = number - 1;
+    const items = await desk.items();
+    /** Without those that this one takes the place of: they were on their way when the page was closed. */
+    const others = () =>
+      (bill().looks ?? []).filter(({ state }) => state !== "sent");
+    const isHalf = others().some(
+      (one) =>
+        one.half &&
+        one.page === number &&
+        one.want === want &&
+        one.look === look &&
+        one.why === why,
+    );
+    const send = async (ids: string[], half: boolean): Promise<Answer> => {
+      const cut = cutOutOf(
+        judged.seen![index]!,
+        pages()[index]!,
+        { want, ids },
+        items,
+      );
+      const record = {
+        ...{ page: number, want, why, look, ids, around: cut.around },
+        ...(half && { half: true as const }),
+      };
+      const save = (
+        state: "sent" | "read" | "failed",
+        reading: ReadPage | null,
+      ) => saveBill({ looks: [...others(), { ...record, state, reading }] });
+      await save("sent", null);
+      const answer = await askPart(index, { look, why }, cut);
+      if (
+        answer === "no help" ||
+        (answer === "cut off" && !half && splitIn(target, isHalf))
+      )
+        // Nothing came of it, so it is as if it was never sent.
+        await saveBill({ looks: others() });
+      else if (typeof answer === "object") await save("read", answer);
+      else await save("failed", null);
+      return answer;
+    };
+    const answer = await send(target.ids, isHalf);
+    const halves = answer === "cut off" ? splitIn(target, isHalf) : null;
+    // The other half is still open, so nextStep asks for it.
+    if (halves) await send(halves[0], true);
+  }
+
+  /** What nextStep has to know of the bill. */
+  const stateOfBill = ({ evidence }: Judged): BillState => {
+    const { noHelp, extraLooks, looksUsed, secondReader, looks } = bill();
+    return {
+      pages: pages().map(({ reserved, asked, leftOut }, i) => ({
+        page: i + 1,
+        ai:
+          leftOut || (noHelp && (noHelp.all || !reserved))
+            ? "unavailable"
+            : "ready",
+        asked,
+      })),
+      looksLeft: extraLooks - looksUsed,
+      secondReader: secondReader ?? "same",
+      doubtful: evidence.doubtful,
+      toConfirm: evidence.toConfirm,
+      looks: looks ?? [],
+      // F4 asks about missing pages.
+      pageGap: null,
+      askedPages: false,
+    };
+  };
+
+  async function lookAgain(): Promise<Outcome> {
+    const namesOf = (of: { page: number; want: string; ids: string[] }[]) =>
+      of.flatMap(({ page, want, ids }) =>
+        ids.map((id) => `${page} ${want} ${id}`),
+      );
+    /** Every row, total and pair of dates that was asked about, also before a reload. */
+    const all = new Set([
+      ...namesOf(bill().looks ?? []),
+      ...namesOf(
+        pages().flatMap(({ crops = [] }, i) =>
+          crops.map((crop) => ({ ...crop, page: i + 1 })),
+        ),
+      ),
+    ]);
+    for (;;) {
+      signal.throwIfAborted();
+      const judged = await findDoubts();
+      if (!judged) return "done";
+      const state = stateOfBill(judged);
+      const crops = pages().flatMap((page, index) => {
+        const reading = next(index);
+        return !page.leftOut && isLookNext(reading)
+          ? [{ index, next: reading as AiReading }]
+          : [];
+      });
+      const looks = looksToCome(state).flatMap(({ targets }) => targets);
+      const open = [
+        ...crops.flatMap(({ index, next }) =>
+          next.targets.map((target) => ({ ...target, page: index + 1 })),
+        ),
+        ...looks,
+      ];
+      const names = new Set(namesOf(open));
+      for (const name of names) all.add(name);
+      const tasks = [...new Set(open.map(({ page }) => page - 1))].map(
+        (index) => ({ index }),
+      );
+      needy = () => tasks.map(({ index }) => index);
+      const [crop] = crops;
+      const step = crop ? null : nextStep(state);
+      const index =
+        crop?.index ?? (step?.do === "look" ? step.targets[0]!.page - 1 : null);
+      if (index === null) return "done";
+      runner.stopReaders();
+      book.show({ stage: "looks", done: all.size - names.size, all: all.size });
+      if (!pages()[index]!.reserved) {
+        // Without a signal the result stands as it is, like after any other look that did not get through.
+        await reserve(tasks).catch((error) => {
+          if (!(error instanceof NoSignal)) throw error;
+          return noHelp(new Refused("BUSY"), true);
+        });
+        continue;
+      }
+      if (crop) {
+        await sendCrop(index, crop.next, judged);
+        const after = await findDoubts();
+        const { crops = [], doubts, results } = pages()[index]!;
+        // One result for all cut-outs of the page, once the last of them has ended.
+        if (after && crops.length && !doubts?.targets.length && !results.O2)
+          await savePage(index, {
+            results: {
+              ...results,
+              O2: crops.some(({ page }) => page)
+                ? worked
+                : failed("BAD_READING"),
+            },
+          });
+      } else if (step?.do === "look")
+        await sendLook(step.look, step.targets[0]!, judged);
+    }
+  }
+
   try {
+    if (part === "looks") return await lookAgain();
     let checked = false;
     for (;;) {
       signal.throwIfAborted();
@@ -421,7 +744,9 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
         await onPhone(onDevice, step.step);
         continue;
       }
-      const tasks = open.flatMap((index): Task[] => {
+      // How much of a page is doubtful can depend on every other page, so it is known once the phone is done.
+      await findDoubts();
+      const tasks = waiting().flatMap((index): Task[] => {
         const reading = next(index);
         return reading.do === "ai" ? [{ index, next: reading }] : [];
       });
@@ -435,12 +760,13 @@ export async function runBill(book: Book, desk: Desk): Promise<Outcome> {
           if (!aiWhy.includes(next.why))
             await savePage(index, { aiWhy: [...aiWhy, next.why] });
         }
-        if (!(await reserve(tasks))) continue;
+        // The pages that only need a part looked at again are asked for together with these.
+        if (!(await reserve(needy().map((index) => ({ index }))))) continue;
         for (const task of tasks) {
           // Something can have changed since, such as a limit that was reached.
           const now = next(task.index);
           if (now.do === "ai" && now.step === task.next.step)
-            await withHelp(tasks, { ...task, next: now });
+            await withHelp({ ...task, next: now });
         }
       } catch (error) {
         if (!(error instanceof NoSignal)) throw error;

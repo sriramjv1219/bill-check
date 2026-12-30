@@ -6,6 +6,7 @@ import {
   toMoney,
   toQuantity,
 } from "../device-reading/figures";
+import { billTypeOf, pageFor } from "../photo/stay";
 import { asRead, hasNotes } from "../photo/as-read";
 import type { SeenPage } from "../photo/types";
 import { seeBill } from "../photo/whole-bill";
@@ -366,10 +367,14 @@ export function toCheckBill(
     taxUnclear: pages.some(({ page }) => page?.taxUnclear),
     admitted: bill.admitted?.value ?? null,
     discharged: bill.discharged?.value ?? null,
-    billDate: header.flatMap(({ billDate }) => billDate ?? [])[0] ?? null,
-    billType: header.some(({ billType }) => billType === "final")
-      ? "final"
-      : (header.flatMap(({ billType }) => billType ?? [])[0] ?? null),
+    billDate: seen
+      ? (pageFor(seen, (page) => page.billDate)?.billDate.value ?? null)
+      : (header.flatMap(({ billDate }) => billDate ?? [])[0] ?? null),
+    billType: seen
+      ? billTypeOf(seen)
+      : header.some(({ billType }) => billType === "final")
+        ? "final"
+        : (header.flatMap(({ billType }) => billType ?? [])[0] ?? null),
     datesCorrected:
       record.corrected?.admitted !== undefined ||
       record.corrected?.discharged !== undefined,

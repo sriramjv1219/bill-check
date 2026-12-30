@@ -22,8 +22,11 @@ export type Change =
   | { do: "remove"; id: string }
   | { do: "total"; ids: string[]; paise: number; sure: boolean };
 
-/** What the family set right is theirs, also if it was only the name. */
-const canChange = (row: SeenRow) => !row.exact && !row.fixed;
+/** A row that the family set right is never taken out. */
+const canRemove = (row: SeenRow) => !row.exact && !row.fixed;
+/** An amount goes with its quantity and rate. If the family set one of them right, the three are theirs. */
+const canWorkOut = ({ exact, figures: { qty, rate, amount } }: SeenRow) =>
+  !exact && [qty, rate, amount].every((one) => one?.trust !== "corrected");
 const nameOf = ({ fixed, text }: SeenRow) =>
   letters(fixed?.text ?? text.value ?? "");
 
@@ -70,7 +73,9 @@ export function m0(pages: SeenPage[]): Change[] {
     if (!group || gap === null || !fits(-gap, paise)) return [];
     return group.rows.flatMap((_, from): Change[] => {
       const rows = group.rows.slice(from);
-      return from > 0 && fits(sumOf(rows), paise) && rows.every(canChange)
+      return from > 0 &&
+        fits(sumOf(rows), paise) &&
+        rows.every(({ exact }) => !exact)
         ? [
             {
               do: "move",
@@ -119,7 +124,7 @@ export function m1(group: Group): Change[] {
     return [
       {
         do: "amount",
-        id: isPlain && canChange(row) ? row.id : "",
+        id: isPlain && canWorkOut(row) ? row.id : "",
         paise: due,
         sure:
           isExact(change, gap) &&
@@ -167,7 +172,7 @@ export function m2(group: Group): Change[] {
         ...aroundOf(group).map(({ figure }) => figure),
         ...amountsOf(group.rows.filter((one) => one !== row)),
       ]);
-    return [{ do: "remove", id: isSure && canChange(row) ? row.id : "" }];
+    return [{ do: "remove", id: isSure && canRemove(row) ? row.id : "" }];
   });
 }
 

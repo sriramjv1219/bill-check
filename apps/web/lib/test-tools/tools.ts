@@ -36,9 +36,29 @@ const testTools = {
     );
   },
 
-  /** Reads a picture with one of the real readers, or with both, and says how long each took. */
-  async readPhoto(address: string, names: ReaderName[], restart = false) {
+  /** Cuts strips out of a photo as the app does, reads them with the first reader, and gives the words (S49.7). */
+  async readCutOut(
+    address: string,
+    pose: Seen["pose"],
+    parts: { top: number; bottom: number }[],
+    width: number,
+  ): Promise<{ bytes: number; words: string[] }> {
     const picture = await (await fetch(address)).blob();
+    const jpeg = await browserPhone.cutOut(picture, pose, parts, width);
+    const { paddle } = await testTools.readPhoto(
+      new Blob([jpeg], { type: "image/jpeg" }),
+      ["paddle"],
+    );
+    return {
+      bytes: jpeg.length,
+      words: (paddle as Seen).words.map(({ text }) => text),
+    };
+  },
+
+  /** Reads a picture with one of the real readers, or with both, and says how long each took. */
+  async readPhoto(photo: string | Blob, names: ReaderName[], restart = false) {
+    const picture =
+      typeof photo === "string" ? await (await fetch(photo)).blob() : photo;
     const found: Record<string, unknown> = {};
     let pose: Seen["pose"] | undefined;
     for (const name of names) {

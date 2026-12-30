@@ -2,6 +2,7 @@ import { median } from "../device-reading/lines";
 import type { Target } from "../device-reading/ladder";
 import type { Items } from "../items";
 import type { LookTarget, PageRecord } from "../reading";
+import { stayFields, type StayField } from "./stay";
 import type { SeenPage, SeenRow, SeenTotal } from "./types";
 import { nameOfRow } from "./whole-bill";
 
@@ -27,6 +28,11 @@ const mostBetween = 10;
 const linesAround = 2;
 const topQuarter = { top: 0, bottom: 25 };
 
+const namesOfDates: Record<StayField, string> = {
+  admitted: "Date of admission",
+  discharged: "Date of discharge",
+  billDate: "Bill date",
+};
 const namesOfTotals: Record<SeenTotal["name"], string> = {
   subtotal: "Subtotal",
   receipt: "Receipt",
@@ -121,13 +127,20 @@ export function cutOutOf(
   });
 
   if (want === "dates") {
-    const asked = ["Date of admission", "Date of discharge"];
-    const found = joined(stay.map(wider));
-    if (found.length) return { ...whole([], asked), parts: found };
+    const fields = stayFields([page]);
+    const asked = fields.map((name) => namesOfDates[name]);
+    const found = stay.filter(({ field }) =>
+      fields.some((name) => name === field),
+    );
+    if (fields.every((name) => found.some(({ field }) => field === name)))
+      return { ...whole([], asked), parts: joined(found.map(wider)) };
     // Where the phone read the page, the dates are at least known to belong at its top.
     return record.results.O3?.ok
       ? whole([], asked)
-      : { ...whole([], asked), parts: [topQuarter] };
+      : {
+          ...whole([], asked),
+          parts: joined([topQuarter, ...found.map(wider)]),
+        };
   }
 
   if (want === "totals") {

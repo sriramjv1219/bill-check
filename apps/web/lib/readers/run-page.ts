@@ -5,6 +5,7 @@ import {
   type BillRecord,
   type Carry,
   type DeviceUnfit,
+  type Items,
   type PageRecord,
 } from "@bill-check/core";
 import { NeedsPassword } from "../check/pdf";
@@ -28,6 +29,8 @@ export type Desk = {
   /** The password of a protected PDF, or null if the family does not want to open it. */
   password: (file: number, wrong: boolean) => Promise<string | null>;
   signal: AbortSignal;
+  /** The list that names the items of a bill. It is only asked for if the bill has photos. */
+  items: () => Promise<Items>;
   /** Something was finished, so the time does not count as idle. */
   progress: () => void;
 };

@@ -349,3 +349,17 @@ describe("S31.4: an amount that lost its point", () => {
     expect(read(text, text).missingRows).toBe(false);
   });
 });
+
+test("S51.10 a line printed across the page is no heading, although one reader makes letters of it", () => {
+  const goesOn = { ...firstPage, section: "CONSUMABLES" };
+  const page = (heading: string) => pageOf([headings, heading, ...rows]);
+  const sections = (heading: string) =>
+    read(page("CONSUMABLES"), page(heading), null, goesOn).rows[0]!.sections;
+  for (const line of ["EEEE==—=————", "RORRERRRDD=—D=———"])
+    expect(sections(line)).toEqual([
+      { reader: "paddle", value: "CONSUMABLES" },
+      { reader: "tesseract", value: "CONSUMABLES" },
+    ]);
+  // One that only this reader saw still counts, so the row is doubtful.
+  expect(sections("DRESSINGS — WARD")![1]!.value).toBe("DRESSINGS — WARD");
+});

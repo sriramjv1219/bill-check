@@ -87,7 +87,7 @@ test("S54.1 what the phone finds alone, and how many pages need AI", () => {
         "good": {
           "needAi": 45,
           "pages": 145,
-          "points": "88 of 106",
+          "points": "89 of 106",
           "wholePage": 0,
         },
         "poor": {

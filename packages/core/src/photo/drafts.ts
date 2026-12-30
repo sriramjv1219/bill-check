@@ -49,7 +49,10 @@ function areTwoWords(a: string, b: string): boolean {
   return one!.some((word, i) => {
     const second = other![i]!;
     if (Math.min(word.length, second.length) <= 3) return word !== second;
-    return alike(withoutPairs(word), withoutPairs(second)) < 0.85;
+    // In a short word, one wrong letter is a large part of it: "Roon" is "Room".
+    const longest = Math.max(word.length, second.length);
+    const least = longest <= 6 ? 1 - 1 / longest : 0.85;
+    return alike(withoutPairs(word), withoutPairs(second)) < least;
   });
 }
 
@@ -574,12 +577,11 @@ function addTotals(
     if (own) vote(own, value);
     else if (name === "net" && second && !all.some(named)) vote(second, value);
     else if (parts.length) {
-      if (!addParts(parts, value, vote))
-        all = all.map((one) =>
-          parts.some(({ id }) => id === one.id)
-            ? { ...one, isDoubted: true }
-            : one,
-        );
+      // A later reading that comes to the same as the parts settles it.
+      const isDoubted = !addParts(parts, value, vote);
+      all = all.map((one) =>
+        parts.some(({ id }) => id === one.id) ? { ...one, isDoubted } : one,
+      );
     } else if (!all.some(named))
       add(name, value, {
         name: name as TotalDraft["name"],
@@ -610,6 +612,7 @@ function addTotals(
         value,
         ({ name, of, alsoOf }) =>
           name === "receipt" &&
+          !!sameNumber(ref) &&
           [of, alsoOf].some((one) => sameNumber(one ?? "") === sameNumber(ref)),
       ) ??
       pick(

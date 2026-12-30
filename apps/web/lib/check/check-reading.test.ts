@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { madeUpPhone, pageWithRows } from "../readers/made-up-phone";
 import { createCheck } from "./check";
 import { madeUpOpener, madeUpPdf, memoryStore, memoryTab } from "./memory";
+import { ofAi, part, says, withDoubts } from "./made-up-reading";
 import { Updated } from "./updated";
 import { createVault } from "./vault";
 
@@ -757,4 +758,107 @@ test("S42.5 a mark does not move to the bill of another file", async () => {
   await check.addMorePages();
   await check.removeFile(state().files[0]!.place);
   expect(state().reading!.bill.marks).toEqual({});
+});
+
+describe("S49 S50 doubtful rows, after the first look is shown", () => {
+  const doubtful = { sees: withDoubts(5, 2) };
+  const amounts = ({ reading }: { reading: unknown }) =>
+    (reading as { pages: { crops?: { page: unknown }[] }[] }).pages.map(
+      ({ crops }) => crops?.map(({ page }) => !!page),
+    );
+
+  test("the result opens first. The rows are looked at behind it, and it is saved", async () => {
+    const { check, state, sent } = await readingCheck([wholePhoto("a.jpg")], {
+      ...doubtful,
+      replies: says([ofAi(part(1, 5))]),
+    });
+    const seen: string[] = [];
+    check.subscribe(() =>
+      seen.push(`${state().screen} ${state().reading?.now?.stage ?? "-"}`),
+    );
+    await check.read();
+    const steps = seen.filter((one, i) => one !== seen[i - 1]);
+    expect(steps.slice(-3)).toEqual([
+      "first_look -",
+      "first_look looks",
+      "first_look -",
+    ]);
+    expect(sent.map(({ route }) => route)).toEqual([
+      "sessions",
+      "allowance",
+      "read",
+    ]);
+    expect(amounts(state() as never)).toEqual([[true]]);
+  });
+
+  test("S50.1 the page is loaded again in the middle: the look is sent once more", async () => {
+    let isGone = true;
+    const answer = says([ofAi(part(1, 5))]);
+    const opened = await readingCheck([wholePhoto("a.jpg")], {
+      ...doubtful,
+      replies: (request, time) =>
+        request.route === "read" && isGone ? "hang" : answer(request, time),
+    });
+    void opened.check.read();
+    await vi.waitFor(() =>
+      expect(opened.sent.map(({ route }) => route)).toContain("read"),
+    );
+    isGone = false;
+    const { state } = await openAgain(opened);
+    await vi.waitFor(() => expect(amounts(state() as never)).toEqual([[true]]));
+    expect(state().screen).toBe("first_look");
+    expect(
+      opened.sent
+        .filter(({ route }) => route === "read")
+        .map(({ body }) => body.firstForPage),
+    ).toEqual([true, false]);
+  });
+
+  test("S50.2 AI is busy: the result stays, and Try again asks for what is left", async () => {
+    const { check, state, plan } = await readingCheck([wholePhoto("a.jpg")], {
+      ...doubtful,
+      replies: says([aiIsOff()]),
+    });
+    await check.read();
+    expect(state()).toMatchObject({ screen: "first_look", problem: null });
+    expect(state().reading!.bill.noHelp).toMatchObject({ code: "BUSY" });
+    plan.replies = says([ofAi(part(1, 5))]);
+    await check.tryAgain();
+    expect(state().screen).toBe("first_look");
+    expect(state().reading!.bill.noHelp).toBeNull();
+    expect(amounts(state() as never)).toEqual([[true]]);
+  });
+
+  test("S50.3 a look that failed is asked again only after Try again", async () => {
+    const { check, state, plan, sent } = await readingCheck(
+      [wholePhoto("a.jpg")],
+      { ...doubtful, replies: says(["UNREADABLE"]) },
+    );
+    await check.read();
+    expect(amounts(state() as never)).toEqual([[false]]);
+    plan.replies = says([ofAi(part(1, 5))]);
+    const before = sent.length;
+    await check.tryAgain();
+    expect(sent.length).toBe(before + 1);
+    expect(amounts(state() as never)).toEqual([[true]]);
+  });
+
+  test("S50.8 the check is erased during a look: nothing is left, and nothing is sent any more", async () => {
+    const opened = await readingCheck([wholePhoto("a.jpg")], {
+      ...doubtful,
+      replies: (request, time) =>
+        request.route === "read"
+          ? "hang"
+          : says([ofAi(part(1, 5))])(request, time),
+    });
+    const { check, sent, running, store } = opened;
+    void check.read();
+    await vi.waitFor(() =>
+      expect(sent.map(({ route }) => route)).toContain("read"),
+    );
+    await check.discard();
+    expect(running()).toEqual([]);
+    expect(sent.filter(({ route }) => route === "read")).toHaveLength(1);
+    expect(JSON.stringify(store.all())).not.toContain("crops");
+  });
 });

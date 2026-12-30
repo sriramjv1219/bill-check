@@ -226,6 +226,10 @@ export function createCheck(vault: Vault, browser: Browser) {
       return keep(toSave({ screen: screen as SavedScreen, answers, bill }));
     },
     ask: (name, wrong) => askPassword(name, wrong),
+    items: async () => {
+      await getItems();
+      return state.items!;
+    },
     opened: () => {
       if (state.asking) set({ asking: null });
     },
@@ -512,6 +516,14 @@ export function createCheck(vault: Vault, browser: Browser) {
     set({ items });
   };
 
+  /** Has the doubtful parts looked at once more, while the family sees the first look. */
+  const lookAgain = async () => {
+    const mine = visit;
+    const outcome = await reading.run(undefined, "looks");
+    if (mine === visit && !left && outcome !== null)
+      set({ reading: { ...state.reading!, now: null } });
+  };
+
   /** Reads what is left of the bill, then shows the result. */
   const read = async (byItself = false) => {
     if (reading.isRunning() || !state.reading) return;
@@ -529,6 +541,8 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (mine !== visit || left) return;
       set({ reading: { ...state.reading!, now: null } });
       await showResult();
+      if (mine === visit && !left && state.screen === "first_look")
+        await lookAgain();
     } catch (error) {
       if (mine !== visit || left) return;
       set({ asking: null, reading: { ...state.reading!, now: null } });
@@ -779,11 +793,13 @@ export function createCheck(vault: Vault, browser: Browser) {
 
     /** "Try again", after AI or the phone could not go on. */
     tryAgain: () =>
-      readAfter(() => {
+      readAfter(async () => {
+        const looks = await reading.forgetFailed();
         const { deviceUnfit } = state.reading!.bill;
         // A download that failed can work now. What this phone lacks does not change.
         const again = deviceUnfit === "load_failed";
         return changeBill({
+          ...looks,
           noHelp: null,
           deviceUnfit: again ? null : deviceUnfit,
         });

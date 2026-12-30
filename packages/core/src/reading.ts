@@ -41,6 +41,8 @@ export type Crop = Omit<LookTarget, "page" | "why"> & {
   around: string[];
   /** Null: it failed. */
   page: ReadPage | null;
+  /** The answer about all rows was cut off, and this is the first half of them. These are the rest. */
+  left?: string[];
 };
 
 /** A second or third look, after AI read the whole page, or to confirm an amount. */
@@ -50,6 +52,8 @@ export type LookRecord = LookTarget & {
   /** "sent" is saved before the request leaves. If it is still there after a reload, the look is sent once more. */
   state: "sent" | "read" | "failed";
   reading: ReadPage | null;
+  /** The answer about all rows was cut off, and this is one half of them. A half is never cut again. */
+  half?: true;
 };
 
 /** What is doubtful on a page that the phone read, worked out for the whole bill. */
@@ -256,10 +260,15 @@ export function stateOf(
     asked: page.asked,
     looksLeft: bill.extraLooks - bill.looksUsed,
     setting: ladderSettings,
-    rows: (page.photo?.rows ?? []).map(() => ({ doubtful: [] })),
+    // What is doubtful depends on the whole bill, so it is worked out apart, see evidence.ts.
+    rows: page.doubts
+      ? Array.from({ length: page.doubts.rows }, (_, i) => ({
+          doubtful: i < page.doubts!.doubtful ? ["amount"] : [],
+        }))
+      : (page.photo?.rows ?? []).map(() => ({ doubtful: [] })),
     totals: page.photo?.totals ?? [],
     missingRows: page.cutOff || (page.photo?.missingRows ?? false),
-    targets: [],
+    targets: page.doubts?.targets ?? [],
   };
 }
 
@@ -275,18 +284,38 @@ function hasNoMoney({ results, pdf, photo, ai }: PageRecord) {
   return photo?.noMoney ?? false;
 }
 
-/** Nothing more is tried for this page, unless something changes. */
-export const isFinished = (
-  bill: BillRecord,
-  page: PageRecord,
-  number: number,
-) =>
-  !!page.leftOut ||
-  ["accept", "keep", "give_up"].includes(nextFor(bill, page, number).do);
+/** Every row was seen, and some of them are looked at once more. That comes after the first look. */
+const isLookedAtAgain = (step: Reading) =>
+  step.do === "ai" && step.step === "O2";
+
+/** The page itself is read, or nothing more is tried for it, unless something changes. */
+export function isFinished(bill: BillRecord, page: PageRecord, number: number) {
+  if (page.leftOut) return true;
+  const step = nextFor(bill, page, number);
+  return (
+    ["accept", "keep", "give_up"].includes(step.do) || isLookedAtAgain(step)
+  );
+}
 
 /** The page has to be sent for AI help, and was not yet. */
-export const needsHelp = (bill: BillRecord, page: PageRecord, number: number) =>
-  !page.leftOut && nextFor(bill, page, number).do === "ai";
+export function needsHelp(bill: BillRecord, page: PageRecord, number: number) {
+  const step = nextFor(bill, page, number);
+  return !page.leftOut && step.do === "ai" && !isLookedAtAgain(step);
+}
+
+/**
+ * F5 Q8: assumed. Doubtful rows that nobody could look at again do not make a page less read: every row of it was seen,
+ * and each point names what it could not confirm.
+ */
+function isOnlyDoubtful(state: PageState) {
+  const { results, missingRows, rows } = state;
+  const doubtful = rows.filter((row) => row.doubtful.length).length;
+  return (
+    !!results.O1?.ok &&
+    !missingRows &&
+    doubtful <= state.setting.doubtLimit * rows.length
+  );
+}
 
 export type PageStatus =
   /** Every row was seen. */
@@ -307,8 +336,11 @@ export function statusOf(
   page: PageRecord,
   number: number,
 ): PageStatus | null {
-  const step = nextFor(bill, page, number).do;
-  if (step === "accept") return "read";
+  const next = nextFor(bill, page, number);
+  const step = next.do;
+  if (step === "accept" || isLookedAtAgain(next)) return "read";
+  if (step === "keep" && isOnlyDoubtful(stateOf(bill, page, number)))
+    return "read";
   if (page.leftOut) return page.leftOut === "stopped" ? "stopped" : "skipped";
   if (step === "keep")
     return hasRows(page) || page.photo?.totals.length ? "partly" : "failed";

@@ -1,6 +1,7 @@
 import type { Finding } from "../checks/types";
 import type { TotalName } from "../schema";
 import { totalsOf } from "./money";
+import { billTypeOf, pageFor, stayFields, type StayField } from "./stay";
 import type { Figure, SeenPage, SeenRow, SeenTotal } from "./types";
 import { isReadTwice, isSeenTwice, isTrusted } from "./votes";
 
@@ -97,20 +98,16 @@ const totalNeed = (total: SeenTotal): Need => ({
   total,
 });
 
-/** The date that counts: the first that is sure, otherwise the first that was seen. As toBill() has it. */
 function stayNeeds(pages: SeenPage[], corrected: readonly string[]): Need[] {
-  const pick = <T>(of: (page: SeenPage) => Figure<T>) => {
-    const seen = pages.filter((page) => of(page).value !== null);
-    return seen.find((page) => isTrusted(of(page))) ?? seen[0];
-  };
-  const isInterim = pages.some(({ billType }) => billType.value === "interim");
-  const need = (name: string, of: (page: SeenPage) => Figure<unknown>) => {
-    if (corrected.includes(name)) return [];
-    const page = pick(of);
+  const need = (
+    name: StayField | "billType",
+    of: (page: SeenPage) => Figure<unknown> = (page) => page[name],
+  ): Need[] => {
+    const page = corrected.includes(name) ? undefined : pageFor(pages, of);
     return page
       ? [
           {
-            name: "stay" as const,
+            name: "stay",
             page: page.number,
             photo: page.photo,
             isSure: isTrusted(of(page)),
@@ -119,13 +116,8 @@ function stayNeeds(pages: SeenPage[], corrected: readonly string[]): Need[] {
       : [];
   };
   return [
-    ...need("admitted", ({ admitted }) => admitted),
-    ...(isInterim
-      ? [
-          ...need("billDate", ({ billDate }) => billDate),
-          ...need("billType", ({ billType }) => billType),
-        ]
-      : need("discharged", ({ discharged }) => discharged)),
+    ...stayFields(pages).flatMap((name) => need(name)),
+    ...(billTypeOf(pages) === "interim" ? need("billType") : []),
   ];
 }
 

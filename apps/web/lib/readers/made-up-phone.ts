@@ -247,6 +247,16 @@ export function madeUpPhone(changes: Partial<Plan> = {}) {
 
     toSend: async (_, height) => new Uint8Array(plan.sendSize(height)),
 
+    async cutOut(_, pose, parts, width) {
+      const strips = parts.map(
+        ({ top, bottom }) => `${top.toFixed(0)}-${bottom.toFixed(0)}`,
+      );
+      log.push(
+        `cut ${strips.join(" ")}${pose?.turn ? ` turned ${pose.turn}` : ""}`,
+      );
+      return new Uint8Array(plan.sendSize(width));
+    },
+
     keepScreenOn() {
       awake++;
       return () => void awake--;

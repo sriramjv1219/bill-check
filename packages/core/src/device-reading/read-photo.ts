@@ -45,7 +45,7 @@ export type PhotoReading = {
   /** What each reader noted that no figure tells, for the checks. Not in a page saved before F5. */
   notes?: ({ reader: PhotoReader } & Notes)[];
   /** Where the heading lines of the tables and the lines with the stay dates are, for a cut-out of the page. */
-  places?: { headings: Place[]; stay: Place[] };
+  places?: { headings: Place[]; stay: (Place & { field: string })[] };
   carry: Carry;
 };
 type Place = { top: number; bottom: number };
@@ -218,7 +218,10 @@ function placesOf(best: PhotoText, all: PhotoText[]) {
     ),
     // Both readers can miss one of the two dates.
     stay: all.flatMap(({ layout }) =>
-      stayLines(layout).map((lines) => placeOf(lines)),
+      stayLines(layout).map(({ field, lines }) => ({
+        ...placeOf(lines),
+        field,
+      })),
     ),
   };
 }

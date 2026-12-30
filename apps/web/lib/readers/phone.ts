@@ -1,3 +1,4 @@
+import type { PageRecord } from "@bill-check/core";
 import type { PdfText } from "./pdf-text";
 import type { Reader, ReaderName } from "./readers";
 import type { Bytes } from "../check/vault";
@@ -53,6 +54,13 @@ export type Phone = {
   ) => Promise<OpenPdf>;
   /** Makes a picture ready to be sent: a JPEG of this height at most, without anything hidden in it. */
   toSend: (picture: Blob, height: number, part: Part) => Promise<Bytes>;
+  /** The same for some strips of a page, from the photo at its full size. The page is turned and straightened first. */
+  cutOut: (
+    picture: Blob,
+    pose: PageRecord["pose"],
+    parts: { top: number; bottom: number }[],
+    width: number,
+  ) => Promise<Bytes>;
   /** Asks that the screen stays on. Returns what ends it. */
   keepScreenOn: () => () => void;
   isOnline: () => boolean;

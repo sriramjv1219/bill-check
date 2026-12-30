@@ -164,7 +164,7 @@ export function seePage(
     ),
     admitted: told(({ header }) => header?.admitted, "dates"),
     discharged: told(({ header }) => header?.discharged, "dates"),
-    billDate: told(({ header }) => header?.billDate),
+    billDate: told(({ header }) => header?.billDate, "dates"),
     billType: told(({ header }) => header?.billType),
     printedPage: told(({ printedPage }) => printedPage),
     printedPages: told(({ printedPages }) => printedPages),

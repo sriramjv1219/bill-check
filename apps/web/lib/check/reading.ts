@@ -4,6 +4,7 @@ import {
   newPage,
   statusOf,
   type BillRecord,
+  type Items,
   type PageRecord,
 } from "@bill-check/core";
 import { folder } from "../readers/files";
@@ -92,6 +93,7 @@ type Host = {
   keepPage: (page: PageRecord) => Promise<void>;
   keepBill: (bill: BillRecord) => Promise<void>;
   ask: Ask;
+  items: () => Promise<Items>;
   /** The password was right, so it need not be asked about any more. */
   opened: () => void;
 };
@@ -106,6 +108,7 @@ export function createReading({
   keepPage,
   keepBill,
   ask,
+  items,
   opened,
 }: Host) {
   /** Passwords live only here, so they are gone after a reload. */
@@ -279,25 +282,36 @@ export function createReading({
       };
     },
 
-    /** Reads until nothing more can be done, or until the family is needed. Null if it was stopped. */
-    async run(how?: { byItself: boolean }): Promise<Outcome | null> {
+    /**
+     * Reads until nothing more can be done, or until the family is needed. "looks" has the doubtful parts looked at
+     * again, after the first look is shown. Null if it was stopped.
+     */
+    async run(
+      how?: { byItself: boolean },
+      part?: "pages" | "looks",
+    ): Promise<Outcome | null> {
       if (running) return null;
       running = true;
       declined.clear();
       try {
         return await work.run(
           (signal, progress) =>
-            runBill(bookFor(signal), {
-              phone,
-              original: vault.original,
-              about,
-              password,
-              signal,
-              progress() {
-                opened();
-                progress();
+            runBill(
+              bookFor(signal),
+              {
+                phone,
+                original: vault.original,
+                about,
+                password,
+                items,
+                signal,
+                progress() {
+                  opened();
+                  progress();
+                },
               },
-            }),
+              part,
+            ),
           how,
         );
       } catch (error) {
@@ -306,6 +320,31 @@ export function createReading({
       } finally {
         running = false;
       }
+    },
+
+    /** "Try again": what AI could not read is asked once more. What it did read stays. */
+    async forgetFailed() {
+      const { pages } = view()!;
+      show({
+        pages: await change(pages, ({ crops, results }) => {
+          if (!crops?.some(({ page }) => !page)) return null;
+          const others = { ...results };
+          delete others.O2;
+          const read = crops.filter(({ page }) => page);
+          return {
+            results: others,
+            // If the other half of it was read, only this half is still to come.
+            crops: read.map((crop) => ({
+              ...crop,
+              left: crops.flatMap(({ want, page, ids, left = [] }) =>
+                want === crop.want ? [...(page ? [] : ids), ...left] : [],
+              ),
+            })),
+          };
+        }),
+      });
+      const looks = view()!.bill.looks ?? [];
+      return { looks: looks.filter(({ state }) => state !== "failed") };
     },
 
     /** The family does not want to wait for what is not read yet. */

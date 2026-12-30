@@ -2,6 +2,7 @@ import type { Target } from "../device-reading/ladder";
 import type { Doubts, LookTarget, PageRecord } from "../reading";
 import { dueOf, groupsOf, isLacking, sumOf } from "./groups";
 import type { Need } from "./needs";
+import { pageFor, stayFields } from "./stay";
 import type { Figure, SeenPage, SeenRow } from "./types";
 import { isTrusted } from "./votes";
 
@@ -66,26 +67,22 @@ function hasDoubtfulDate(
   });
 }
 
-const firstOf = (
-  pages: SeenPage[],
-  of: (page: SeenPage) => Figure<string>,
-): SeenPage | undefined => {
-  const seen = pages.filter((page) => of(page).value !== null);
-  return seen.find((page) => isTrusted(of(page))) ?? seen[0];
-};
-
 /** The photo page on which the stay dates have to be read once more, or null. */
 function pageOfStay(
   pages: SeenPage[],
   corrected: readonly string[],
+  isNeeded: boolean,
 ): number | null {
-  // Nothing on the bill has a date or is charged by the day.
-  if (!pages.some(({ rows }) => rows.some(({ from }) => from.value)))
+  // Nothing on the bill has a date, and no possible point is about the days of the stay.
+  if (
+    !isNeeded &&
+    !pages.some(({ rows }) => rows.some(({ from }) => from.value))
+  )
     return null;
   const first = pages.find(({ photo }) => photo)?.number ?? null;
-  for (const name of ["admitted", "discharged"] as const) {
+  for (const name of stayFields(pages)) {
     if (corrected.includes(name)) continue;
-    const page = firstOf(pages, (page) => page[name]);
+    const page = pageFor(pages, (page) => page[name]);
     if (!page) return pages[0]!.photo ? first : null;
     if (!isTrusted(page[name])) return page.number;
   }
@@ -123,16 +120,22 @@ export function doubtsOf(
 ): Omit<Evidence, "toConfirm"> {
   const unsure = needs.filter(({ isSure, photo }) => photo && !isSure);
   const rowsNeeded = new Set(unsure.flatMap(({ row }) => row?.id ?? []));
-  const names = new Set(
-    unsure.flatMap(({ row, name }) => (row && name === "text" ? [row.id] : [])),
+  /** What does not make a row doubtful by itself, and does if a possible point rests on it. */
+  const others = new Set(
+    unsure.flatMap(({ row, name }) =>
+      row && ["text", "discount", "tax"].includes(name) ? [row.id] : [],
+    ),
   );
-  const stayPage = pageOfStay(pages, corrected);
+  const stayPage = pageOfStay(
+    pages,
+    corrected,
+    unsure.some(({ name }) => name === "stay"),
+  );
   const all = pages.flatMap(({ rows }) => rows);
-  const dates = {
-    from: firstOf(pages, ({ admitted }) => admitted)?.admitted.value ?? null,
-    to:
-      firstOf(pages, ({ discharged }) => discharged)?.discharged.value ?? null,
-  };
+  const [begin, end] = stayFields(pages).map(
+    (name) => pageFor(pages, (page) => page[name])?.[name].value ?? null,
+  );
+  const dates = { from: begin!, to: end! };
   const groups = groupsOf(pages);
   const offRows = new Set(
     groups
@@ -185,13 +188,18 @@ export function doubtsOf(
       (row) =>
         hasDoubt(row) ||
         row.leftOver ||
-        names.has(row.id) ||
+        others.has(row.id) ||
         hasDoubtfulMrp(row) ||
         hasDoubtfulDate(row, all, dates, hasDates),
     );
-    // What a cut-out was already sent for is not asked again.
-    const isOpen = (want: Target["want"]) => (id: string) =>
-      !crops.some((crop) => crop.want === want && crop.ids.includes(id));
+    // There is one cut-out for each kind. Only the second half of one that was cut off can still be to come.
+    const isOpen = (want: Target["want"]) => {
+      const sent = crops.filter((crop) => crop.want === want);
+      return (id: string) =>
+        !sent.length ||
+        (sent.some(({ left }) => left?.includes(id)) &&
+          !sent.some(({ ids }) => ids.includes(id)));
+    };
     found.pages.set(page.number, {
       rows: page.rows.length,
       doubtful: rows.length,
