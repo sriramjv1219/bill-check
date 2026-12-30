@@ -7,7 +7,7 @@
 The fresh set has seeds and layouts that no reading rule was tuned on. Look at its results, and do not tune on it.
 Every name, hospital and price is invented. Run:  npm run test-bills
 """
-import shutil
+import json, shutil
 from pathlib import Path
 
 import more as m
@@ -32,6 +32,10 @@ def main():
              (FRESH_B, dict(f=m.SERIF, size=9.4)), (FRESH_C, dict(size=8.8))]
     for i, (cols, how) in enumerate(fresh, 1):
         photos(f"fresh-{i}", m.Page(9000 + 17 * i, cols=cols, pages=2, hospital="Paper Boat Test Hospital", **how), 60 + i, poor=i > 4)
+    for path in ANSWERS.glob("*.json"):                          # what the generator charges above the MRP is a finding
+        key = json.loads(path.read_text()); over = [l for l in key["lines"] if l["mrp"] and l["rate"] - l["mrp"] > 100]
+        if over: key["expected_findings"] = [dict(check="RX-01" if l["section"] == "Pharmacy" else "CON-04", line=l["no"], detail="Rate is above the printed MRP", page=l["page"]) for l in over]
+        path.write_text(json.dumps(key, indent=1, ensure_ascii=False))
     print(f"Made {len(list(ANSWERS.glob('*.json')))} photo bills in {FILES}")
 
 

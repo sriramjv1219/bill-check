@@ -36,6 +36,8 @@ export type Forced = {
   say?: ErrorCode | Record<number, ErrorCode>;
   /** The same, only for cut-outs and second looks. */
   sayOfLooks?: ErrorCode;
+  /** What becomes of each request for an allowance, one after the other. Null, and after the last: the real answer. */
+  sayOfAllowance?: (ErrorCode | null)[];
   /** What becomes of each request to read, one after the other. "lost": no answer. Null, and after the last: the real one. */
   answers?: (ErrorCode | "lost" | "late" | null)[];
   /** What the made-up AI gets wrong, as packages/server/src/stand-in.ts reads it. */
@@ -47,6 +49,8 @@ export type Forced = {
     looks?: Look[];
   }[];
   secondReader?: "same" | "other";
+  /** AI points at the wrong columns of a PDF. */
+  pointsWrong?: boolean;
   /** The made-up AI does not know these pages, or knows them by another name. */
   file?: string;
   /** Everything that was asked of the phone, for the tests. */
@@ -60,7 +64,7 @@ declare global {
 }
 
 /** As packages/server/src/stand-in.ts reads it. */
-type Label = Pick<Forced, "misreads" | "secondReader"> & {
+type Label = Pick<Forced, "misreads" | "secondReader" | "pointsWrong"> & {
   file?: string;
   page?: number;
   half?: 1 | 2;
@@ -196,8 +200,9 @@ const realFetch = window.fetch;
 window.fetch = (address, options) => {
   if (typeof address !== "string" || !address.startsWith("/api/v1/"))
     return realFetch(address, options);
-  const { say, sayOfLooks, answers, file, misreads, secondReader } = forced();
-  const label: Label = { misreads, secondReader };
+  const { say, sayOfLooks, sayOfAllowance, answers, file } = forced();
+  const { misreads, secondReader, pointsWrong } = forced();
+  const label: Label = { misreads, secondReader, pointsWrong };
   const { look } = JSON.parse(String(options?.body ?? "{}")) as { look?: Look };
   if (sending) {
     const { file: place, at } = sending;
@@ -211,6 +216,8 @@ window.fetch = (address, options) => {
   if (typeof say === "string") label.say = say;
   if (sayOfLooks && (look === "check" || look === "again"))
     label.say = sayOfLooks;
+  const refused = address.endsWith("/allowance") && sayOfAllowance?.shift();
+  if (refused) label.say = refused;
   const answer = look && answers?.shift();
   if (answer === "late") return never();
   if (answer && answer !== "lost") label.say = answer;

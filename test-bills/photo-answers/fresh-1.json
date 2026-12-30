@@ -593,5 +593,13 @@
   "balance": 5799673,
   "discount_percent": 5
  },
- "unread": []
+ "unread": [],
+ "expected_findings": [
+  {
+   "check": "RX-01",
+   "line": 23,
+   "detail": "Rate is above the printed MRP",
+   "page": 1
+  }
+ ]
 }

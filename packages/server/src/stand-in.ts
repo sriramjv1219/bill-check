@@ -25,6 +25,8 @@ export type Label = {
   misreads?: Misread[];
   /** Whether a second AI takes the second looks. */
   secondReader?: "same" | "other";
+  /** AI points at the wrong columns of a PDF, and its answer fails the check. */
+  pointsWrong?: boolean;
 };
 
 /** One planted mistake: a figure of a line, a total by its name, or a stay date. */
@@ -41,6 +43,8 @@ export type Misread = {
 
 /** The answers of one made-up bill, as test-bills/ keeps them. */
 type Key = {
+  /** What the paper does not show, from test-bills/not-printed.json. AI cannot see it either. */
+  notPrinted?: (keyof ReadRow)[];
   files: string[];
   pages: number;
   header: { hospital: string; admitted: string; discharged: string };
@@ -52,9 +56,6 @@ type Key = {
     qty: number;
     rate: number;
     amount: number;
-    /** In paise, or a share such as "10%". Only on bills with a column for it. */
-    discount?: number | string;
-    tax?: number | string;
     mrp: number | null;
     date: string;
     end_date: string;
@@ -78,9 +79,15 @@ export function withMisreads(
     if (looks && !looks.includes(look)) continue;
     if (line !== undefined) {
       const at = page.rows.findIndex(({ serial }) => serial === line);
-      if (at < 0) continue;
+      if (at < 0) {
+        // Another misread of this look can have taken the row out.
+        if (found.rows.some(({ serial }) => serial === line)) continue;
+        throw new Error(`Nothing to misread: line ${line}`);
+      }
       if (value === "gone") page.rows.splice(at, 1);
-      else if (value === "twice") page.rows.splice(at, 0, page.rows[at]!);
+      // What is planted on this line after it changes the upper of the two.
+      else if (value === "twice")
+        page.rows.splice(at, 0, structuredClone(page.rows[at]!));
       else Object.assign(page.rows[at]!, { [field]: value });
     } else if (field === "admitted" || field === "discharged") {
       if (page.header) page.header[field] = value;
@@ -88,11 +95,15 @@ export function withMisreads(
       const section = page.subtotals.find((one) => one.section === field);
       const receipt = page.receipts.find(({ ref }) => ref === field);
       if (section && value) section.amount = value;
+      else if (section)
+        page.subtotals = page.subtotals.filter((one) => one !== section);
       else if (receipt && value) receipt.amount = value;
+      else if (receipt)
+        page.receipts = page.receipts.filter((one) => one !== receipt);
       else if (field in page.totals) {
         if (value === null) delete page.totals[field as TotalName];
         else page.totals[field as TotalName] = value;
-      }
+      } else throw new Error(`Nothing to misread: ${field}`);
     }
   }
   return page;
@@ -127,9 +138,6 @@ export function cutOut(
 }
 
 const money = (paise: number) => (paise / 100).toFixed(2);
-
-const lessOf = (less: number | string | undefined) =>
-  typeof less === "number" ? money(less) : (less ?? null);
 
 const names: [string, TotalName][] = [
   ["gross", "gross"],
@@ -172,8 +180,8 @@ export function toPage(key: Key, page: number): ReadPage {
       rate: money(line.rate),
       mrp: line.mrp === null ? null : money(line.mrp),
       amount: money(line.amount),
-      discount: lessOf(line.discount),
-      tax: lessOf(line.tax),
+      discount: null,
+      tax: null,
       top: line.top ?? null,
       bottom: line.bottom ?? null,
     })),
@@ -203,6 +211,15 @@ export function toPage(key: Key, page: number): ReadPage {
   };
 }
 
+/** The page without what the paper does not show. */
+const asPrinted = (page: ReadPage, { notPrinted = [] }: Key): ReadPage => ({
+  ...page,
+  rows: page.rows.map((row) => ({
+    ...row,
+    ...Object.fromEntries(notPrinted.map((name) => [name, null])),
+  })),
+});
+
 function labelOf(request: Request): Label {
   const text = request.headers.get(label);
   return text ? (JSON.parse(text) as Label) : {};
@@ -213,16 +230,21 @@ export function standIn(keys: () => Promise<Key[]>): Server {
   const ai: PageReader = {
     tag: "made-up",
     async read(asked, request) {
-      const { file, page = 1, half, parts, misreads = [] } = labelOf(request);
+      const label = labelOf(request);
+      const { file, page = 1, half, parts, misreads = [] } = label;
       const key = (await keys()).find(({ files }) => files.includes(file!));
       if (!key) throw new Refusal("UNREADABLE");
       const number = key.files.length > 1 ? key.files.indexOf(file!) + 1 : page;
-      const found = withMisreads(
-        toPage(key, number),
-        misreads.filter((one) => one.page === number),
-        asked.look,
+      const found = asPrinted(
+        withMisreads(
+          toPage(key, number),
+          misreads.filter((one) => one.page === number),
+          asked.look,
+        ),
+        key,
       );
-      if (asked.kind === "text") return { ...found, pdfCheck: "passed" };
+      if (asked.kind === "text")
+        return { ...found, pdfCheck: label.pointsWrong ? "failed" : "passed" };
       if (asked.look === "check" || asked.look === "again")
         return cutOut(found, asked.want, parts);
       if (asked.look !== "half") return found;

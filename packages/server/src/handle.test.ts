@@ -8,7 +8,7 @@ import {
   type PageReader,
   type Server,
 } from "./handle";
-import { label, standIn, type Label } from "./stand-in";
+import { label, standIn, toPage, withMisreads, type Label } from "./stand-in";
 
 const key = (name: string) =>
   JSON.parse(
@@ -378,5 +378,67 @@ describe("S49 S50 the made-up AI, asked to look again", () => {
     expect(await slot(page)).toBe("first");
     expect(await slot(look("rows"))).toBe("second");
     expect(await slot(look("rows", { look: "again" }))).toBe("first");
+  });
+});
+
+describe("S49 S50 what the made-up AI can get wrong", () => {
+  const found = toPage(key("bill-004"), 5);
+  const last = toPage(key("bill-004"), 6);
+  const wrong = (field: string, value: string | null, line?: number) => ({
+    page: 5,
+    field,
+    value,
+    ...(line && { line }),
+  });
+  const { serial } = found.rows[1]!;
+
+  test("it misses a subtotal or a receipt", () => {
+    const { section } = found.subtotals[0]!;
+    expect(
+      withMisreads(found, [wrong(section, null)], "first").subtotals,
+    ).toEqual(found.subtotals.slice(1));
+    const { ref } = last.receipts[0]!;
+    expect(withMisreads(last, [wrong(ref, null)], "first").receipts).toEqual(
+      last.receipts.slice(1),
+    );
+  });
+
+  test("a mistake about something that is not on the page is an error of the test", () => {
+    expect(() =>
+      withMisreads(found, [wrong("qty", "1", 999)], "first"),
+    ).toThrow("line 999");
+    expect(() => withMisreads(found, [wrong("grosss", "1")], "first")).toThrow(
+      "grosss",
+    );
+  });
+
+  test("it gives a row twice, and differently", () => {
+    const { rows } = withMisreads(
+      found,
+      [wrong("", "twice", serial!), wrong("amount", "1.00", serial!)],
+      "first",
+    );
+    expect(rows.slice(1, 3).map(({ amount }) => amount)).toEqual([
+      "1.00",
+      found.rows[1]!.amount,
+    ]);
+  });
+
+  test("it does not see what the paper does not show", async () => {
+    const own = standIn(async () => [
+      { ...key("bill-004"), notPrinted: ["serial", "rate"] },
+    ]);
+    const reply = await signed(page, { file: "bill-004-page-04.jpg" }, own);
+    const { rows } = ((await jsonOf(reply)) as { page: ReadPage }).page;
+    expect(rows[0]).toMatchObject({ serial: null, rate: null });
+    expect(rows[0]!.amount).not.toBeNull();
+  });
+
+  test("it can point at the wrong columns of a PDF", async () => {
+    const reply = await signed(text, {
+      file: "bill-001.pdf",
+      pointsWrong: true,
+    });
+    expect((await jsonOf(reply)).page.pdfCheck).toBe("failed");
   });
 });

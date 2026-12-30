@@ -170,7 +170,7 @@
     },
     {
       "id": "gross-both-readers",
-      "of": "bill-004",
+      "of": "bill-010",
       "why": "Both readers misread the total of the bill. What has to be paid shows it.",
       "phone": [{ "total": "gross", "digit": 2, "both": true }],
       "ai": [],

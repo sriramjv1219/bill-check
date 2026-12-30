@@ -1,7 +1,7 @@
 import { firstPage, readPhotoPage } from "@bill-check/core";
 import { expect, test } from "vitest";
 import { match, votesOf } from "./photo-bills";
-import { pagesWith, planted } from "./planted";
+import { pagesWith, planted, printedTotal } from "./planted";
 
 // Whether the planted misreads arrive where they should. What becomes of them is tested with the rules of F5.
 
@@ -17,6 +17,33 @@ test.each(planted)("S54.1 planted: $id", (one) => {
     ({ carry } = reading);
     return reading;
   });
+  // Exactly the totals that the case names are misread, and by the readers that it says.
+  const planned = one.phone.flatMap((wrong) =>
+    "total" in wrong
+      ? [{ paise: Math.abs(printedTotal(key, wrong.total)), both: wrong.both }]
+      : [],
+  );
+  for (const paise of [
+    ...Object.values(key.subtotals),
+    ...Object.entries(key.totals).flatMap(([name, value]) =>
+      name === "discount_percent" || typeof value !== "number" || !value
+        ? []
+        : [value],
+    ),
+  ].map(Math.abs)) {
+    const plan = planned.find((one) => one.paise === paise);
+    const has = (reader: string) =>
+      readings.some(({ totals }) =>
+        totals.some(({ votes }) =>
+          votes.some(
+            (vote) =>
+              vote.reader === reader && Math.abs(vote.value ?? 0) === paise,
+          ),
+        ),
+      );
+    expect(has("paddle"), `${paise} for paddle`).toBe(!plan?.both);
+    expect(has("tesseract"), `${paise} for tesseract`).toBe(!plan);
+  }
   for (const wrong of one.phone) {
     if (!("line" in wrong)) continue;
     const { page } = key.lines.find(({ no }) => no === wrong.line)!;

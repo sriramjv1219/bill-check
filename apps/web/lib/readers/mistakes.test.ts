@@ -1,4 +1,6 @@
+import { shownName } from "@bill-check/core";
 import { expect, test } from "vitest";
+import { isPrinted } from "@/lib/test-tools/bills";
 import {
   match,
   readPhotos,
@@ -14,6 +16,7 @@ const all = [
   ...readPhotos("more"),
   ...readPhotos("photos"),
 ];
+const photoSets = new Set(readPhotos("photos").map(({ key }) => key.bill));
 const styles = Map.groupBy(all, ({ key }) => styleOf(key));
 const fields = ["qty", "rate", "amount", "mrp", "from", "to"] as const;
 const readers = ["paddle", "tesseract"] as const;
@@ -23,9 +26,11 @@ const count = () => {
   const table: Record<string, string> = {};
   const both: Record<string, string[]> = {};
   for (const [style, pages] of styles) {
-    const lines = pages.flatMap(match);
     for (const field of fields) {
-      const printed = lines.filter(([line]) => wanted(line)[field] !== null);
+      const printed = pages
+        .filter(({ key }) => isPrinted(key, field))
+        .flatMap(match)
+        .filter(([line]) => wanted(line)[field] !== null);
       const seen = Object.fromEntries(
         readers.map((reader) => [reader, { wrong: 0, empty: 0 }]),
       ) as Record<(typeof readers)[number], Count>;
@@ -110,7 +115,6 @@ test("S54.2 what each reader gets wrong", () => {
       "good-photo qty": "of 4250: 1/15 and 15/14",
       "good-photo rate": "of 4250: 0/0 and 5/8",
       "good-photo to": "of 4250: 0/28 and 23/5",
-      "no-rate-column-photo rate": "of 14: 0/14 and 0/14",
       "poor-photo amount": "of 2365: 0/0 and 12/141",
       "poor-photo from": "of 2365: 0/165 and 9/120",
       "poor-photo mrp": "of 1249: 0/3 and 47/188",
@@ -118,17 +122,103 @@ test("S54.2 what each reader gets wrong", () => {
       "poor-photo rate": "of 2365: 0/0 and 11/124",
       "poor-photo to": "of 2365: 0/166 and 9/132",
       "ruled-table-photo amount": "of 32: 0/0 and 2/5",
-      "ruled-table-photo from": "of 32: 0/32 and 0/32",
       "ruled-table-photo mrp": "of 32: 0/0 and 0/3",
       "ruled-table-photo qty": "of 32: 0/0 and 1/1",
       "ruled-table-photo rate": "of 32: 0/0 and 0/3",
-      "ruled-table-photo to": "of 32: 0/32 and 0/32",
       "sideways-left-photo qty": "of 6: 0/2 and 0/0",
       "sideways-photo qty": "of 6: 0/2 and 0/0",
       "small-print-photo from": "of 26: 0/0 and 0/1",
       "small-print-photo to": "of 26: 0/0 and 0/2",
       "stamp-over-figures-photo amount": "of 14: 0/0 and 1/0",
       "stamp-over-figures-photo rate": "of 14: 1/1 and 0/2",
+    }
+  `);
+});
+
+test("S54.2 S54.3 no wrong total is agreed on by both readers, on any page style", () => {
+  const wrong = all.flatMap(({ file, key, reading }) => {
+    const { receipts = [], ...totals } = key.totals;
+    const printed = new Set(
+      [
+        ...Object.values(key.subtotals),
+        ...Object.values(totals),
+        ...receipts.map(({ amount }) => amount),
+      ].map((paise) => Math.abs(paise as number)),
+    );
+    return reading.totals.flatMap(({ clear, name, votes }) =>
+      clear && !printed.has(Math.abs(votes[0]!.value!))
+        ? [`${file} ${name}: ${votes[0]!.value}`]
+        : [],
+    );
+  });
+  expect(wrong).toEqual([]);
+});
+
+test("S54.3 for each new page style: the lines whose quantity, rate and amount both readers agree on, and the rows", () => {
+  const found = [...styles].flatMap(([style, pages]) => {
+    if (!pages.some(({ key }) => photoSets.has(key.bill))) return [];
+    const lines = pages.flatMap(match);
+    const agreed = lines.filter(([, row]) =>
+      (["qty", "rate", "amount"] as const).every((name) =>
+        row?.clear.includes(name),
+      ),
+    );
+    const rows = pages.reduce(
+      (sum, { reading }) => sum + reading.rows.length,
+      0,
+    );
+    const missed = lines.filter(([, row]) => !row).length;
+    const joined = lines.filter(
+      ([line, row]) =>
+        row &&
+        !shownName(row)
+          .replace(/\W/g, "")
+          .includes(line.item.replace(/\W/g, "").slice(0, 6)),
+    ).length;
+    return [
+      `${style}: ${agreed.length} of ${lines.length}, ${missed} missed, ${rows - lines.length + missed} not printed, ${joined} with another name`,
+    ];
+  });
+  expect(found).toMatchInlineSnapshot(`
+    [
+      "fresh good-photo: 160 of 160, 0 missed, 0 not printed, 0 with another name",
+      "fresh poor-photo: 76 of 80, 0 missed, 0 not printed, 0 with another name",
+      "names-on-two-lines-photo: 14 of 14, 0 missed, 0 not printed, 0 with another name",
+      "shaded-rows-photo: 14 of 14, 0 missed, 0 not printed, 0 with another name",
+      "small-print-photo: 26 of 26, 0 missed, 0 not printed, 0 with another name",
+      "stamp-over-figures-photo: 12 of 14, 0 missed, 0 not printed, 0 with another name",
+    ]
+  `);
+});
+
+test("S54.3 on a page with table lines, 1 and 7 are not taken for each other by both readers", () => {
+  const pages = styles.get("ruled-table-photo")!;
+  const swapped = { paddle: 0, tesseract: 0, both: 0 };
+  let digits = 0;
+  for (const [line, row] of pages.flatMap(match))
+    for (const field of ["qty", "rate", "amount", "mrp"] as const) {
+      const want = String(wanted(line)[field] ?? "");
+      digits += want.match(/[17]/g)?.length ?? 0;
+      const isSwapped = readers.map((reader) => {
+        const own = String(
+          votesOf(row!, field).find((vote) => vote.reader === reader)?.value ??
+            want,
+        );
+        return (
+          own !== want && own.replaceAll("7", "1") === want.replaceAll("7", "1")
+        );
+      });
+      readers.forEach((reader, i) => {
+        if (isSwapped[i]) swapped[reader]++;
+      });
+      if (isSwapped.every(Boolean)) swapped.both++;
+    }
+  expect({ digits, ...swapped }).toMatchInlineSnapshot(`
+    {
+      "both": 0,
+      "digits": 93,
+      "paddle": 0,
+      "tesseract": 0,
     }
   `);
 });

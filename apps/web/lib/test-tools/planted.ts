@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PageText, Word } from "@bill-check/core";
-import { answers, repository, type AnswerLine } from "./bills";
+import { repository, type Answers, type AnswerLine } from "./bills";
 import { photoKeys } from "./photo-bills";
 import { loadReadings, type SavedPage } from "./readings";
 
@@ -66,6 +66,9 @@ function edit(
   return { ...text, words };
 }
 
+export const printedTotal = ({ subtotals, totals }: Answers, name: string) =>
+  subtotals[name] ?? (totals[name] as number);
+
 /** The saved readings of the bill of a case, page by page, with its misreads in them. */
 export function pagesWith({ of, phone }: Pick<Planted, "of" | "phone">) {
   const key = photoKeys("60").find(({ bill }) => bill === of)!;
@@ -99,8 +102,7 @@ export function pagesWith({ of, phone }: Pick<Planted, "of" | "phone">) {
         };
       }
     } else {
-      const paise = key.subtotals[one.total] ?? key.totals[one.total]!;
-      const digits = (Number(paise) / 100).toFixed(2);
+      const digits = (printedTotal(key, one.total) / 100).toFixed(2);
       for (const reader of one.both ? readers : (["tesseract"] as const)) {
         let found = false;
         pages.forEach((page, i) => {
@@ -127,6 +129,3 @@ export function pagesWith({ of, phone }: Pick<Planted, "of" | "phone">) {
     }
   return { key, pages };
 }
-
-export const keyOf = (bill: string) =>
-  answers("60").find((key) => key.bill === bill)!;

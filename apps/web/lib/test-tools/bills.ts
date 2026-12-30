@@ -69,6 +69,13 @@ const keyFolders = {
   photos: "photo-answers",
 };
 
+/** What the paper of some bills does not show, although their key has it. */
+const notPrinted: Record<string, string[] | string> = JSON.parse(
+  readFileSync(join(folder, "not-printed.json"), "utf8"),
+);
+export const isPrinted = ({ bill }: Answers, field: string) =>
+  !notPrinted[bill]?.includes(field);
+
 /** What each bill holds. "60" are the first bills, "more" the harder ones, "checks" those for the checks, and "photos" more photos. */
 export function answers(set: keyof typeof keyFolders = "60"): Answers[] {
   const keys = join(folder, keyFolders[set]);

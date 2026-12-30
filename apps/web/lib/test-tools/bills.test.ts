@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { expect, test } from "vitest";
 import { answers, billPath, type Answers } from "./bills";
 
-const all = [...answers("60"), ...answers("more")];
+const all = [...answers("60"), ...answers("more"), ...answers("photos")];
 
 test("S18.1 every value that the 60 answer keys had before is unchanged", () => {
   const hash = createHash("sha256");
@@ -22,7 +22,7 @@ test("S18.1 every value that the 60 answer keys had before is unchanged", () => 
 });
 
 test("S18.2 each row has a top and a bottom inside the page, in the order of the rows", () => {
-  for (const { bill, lines } of answers("60"))
+  for (const { bill, lines } of [...answers("60"), ...answers("photos")])
     for (const [i, { top, bottom, page }] of lines.entries()) {
       const where = `${bill}, row ${i + 1}`;
       expect(top, where).toBeGreaterThan(0);
@@ -30,6 +30,16 @@ test("S18.2 each row has a top and a bottom inside the page, in the order of the
       const next = lines[i + 1];
       if (next?.page === page) expect(next.top, where).toBeGreaterThan(top!);
     }
+});
+
+test("S18.2 a photo of F5 that charges above the MRP says so in its answers", () => {
+  for (const { bill, lines, expected_findings = [] } of answers("photos"))
+    expect(
+      lines
+        .filter(({ rate, mrp }) => mrp !== null && rate - mrp > 100)
+        .map(({ no }) => no),
+      bill,
+    ).toEqual(expected_findings.map(({ line }) => line));
 });
 
 test("S18.3 the repository holds no picture and no PDF of a bill", () => {
