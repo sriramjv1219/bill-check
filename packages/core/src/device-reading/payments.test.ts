@@ -177,6 +177,20 @@ describe("S37 the mark that somebody else pays", () => {
   });
 });
 
+test("an insurance number above the table is no payment", () => {
+  const heading = ["Date", "Particulars", "Qty", "Rate", "Amount"];
+  const charge = ["07-10-2026", "Dressing Kit", "1", "500.00", "500.00"];
+  const read = (...above: string[][]) =>
+    readPdfPage(
+      page(...above, heading, charge, ["Gross Total", "500.00"]),
+      firstPage,
+    ).page.otherPayments;
+  expect(read(["Insurance No", "4455667"])).toBeUndefined();
+  expect(read(["TPA Name: Made Up TPA", "445566"])).toBeUndefined();
+  expect(read(["Paid by TPA", "200"])).toBe(true);
+  expect(read(["TPA Approved Amount", "200.00"])).toBe(true);
+});
+
 test("S39.1 a column of expiry dates is no column of charge dates", () => {
   for (const heading of ["Exp Date", "Exp. Date", "Exp Dt", "Expiry Dt"])
     expect(headingOf(heading, true), heading).toBe("expiry");

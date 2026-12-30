@@ -2,8 +2,10 @@ import { cannot, nothing, placeOf, sum } from "./shared";
 import {
   byTheDay,
   daysOf,
+  hasBaby,
   isCharged,
   isReturn,
+  isRoom,
   overLines,
   stayOf,
   unchecked,
@@ -24,6 +26,9 @@ export const dailyExcess: Check = (bill, { categories = [] }) => {
   if (!daily.length) return result;
   const stay = stayOf(bill);
   if (!stay) return cannot("dates_unknown");
+  // The rows of a mother and her baby cannot be told apart, and would be added up.
+  if (hasBaby(bill.lines.filter((line) => isRoom(line) && isCharged(line))))
+    return cannot("totals_unclear");
   const left: [Reason, CheckLine][] = [];
   for (const item of new Set(daily.map(({ itemId }) => itemId!))) {
     const lines = daily.filter(({ itemId }) => itemId === item);

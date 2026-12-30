@@ -30,6 +30,11 @@ export type PageRecord = {
   file: number;
   at: number;
   handledAs: "pdf" | "photo";
+  /**
+   * The page was begun by a version that notes what the checks need, such as tax that is not read. A page saved before
+   * that has none of it, so its bill is not checked.
+   */
+  forChecks?: true;
   results: Results;
   hasPieces: boolean;
   canDraw: boolean;
@@ -143,6 +148,7 @@ export const newPage = (
   file,
   at,
   handledAs,
+  forChecks: true,
   results: {},
   hasPieces: handledAs === "pdf",
   canDraw: true,

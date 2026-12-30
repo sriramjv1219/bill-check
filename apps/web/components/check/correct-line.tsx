@@ -21,10 +21,13 @@ import { check } from "./use-check";
 export function CorrectLine({
   line,
   page,
+  checkable,
   onDone,
 }: {
   line: Line;
   page: PageRecord;
+  /** Whether the checks run on this bill. */
+  checkable: boolean;
   onDone: () => void;
 }) {
   const id = useId();
@@ -52,7 +55,7 @@ export function CorrectLine({
       actions={
         <>
           <Button size="touch" onClick={() => void save()}>
-            {words.save}
+            {checkable ? words.save : words.saveOnly}
           </Button>
           <Button size="touch" variant="outline" onClick={onDone}>
             {words.cancel}
@@ -61,7 +64,7 @@ export function CorrectLine({
       }
     >
       <Problems />
-      <p>{words.correctText}</p>
+      <p>{checkable ? words.correctText : words.correctOnly}</p>
       {/* Not in a form, so that no browser sends it anywhere. */}
       {editFields.map((field) => (
         <div key={field} className="grid gap-2">

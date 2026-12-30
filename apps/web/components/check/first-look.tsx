@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  canCheck,
   checkScreen,
   hasRows,
   pdfPagesNotRead,
@@ -80,6 +81,7 @@ export function FirstLook({
         <CorrectLine
           line={line}
           page={pages[page! - 1]!}
+          checkable={canCheck(pages)}
           onDone={() => setOpen(open.from)}
         />
       );

@@ -181,6 +181,25 @@ describe("DAILY-EXCESS", () => {
   });
 });
 
+describe("DAILY-EXCESS with a newborn", () => {
+  const baby = room(2, "nicu-bed", 5, 1, 6);
+  const rows = [nursing(5, { at: 3 }), nursing(5, { at: 4, section: "NICU" })];
+
+  test("does not add the mother's and the baby's days together", () => {
+    const lines = [room(1, ward, 5, 1, 6), baby, ...rows];
+    expect(run("DAILY-EXCESS", { lines })).toEqual({
+      found: [],
+      reasons: ["totals_unclear"],
+    });
+  });
+
+  test("still runs for a baby who is the only patient", () => {
+    expect(run("DAILY-EXCESS", { lines: [baby, ...rows] }).found).toHaveLength(
+      1,
+    );
+  });
+});
+
 describe("found by review", () => {
   test("S39.1 a date far from the stay, such as an expiry date, is no charge date", () => {
     const lines = [

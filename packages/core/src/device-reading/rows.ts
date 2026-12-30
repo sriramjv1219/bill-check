@@ -969,10 +969,29 @@ export function toPage(
     unread: [],
   };
   const used = new Set(entries.map((entry) => entry.line));
+  // Above the table, "Insurance No 445566" is a number of the patient and no payment. There, a line counts only if it
+  // has money with paise or says that it was paid.
+  const table = layout.tables.find(({ from }) => from > 0);
+  const firstRow = entries.find(({ is }) => is === "row");
+  const top = new Set(
+    layout.lines.slice(
+      0,
+      table
+        ? table.from - table.heading
+        : firstRow
+          ? layout.lines.indexOf(firstRow.line)
+          : 0,
+    ),
+  );
+  const isAboutPatient = (line: Line) =>
+    top.has(line) &&
+    !line.pieces.some(({ text }) => hasPaise(text)) &&
+    !saysWasPaid(labelOf(line, onlyAmount(line, false)));
   // A charge, a total or a receipt is counted. Only a line that is none of them is left out.
   const paying = layout.lines.filter(
     (line) =>
       !used.has(line) &&
+      !isAboutPatient(line) &&
       (isPayment(line, false) ||
         (line.pieces.some(({ text }) => toMoney(text) !== null) &&
           saysWhoPays(labelOf(line, onlyAmount(line, false)), false))),

@@ -4,7 +4,7 @@ import { items } from "../items";
 import { newBill, newPage, type PageRecord } from "../reading";
 import type { ReadPage, ReadRow } from "../schema";
 import { points } from "../wording/points";
-import { toCheckBill } from "./input";
+import { canCheck, toCheckBill } from "./input";
 import { rulesFile } from "./rules";
 import { runChecks } from "./run";
 import { emptyBill, line } from "./test-bill";
@@ -277,4 +277,11 @@ describe("S42.3 a point about a total names the page that prints it", () => {
       /^The rows add up to /,
     );
   });
+});
+
+test("a page saved before the checks noted what they need is not checked", () => {
+  const { forChecks, ...old } = newPage(1, 1, "pdf");
+  expect(forChecks).toBe(true);
+  expect(canCheck([old])).toBe(false);
+  expect(canCheck([newPage(1, 1, "pdf"), old])).toBe(false);
 });

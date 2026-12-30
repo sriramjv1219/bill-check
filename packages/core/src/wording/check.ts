@@ -39,6 +39,9 @@ export const checkScreen = {
   linesNote:
     "You can correct a line if you want to. You do not have to check anything.",
   addPages: "Add more pages",
+  /** For a bill that is not checked, such as one with photos. */
+  correctOnly: "Change only what we misread.",
+  saveOnly: "Save",
   correctText:
     'Change only what we misread. We will run the checks again. A point based on your change will say "Worth asking".',
   fields: {

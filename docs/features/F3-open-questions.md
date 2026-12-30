@@ -182,7 +182,7 @@ Further questions are added below as they come up.
 
 ## Q19. Are the words of the new screens right?
 
-The mockup's sentences are used as they are. These are new: the reason for each check that could not run, a short name for each check, the titles of points about totals, "corrected by you", the four messages on the correction screen, and "Top thing to do now" for a single point. "Bill check" is the heading of the F3 stories; the screen itself starts with the number of points, as the mockup does.
+The mockup's sentences are used as they are. These are new: the reason for each check that could not run, a short name for each check, the titles of points about totals, "corrected by you", the four messages on the correction screen, and "Top thing to do now" for a single point. A bill that is not checked, such as one with photos, has "Change only what we misread." and "Save" on the correction screen. "Bill check" is the heading of the F3 stories; the screen itself starts with the number of points, as the mockup does.
 
 - **To change:** `packages/core/src/wording/check.ts`. Small.
 

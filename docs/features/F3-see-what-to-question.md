@@ -186,7 +186,8 @@ Each shows a family less where two readings were possible. The number in bracket
 - LOS-03 says nothing about a date more than 60 days from the stay, such as when a medicine expires.
 - A row that costs nothing is no day that is charged. A single day at half the usual rate or less can be a part of a day, so RM-02 does not run for that room.
 - One named room under two names can be a bed and a fee: LOS-01, RM-02 and ROOM-OVERLAP do not run.
-- A newborn's intensive care beside another room can mean two patients: LOS-01 and ROOM-OVERLAP do not run.
+- A newborn's intensive care beside another room can mean two patients: LOS-01, ROOM-OVERLAP and DAILY-EXCESS do not run.
+- A bill saved on the phone before the checks existed is not checked: it lacks what the checks need to know, such as tax that was not read.
 - A daily charge under two names can be a charge and a fee: DAILY-EXCESS leaves it out.
 - A quantity counted in anything but days or nights, such as shifts or visits, is not counted.
 - Two pages with the same rows can be one page added twice: then no check runs.

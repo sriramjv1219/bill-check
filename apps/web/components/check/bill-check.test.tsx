@@ -315,6 +315,7 @@ describe("S44 correct a line", () => {
           notClear: [],
         }}
         page={pdfPage([])}
+        checkable
         onDone={() => {}}
       />,
     );
@@ -326,6 +327,32 @@ describe("S44 correct a line", () => {
       "5.00",
       "20.00",
     ]);
+  });
+  test("S44.1 promises no check for a bill that is not checked", () => {
+    const html = renderToStaticMarkup(
+      <CorrectLine
+        line={{
+          page: 1,
+          place: 1,
+          serial: 14,
+          section: null,
+          category: "medicines",
+          itemId: null,
+          text: "Item",
+          qtyMilli: 2000,
+          unit: null,
+          ratePaise: 500,
+          amountPaise: 2000,
+          notClear: [],
+        }}
+        page={pdfPage([])}
+        checkable={false}
+        onDone={() => {}}
+      />,
+    );
+    expect(text(html)).toContain(checkScreen.correctOnly);
+    expect(text(html)).not.toContain(checkScreen.correctText);
+    expect(text(html)).not.toContain(checkScreen.save);
   });
 });
 

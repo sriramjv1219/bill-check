@@ -28,7 +28,8 @@ function lessOf(text: string | null | undefined): Less | null {
  * over pages, and a misread photo page could turn a correct PDF page into a point.
  */
 export const canCheck = (pages: PageRecord[]) =>
-  pages.length > 0 && pages.every(({ handledAs }) => handledAs === "pdf");
+  pages.length > 0 &&
+  pages.every(({ handledAs, forChecks }) => handledAs === "pdf" && forChecks);
 
 /**
  * The pages of a PDF whose text was there but could not be read for a check, if nothing but these keeps the bill from
