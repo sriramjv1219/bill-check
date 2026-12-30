@@ -61,26 +61,26 @@ export function LookBox({
 }
 
 /**
- * AI did not finish with some rows: it failed, or the bill has no look left. If AI help is missing, that is said
- * elsewhere, with its reason.
+ * AI did not finish with some rows: it failed, or the bill has no look left. If AI help is missing, or the family stopped
+ * the reading, that is said elsewhere, with a button of its own.
  */
 export function LooksFailed({
   after,
-  noHelp,
+  isExplained,
   hasPoints,
 }: {
   after: AfterLooks;
-  noHelp: boolean;
+  isExplained: boolean;
   hasPoints: boolean;
 }) {
   const { heading, text, points, noPoints } = words.failed;
-  if (after.open ? noHelp : !after.failed) return null;
+  if (!after.failed && (!after.open || isExplained)) return null;
   return (
     <Info heading={heading}>
       <p>
         {text} {hasPoints ? points : noPoints}
       </p>
-      {after.canRetry && (
+      {after.canRetry && !isExplained && (
         <Button
           size="touch"
           variant="outline"

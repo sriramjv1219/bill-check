@@ -1,70 +1,18 @@
 import { items } from "@bill-check/core/items";
 import { describe, expect, test, vi } from "vitest";
 import { madeUpPhone, pageWithRows } from "../readers/made-up-phone";
-import { createCheck } from "./check";
-import { madeUpOpener, madeUpPdf, memoryStore, memoryTab } from "./memory";
+import {
+  aiIsOff,
+  noText,
+  openAgain,
+  readingCheck,
+  wholePhoto,
+} from "./made-up-check";
+import { madeUpPdf } from "./memory";
 import { ofAi, part, says, withDoubts } from "./made-up-reading";
 import { Updated } from "./updated";
-import { createVault } from "./vault";
 
 // The whole check, from "Read my bill" to the first look. How each page is read is tested in reading.test.ts.
-
-/** A check on the upload screen, with these files, on a made-up phone. */
-async function readingCheck(
-  files: Parameters<ReturnType<typeof createCheck>["addFiles"]>[0],
-  plan: Parameters<typeof madeUpPhone>[0] = {},
-  loadItems = async () => items,
-) {
-  const store = memoryStore();
-  const tab = memoryTab();
-  const made = madeUpPhone(plan);
-  /** The clock of the check. It stands still unless a test moves it. */
-  const clock = { time: 0 };
-  const now = () => clock.time;
-  const openTab = () => {
-    const check = createCheck(createVault(store, tab, now), {
-      tab,
-      phone: made.phone,
-      opener: madeUpOpener,
-      loadItems,
-      go: () => {},
-      path: () => "/check",
-      now,
-      wait: () => new Promise(() => {}),
-      trail: { read: () => null, write: () => {} },
-      tellOthers: () => {},
-    });
-    return { check, state: () => check.getState() };
-  };
-  const { check, state } = openTab();
-  void check.start();
-  check.answer({ relationship: "adult", agreement: true });
-  await check.agree();
-  await check.choose("discharge");
-  await check.addFiles(files);
-  return { ...made, check, state, store, tab, clock, openTab };
-}
-/** A photo whose picture has an end, so that it does not count as cut off. */
-const wholePhoto = (name: string) =>
-  Object.assign(
-    new Blob([
-      new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 1, 0, 1]),
-      " ".repeat(8),
-      new Uint8Array([0xff, 0xda, 0, 2]),
-      name,
-      new Uint8Array([0xff, 0xd9]),
-    ]),
-    { name },
-  );
-const aiIsOff = () => ({ code: "BUSY" as const, retryAfterSeconds: 3600 });
-const noText = () => ({ words: [], shape: 0.7 });
-const openAgain = async ({
-  openTab,
-}: Awaited<ReturnType<typeof readingCheck>>) => {
-  const next = openTab();
-  await next.check.start();
-  return next;
-};
 
 test("S24 a PDF and a photo are read, and the first look opens", async () => {
   const { check, state, sent } = await readingCheck([

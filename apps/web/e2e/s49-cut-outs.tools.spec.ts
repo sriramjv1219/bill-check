@@ -91,20 +91,32 @@ test("S49.7 a phone that draws nothing sends no empty picture", async ({
   );
   await page.goto("/");
   await page.waitForFunction(() => window.testTools);
-  // Short of memory, a browser does this without saying so.
   const said = await page.evaluate(async () => {
-    CanvasRenderingContext2D.prototype.drawImage = () => {};
-    return window
-      .testTools!.readCutOut(
-        "/made-up-photo/any",
-        { turn: 0, tilt: 0 },
-        [{ top: 10, bottom: 20 }],
-        1000,
-      )
-      .then(
-        () => "a picture",
-        () => "nothing",
-      );
+    const cut = () =>
+      window
+        .testTools!.readCutOut(
+          "/made-up-photo/any",
+          { turn: 0, tilt: 0 },
+          [{ top: 10, bottom: 20 }],
+          1000,
+        )
+        .then(
+          () => "a picture",
+          (error: Error) => error.constructor.name,
+        );
+    const { prototype } = CanvasRenderingContext2D;
+    const { getImageData } = prototype;
+    // Looking at a large picture needs memory too.
+    prototype.getImageData = () => {
+      throw new RangeError("out of memory");
+    };
+    const full = await cut();
+    prototype.getImageData = getImageData;
+    // Short of memory, a browser does this without saying so.
+    prototype.drawImage = () => {};
+    return [full, await cut()];
   });
-  expect(said).toBe("nothing");
+  expect(new Set(said).size).toBe(1);
+  expect(said).not.toContain("a picture");
+  expect(said).not.toContain("RangeError");
 });

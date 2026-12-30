@@ -439,6 +439,8 @@ export async function runBill(
       if (!picture) {
         // What the phone read of it stays, if only its password is not known any more.
         if (part === "looks" && locked.has(pages()[index]!.file)) return;
+        // The phone has read this page already. Only this look failed.
+        if (part === "looks") return await save(failed("BAD_READING"), null);
         return await savePage(index, cannotDraw(pages()[index]!));
       }
       await savePage(index, { handledAs: "photo" });
@@ -673,9 +675,6 @@ export async function runBill(
       const { cuts, targets } = looksWanted(bill(), open, judged);
       const names = new Set(namesOf(targets));
       for (const name of names) all.add(name);
-      const tasks = [...new Set(targets.map(({ page }) => page - 1))].map(
-        (index) => ({ index }),
-      );
       // A cut-out can show that more of its page is doubtful than was known. Then the whole page is read after all.
       const whole = open.flatMap((page, index) => {
         const reading = next(index);
@@ -683,7 +682,11 @@ export async function runBill(
           ? [{ index, next: reading }]
           : [];
       });
-      tasks.push(...whole);
+      const asks = [
+        ...targets.map(({ page }) => page - 1),
+        ...whole.map(({ index }) => index),
+      ];
+      const tasks = [...new Set(asks)].map((index) => ({ index }));
       needy = () => tasks.map(({ index }) => index);
       const [crop] = whole.length ? [] : cuts;
       const step =

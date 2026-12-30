@@ -5,6 +5,7 @@ import {
   type BillRecord,
   type LineEdit,
   type Mark,
+  marksWithoutPage,
   withEdit,
 } from "@bill-check/core";
 import {
@@ -857,7 +858,12 @@ export function createCheck(vault: Vault, browser: Browser) {
     },
 
     /** "Read the remaining pages". */
-    readRest: () => readAfter(() => reading.takeRest()),
+    readRest: () =>
+      readAfter(async () => {
+        await reading.takeRest();
+        // Their doubtful rows are looked at again too.
+        await changeBill({ firstLookLeft: false });
+      }),
 
     /** "Continue without page 4". The question comes again for the next page that is hard to read. */
     continueWithout: (page: number) => readAfter(() => reading.leaveOut(page)),
@@ -876,7 +882,10 @@ export function createCheck(vault: Vault, browser: Browser) {
         return;
       await readAfter(async () => {
         const view = await reading.begin();
+        const { marks } = view.bill;
         set({ reading: view });
+        // Saved, so that a reload goes on with the first look too.
+        await changeBill(marks ? { marks: marksWithoutPage(marks, page) } : {});
         // The newest photo of a page counts, so one that cannot be erased does no harm.
         await removeFiles(before).catch(() => {});
         if (state.screen !== "first_look")
@@ -885,7 +894,24 @@ export function createCheck(vault: Vault, browser: Browser) {
     },
 
     /** "See the bill check". The first look comes back only with a new reading. */
-    leaveFirstLook: () => keepOnResult(() => ({ firstLookLeft: true })),
+    async leaveFirstLook() {
+      const { screen, reading: view } = state;
+      if (saving || changing || left || screen !== "first_look" || view?.now)
+        return;
+      const mine = visit;
+      const next = { firstLookLeft: true };
+      saving = true;
+      try {
+        await changeBill(next);
+      } catch (error) {
+        if (mine !== visit || left) return;
+        if (error instanceof Gone) return await reportGone();
+        // A phone that is full keeps nobody from the result. After a reload it only opens at the first look.
+        set({ reading: { ...view!, bill: { ...view!.bill, ...next } } });
+      } finally {
+        saving = false;
+      }
+    },
 
     /** "Change the hospital or dates". Not while the bill is read, because that saves the bill too. */
     beginCorrection() {

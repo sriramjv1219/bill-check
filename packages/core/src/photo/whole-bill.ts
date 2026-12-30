@@ -10,21 +10,24 @@ import type { AiReading, SeenPage, SeenRow } from "./types";
 /** A page that is copied from PDF text needs none of this. */
 export const isPhoto = ({ handledAs }: PageRecord) => handledAs === "photo";
 
-/** What AI saw of a page: the whole page, then its cut-outs, then the looks after it. */
+/**
+ * What AI saw of a page, in the order in which it was asked: its cut-outs, the whole page if they were not enough, then
+ * the looks after it. A row that AI found is known by its place in this order.
+ */
 export function readingsOf(
   { looks = [] }: BillRecord,
   { results, ai, crops = [] }: PageRecord,
   number: number,
 ): AiReading[] {
   return [
-    ...(results.O3?.ok && ai
-      ? [{ reader: "ai_1" as const, page: ai, only: null }]
-      : []),
     ...crops.flatMap(({ want, around, page }) =>
       page
         ? [{ reader: "ai_2" as const, page, only: { want, ids: around } }]
         : [],
     ),
+    ...(results.O3?.ok && ai
+      ? [{ reader: "ai_1" as const, page: ai, only: null }]
+      : []),
     ...looks.flatMap(({ page, look, want, why, around, reading }) =>
       // A "confirm" is a yes or no about a figure that is known. It is no vote.
       page === number && reading && why !== "confirm"

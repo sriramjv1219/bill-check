@@ -154,6 +154,89 @@ test("2. S49.2 a cut-out shows that most of the page is doubtful: the page is se
   expect(bill.results()).toEqual(["read"]);
 });
 
+/** Twelve rows, of which the phone missed these between the third and the fourth. AI has them in every answer. */
+function missed(names: [string, number][]) {
+  const cut = part(1, 5);
+  const page = aiPage(1, 12, { totals: { gross: "156.00" } }) as ReadPage;
+  const row = ([text, rate]: [string, number]) => ({
+    ...cut.rows[0]!,
+    serial: null,
+    text,
+    rate: `${rate}.00`,
+    amount: `${2 * rate}.00`,
+  });
+  cut.rows.splice(3, 0, ...names.map(row));
+  page.rows.splice(
+    3,
+    0,
+    ...names.map((one) => ({ ...row(one), section: "CONSUMABLES" })),
+  );
+  return { cut, page };
+}
+
+test("a row that a cut-out and then the whole page have is one row, seen twice, without a gap", async () => {
+  const names: [string, number][] = [
+    ["Oxygen Mask", 7],
+    ["Nebuliser Kit", 9],
+  ];
+  const { cut, page } = missed(names);
+  const bill = open(photos(1), {
+    sees: (reader) => twelve(reader === "tesseract"),
+    replies: says([ofAi(cut), ofAi(page), ofAi(cut)]),
+  });
+  await bill.read();
+  await bill.look();
+  const [{ rows, gaps }] = seen(bill) as [ReturnType<typeof seen>[number]];
+  expect(gaps).toEqual([]);
+  expect(rows).toHaveLength(14);
+  expect(rows.slice(3, 5).map(({ figures }) => figures.amount!.trust)).toEqual([
+    "read_twice",
+    "read_twice",
+  ]);
+});
+
+test("S49.2 what a cut-out answered is not asked again after the whole page, and a page is counted once", async () => {
+  const { cut, page } = missed([["Oxygen Mask", 7]]);
+  // Every reading has another figure in the second row, so it stays doubtful.
+  Object.assign(cut.rows[1]!, { qty: "4", amount: "5.00" });
+  Object.assign(page.rows[1]!, { qty: "5", amount: "6.00" });
+  const bill = open(photos(1), {
+    sees: (reader) => twelve(reader === "tesseract"),
+    replies: says([ofAi(cut), ofAi(page), ofAi(part(1, 12))], {
+      extraLooks: 6,
+    }),
+  });
+  await bill.read();
+  await bill.look();
+  const asked = (bill.view().bill.looks ?? []).flatMap(({ ids }) => ids);
+  const before = bill.page(1).crops!.flatMap(({ ids }) => ids);
+  expect(before.filter((id) => asked.includes(id))).toEqual([]);
+  expect(
+    bill.sent.flatMap(({ route, body }) =>
+      route === "read" ? [] : (body.totalPages ?? []),
+    ),
+  ).toEqual([1]);
+});
+
+test("S50.2 a picture that is gone in the second look takes nothing of what was read", async () => {
+  const { cut, page } = missed([["Oxygen Mask", 7]]);
+  const bill = open(photos(1), {
+    sees: (reader) => twelve(reader === "tesseract"),
+    replies: says([ofAi(cut), ofAi(page)]),
+  });
+  await bill.read();
+  const { original } = bill.vault;
+  let times = 0;
+  bill.vault.original = async (place) => {
+    if (++times > 1) throw new Error("the photo is damaged");
+    return original(place);
+  };
+  await bill.look();
+  expect(bill.page(1)).toMatchObject({ canDraw: true, handledAs: "photo" });
+  expect(bill.page(1).results.O3).toMatchObject({ ok: false });
+  expect(seen(bill)[0]!.rows.length).toBeGreaterThanOrEqual(12);
+});
+
 test("3. S50.2 without the item list, a page still waits for a signal", async () => {
   const bill = open(
     photos(1),

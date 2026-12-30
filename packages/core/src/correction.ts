@@ -52,7 +52,16 @@ export function lineEdit(
   const text = typed.text.trim();
   if (!text || text.length > 200) return { wrong: "text" };
   const before = typedOf(line);
-  const read = line.corrected ?? line;
+  // What a sum worked out can have changed since the line was saved. What the family did not type is never theirs.
+  const own = (field: "qty" | "rate" | "amount") =>
+    !line.typed || line.typed.includes(field);
+  const saved = line.corrected ?? line;
+  const read = {
+    text: saved.text,
+    qtyMilli: (own("qty") ? saved : line).qtyMilli,
+    ratePaise: (own("rate") ? saved : line).ratePaise,
+    amountPaise: (own("amount") ? saved : line).amountPaise,
+  };
   const figure = (
     field: "qty" | "rate" | "amount",
     was: number | null,

@@ -198,7 +198,12 @@ export function judge(
       ...checked,
       unconfirmed: [],
       possible: [],
-      evidence: { pages: new Map(), doubtful: [], toConfirm: [] },
+      evidence: {
+        pages: new Map(),
+        doubtful: [],
+        toConfirm: [],
+        unsettled: new Set(),
+      },
     };
 
   const shown = new Map(
@@ -293,7 +298,12 @@ export function judge(
     needs: needsOf(finding, seen, corrected),
   }));
 
-  const findings = inGroups(sure.map(({ finding }) => finding)).sort(inOrder);
+  const findings = inGroups(sure.map(({ finding }) => finding))
+    .sort(inOrder)
+    .map((finding) => ({
+      ...finding,
+      rowIds: finding.lineIds.map((id) => rowOfLine(seen, id).id),
+    }));
   const toConfirm = verdicts.filter(
     ({ is, wantsLook }) => is === "to_confirm" || wantsLook,
   );

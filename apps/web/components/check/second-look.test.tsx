@@ -304,6 +304,12 @@ describe("S48.3 what a sum changed is said beside what we read", () => {
       "Quantity worked out from the total. We could not read it.",
     );
     expect(shown).toContain(secondLook.readTwice);
+    // A quantity is no money.
+    const bill = changed();
+    bill.pages[0]!.lines[1]!.readAs = { qty: 7_500 };
+    expect(plain(renderToStaticMarkup(<Lines pages={bill.pages} />))).toContain(
+      "Quantity worked out from the total. We read 7.5.",
+    );
   });
 
   test("S48.3 on a total, wherever it is shown", () => {

@@ -64,6 +64,8 @@ export type Line = {
   row?: LineEdit["row"];
   /** Only for a line that the family set right: what had been read. */
   corrected?: Pick<Line, "text" | "qtyMilli" | "ratePaise" | "amountPaise">;
+  /** On such a line of a photo: the figures that the family typed. The others can still be worked out anew. */
+  typed?: LineFigure[];
 };
 
 /** Something on a page that nobody could read. It is in no sum. */
@@ -167,7 +169,13 @@ function fromPhoto(page: SeenPage, items: Items): Rows {
       return {
         ...fromRow(read, row.section.value, items),
         ...itemOf(names, row.section.value, items),
-        ...(fixed && { text: fixed.text, corrected: fixed.was }),
+        ...(fixed && {
+          text: fixed.text,
+          corrected: fixed.was,
+          typed: lineFigures.filter(
+            (name) => figures[name]?.trust === "corrected",
+          ),
+        }),
         notClear: lineFigures.filter(
           (name) => figures[name] && !isClear(figures[name]),
         ),

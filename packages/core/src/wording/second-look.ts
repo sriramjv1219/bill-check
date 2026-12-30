@@ -1,4 +1,5 @@
 import type { NeedName } from "../photo/needs";
+import type { TotalName } from "../schema";
 import type { Unconfirmed } from "../photo/judge";
 
 // The words of a bill that was read from photos: the first look, and what could not be confirmed. Those of the approved
@@ -87,5 +88,8 @@ export const saySecondLook = {
   /** Null if nothing was read there. */
   workedOut: (figure: string, read: string | null) =>
     `${figure} worked out from the total. ${weRead(read)}`,
+  /** The same for a total that a point is about. */
+  totalWorkedOut: (name: TotalName, read: string | null) =>
+    `${totals[name][0]!.toUpperCase()}${totals[name].slice(1)}: ${secondLook.workedOut.toLowerCase()}. ${weRead(read)}`,
   weRead,
 };

@@ -148,7 +148,12 @@ function pageNumber(lines: Line[]) {
   return { printedPage: null, printedPages: null };
 }
 
-const isNumber = /^(?:no|number|id|type|reg)\b/i;
+/** "Admission" alone can begin a number, a time or a summary. It is a date if that is said, or if nothing else is. */
+const isBare = /^(?:admission|admitted|discharged?)[\s.:-]*$/i;
+const saysDate =
+  /\b(?:date|dt|on\b|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)/i;
+const isOtherField = (start: string, rest: string) =>
+  isBare.test(start) && !saysDate.test(rest) && /#|[a-z]{2}/i.test(rest);
 
 /** The lines with the dates of the stay and of the bill, each with the line below it if the date stands there. */
 export function stayLines({ lines, tables }: Layout) {
@@ -165,7 +170,7 @@ export function stayLines({ lines, tables }: Layout) {
         if (justDate(valueOf(rest, line, at)) !== null)
           return [{ field, lines: [line] }];
         // "Admission charges" in the table is something that was charged, and "Admission No" is no date.
-        if (i >= table || isNumber.test(rest)) return [];
+        if (i >= table || isOtherField(start, rest)) return [];
         // A date that nobody could read is still beside its label or below it.
         const below = lines[i + 1];
         return [{ field, lines: below ? [line, below] : [line] }];

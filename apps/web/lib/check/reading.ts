@@ -330,9 +330,15 @@ export function createReading({
     async forgetFailed() {
       const { pages } = view()!;
       show({
-        pages: await change(pages, ({ crops, results }) => {
-          if (!crops?.some(({ page }) => !page)) return null;
+        pages: await change(pages, ({ crops = [], results }) => {
+          const { O1, O3 } = results;
+          // The phone has its rows, and most of them are doubtful.
+          const again = O1?.ok && O3?.error === "BAD_READING";
+          const hasFailed = crops.some(({ page }) => !page);
+          if (!again && !hasFailed) return null;
           const others = { ...results };
+          if (again) delete others.O3;
+          if (!hasFailed) return { results: others };
           delete others.O2;
           const read = crops.filter(({ page }) => page);
           return {

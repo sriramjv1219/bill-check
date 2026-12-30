@@ -1,5 +1,6 @@
 import type { Category } from "../categories";
 import words from "../data/words.json" with { type: "json" };
+import type { Mark } from "../reading";
 import { registry } from "./registry";
 import { rulesFile } from "./rules";
 import { cannot } from "./shared";
@@ -84,8 +85,22 @@ function toFinding(
  * What a mark is kept under. The key of a point can hold the name of its item, which the family can set right, so it
  * is also kept under the lines of the point.
  */
-export const markKeys = ({ key, checkId, lineIds }: Finding) =>
-  lineIds.length ? [key, `${checkId}@${lineIds.join(",")}`] : [key];
+export const markKeys = ({ key, checkId, lineIds, rowIds }: Finding) =>
+  lineIds.length ? [key, `${checkId}@${(rowIds ?? lineIds).join(",")}`] : [key];
+
+/** The marks without those kept under a row of this page. After a new photo of it, another row can be in its place. */
+export const marksWithoutPage = (
+  marks: Record<string, Mark>,
+  page: number,
+): Record<string, Mark> =>
+  Object.fromEntries(
+    Object.entries(marks).filter(
+      ([key]) =>
+        !(key.split("@")[1] ?? "")
+          .split(",")
+          .some((id) => id.startsWith(`${page}.`)),
+    ),
+  );
 
 /** "Likely error" first, then the larger amount, then the order on the bill. */
 export function inOrder(a: Finding, b: Finding) {

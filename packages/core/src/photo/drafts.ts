@@ -385,11 +385,13 @@ export function rowsOfPhoto(
   );
   const first = drafts;
   const gaps: Gap[] = [];
+  /** Where a cut-out ends in a row without a sure place. AI can have read the whole page since. */
+  const edges: Gap[] = [];
   for (const [at, reading] of readings.entries()) {
     if (reading.only && reading.only.want !== "rows") continue;
     const added = withAi(drafts, reading, page, at, before, ran);
     drafts = added.drafts;
-    gaps.push(...added.gaps);
+    edges.push(...added.gaps);
     for (const { afterRow, reason } of reading.page.unread) {
       // AI gives the place. One that cannot be right is moved to the nearest end, because a missing row is never hidden.
       const place = Math.min(
@@ -409,6 +411,7 @@ export function rowsOfPhoto(
     const after = idBefore(place);
     if (!isFilled(drafts, after)) gaps.push({ after, reason: "other" });
   }
+  gaps.push(...edges.filter(({ after }) => !isFilled(drafts, after)));
   if (cutOff && drafts.length)
     gaps.push({ after: drafts.at(-1)!.id, reason: "other" });
 

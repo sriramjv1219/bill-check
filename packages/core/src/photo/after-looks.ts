@@ -29,7 +29,17 @@ export function billStateOf(
     secondReader: secondReader ?? "same",
     doubtful: evidence.doubtful,
     toConfirm: evidence.toConfirm,
-    looks: looks ?? [],
+    looks: [
+      ...(looks ?? []),
+      // What a cut-out answered before the whole page was read is not asked in the same way again.
+      ...pages.flatMap(({ crops = [] }, i) =>
+        crops.map((crop) => ({
+          ...{ page: i + 1, want: crop.want, why: crop.why, ids: crop.ids },
+          look: "check" as const,
+          state: crop.page ? ("read" as const) : ("failed" as const),
+        })),
+      ),
+    ],
     // F4 asks about missing pages.
     pageGap: null,
     askedPages: false,
@@ -103,18 +113,47 @@ export type AfterLooks = {
   canRetry: boolean;
 };
 
+/** The page can be asked about once more. A reading of the whole page that AI could not give is given up. */
+const canAskAgain = (
+  { extraLooks, looksUsed }: BillRecord,
+  { asked, leftOut, results: { O3 } }: PageRecord,
+) =>
+  !leftOut &&
+  (!O3 || O3.ok || O3.error === "BAD_READING") &&
+  // The first look of a page is no extra one.
+  (!asked || looksUsed < extraLooks);
+
 export function afterLooks(
   bill: BillRecord,
   pages: PageRecord[],
-  judged: Pick<Judged, "evidence">,
+  { seen, evidence }: Pick<Judged, "evidence" | "seen">,
 ): AfterLooks {
-  const crops = pages.flatMap(({ crops = [] }) => crops);
-  const looks = (bill.looks ?? []).filter(({ state }) => state !== "sent");
-  const failed =
-    crops.some(({ page }) => !page) ||
-    looks.some(({ state }) => state === "failed");
+  const crops = pages.flatMap(({ crops = [] }, i) =>
+    crops.map((crop) => ({ ...crop, number: i + 1, isFailed: !crop.page })),
+  );
+  const looks = (bill.looks ?? [])
+    .filter(({ state }) => state !== "sent")
+    .map((look) => ({
+      ...look,
+      number: look.page,
+      isFailed: look.state === "failed",
+    }));
+  const rows = new Map(
+    (seen ?? []).flatMap(({ rows }) => rows.map((row) => [row.id, row])),
+  );
+  /** Since then the family set it right, or another figure proved it. */
+  const isSettled = (id: string, why: LookTarget["why"]) => {
+    const row = rows.get(id);
+    return (
+      !!row && (why === "confirm" ? !!row.fixed : !evidence.unsettled.has(id))
+    );
+  };
+  const failed = [...crops, ...looks].filter(
+    ({ isFailed, ids, why }) =>
+      isFailed && !ids.every((id) => isSettled(id, why)),
+  );
   // As if AI was there for every page, and never at a limit.
-  const state = billStateOf(bill, pages, judged);
+  const state = billStateOf(bill, pages, { evidence });
   const wanted = looksToCome({
     ...state,
     looksLeft: Infinity,
@@ -122,20 +161,19 @@ export function afterLooks(
       ...page,
       ai: pages[i]!.leftOut ? "unavailable" : "ready",
     })),
-  });
-  const cuts = pages.some(
-    ({ leftOut, results }, i) =>
-      !leftOut &&
-      !results.O2 &&
-      !!judged.evidence.pages.get(i + 1)?.targets.length,
+  }).flatMap(({ targets }) => targets.map(({ page }) => page));
+  const cuts = pages.flatMap(({ leftOut, results }, i) =>
+    !leftOut && !results.O2 && evidence.pages.get(i + 1)?.targets.length
+      ? [i + 1]
+      : [],
   );
+  const open = [...cuts, ...wanted];
   return {
     asked: crops.length + looks.length > 0,
-    failed,
-    open: cuts || wanted.length > 0,
-    canRetry:
-      bill.looksUsed < bill.extraLooks ||
-      // The first look of a page is no extra one.
-      pages.some(({ asked, leftOut }) => !asked && !leftOut),
+    failed: failed.length > 0,
+    open: open.length > 0,
+    canRetry: [...open, ...failed.map(({ number }) => number)].some((number) =>
+      canAskAgain(bill, pages[number - 1]!),
+    ),
   };
 }

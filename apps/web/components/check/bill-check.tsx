@@ -59,7 +59,7 @@ export function BillCheck({
   unconfirmed,
   photos,
   after,
-  noHelp,
+  isExplained,
   marks,
   problem,
   notRead,
@@ -75,7 +75,8 @@ export function BillCheck({
   photos: "all" | "some" | null;
   /** How the second looks ended. Null for a bill that is only PDF text. */
   after: AfterLooks | null;
-  noHelp: boolean;
+  /** Why AI did not finish is said in "notRead". */
+  isExplained: boolean;
   marks: Record<string, Mark>;
   /** What went wrong, and what was not read, as on the first look. */
   problem: ReactNode;
@@ -143,7 +144,7 @@ export function BillCheck({
       {after && (
         <LooksFailed
           after={after}
-          noHelp={noHelp}
+          isExplained={isExplained}
           hasPoints={findings.length > 0}
         />
       )}

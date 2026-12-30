@@ -46,6 +46,19 @@ export function layOutParts(
   };
 }
 
+/** Whether there is anything on it. Looking needs memory too, so without enough of it a smaller picture is tried. */
+function hasDrawn(
+  context: CanvasRenderingContext2D,
+  { width, height }: { width: number; height: number },
+) {
+  try {
+    const { data } = context.getImageData(0, 0, width, height);
+    return data.some((value) => value);
+  } catch {
+    return false;
+  }
+}
+
 /** The strips of a page below each other, as a JPEG with nothing hidden in it. */
 export async function cutOut(
   picture: Blob,
@@ -87,8 +100,7 @@ export async function cutOut(
       context.restore();
     }
     // A phone that is short of memory, or a damaged photo: the browser draws nothing without saying so.
-    const { data } = context.getImageData(0, 0, plan.width, plan.height);
-    if (!data.some((value) => value)) throw new CannotOpen();
+    if (!hasDrawn(context, plan)) throw new CannotOpen();
     context.globalCompositeOperation = "destination-over";
     context.fillStyle = "white";
     context.fillRect(0, 0, plan.width, plan.height);

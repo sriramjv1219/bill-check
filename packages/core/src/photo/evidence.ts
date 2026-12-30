@@ -15,6 +15,8 @@ export type Evidence = {
   /** For the pages that AI read whole, and for amounts to confirm. That is for nextStep. */
   doubtful: LookTarget[];
   toConfirm: LookTarget[];
+  /** Every row, total and pair of dates that is doubtful now, also what was asked about already. */
+  unsettled: ReadonlySet<string>;
 };
 
 /** The stay dates are asked about as one thing. */
@@ -164,7 +166,12 @@ export function doubtsOf(
     );
   };
 
-  const found: Omit<Evidence, "toConfirm"> = { pages: new Map(), doubtful: [] };
+  const unsettled = new Set<string>();
+  const found: Omit<Evidence, "toConfirm"> = {
+    pages: new Map(),
+    doubtful: [],
+    unsettled,
+  };
   for (const [i, page] of pages.entries()) {
     const { results, crops = [] } = records[i]!;
     if (!page.photo) continue;
@@ -173,6 +180,9 @@ export function doubtsOf(
       const rows = page.rows.filter(
         ({ id }) => rowsNeeded.has(id) || offRows.has(id) || lacking.has(id),
       );
+      for (const { id } of rows) unsettled.add(id);
+      for (const id of totalsOn(page)) unsettled.add(id);
+      if (hasStay) unsettled.add(stay);
       found.doubtful.push(
         ...targets(
           rows.map(({ id }) => id),
@@ -192,6 +202,9 @@ export function doubtsOf(
         hasDoubtfulMrp(row) ||
         hasDoubtfulDate(row, all, dates, hasDates),
     );
+    for (const { id } of rows) unsettled.add(id);
+    for (const id of totalsOn(page)) unsettled.add(id);
+    if (hasStay) unsettled.add(stay);
     // There is one cut-out for each kind. Only the second half of one that was cut off can still be to come.
     const isOpen = (want: Target["want"]) => {
       const sent = crops.filter((crop) => crop.want === want);

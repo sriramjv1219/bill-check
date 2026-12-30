@@ -122,6 +122,8 @@ export function FirstLook({
         ? lookProgress(record, pages, checked)
         : null;
   const after = checked?.seen ? afterLooks(record, pages, checked) : null;
+  const isExplained =
+    !!record.noHelp || pages.some(({ leftOut }) => leftOut === "stopped");
   const problems = (
     <>
       <Problems />
@@ -144,24 +146,34 @@ export function FirstLook({
         selectOnLoad
         step={3}
         actions={
-          again ||
-          (looks ? (
-            <p className="text-muted-foreground">{secondLook.still}</p>
+          looks ? (
+            again || <p className="text-muted-foreground">{secondLook.still}</p>
           ) : (
-            <Button size="touch" onClick={() => void check.leaveFirstLook()}>
-              {secondLook.open}
-            </Button>
-          ))
+            <>
+              {again}
+              <Button
+                size="touch"
+                variant={again ? "outline" : "default"}
+                onClick={() => void check.leaveFirstLook()}
+              >
+                {secondLook.open}
+              </Button>
+            </>
+          )
         }
       >
         {problems}
         <LookBox looks={looks} isPart={isPart} asked={asked} />
         {!looks && (
           <>
-            <NotChecked reading={reading} bill={bill} isOpen={isOpen} />
+            <NotChecked
+              reading={reading}
+              bill={bill}
+              isOpen={isOpen || failed}
+            />
             <LooksFailed
               after={after}
-              noHelp={!!record.noHelp}
+              isExplained={isExplained}
               hasPoints={checked.findings.length > 0}
             />
           </>
@@ -207,7 +219,7 @@ export function FirstLook({
               : "some"
         }
         after={after}
-        noHelp={!!record.noHelp}
+        isExplained={isExplained}
         marks={record.marks ?? {}}
         problem={
           <>
@@ -216,7 +228,11 @@ export function FirstLook({
           </>
         }
         notRead={
-          <NotChecked reading={reading} bill={bill} isOpen={!!after?.open} />
+          <NotChecked
+            reading={reading}
+            bill={bill}
+            isOpen={!!after && (after.open || after.failed)}
+          />
         }
         onOpen={({ key }) => setOpen({ at: "point", key })}
         onLines={() => setOpen({ at: "lines" })}
@@ -240,7 +256,9 @@ export function FirstLook({
       )}
       {unreadPdf.length === 0
         ? // F5 Q15: assumed. A photo bill comes here while it is read, or if it was begun before photos were checked.
-          (!photos || !now) && <p>{photos ? words.photos : words.pdf}</p>
+          (!photos || (!now && !canCheck(pages))) && (
+            <p>{photos ? words.photos : words.pdf}</p>
+          )
         : // While the page is still being read as a picture, it is too early to say that it could not be.
           !now && <p>{say.pdfNotChecked(...unreadPdf)}</p>}
       {bill && (
@@ -288,7 +306,7 @@ function NotChecked({
 }: {
   reading: ReadingView;
   bill: Bill | null;
-  /** Every page was read, but rows on them would have to be read again. */
+  /** Every page was read, but rows on them would have to be read again, or that failed. */
   isOpen?: boolean;
 }) {
   const { bill, pages } = reading;

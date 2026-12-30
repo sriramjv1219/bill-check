@@ -40,6 +40,7 @@ export { canCheck, pdfPagesNotRead, toCheckBill } from "./checks/input";
 export {
   amountInQuestion,
   markKeys,
+  marksWithoutPage,
   runChecks,
   type Checked,
 } from "./checks/run";

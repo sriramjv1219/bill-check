@@ -77,6 +77,57 @@ test("5. S49.8 the number of the admission is not where its date is", () => {
   expect(found.map(({ field }) => field)).toEqual(["discharged"]);
 });
 
+test.each([
+  "Admission IP No",
+  "Admission #",
+  "Admission Time",
+  "Admission / Registration No",
+  "Discharge Summary No",
+])("5. S49.8 nor is %s", (label) => {
+  const line = (top: number, ...texts: string[]) => ({
+    top,
+    bottom: top + 1.5,
+    pieces: texts.map((text, i) => ({
+      text,
+      left: 10 + i * 30,
+      right: 30 + i * 30,
+      top,
+      bottom: top + 1.5,
+    })),
+  });
+  const fields = (...lines: unknown[]) =>
+    stayLines({ lines, tables: [] } as never).map(({ field }) => field);
+  expect(fields(line(5, label, "12"), line(8, "Patient", "Test"))).toEqual([]);
+  // These say that they are a date, which nobody could read.
+  for (const own of ["Admission No / Date", "Admission Date & Time"])
+    expect(fields(line(5, own, "IP1 / 0l-x6-2026"))).toEqual(["admitted"]);
+});
+
+const setIn =
+  (records: ReturnType<typeof photoRecord>[]) =>
+  (at: number, change: Partial<TypedLine>, edits: LineEdit[]) => {
+    const line = toBill({ ...newBill("t"), edits }, records, items).pages[0]!
+      .lines[at - 1]!;
+    const done = lineEdit(records[0]!, line, { ...typedOf(line), ...change });
+    if (!("edit" in done)) throw new Error("not a correction");
+    return withEdit(edits, done.edit);
+  };
+
+test("a correction that is taken back is gone, also if a sum worked out another amount since", () => {
+  const records = [
+    photoRecord({
+      rows: [row("Gauze", 5, 11.7, { amount: 63.5 }), row("Cotton", 2, 10)],
+      totals: [{ name: "subtotal", value: 78.5, of: "Pharmacy" }],
+    }),
+  ];
+  const set = setIn(records);
+  const named = set(1, { text: "Gauze swab" }, []);
+  const both = set(2, { rate: "7.50", amount: "15.00" }, named);
+  const one = set(1, { text: "Gauze" }, both);
+  expect(one.map(({ line }) => line)).toEqual([2]);
+  expect(set(2, { rate: "10.00", amount: "20.00" }, one)).toEqual([]);
+});
+
 test("6. a sum that is gone does not come back over an amount that both readers have", () => {
   const records = [
     photoRecord({

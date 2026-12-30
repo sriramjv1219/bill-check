@@ -130,9 +130,18 @@ function sumOf(qtyMilli: number | null, ratePaise: number | null) {
 
 const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 
+/** What a sum changed is always said, with what stands on the paper as we read it. */
+export const workedOutOf = (readAs: Line["readAs"] = {}) =>
+  Object.entries(readAs).map(([name, read]) =>
+    saySecondLook.workedOut(
+      capital(figures[name as LineFigure]),
+      read === null ? null : name === "qty" ? quantity(read) : rupees(read),
+    ),
+  );
+
 /** 2 × ₹12.00, amount not clear */
 function Details({
-  line: { qtyMilli, ratePaise, notClear, corrected, readAs = {} },
+  line: { qtyMilli, ratePaise, notClear, corrected, readAs },
 }: {
   line: Line;
 }) {
@@ -143,13 +152,7 @@ function Details({
   ]
     .filter(Boolean)
     .join(", ");
-  // What a sum changed is always said, with what stands on the paper as we read it.
-  const changed = Object.entries(readAs).map(([name, read]) =>
-    saySecondLook.workedOut(
-      capital(figures[name as LineFigure]),
-      read === null ? null : rupees(read),
-    ),
-  );
+  const changed = workedOutOf(readAs);
   return (
     (text || changed.length > 0) && (
       <div className="text-muted-foreground tabular-nums">

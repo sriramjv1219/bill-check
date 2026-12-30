@@ -130,6 +130,7 @@ function checkLine(
     ],
     ...(isUnplaced && { unplaced: true }),
     corrected: !!line.corrected,
+    ...(line.readAs && { readAs: line.readAs }),
   };
 }
 
@@ -315,6 +316,11 @@ export function toCheckBill(
   const totals = Object.fromEntries(
     Object.entries(bill.totals).map(([name, { value }]) => [name, value]),
   );
+  const totalsReadAs = Object.fromEntries(
+    Object.entries(bill.totals).flatMap(([name, { readAs }]) =>
+      readAs === undefined ? [] : [[name, readAs]],
+    ),
+  );
   const totalPages: CheckBill["totalPages"] = {};
   for (const { number, page } of pages)
     for (const [name, text] of Object.entries(page?.totals ?? {}))
@@ -331,6 +337,7 @@ export function toCheckBill(
     subtotals: subtotalsOf(pages, lines),
     totals,
     totalPages,
+    ...(Object.keys(totalsReadAs).length && { totalsReadAs }),
     discountBasisPoints:
       percents.size === 1 && percent ? Math.round(Number(percent) * 100) : null,
     partDiscount:
