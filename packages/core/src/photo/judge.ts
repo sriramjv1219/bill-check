@@ -9,6 +9,7 @@ import {
 import { rulesFile } from "../checks/rules";
 import { placeOf } from "../checks/shared";
 import type { CheckBill, CheckId, Finding, NotRun } from "../checks/types";
+import { toMoney } from "../device-reading/figures";
 import settings from "../data/reading.json" with { type: "json" };
 import type { Items } from "../items";
 import type { BillRecord, LookTarget, PageRecord } from "../reading";
@@ -18,7 +19,8 @@ import { guard } from "./guard";
 import { figureOf, matchRows } from "./match-ai";
 import { needsOf, rowOfLine, type Need, type NeedName } from "./needs";
 import { strengthOf } from "./strength";
-import type { SeenPage, SeenRow } from "./types";
+import { isSameHeading, sameNumber } from "./drafts";
+import type { SeenPage, SeenRow, SeenTotal } from "./types";
 import { pairsOf, versionsOf, worstOf } from "./versions";
 import { seeBill } from "./whole-bill";
 
@@ -149,6 +151,42 @@ function confirmation({ looks = [] }: BillRecord, row: SeenRow) {
     : "different";
 }
 
+/** The same for a total. An answer without it says nothing about it: then the point is only not confirmed. */
+function totalConfirmation({ looks = [] }: BillRecord, total: SeenTotal) {
+  const look = looks.find(
+    ({ why, ids, state }) =>
+      why === "confirm" && ids.includes(total.id) && state !== "sent",
+  );
+  if (!look) return null;
+  const { name, of, part, figure } = total;
+  const {
+    totals = {},
+    parts = [],
+    subtotals = [],
+    receipts = [],
+  } = look.reading ?? {};
+  const read =
+    name === "subtotal"
+      ? subtotals
+          .filter(({ section }) => isSameHeading(section ?? "", of ?? ""))
+          .map(({ amount }) => amount)
+      : name === "receipt"
+        ? receipts
+            .filter(({ ref }) => sameNumber(ref ?? "") === sameNumber(of ?? ""))
+            .map(({ amount }) => amount)
+        : [
+            ...(part ? [] : [totals[name] ?? null]),
+            ...parts.flatMap((one) => (one.name === name ? one.amount : [])),
+          ];
+  const printed = read.flatMap((text) => toMoney(text) ?? []);
+  if (!printed.length) return "missing";
+  return printed.some(
+    (paise) => Math.abs(paise) === Math.abs(figure.value ?? NaN),
+  )
+    ? "same"
+    : "different";
+}
+
 /** Two readings can make one point in two ways, such as 6 or 7 days. Only the first of them counts. */
 const oneOfEach = (findings: Finding[]) =>
   findings.filter(
@@ -238,9 +276,13 @@ export function judge(
     // A point follows its weakest page.
     if (!needs.some(({ photo }) => photo)) return soft("shown");
     const rows = finding.lineIds.map((id) => rowOfLine(seen, id));
-    const said = rows
-      .filter(({ exact }) => !exact)
-      .map((row) => confirmation(record, row));
+    const said = rows.length
+      ? rows
+          .filter(({ exact }) => !exact)
+          .map((row) => confirmation(record, row))
+      : needs.flatMap(({ total, photo }) =>
+          total && photo ? [totalConfirmation(record, total)] : [],
+        );
     const isConfirmed = said.length > 0 && said.every((one) => one === "same");
     if (said.includes("different")) return soft("dropped");
     if (finding.checkId === "CAL-01") {

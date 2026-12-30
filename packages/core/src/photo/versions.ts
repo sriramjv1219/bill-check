@@ -229,9 +229,19 @@ export function pairsOf(pages: SeenPage[]): SeenPage[][] {
     Math.min(...(canBe(rate) as number[]));
   const highest = ({ figures: { rate } }: SeenRow) =>
     Math.max(...(canBe(rate) as number[]));
-  for (const [i, a] of rows.entries())
-    for (const b of rows.slice(i + 1)) {
-      if (!isOpen(a) && !isOpen(b)) continue;
+  /** The rows by each name that they can have. Only those that share one are compared. */
+  const byName = new Map<string, number[]>();
+  for (const [i, row] of rows.entries())
+    for (const name of new Set(canBe(row.text).map(sameName)))
+      byName.set(name, [...(byName.get(name) ?? []), i]);
+  const open = rows.map(isOpen);
+  for (const [i, a] of rows.entries()) {
+    const others = new Set(
+      canBe(a.text).flatMap((name) => byName.get(sameName(name)) ?? []),
+    );
+    for (const at of [...others].sort((one, other) => one - other)) {
+      if (at <= i || (!open[i] && !open[at])) continue;
+      const b = rows[at]!;
       if (!twice.has(a.id) && !twice.has(b.id)) {
         const shared = sharedOf(a, b, ["from", "to", ...together]);
         if (shared?.from) {
@@ -263,5 +273,6 @@ export function pairsOf(pages: SeenPage[]): SeenPage[][] {
         }),
       );
     }
+  }
   return [withChanged(pages, twice), withChanged(pages, rates)];
 }

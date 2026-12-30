@@ -307,6 +307,64 @@ describe("S51.7 Likely error, only when the photo test is passed", () => {
   });
 });
 
+describe("S51.7 the last figures of the bill are confirmed too", () => {
+  const rows = [
+    row("Syringe", 3, 40),
+    ...others,
+    row("Cotton Roll", 7, 131.3, { serial: 9 }),
+  ];
+  const sum = rows.reduce((all, { amount }) => all + amount!, 0);
+  // The balance is 137 more than what is left after the advance.
+  const pages = [
+    {
+      rows,
+      totals: [
+        total("subtotal", sum, { of: "Pharmacy" }),
+        total("gross", sum),
+        total("net", sum),
+        total("credited", 500),
+        total("balance", sum - 500 + 137),
+      ],
+    },
+  ];
+  const text = (value: number) => value.toFixed(2);
+  const all = {
+    net: text(sum),
+    credited: "500.00",
+    balance: text(sum - 500 + 137),
+  };
+  const after = (totals: Record<string, string>) => {
+    const [first] = judged(pages, {}, true).evidence.toConfirm;
+    expect(first).toMatchObject({ want: "totals", why: "confirm" });
+    const looks = [
+      {
+        ...first!,
+        ...{ look: "again" as const, file: 0, at: 1, around: [] },
+        state: "read" as const,
+        reading: readOf([], { totals }),
+      },
+    ];
+    const { findings, unconfirmed } = judged(pages, { looks }, true);
+    return [
+      findings.map((one) => `${one.checkId} ${one.class}`),
+      unconfirmed.map(({ checkId }) => checkId),
+    ];
+  };
+
+  test("the same again: Likely error", () => {
+    expect(after(all)).toEqual([["CAL-07 likely_error"], []]);
+  });
+  test("another figure: could not confirm", () => {
+    expect(after({ ...all, balance: text(sum - 500) })).toEqual([
+      [],
+      ["CAL-07"],
+    ]);
+  });
+  test("an answer without the figure confirms nothing, and speaks against nothing", () => {
+    expect(after({ net: all.net })).toEqual([["CAL-07 worth_asking"], []]);
+  });
+});
+
 describe("S49.1 what is doubtful on a page that the phone read", () => {
   const doubts = (page: MadeUpPage) => judged([page]).evidence.pages.get(1)!;
 

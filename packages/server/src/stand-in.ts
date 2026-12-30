@@ -225,7 +225,11 @@ export function toPage(key: Key, page: number): ReadPage {
           key.lines.findLast((line) => line.section === section)?.page === page,
       )
       .map(([section, amount]) => ({ section, amount: money(amount) })),
-    discountPercent: null,
+    // "Less: Discount (10%)"
+    discountPercent:
+      last && key.totals.discount_percent
+        ? `${key.totals.discount_percent as number}%`
+        : null,
     totals: last
       ? Object.fromEntries(
           names.flatMap(([from, to]) => {
