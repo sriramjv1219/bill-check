@@ -11,7 +11,7 @@
     "admitted": "2026-03-02",
     "discharged": "2026-03-06",
     "nights": 4,
-    "mrp_printed": false,
+    "mrp_printed": true,
     "bill_type": "final",
     "bill_date": null
   },
@@ -51,15 +51,28 @@
       "end_date": "2026-03-12",
       "no": 3,
       "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Normal Saline 500ml",
+      "qty": 1,
+      "rate": 4000,
+      "amount": 4000,
+      "mrp": 4500,
+      "date": "2026-03-03",
+      "end_date": "2026-03-03",
+      "no": 4,
+      "page": 1
     }
   ],
   "subtotals": {
     "Room charges": 2000000,
-    "Investigations": 70000
+    "Investigations": 70000,
+    "Pharmacy": 4000
   },
   "totals": {
-    "gross": 2070000,
-    "net": 2070000,
+    "gross": 2074000,
+    "net": 2074000,
     "receipts": [
       {
         "no": "R901",
@@ -73,7 +86,7 @@
       }
     ],
     "advance_credited": 1500000,
-    "balance": 570000
+    "balance": 574000
   },
   "expected_findings": [],
   "may_also_flag": [],

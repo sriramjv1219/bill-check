@@ -424,7 +424,7 @@ def bills():
     yield B("half-day-at-half-rate", "The last day at half the rate. A part of a day, not a change of rate.", stay)
     outside = ("Investigations", [L("Complete Blood Count", 1, 42000, 9), L("Serum Creatinine", 1, 28000, 10)])
     yield B("most-dates-outside", "Both dated tests and nothing else stand outside the stay, against one inside. The dates of the stay are doubted: no LOS-03.",
-            [("Room charges", [L("Private Ward Bed", 4, 500000, None)]), outside], not_run=["LOS-03"])
+            [("Room charges", [L("Private Ward Bed", 4, 500000, None)]), outside, ("Pharmacy", [L("Normal Saline 500ml", 1, 4000, 1, mrp=4500)])], not_run=["LOS-03"])
 
     # advances
     yield B("advance-refund-receipt", "A refund stands among the receipts, and less is credited than they add up to. CAL-06 must not run.",

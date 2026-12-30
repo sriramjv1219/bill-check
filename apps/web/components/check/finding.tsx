@@ -134,7 +134,7 @@ export function FindingScreen({
                       {quantity(line.qtyMilli)} × {rupees(line.ratePaise)}
                     </p>
                   )}
-                  {(line.from !== null || line.mrpPaise !== null) && (
+                  {(line.from !== null || !!line.mrpPaise) && (
                     <p className="text-muted-foreground tabular-nums">
                       {[
                         line.from &&
@@ -142,8 +142,7 @@ export function FindingScreen({
                             day(line.from),
                             line.to && day(line.to),
                           ),
-                        line.mrpPaise !== null &&
-                          words.lineMrp(rupees(line.mrpPaise)),
+                        !!line.mrpPaise && words.lineMrp(rupees(line.mrpPaise)),
                       ]
                         .filter(Boolean)
                         .join(" · ")}

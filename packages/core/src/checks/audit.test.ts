@@ -32,6 +32,15 @@ const room = (at: number, itemId: string, days: number, ratePaise: number) =>
   });
 
 describe("S41.6 no check is silent", () => {
+  test("a subtotal that belongs to no section of the rows lists CAL-02", () => {
+    expect(
+      reasons("CAL-02", {
+        lines: [line()],
+        subtotals: [{ section: null, paise: 1000, page: 1 }],
+      }),
+    ).toEqual(["not_printed"]);
+  });
+
   test("a bill with no subtotals lists CAL-02", () => {
     expect(reasons("CAL-02", { lines: [line()] })).toEqual(["not_printed"]);
   });
@@ -67,8 +76,24 @@ test("S39.5 a bill headed Interim Bill is an interim bill", () => {
     ).page.header?.billType ?? null;
   expect(read("Interim Bill")).toBe("interim");
   expect(read("IP INTERIM BILL")).toBe("interim");
-  for (const other of ["Final Bill", "Previous interim bill paid"])
+  for (const other of [
+    "Final Bill",
+    "Previous interim bill paid",
+    "Interim Bill:",
+  ])
     expect(read(other), other).not.toBe("interim");
+  // A cell of the table, and a title beside "Final Bill", make no interim bill.
+  const typed = (...lines: (string | Record<string, string>)[]) =>
+    readPdfPage(
+      pageOf([...lines, { no: "1", name: "Dressing", amount: "500.00" }]),
+      firstPage,
+    ).page.header?.billType ?? null;
+  const heading = { no: "#", name: "Particulars", amount: "Amount" };
+  expect(typed("Final Bill", "Interim Bill", heading)).toBe("final");
+  expect(typed(heading, "Interim Bill")).not.toBe("interim");
+  expect(typed(heading, { name: "Interim Bill", amount: "20.00" })).not.toBe(
+    "interim",
+  );
 });
 
 const vague = (at: number, text: string, changes: Partial<CheckLine> = {}) =>

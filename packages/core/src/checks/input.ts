@@ -307,7 +307,9 @@ export function toCheckBill(
     admitted: bill.admitted?.value ?? null,
     discharged: bill.discharged?.value ?? null,
     billDate: header.flatMap(({ billDate }) => billDate ?? [])[0] ?? null,
-    billType: header.flatMap(({ billType }) => billType ?? [])[0] ?? null,
+    billType: header.some(({ billType }) => billType === "final")
+      ? "final"
+      : (header.flatMap(({ billType }) => billType ?? [])[0] ?? null),
     datesCorrected:
       record.corrected?.admitted !== undefined ||
       record.corrected?.discharged !== undefined,

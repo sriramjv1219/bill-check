@@ -96,14 +96,16 @@ function blocked(
 /** CAL-02: the rows of a printed section against its subtotal. */
 export const cal02: Check = (bill, { allowancePaise }) => {
   const result = nothing();
-  if (!bill.subtotals.length) return cannot("not_printed");
+  // A total for several sections is not a section of its own.
   const sections = new Set(
-    bill.subtotals.flatMap(({ section }) => section ?? []),
+    bill.subtotals
+      .flatMap(({ section }) => section ?? [])
+      .filter((section) => bill.lines.some((line) => line.section === section)),
   );
+  // With no subtotal that belongs to rows, nothing is compared.
+  if (!sections.size) return cannot("not_printed");
   const nested = inGroupTotal(bill);
   for (const section of sections) {
-    // A total for several sections is not a section of its own.
-    if (!bill.lines.some((line) => line.section === section)) continue;
     const lines = bill.lines.filter((line) => line.section === section);
     const subtotal = bill.subtotals.find((one) => one.section === section)!;
     const reason = blocked(bill, section, nested);

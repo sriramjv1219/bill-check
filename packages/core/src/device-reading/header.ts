@@ -38,9 +38,27 @@ function valueOf(rest: string, line: Line, at: number, below?: Line) {
   );
 }
 
-/** A title that says by itself that the bill is for a part of the stay. */
-const interimTitle =
-  /^\W*(?:(?:in-?patient|ip)\s+)?interim\s+(?:bill|invoice)(?:\s+of\s+supply)?\W*$/i;
+/**
+ * A title that says by itself what the bill is. A label such as "Interim Bill:", or a cell beside another, is no title.
+ */
+const titleOf = (kind: "interim" | "final") =>
+  new RegExp(
+    `^\\s*(?:(?:in-?patient|ip)\\s+)?${kind}\\s+(?:bill|invoice)(?:\\s+of\\s+supply)?\\s*$`,
+    "i",
+  );
+
+/** Whether such a title stands alone on a line above the table. */
+function isTitled({ lines, tables }: Layout, kind: "interim" | "final") {
+  const table = tables.find(({ from }) => from > 0);
+  const end = table ? table.from - table.heading : lines.length;
+  const title = titleOf(kind);
+  return lines
+    .slice(0, Math.min(end, 8))
+    .some(
+      ({ pieces, top }) =>
+        top < 25 && pieces.length === 1 && title.test(pieces[0]!.text),
+    );
+}
 
 /** Where the time begins behind a date: "02-10-2026 (10:30 AM)", "- 10:30", "at 10.30". A second date is no time. */
 const timeBehind =
@@ -147,21 +165,21 @@ export function readHeader(
         if (value && fits) found[field] = value;
         break;
       }
-  const titled = lines.some(({ pieces, top }) =>
-    pieces.some(({ text }) => top < 25 && interimTitle.test(text)),
-  );
-  const type = found.billType?.toLowerCase() ?? (titled ? "interim" : "");
+  const said = found.billType?.toLowerCase() ?? "";
+  // "Final" wins: a bill read as interim by mistake would end its stay too early.
+  const billType =
+    said.includes("final") || isTitled(layout, "final")
+      ? "final"
+      : said.includes("interim") || isTitled(layout, "interim")
+        ? "interim"
+        : null;
   const header: Header = {
     hospital: hospitalOf(layout),
     city: null,
     admitted: found.admitted ? justDate(found.admitted) : null,
     discharged: found.discharged ? justDate(found.discharged) : null,
     billDate: found.billDate ? justDate(found.billDate) : null,
-    billType: type.includes("interim")
-      ? "interim"
-      : type.includes("final")
-        ? "final"
-        : null,
+    billType,
   };
   const known = Object.values(header).some(Boolean);
   return {
