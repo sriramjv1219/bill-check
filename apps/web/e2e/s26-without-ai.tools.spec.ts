@@ -274,6 +274,6 @@ test("S26.10 AI is off: a PDF, a good and a poor photo each reach a result", asy
   const pages = await pagesNow(page);
   expect(pages[0]!.results.O1).toEqual({ ok: true, why: null });
   for (const { results } of pages.slice(2)) expect(results.P1!.ok).toBe(true);
-  await expect(page.getByText(firstLook.photos)).toBeVisible();
+  await expect(page.getByText(firstLook.mixed)).toBeVisible();
   takeSent(watch, baseURL!);
 });
