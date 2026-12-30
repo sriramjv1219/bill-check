@@ -1,6 +1,6 @@
 # F5 open questions
 
-Written while the founder was away, from 30 December 2026. Each is decided the way Claude would recommend. If two choices are equally good, the one that shows a family less is taken. The questions that matter most to families come first. **Only Q2 is answered. None of the others is approved.** Which of them are already built is in "Progress" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
+Written while the founder was away, from 30 December 2026. Each is decided the way Claude would recommend. If two choices are equally good, the one that shows a family less is taken. The questions that matter most to families come first. **Only Q1 and Q2 are answered. None of the others is approved.** Which of them are already built is in "Progress" of [F5-trust-a-photo.md](F5-trust-a-photo.md).
 
 "Small" means one setting, sentence or function. "Medium" means one function and several tests. "Large" means more than one part of the app.
 
@@ -28,7 +28,7 @@ Approved sentences are used exactly as they are. These are new. All are in `pack
 - **Choice:** (a). They name a place, not a mistake by anyone. "Worked out from the other figures" is not the approved "worked out from the total", because a total can be worked out from rows, a percentage or receipts.
 - **What a family would see with (b):** only other words.
 - **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** answered by the founder on 30 December 2026: (a), use these sentences.
 
 ## Q2. A bill that is partly PDF and partly photo: does it get points?
 

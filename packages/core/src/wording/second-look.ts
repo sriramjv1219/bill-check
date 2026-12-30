@@ -3,7 +3,7 @@ import type { TotalName } from "../schema";
 import type { Unconfirmed } from "../photo/judge";
 
 // The words of a bill that was read from photos: the first look, and what could not be confirmed. Those of the approved
-// mockup are used as they are. The rest are drafts: see Q1 in docs/features/F5-open-questions.md.
+// mockup are used as they are. The founder approved the rest on 30 December 2026: see Q1 in docs/features/F5-open-questions.md.
 
 export const secondLook = {
   reading: "Reading some rows again",
@@ -28,7 +28,7 @@ export const secondLook = {
   notFinished: "We could not finish checking the photos",
   fromPhotos:
     'This bill was read from photos, so every point says "Worth asking".',
-  // F5 Q1: assumed.
+  // F5 Q1: approved by the founder on 30 December 2026.
   someFromPhotos:
     'Some pages of this bill were read from photos. Points from those pages say "Worth asking".',
   // The approved sentence goes on with ", the letters and the summary". F6 brings that back.

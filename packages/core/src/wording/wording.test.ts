@@ -105,7 +105,7 @@ test("S53.1 S53.2 S53.3 S53.7 S52.4 S52.5 the first look of photos has exactly t
     notFinished: "We could not finish checking the photos",
     fromPhotos:
       'This bill was read from photos, so every point says "Worth asking".',
-    // F5 Q1: assumed, down to the end.
+    // F5 Q1: approved by the founder on 30 December 2026, down to the end.
     someFromPhotos:
       'Some pages of this bill were read from photos. Points from those pages say "Worth asking".',
     leftOut: "These are left out of the points above.",

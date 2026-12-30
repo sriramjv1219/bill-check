@@ -100,7 +100,7 @@ export const checkScreen = {
     part_discount: "A discount covers only part of the bill.",
     hours: "The charge is counted in hours or part days, not whole days.",
     figure_not_read: "A figure that this needs could not be read.",
-    // F5 Q1: assumed.
+    // F5 Q1: approved by the founder on 30 December 2026.
     unplaced_figure: "A figure on the row belongs to no column that we know.",
     nested_subtotals: "The subtotals on this bill stand inside one another.",
     payments_unclear:
