@@ -79,8 +79,8 @@ describe("S46.2 S46.3 the totals of a page", () => {
       "staff discount: 3 read_twice",
     ]);
     expect(read("9.00")).toEqual([
-      "hospital discount: 5 read_once",
-      "staff discount: 3 read_once",
+      "hospital discount: 5 disputed",
+      "staff discount: 3 disputed",
     ]);
     expect(
       totals(parts.slice(0, 1), whole({ totals: { discount: "5.00" } })),

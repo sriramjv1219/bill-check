@@ -60,6 +60,8 @@ export type Line = {
   printed?: Pick<ReadRow, "from" | "to" | "mrp" | "discount" | "tax">;
   /** Its place on the page, from 1. */
   place: number;
+  /** On a photo: which row it is, and its figures as they were read, before any sum changed them. */
+  row?: LineEdit["row"];
   /** Only for a line that the family set right: what had been read. */
   corrected?: Pick<Line, "text" | "qtyMilli" | "ratePaise" | "amountPaise">;
 };
@@ -130,7 +132,13 @@ function isClear(figure: Figure<unknown>): boolean {
   if (isTrusted(figure)) return true;
   return (
     figure.trust !== "disputed" &&
-    figure.votes.every(({ reader }) => reader.startsWith("ai"))
+    // Worked out, and by nobody read.
+    figure.readAs === undefined &&
+    // What the phone did not see says nothing against it. If nobody could read it, the phone could not either.
+    figure.votes.every(
+      ({ reader, value }) =>
+        reader.startsWith("ai") || (value === null && figure.value !== null),
+    )
   );
 }
 
@@ -164,6 +172,7 @@ function fromPhoto(page: SeenPage, items: Items): Rows {
           (name) => figures[name] && !isClear(figures[name]),
         ),
         ...(Object.keys(readAs).length && { readAs }),
+        ...(row.read && { row: { id: row.id, ...row.read } }),
       };
     }),
     unread: page.gaps
@@ -173,10 +182,18 @@ function fromPhoto(page: SeenPage, items: Items): Rows {
   };
 }
 
-function photoTotals({ totals }: SeenPage): PageTotals {
+function photoTotals({ totals }: SeenPage, byAi: boolean): PageTotals {
+  /** AI read the whole page without it, and only one reader of the phone has it. */
+  const isAlone = ({ votes }: Figure<number>) =>
+    byAi && votes.filter(({ value }) => value !== null).length < 2;
   const found = totals.flatMap(
     ({ name, part, figure }): Found<Shown<number>>[] =>
-      name === "subtotal" || name === "receipt" || figure.value === null
+      name === "subtotal" ||
+      name === "receipt" ||
+      figure.value === null ||
+      (isAlone(figure) &&
+        !isTrusted(figure) &&
+        !figure.votes.some(({ reader }) => reader.startsWith("ai")))
         ? []
         : [
             {
@@ -445,7 +462,7 @@ export function toBill(
         ),
       }),
       ...(photo
-        ? photoTotals(photo)
+        ? photoTotals(photo, !!page.results.O3?.ok)
         : read
           ? totalsOnPage(read)
           : { totals: {}, parts: [] }),

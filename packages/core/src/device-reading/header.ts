@@ -148,6 +148,24 @@ function pageNumber(lines: Line[]) {
   return { printedPage: null, printedPages: null };
 }
 
+/** The lines with the stay dates, each with the line below it if the date stands there. */
+export const stayLines = ({ lines }: Layout): Line[][] =>
+  lines.flatMap((line, i) =>
+    line.pieces.flatMap(({ text }, at) => {
+      const start = labels
+        .filter(([field]) => field === "admitted" || field === "discharged")
+        .map(([, label]) => label.exec(text)?.[0])
+        .find((found) => found !== undefined);
+      if (start === undefined) return [];
+      const rest = text.slice(start.length).trim();
+      const isBeside = justDate(valueOf(rest, line, at)) !== null;
+      const below = lines[i + 1];
+      if (isBeside) return [[line]];
+      // A date that nobody could read is still beside its label or below it.
+      return [below ? [line, below] : [line]];
+    }),
+  );
+
 export function readHeader(
   layout: Layout,
 ): Pick<ReadPage, "header" | "billNumber" | "printedPage" | "printedPages"> {

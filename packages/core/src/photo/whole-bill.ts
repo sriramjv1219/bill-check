@@ -58,6 +58,8 @@ const valueOf = (row: SeenRow, name: "qty" | "rate" | "amount") => {
 function fixedRows(
   { edits = [] }: BillRecord,
   records: PageRecord[],
+  /** Before and after the sums. */
+  seen: SeenPage[],
   pages: SeenPage[],
   items: Items,
 ): Fixed {
@@ -69,6 +71,20 @@ function fixedRows(
     const page = pages[at];
     // F5 Q16: assumed. If the line is read differently since, what the family typed is dropped.
     if (!page?.photo || sourceOf(records[at]!) !== edit.was.source) continue;
+    if (edit.row) {
+      // The sums can work out a figure after another line was set right. So the row is known by what was read.
+      const { id, ...read } = edit.row;
+      const row = seen[at]!.rows.find((one) => one.id === id);
+      if (
+        row &&
+        nameOfRow(row, items) === edit.was.text &&
+        (["qtyMilli", "ratePaise", "amountPaise"] as const).every(
+          (name) => row.read![name] === read[name],
+        )
+      )
+        fixed.set(id, edit);
+      continue;
+    }
     const isIt = (row: SeenRow | undefined) =>
       !!row &&
       nameOfRow(row, items) === edit.was.text &&
@@ -100,9 +116,19 @@ export function seeBill(
       (name) => !!items.find(name),
     );
     before = page.section;
-    return page;
+    return {
+      ...page,
+      rows: page.rows.map((row) => ({
+        ...row,
+        read: {
+          qtyMilli: valueOf(row, "qty"),
+          ratePaise: valueOf(row, "rate"),
+          amountPaise: valueOf(row, "amount"),
+        },
+      })),
+    };
   });
   const settled = settleBill(seen);
-  const fixed = fixedRows(bill, records, settled, items);
+  const fixed = fixedRows(bill, records, seen, settled, items);
   return fixed.size ? settleBill(seen, fixed) : settled;
 }

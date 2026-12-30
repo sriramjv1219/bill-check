@@ -80,6 +80,7 @@ export function lineEdit(
       file: page.file,
       at: page.at,
       line: line.place,
+      ...(line.row && { row: line.row }),
       was: {
         source: sourceOf(page),
         text: read.text,
@@ -102,11 +103,16 @@ const isAsRead = ({ was, ...typed }: LineEdit) =>
   typed.ratePaise === was.ratePaise &&
   typed.amountPaise === was.amountPaise;
 
+/** On a photo the place of a line can change, such as when a sum takes a row out above it. The row itself stays. */
+const isSameLine = (one: LineEdit, other: LineEdit) =>
+  one.file === other.file &&
+  one.at === other.at &&
+  (one.row && other.row
+    ? one.row.id === other.row.id
+    : one.line === other.line);
+
 /** The new edit takes the place of an older one of the same line. One that changes nothing is not kept. */
 export const withEdit = (edits: LineEdit[], edit: LineEdit): LineEdit[] => [
-  ...edits.filter(
-    ({ file, at, line }) =>
-      file !== edit.file || at !== edit.at || line !== edit.line,
-  ),
+  ...edits.filter((one) => !isSameLine(one, edit)),
   ...(isAsRead(edit) ? [] : [edit]),
 ];

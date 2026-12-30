@@ -1,7 +1,12 @@
 import { toBill, type Bill, type Line } from "../bill";
 import { toBreakdown } from "../breakdown";
-import { toMoney, toQuantity } from "../device-reading/figures";
-import { asRead } from "../photo/as-read";
+import {
+  isNothing,
+  timeUnitOf,
+  toMoney,
+  toQuantity,
+} from "../device-reading/figures";
+import { asRead, hasNotes } from "../photo/as-read";
 import type { SeenPage } from "../photo/types";
 import { seeBill } from "../photo/whole-bill";
 import type { ReadPage, ReadRow, TotalName } from "../schema";
@@ -13,8 +18,7 @@ import type { CheckBill, CheckLine, Less } from "./types";
 
 /** "5%" or "10.00". */
 function lessOf(text: string | null | undefined): Less | null {
-  // Nothing, a dash or zero takes nothing off.
-  if (!text || /^([\s0.,%()₹*/\-–—]|rs\.?|inr|nil)*$/i.test(text)) return null;
+  if (!text || isNothing(text)) return null;
   const percent = /^(\d{1,2}(?:\.\d{1,2})?)\s*%$/.exec(text.trim())?.[1];
   if (percent) return { basisPoints: Math.round(Number(percent) * 100) };
   const money = toMoney(text);
@@ -85,14 +89,8 @@ function unreadOnRow(line: Line, rows: ReadRow[]): ("qty" | "rate")[] {
   ];
 }
 
-/** "12 half days" is no quantity that can be counted, but it says what it is counted in. */
 const timeUnit = (rows: ReadRow[]) =>
-  rows
-    .flatMap(
-      ({ qty }) =>
-        /(half[\s-]*days?|hours?|hrs?)\b/i.exec(qty ?? "")?.[0] ?? [],
-    )
-    .at(0) ?? null;
+  rows.flatMap(({ qty }) => timeUnitOf(qty) ?? []).at(0) ?? null;
 
 function checkLine(
   line: Line,
@@ -101,7 +99,7 @@ function checkLine(
   rows: ReadRow[],
   isUnplaced: boolean,
 ): CheckLine {
-  const item = line.itemId ? items.find(line.text) : null;
+  const item = line.itemId ? items.byId(line.itemId) : null;
   const { printed } = line;
   const mrpPaise = toMoney(printed?.mrp ?? null);
   return {
@@ -287,7 +285,7 @@ export function toCheckBill(
       page: photo ? asRead(photo, page, items) : pageOf(page),
       isPhoto: !!photo,
       // The readers of the phone note what was paid. AI does not.
-      byAi: !!page.ai && !(photo && page.photo?.notes),
+      byAi: !!page.ai && !(photo && hasNotes(page)),
     };
   });
   const lines = bill.pages.flatMap((page) => {

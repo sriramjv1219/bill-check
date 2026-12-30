@@ -120,6 +120,13 @@ export type LineEdit = {
   file: number;
   at: number;
   line: number;
+  /** On a photo: which row it is, whatever stands above it now, and its figures before any sum changed them. */
+  row?: {
+    id: string;
+    qtyMilli: number | null;
+    ratePaise: number | null;
+    amountPaise: number | null;
+  };
   was: {
     source: PageSource;
     text: string;

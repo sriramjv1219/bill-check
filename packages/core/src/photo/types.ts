@@ -64,6 +64,8 @@ export type SeenRow = {
   leftOver: boolean;
   /** Two readings agree on the printed row number. */
   serialTwice: boolean;
+  /** What the readings say together, before any sum changes it. */
+  read?: Pick<LineEdit, "qtyMilli" | "ratePaise" | "amountPaise">;
   /** Only for a row that the family set right. */
   fixed?: Pick<LineEdit, "text" | "qtyMilli" | "ratePaise" | "amountPaise"> & {
     was: Omit<LineEdit["was"], "source">;

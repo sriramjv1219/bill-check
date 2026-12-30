@@ -51,6 +51,10 @@ const sums = {
   paiseOf: (text: string) => toMoney(text)!,
 };
 
+/** The readers of the phone noted what the page says of tax and payments. Not if they could not read the page. */
+export const hasNotes = ({ results, photo }: PageRecord) =>
+  !!results.O1?.ok && !!photo?.notes?.length;
+
 /** F5 Q14: assumed. What one reader noted about payments, tax or discounts is enough to hold a check back. */
 function notesOf(
   notes: NonNullable<PhotoReading["notes"]>,
@@ -108,7 +112,10 @@ export function asRead(
           admitted: page.admitted.value,
           discharged: page.discharged.value,
           billDate: page.billDate.value,
-          billType: page.billType.value,
+          // As on one page: "final" wins, because a bill taken for an interim one would end its stay too early.
+          billType: page.billType.votes.some(({ value }) => value === "final")
+            ? "final"
+            : page.billType.value,
         }
       : null,
     billNumber: null,
@@ -137,6 +144,6 @@ export function asRead(
       afterRow: rows.findIndex(({ id }) => id === after) + 1,
       reason: reason === "language" ? "language" : "blurred",
     })),
-    ...notesOf(notes, !!record.ai && !record.photo?.notes),
+    ...notesOf(notes, !!record.ai && !hasNotes(record)),
   };
 }

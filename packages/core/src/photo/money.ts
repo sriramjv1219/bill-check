@@ -22,8 +22,10 @@ export type Change =
   | { do: "remove"; id: string }
   | { do: "total"; ids: string[]; paise: number; sure: boolean };
 
-const canChange = (row: SeenRow) =>
-  !row.exact && row.figures.amount?.trust !== "corrected";
+/** What the family set right is theirs, also if it was only the name. */
+const canChange = (row: SeenRow) => !row.exact && !row.fixed;
+const nameOf = ({ fixed, text }: SeenRow) =>
+  letters(fixed?.text ?? text.value ?? "");
 
 const areTrusted = (figures: (Money | undefined)[]) =>
   // F5 Q3: assumed. A figure that is worked out from one that nobody can be sure of is not sure either.
@@ -140,7 +142,7 @@ function isAgain(row: SeenRow, above: SeenRow | undefined) {
   );
   return (
     same &&
-    letters(row.text.value ?? "") === letters(above.text.value ?? "") &&
+    nameOf(row) === nameOf(above) &&
     row.from.value === above.from.value &&
     row.to.value === above.to.value &&
     (row.serial === null ||

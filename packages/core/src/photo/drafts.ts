@@ -1,6 +1,6 @@
 import { alike } from "../device-reading/columns";
 import { isForeign, shown } from "../device-reading/compare";
-import { toMoney } from "../device-reading/figures";
+import { timeUnitOf, toMoney, toQuantity } from "../device-reading/figures";
 import { isSection, simple } from "../device-reading/labels";
 import type { PhotoReading } from "../device-reading/read-photo";
 import type {
@@ -12,9 +12,9 @@ import type {
   VotedRow,
   VotedTotal,
 } from "../schema";
-import { figureOf, letters, matchRows } from "./match-ai";
+import { figureOf, isSameRow, letters, matchRows } from "./match-ai";
 import type { AiReading, Figure, Gap, SeenRow, SeenTotal } from "./types";
-import { exact, resolve } from "./votes";
+import { exact, resolve, voices } from "./votes";
 
 // Puts what AI saw beside what the readers of the phone saw: rows and totals, each with a vote of every reading.
 // Nothing is decided here. That is resolve().
@@ -30,7 +30,7 @@ type Draft = Omit<
   to: Vote<IsoDate>[];
   numbers: Partial<Record<FigureField, Vote<number | string>[]>>;
   /** The row number as each reading has it. */
-  serials: number[];
+  serials: Vote<number>[];
   /** Only the readers of the phone saw it, and it is in a language that they cannot read. */
   foreign: boolean;
 };
@@ -39,6 +39,9 @@ const fields = ["qty", "rate", "mrp", "discount", "tax", "amount"] as const;
 
 const digits = (text: string) => text.replace(/\D/g, "");
 const isKnownHeading = (name: string) => isSection(name, [], false);
+/** Two letters that a reader takes for one: "Roorn" is "Room". */
+const withoutPairs = (word: string) =>
+  word.replaceAll("rn", "m").replaceAll("cl", "d").replaceAll("vv", "w");
 /** Such as "Radiology" and "Cardiology", or "OT Charges" and "CT Charges": a word of its own, not a wrong letter. */
 function areTwoWords(a: string, b: string): boolean {
   const [one, other] = [a, b].map((text) => simple(text).split(" "));
@@ -46,7 +49,7 @@ function areTwoWords(a: string, b: string): boolean {
   return one!.some((word, i) => {
     const second = other![i]!;
     if (Math.min(word.length, second.length) <= 3) return word !== second;
-    return one!.length === 1 && alike(word, second) < 0.85;
+    return alike(withoutPairs(word), withoutPairs(second)) < 0.85;
   });
 }
 
@@ -117,7 +120,11 @@ function fromPhone(
     top: row.top,
     bottom: row.bottom,
     unit: row.unit,
-    serials: row.serials,
+    // Which of the two readers missed the number is not kept, and makes no difference here.
+    serials: row.serials.map((value, i) => ({
+      reader: i ? "tesseract" : "paddle",
+      value,
+    })),
     numbers: { ...row.numbers },
     leftOver: row.leftOver,
     foreign:
@@ -168,8 +175,14 @@ function withRow(
     to: withVote(draft.to, reader, row.to),
     serial: draft.serial ?? row.serial,
     serials:
-      row.serial === null ? draft.serials : [...draft.serials, row.serial],
-    unit: draft.unit ?? row.unit,
+      row.serial === null
+        ? draft.serials
+        : [...draft.serials, { reader, value: row.serial }],
+    unit:
+      draft.unit ??
+      row.unit ??
+      toQuantity(row.qty)?.unit ??
+      timeUnitOf(row.qty),
     // AI can read what the phone could not. Then it is a row like any other.
     foreign: row.text ? isRegional(row.text) : draft.foreign,
   };
@@ -243,7 +256,7 @@ function withAi(
     if (only && (!above || !below || after?.id !== below)) {
       // At the edge of a cut-out, the next row of the page can be half in the picture.
       const next0 = above ? after : drafts[at0 - 1];
-      const isNext = !!next0 && matchRows([seen(next0)], [row])[0] === 0;
+      const isNext = !!next0 && isSameRow(seen(next0), row);
       if (isNext) continue;
       // Below the last row of the page it is a row like any other. Elsewhere it has no sure place.
       if (!above || after) {
@@ -307,7 +320,12 @@ const seen = (draft: Draft): SeenRow => {
       ]),
     ),
     leftOver: draft.leftOver,
-    serialTwice: draft.serials.filter((one) => one === serial).length > 1,
+    serialTwice:
+      voices(
+        draft.serials.flatMap(({ reader, value }) =>
+          value === serial ? [reader] : [],
+        ),
+      ) > 1,
   };
 };
 
@@ -452,7 +470,13 @@ export function rowsOfPhoto(
   };
 }
 
-type TotalDraft = Omit<SeenTotal, "figure"> & { votes: Vote<number>[] };
+type TotalDraft = Omit<SeenTotal, "figure"> & {
+  votes: Vote<number>[];
+  /** The number of a receipt as the second reader has it. */
+  alsoOf?: string | null;
+  /** AI has another sum of the parts of a discount, and nobody knows which part is wrong. */
+  isDoubted?: boolean;
+};
 
 function totalsOfPhone(totals: VotedTotal[], page: number): TotalDraft[] {
   return totals.flatMap((total, i) => {
@@ -474,7 +498,7 @@ function totalsOfPhone(totals: VotedTotal[], page: number): TotalDraft[] {
           { ...one, votes: votes.slice(0, 1) },
           { ...draft, id: `${page}.u${i}`, ...other, votes: votes.slice(1) },
         ]
-      : [{ ...one, votes }];
+      : [{ ...one, votes, ...(isOne && { alsoOf: other.of }) }];
   });
 }
 
@@ -549,8 +573,14 @@ function addTotals(
     const own = pick(all, reader, value, named);
     if (own) vote(own, value);
     else if (name === "net" && second && !all.some(named)) vote(second, value);
-    else if (parts.length) addParts(parts, value, vote);
-    else if (!all.some(named))
+    else if (parts.length) {
+      if (!addParts(parts, value, vote))
+        all = all.map((one) =>
+          parts.some(({ id }) => id === one.id)
+            ? { ...one, isDoubted: true }
+            : one,
+        );
+    } else if (!all.some(named))
       add(name, value, {
         name: name as TotalDraft["name"],
         of: null,
@@ -578,8 +608,9 @@ function addTotals(
         all,
         reader,
         value,
-        ({ name, of }) =>
-          name === "receipt" && sameNumber(of ?? "") === sameNumber(ref),
+        ({ name, of, alsoOf }) =>
+          name === "receipt" &&
+          [of, alsoOf].some((one) => sameNumber(one ?? "") === sameNumber(ref)),
       ) ??
       pick(
         all,
@@ -597,16 +628,24 @@ function addTotals(
   return all;
 }
 
-/** AI gives one discount where the bill prints several. It speaks for them only if they come to the same. */
+/**
+ * AI gives one discount where the bill prints several. It speaks for them only if they come to the same. False: it says
+ * something else than they do.
+ */
 function addParts(
   parts: TotalDraft[],
   value: number,
   vote: (one: TotalDraft, value: number) => void,
-) {
-  if (parts.length === 1) return vote(parts[0]!, value);
+): boolean {
+  if (parts.length === 1) {
+    vote(parts[0]!, value);
+    return true;
+  }
   const values = parts.map(({ votes }) => shown(votes));
-  if (values.reduce<number>((sum, one) => sum + (one ?? NaN), 0) === value)
-    parts.forEach((part, i) => vote(part, values[i]!));
+  if (values.reduce<number>((sum, one) => sum + (one ?? NaN), 0) !== value)
+    return false;
+  parts.forEach((part, i) => vote(part, values[i]!));
+  return true;
 }
 
 /** All totals, subtotals and receipts of a photo page that any reading has. */
@@ -625,10 +664,15 @@ export function totalsOfPhoto(
   for (const [at, reading] of readings.entries())
     if (!reading.only || reading.only.want === "totals")
       drafts = addTotals(drafts, reading, page, at);
-  return drafts.map(({ votes, ...total }) => ({
-    ...total,
-    figure: resolve(votes),
-  }));
+  return drafts.map(({ votes, isDoubted, ...draft }) => {
+    const figure = resolve(votes);
+    const total = { ...draft };
+    delete total.alsoOf;
+    return {
+      ...total,
+      figure: isDoubted ? { ...figure, trust: "disputed" as const } : figure,
+    };
+  });
 }
 
 /** A row that is copied from PDF text. */

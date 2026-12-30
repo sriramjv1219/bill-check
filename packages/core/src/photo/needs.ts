@@ -61,11 +61,11 @@ const figureOf = (row: SeenRow, name: Field) =>
 
 function needOf(row: SeenRow, name: Field, checkId: string) {
   const figure = figureOf(row, name);
-  // No reading has a date or a discount here, and no other reading differs.
+  // No reading has a date or a discount here, or it says that there is none, and no other reading differs.
   const isEmpty =
     !figure ||
-    (figure.value === null &&
-      figure.votes.every(({ value }) => value === null));
+    ((figure.value === null || figure.value === 0) &&
+      figure.votes.every(({ value }) => value === null || value === 0));
   const isSure =
     checkId === "CAL-01" && name === "amount"
       ? // A total proves which amount was charged, and not that it was read right. So it never supports CAL-01.

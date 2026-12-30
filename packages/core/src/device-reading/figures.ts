@@ -52,6 +52,14 @@ export function toQuantity(
   return { milli, unit };
 }
 
+/** "12 half days" is no quantity that can be counted, but it says what it is counted in. */
+export const timeUnitOf = (text: string | null) =>
+  /(half[\s-]*days?|hours?|hrs?)\b/i.exec(text ?? "")?.[0] ?? null;
+
+/** A dash, "Nil" or zero in a column for a discount or tax: it takes nothing off. */
+export const isNothing = (text: string) =>
+  /^([\s0.,%()₹*/\-–—]|rs\.?|inr|nil)*$/i.test(text);
+
 const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 const time = String.raw`(?:,?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*[ap]\.?m\.?)?)?`;
 const dayFirst = String.raw`\d{1,2}\s*[-/.]\s*\d{1,2}\s*[-/.]\s*(?:\d{4}|\d{2})`;

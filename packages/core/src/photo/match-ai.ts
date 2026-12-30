@@ -1,5 +1,5 @@
 import { alike } from "../device-reading/columns";
-import { toMoney, toQuantity } from "../device-reading/figures";
+import { isNothing, toMoney, toQuantity } from "../device-reading/figures";
 import { simple } from "../device-reading/labels";
 import type { FigureField, IsoDate, ReadRow } from "../schema";
 import type { SeenRow } from "./types";
@@ -15,6 +15,7 @@ export function figureOf(
   text: string | null,
 ): number | string | null {
   if (!text) return null;
+  if ((name === "discount" || name === "tax") && isNothing(text)) return 0;
   if (/%$/.test(text.trim())) return text.replace(/\s/g, "");
   return name === "qty" ? (toQuantity(text)?.milli ?? null) : toMoney(text);
 }
@@ -59,8 +60,15 @@ function likeness(row: Known, ai: ReadRow): number {
   const rate = has(row.rate, figureOf("rate", ai.rate));
   const qty = has(row.qty, figureOf("qty", ai.qty));
   const day = has(row.from, ai.from);
+  // The phone can have only the first line of a long name.
+  const isPart = row.names.some(
+    (one) =>
+      Math.min(one.length, name.length) >= 4 &&
+      (one.includes(name) || name.includes(one)),
+  );
   const isSame =
     text >= 0.8 ||
+    (isPart && amount && rate && qty) ||
     (text >= 0.5 && (amount || rate)) ||
     // Many things cost the same. Two names that are both clear and differ are two rows.
     ((text >= someName || row.isNameless) && amount && rate);
@@ -73,6 +81,10 @@ function likeness(row: Known, ai: ReadRow): number {
     (day ? 0.5 : 0)
   );
 }
+
+/** Whether the row of AI is this one, by what it says itself. */
+export const isSameRow = (row: SeenRow, read: ReadRow) =>
+  likeness(knownOf(row, false), read) > 0;
 
 /**
  * For each row of AI, the place of the same row in the list, or null. The order is kept: the pairs are those that
