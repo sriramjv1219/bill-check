@@ -18,11 +18,12 @@ Approved sentences are used exactly as they are. These are new. All are in `pack
 | Could not check, a figure that fits no column                         | "A figure on the row belongs to no column that we know."                                                                                                                                                  |
 | Every line, a figure that was worked out                              | "{Figure} worked out from the total. We read {read}."                                                                                                                                                     |
 | The totals, a figure that was worked out                              | "Worked out from the other figures. We read {read}."                                                                                                                                                      |
+| Under "What we could not confirm"                                     | "These are left out of the points above." The approved sentence goes on with ", the letters and the summary". It comes back in full with F6                                                               |
 | Every line, a row that was read twice                                 | "One row here was read twice, so it is counted once."                                                                                                                                                     |
 | Above the points, on a bill with PDF and photo pages                  | "Some pages of this bill were read from photos. Points from those pages say "Worth asking"."                                                                                                              |
 
 - **Options:** (a) these; (b) your own words.
-- **Choice:** (a). They name a place, not a mistake by anyone.
+- **Choice:** (a). They name a place, not a mistake by anyone. "Worked out from the other figures" is not the approved "worked out from the total", because a total can be worked out from rows, a percentage or receipts.
 - **What a family would see with (b):** only other words.
 - **Change:** small.
 - **Status:** assumed, waiting for the founder.
@@ -54,7 +55,25 @@ F3 Q1 said no. Your F5 request asks what F5 replaces there.
 - **Files:** the order of steps in `packages/core/src/photo/settle-bill.ts`. **Change:** medium.
 - **Status:** assumed, waiting for the founder.
 
-## Q5. When is a doubtful row listed under "could not confirm"?
+## Q5. A point on one page depends on words on another page that is a doubtful photo. Is it shown?
+
+Example: a medicine is charged on a PDF page. A photo page has a line that one reader reads as a return of it, and the other does not.
+
+- **Options:** (a) no, a point must hold under each reader's version of the doubtful rows; (b) yes, only the figures the point itself uses have to be trusted, as the design says for PDF pages.
+- **Choice:** (a). It shows less. With (b), a correct bill could get a point because a photo row was misread.
+- **What a family would see with (b):** a few more points on bills that have both kinds of page.
+- **Files:** `packages/core/src/photo/versions.ts`. **Change:** small.
+- **Status:** assumed, waiting for the founder.
+
+## Q6. Only one reader found the MRP of a row. Is the row always listed under "could not confirm"?
+
+- **Options:** (a) only if that MRP is below the rate, so that a point is possible; (b) always.
+- **Choice:** (a). On a poor photo, one reader misses the MRP of many rows. With (b) the list would be long, and hide what matters.
+- **What a family would see with (b):** many more lines in that list, for prices that look right.
+- **Files:** `packages/core/src/photo/possible.ts`. **Change:** small.
+- **Status:** assumed, waiting for the founder.
+
+## Q7. When is a doubtful row listed under "could not confirm"?
 
 - **Options:** (a) if any mix of its readings would make a point; (b) only if the value shown in the list would make one; (c) every doubtful row.
 - **Choice:** (a). (b) can stay silent about a real error. (c) lists rows that no point could rest on, and the design says not to.
@@ -62,9 +81,9 @@ F3 Q1 said no. Your F5 request asks what F5 replaces there.
 - **Files:** `packages/core/src/photo/possible.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
-## Q6. More than 40% of a page is doubtful, and AI cannot help. What is the page?
+## Q8. More than 40% of a page is doubtful, and AI cannot help. What is the page?
 
-The design gives two answers: "read" in one file, "not read" in two others.
+The design gives two answers: two files say "read", two say "not read".
 
 - **Options:** (a) "read"; (b) "partly read"; (c) "not read".
 - **Choice:** (b), as F2 does for a page with a missing row. Its lines are shown. Checks that need every page, such as the total of the bill and the advances, do not run, and a clearer photo is offered.
@@ -72,7 +91,15 @@ The design gives two answers: "read" in one file, "not read" in two others.
 - **Files:** `statusOf` in `packages/core/src/reading.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
-## Q7. How many possible points does the first look show while rows are read again?
+## Q9. An amount looks one digit wrong, and there is no total to test it against. Is the point shown?
+
+- **Options:** (a) only after AI has read the same amount once more; (b) shown at once.
+- **Choice:** (a). Without a total, a shared misread by both readers cannot be told from a billing error.
+- **What a family would see with (b):** the same points when AI is not available, instead of "could not confirm".
+- **Files:** `packages/core/src/photo/guard.ts`. **Change:** small.
+- **Status:** assumed, waiting for the founder.
+
+## Q10. How many possible points does the first look show while rows are read again?
 
 - **Options:** (a) the first three, as in the mockup; (b) all; (c) only those already proven.
 - **Choice:** (a). Some of them can go away, and "This may change" stands above them.
@@ -80,7 +107,7 @@ The design gives two answers: "read" in one file, "not read" in two others.
 - **Files:** one number in `packages/core/src/data/reading.json`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
-## Q8. AI read a whole page alone, and does not say whether there is a tax column. What then?
+## Q11. AI read a whole page alone, and does not say whether there is a tax column. What then?
 
 - **Options:** (a) treat the tax as unknown: a row that is dearer than quantity × rate by up to 28% is "could not check"; (b) trust that there is none; (c) add a field to AI's answer.
 - **Choice:** (a), the same rule as F3 Q21 for columns that cannot be added up. (c) changes the format that F8 tests, so it is noted for F8.
@@ -88,33 +115,41 @@ The design gives two answers: "read" in one file, "not read" in two others.
 - **Files:** `packages/core/src/checks/input.ts`. **Change:** small for (a) or (b), large for (c).
 - **Status:** assumed, waiting for the founder.
 
-## Q9. How often does AI repeat its own misread, for the simulation?
+## Q12. How often does AI repeat its own misread, for the simulation?
 
 - **Options:** (a) 30% for one AI, and 30% shared by two; (b) another rate.
-- **Choice:** (a), the most the design allows ("at most 30% of the time"). The results at 20%, 40% and 60% are reported beside it. F8 measures the real rate.
+- **Choice:** (a), the most the design allows ("at most 30% of the time"). With two AIs, the first one repeats 60% of its own misreads, as in the design. The results at 20%, 40% and 60% are reported beside it. F8 measures the real rate.
 - **What a family would see:** nothing.
 - **Files:** one line in the simulation. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
-## Q10. What does "2 of 7 done" count?
+## Q13. What does "2 of 7 done" count?
 
 - **Options:** (a) rows, totals and dates that are asked about; (b) requests; (c) rows only.
 - **Choice:** (a). A family thinks in things on the bill, not in requests. A total counts as one, and so do the stay dates.
 - **Files:** `packages/core/src/photo/evidence.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
-## Q11. A payment, a second tax line or a part discount seen by only one phone reader. Does it count?
+## Q14. A payment, a second tax line or a part discount seen by only one phone reader. Does it count?
 
 - **Options:** (a) yes, either reader is enough to hold a check back; (b) only if both saw it.
 - **Choice:** (a). It can only make a check silent, never make a point.
 - **Files:** `packages/core/src/photo/notes.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
-## Q12. Is an old photo bill, saved on the phone before this version, checked?
+## Q15. Is an old photo bill, saved on the phone before this version, checked?
 
 - **Options:** (a) no, it keeps the F2 screen; (b) it is read again.
 - **Choice:** (a). It lacks what the checks need. A bill lives on the phone for one visit only, so almost nobody has one.
 - **Files:** `canCheck` in `packages/core/src/checks/input.ts`. **Change:** small.
+- **Status:** assumed, waiting for the founder.
+
+## Q16. A family corrects a line, and "Try again" then reads that line differently. Which counts?
+
+- **Options:** (a) the correction is dropped, as in F3 when a page is read again; (b) the correction stays.
+- **Choice:** (a), the rule of F3. If the line is read the same, the correction stays.
+- **What a family would see with (b):** their own figure, beside a newer reading.
+- **Files:** `edited` in `packages/core/src/bill.ts`. **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
 ## Never assumed

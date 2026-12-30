@@ -25,13 +25,13 @@ A bill read only from PDF text looks exactly as it did in F3.
 
 **Not in F5**
 
-| Left out | Comes with |
+| Left out                                                             | Comes with                                                                |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Questions about pages, and "Is every page here?" | F4 |
-| Downloads and letters, and the proof that first-look points stay out | F6 |
-| Anonymous counts of what was read again | F7 |
-| Real AI, its accuracy, and the choice of one AI or two | F8 |
-| "Likely error" on photos | After the photo test. The rules are built, and one setting keeps them off |
+| Questions about pages, and "Is every page here?"                     | F4                                                                        |
+| Downloads and letters, and the proof that first-look points stay out | F6                                                                        |
+| Anonymous counts of what was read again                              | F7                                                                        |
+| Real AI, its accuracy, and the choice of one AI or two               | F8                                                                        |
+| "Likely error" on photos                                             | After the photo test. The rules are built, and one setting keeps them off |
 
 ## Words used here
 
@@ -144,16 +144,16 @@ Each story has criteria (S46.1) that a test names. "Bill" always means a made-up
 
 ## What F5 replaces in F2 and F3
 
-| Written there | From F5 on |
+| Written there                                                                                                                                            | From F5 on                                                                                                                                                                                           |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F3 Q1: no points for a bill with a photo page | Replaced, also for a bill that is partly PDF and partly photo (Q2). `canCheck` asks that every page was read by a version that notes what the checks need. The rules above keep doubtful figures out |
-| F3 Q1: "Some pages of this bill are photos. We cannot check a bill that mixes PDF and photo pages yet.", and "Findings from photos are not checked yet." | Not shown any more, except the second one for a bill saved before F5 (Q15) |
-| F3, first gap of the audit: a PDF page whose text could not be used turns off every point | **Not replaced.** The founder decided it, and nothing says that F5 changes it. The sentence and the behaviour stay, also if the bill has photos as well |
-| F3 S41.8: no finding for a bill with a photo page | Replaced by S51.1. Its tests now prove that no finding rests on an untrusted figure |
-| F2: doubtful rows were not passed to `nextReading` | Done in S49 |
-| F2: `leftOver` was not used | Used in S49.1 and S51.6 |
-| F2: a page that lists advances does not say what was paid | Stays unknown. CAL-06 and the balance part of CAL-07 do not run, as in F3 (Q3 and Q11 there) |
-| F3 Q21: tax columns that AI does not report | AI's answer has no word for "there is a tax column". See Q11 |
+| F3 Q1: no points for a bill with a photo page                                                                                                            | Replaced, also for a bill that is partly PDF and partly photo (Q2). `canCheck` asks that every page was read by a version that notes what the checks need. The rules above keep doubtful figures out |
+| F3 Q1: "Some pages of this bill are photos. We cannot check a bill that mixes PDF and photo pages yet.", and "Findings from photos are not checked yet." | Not shown any more, except the second one for a bill saved before F5 (Q15)                                                                                                                           |
+| F3, first gap of the audit: a PDF page whose text could not be used turns off every point                                                                | **Not replaced.** The founder decided it, and nothing says that F5 changes it. The sentence and the behaviour stay, also if the bill has photos as well                                              |
+| F3 S41.8: no finding for a bill with a photo page                                                                                                        | Replaced by S51.1. Its tests now prove that no finding rests on an untrusted figure                                                                                                                  |
+| F2: doubtful rows were not passed to `nextReading`                                                                                                       | Done in S49                                                                                                                                                                                          |
+| F2: `leftOver` was not used                                                                                                                              | Used in S49.1 and S51.6                                                                                                                                                                              |
+| F2: a page that lists advances does not say what was paid                                                                                                | Stays unknown. CAL-06 and the balance part of CAL-07 do not run, as in F3 (Q3 and Q11 there)                                                                                                         |
+| F3 Q21: tax columns that AI does not report                                                                                                              | AI's answer has no word for "there is a tax column". See Q11                                                                                                                                         |
 
 **A bill that is partly PDF and partly photo.** The pages are one bill. Sections and totals run over both kinds of page. Every figure keeps its own trust: `exact_text` on the PDF page, the photo rules on the other. The money rules change only figures on photo pages. A point that uses any photo figure is a photo point. F3 feared that a misread photo page would turn a correct PDF page into a point. Two rules stop that: every figure behind a point must be trusted, and a point must hold under every reading of what is doubtful elsewhere on the bill (S51.10, Q5).
 
@@ -174,64 +174,64 @@ The table "Finished means" of [F1](F1-start-a-private-check.md) holds for every 
 
 ## Build order
 
-| Stage | Stories |
-| --------------------------------- | ------------------------------------------ |
-| 1. This document | Two reviews against the design: 26, then 15 findings. All accepted and changed here |
-| 2. Test material and measurements | S54.2, S54.3, the stand-in for S49 and S50 |
-| 3. What can be trusted | S46, S47, S48 |
-| 4. What is looked at again | S49, S50 |
-| 5. Findings from photos | S51, and the data of S52 |
-| 6. The screens | S52, S53, S48.3 |
-| 7. Simulation and final tests | S54 |
+| Stage                             | Stories                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| 1. This document                  | Two reviews against the design: 26, then 15 findings. All accepted and changed here |
+| 2. Test material and measurements | S54.2, S54.3, the stand-in for S49 and S50                                          |
+| 3. What can be trusted            | S46, S47, S48                                                                       |
+| 4. What is looked at again        | S49, S50                                                                            |
+| 5. Findings from photos           | S51, and the data of S52                                                            |
+| 6. The screens                    | S52, S53, S48.3                                                                     |
+| 7. Simulation and final tests     | S54                                                                                 |
 
 ## Where the documents disagree, and what we do
 
-| Found | What F5 does |
+| Found                                                                                                                                                               | What F5 does                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| The trap "₹58.50 printed, both read ₹53.50" expects `confirm`. M1 corrects the same case first, and an amount that is too low is no point (F3 Q10) | Money first (Q4). `confirm` is tested with an amount that was read too high, in a group that M1 cannot explain |
-| "If both readers agree on a mismatch, it is a possible billing error, not a misread", but M1 changes an agreed amount | M1 needs the printed total to prove it. Without that, nothing is changed |
-| `04-checks.md`: CAL-02 can be "Likely error" on PDFs. The mixed bill is not mentioned | A point follows its weakest page (S51.8) |
-| `08-tests-and-build.md` and `03-api-and-limits.md` have a `confirm` look for "Likely error". `01-reading.md` says it is not sent while the photo test is not passed | Not sent. Built, and tested with the setting on |
-| The design stores votes "until the last crop is finished" | The raw readings are kept, and the votes are worked out from them each time. They go with the session |
-| The design reserves the allowance before the first look, then sends crops. F2 reserves when a page needs AI | The allowance is raised for pages that need only a cut-out |
-| A page that needed whole-page AI, which could not help: `01` and `02` say "read" if the phone read it, `03` and `05` say "not read" | "Partly read", as in F2: its lines are shown, and checks that need every page do not run (Q8). A page that needed only cut-outs is "read" |
-| `01`: findings from PDF text "are always shown". In F3, words elsewhere on the bill can silence a check, and on a mixed bill those can be on a doubtful photo row | Each reading of those words counts (Q5) |
-| `04`: an MRP that only one reading found "goes to could not confirm". `05` lists there only what is a possible point | Only if it is below the rate (Q6) |
-| `08`: CAL-01 still reports an error in an amount that the total proves. `01`: such an amount can never support CAL-01 | Both hold if the amount was also read twice (S47.5) |
-| `02` puts `money.ts`, `trust.ts` and `evidence.ts` in three places | One folder, `packages/core/src/photo/`, so each rule is easy to find |
-| `01` says a failed look is never sent again. `05` and the mockup offer "Try again" after a failed look, and `08` allows a retry | "Try again" is the one exception (S50.1) |
-| The table "What is still doubtful?" and the text on the second look give two meanings of doubtful | One for each route (S49.1) |
-| The design's simulation misreads whole rows. The phone's own mistakes come from saved readings | Both are used: measured rates for the phone, the invented model for AI |
-| The plan says F5 runs before F4, and `nextStep` can ask about pages | It is built and answers "not sure". No question is shown |
-| The PRD (FR7.4) lets "confirmed" points into downloads. F6 is not built | The mark is in the data (S53.4). F6 proves the rest |
-| The design counts pages for "Could not check" once. F3 lists each check | F3's list stays |
+| The trap "₹58.50 printed, both read ₹53.50" expects `confirm`. M1 corrects the same case first, and an amount that is too low is no point (F3 Q10)                  | Money first (Q4). `confirm` is tested with an amount that was read too high, in a group that M1 cannot explain                            |
+| "If both readers agree on a mismatch, it is a possible billing error, not a misread", but M1 changes an agreed amount                                               | M1 needs the printed total to prove it. Without that, nothing is changed                                                                  |
+| `04-checks.md`: CAL-02 can be "Likely error" on PDFs. The mixed bill is not mentioned                                                                               | A point follows its weakest page (S51.8)                                                                                                  |
+| `08-tests-and-build.md` and `03-api-and-limits.md` have a `confirm` look for "Likely error". `01-reading.md` says it is not sent while the photo test is not passed | Not sent. Built, and tested with the setting on                                                                                           |
+| The design stores votes "until the last crop is finished"                                                                                                           | The raw readings are kept, and the votes are worked out from them each time. They go with the session                                     |
+| The design reserves the allowance before the first look, then sends crops. F2 reserves when a page needs AI                                                         | The allowance is raised for pages that need only a cut-out                                                                                |
+| A page that needed whole-page AI, which could not help: `01` and `02` say "read" if the phone read it, `03` and `05` say "not read"                                 | "Partly read", as in F2: its lines are shown, and checks that need every page do not run (Q8). A page that needed only cut-outs is "read" |
+| `01`: findings from PDF text "are always shown". In F3, words elsewhere on the bill can silence a check, and on a mixed bill those can be on a doubtful photo row   | Each reading of those words counts (Q5)                                                                                                   |
+| `04`: an MRP that only one reading found "goes to could not confirm". `05` lists there only what is a possible point                                                | Only if it is below the rate (Q6)                                                                                                         |
+| `08`: CAL-01 still reports an error in an amount that the total proves. `01`: such an amount can never support CAL-01                                               | Both hold if the amount was also read twice (S47.5)                                                                                       |
+| `02` puts `money.ts`, `trust.ts` and `evidence.ts` in three places                                                                                                  | One folder, `packages/core/src/photo/`, so each rule is easy to find                                                                      |
+| `01` says a failed look is never sent again. `05` and the mockup offer "Try again" after a failed look, and `08` allows a retry                                     | "Try again" is the one exception (S50.1)                                                                                                  |
+| The table "What is still doubtful?" and the text on the second look give two meanings of doubtful                                                                   | One for each route (S49.1)                                                                                                                |
+| The design's simulation misreads whole rows. The phone's own mistakes come from saved readings                                                                      | Both are used: measured rates for the phone, the invented model for AI                                                                    |
+| The plan says F5 runs before F4, and `nextStep` can ask about pages                                                                                                 | It is built and answers "not sure". No question is shown                                                                                  |
+| The PRD (FR7.4) lets "confirmed" points into downloads. F6 is not built                                                                                             | The mark is in the data (S53.4). F6 proves the rest                                                                                       |
+| The design counts pages for "Could not check" once. F3 lists each check                                                                                             | F3's list stays                                                                                                                           |
 
 ## Where each requirement is covered
 
-| Requirement | Here |
+| Requirement                                     | Here          |
 | ----------------------------------------------- | ------------- |
-| FR5.7 trust level for each figure | S46, S47 |
-| FR5.9 two readers, crops, second look | S46, S49, S50 |
-| FR7.2 reading errors apart from billing errors | S48, S51.2 |
-| FR7.4 possible issues, marked, not in downloads | S53.1, S53.4 |
-| FR7.5 the first look may change | S53.3 |
-| FR7.6 "could not confirm", no amount | S52 |
-| FR8.19 no finding on an unconfirmed figure | S51.1 |
+| FR5.7 trust level for each figure               | S46, S47      |
+| FR5.9 two readers, crops, second look           | S46, S49, S50 |
+| FR7.2 reading errors apart from billing errors  | S48, S51.2    |
+| FR7.4 possible issues, marked, not in downloads | S53.1, S53.4  |
+| FR7.5 the first look may change                 | S53.3         |
+| FR7.6 "could not confirm", no amount            | S52           |
+| FR8.19 no finding on an unconfirmed figure      | S51.1         |
 
 ## Where each criterion of the feature plan is covered
 
-| Criterion | Here |
+| Criterion                                                                | Here                |
 | ------------------------------------------------------------------------ | ------------------- |
-| PDF skips the first look; opens finished; leaves with a button | S53.1, S53.2 |
-| First-look points may change, not in downloads or letters | S53.3, S53.4 |
-| No finding on an unconfirmed figure; no wrong figure accepted | S51.1, S54.1 |
-| 40% rule; no AI needed sends no page | S49.2, S49.3 |
-| Two readings or strict sums; total proof cases | S46.1, S47 |
-| "Could not confirm" with page and row; no screen asks for a check | S52 |
-| An error in the total is reported; a misread is corrected or listed | S48, S51.2, S54.4 |
+| PDF skips the first look; opens finished; leaves with a button           | S53.1, S53.2        |
+| First-look points may change, not in downloads or letters                | S53.3, S53.4        |
+| No finding on an unconfirmed figure; no wrong figure accepted            | S51.1, S54.1        |
+| 40% rule; no AI needed sends no page                                     | S49.2, S49.3        |
+| Two readings or strict sums; total proof cases                           | S46.1, S47          |
+| "Could not confirm" with page and row; no screen asks for a check        | S52                 |
+| An error in the total is reported; a misread is corrected or listed      | S48, S51.2, S54.4   |
 | AI help fails: breakdown and points stay, unfinished checks named, retry | S50.2, S50.7, S53.7 |
-| A failed page is never read; an unread row blocks | S50.6 |
-| Simulation, one AI and two, both routes | S54.4 |
+| A failed page is never read; an unread row blocks                        | S50.6               |
+| Simulation, one AI and two, both routes                                  | S54.4               |
 
 ## Still open after F5
 
@@ -242,7 +242,7 @@ The table "Finished means" of [F1](F1-start-a-private-check.md) holds for every 
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage | State |
+| Stage             | State                                                                                                                                                                                           |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0. Starting point | Done on 30 December 2026. Local main brought up to date with a fast-forward to d13bb8b. `npm run check` passed, and `npm run e2e` had 826 passed, 14 skipped. Branch `f5-trust-a-photo` created |
-| 1. This document | Two reviews against the design: 26, then 15 findings. All accepted and changed here |
+| 1. This document  | Two reviews against the design: 26, then 15 findings. All accepted and changed here                                                                                                             |
