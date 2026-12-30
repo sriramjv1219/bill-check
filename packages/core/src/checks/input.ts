@@ -288,6 +288,14 @@ export function toCheckBill(
     ),
     // AI does not say that it left a payment out, so nobody knows for a page that it read.
     otherPayments: pages.some(({ page, byAi }) => byAi || page?.otherPayments),
+    // AI pages and lines that do not say what was paid give no sum.
+    paidByOthersPaise: pages.every(
+      ({ page, byAi }) => !byAi && (!page?.otherPayments || page.payments),
+    )
+      ? pages
+          .flatMap(({ page }) => page?.payments ?? [])
+          .reduce((sum, text) => sum + Math.abs(toMoney(text) ?? 0), 0)
+      : null,
     advanceUnclear:
       pages.some(({ page }) => page?.advanceUnclear) ||
       new Set(

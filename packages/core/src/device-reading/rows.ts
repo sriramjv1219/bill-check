@@ -17,6 +17,7 @@ import {
 import { hospitalOf, readHeader } from "./header";
 import {
   isNoCharge,
+  saysWasPaid,
   saysWhoPays,
   isNamed,
   isSection,
@@ -950,17 +951,32 @@ export function toPage(
     unread: [],
   };
   const used = new Set(entries.map((entry) => entry.line));
-  if (
-    layout.lines.some(
-      (line) =>
-        // A charge, a total or a receipt is counted. Only a line that is none of them is left out.
-        !used.has(line) &&
-        (isPayment(line, false) ||
-          (line.pieces.some(({ text }) => toMoney(text) !== null) &&
-            saysWhoPays(labelOf(line, onlyAmount(line, false)), false))),
-    )
-  )
+  // A charge, a total or a receipt is counted. Only a line that is none of them is left out.
+  const paying = layout.lines.filter(
+    (line) =>
+      !used.has(line) &&
+      (isPayment(line, false) ||
+        (line.pieces.some(({ text }) => toMoney(text) !== null) &&
+          saysWhoPays(labelOf(line, onlyAmount(line, false)), false))),
+  );
+  if (paying.length) {
     page.otherPayments = true;
+    // Q11: decided by the founder. The amounts are kept only if each line has one amount and says that it was paid. The
+    // same line twice can be one payment that is printed twice.
+    const read = paying.map((line) => {
+      const amount = onlyAmount(line, false);
+      const label = labelOf(line, amount);
+      return amount &&
+        !isPayment(line, false) &&
+        toMoney(amount.text) !== null &&
+        saysWasPaid(label)
+        ? { key: `${simple(label)} ${toMoney(amount.text)}`, text: amount.text }
+        : null;
+    });
+    const found = read.flatMap((one) => one ?? []);
+    if (new Set(found.map(({ key }) => key)).size === paying.length)
+      page.payments = found.map(({ text }) => text);
+  }
   if (
     layout.lines.some(
       (line) =>

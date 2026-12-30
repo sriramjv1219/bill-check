@@ -221,6 +221,42 @@ describe("CAL-06", () => {
 });
 
 describe("CAL-07", () => {
+  const paid = {
+    totals: { net: 100_000, credited: 40_000, balance: 30_000 },
+    otherPayments: true,
+    paidByOthersPaise: 30_000,
+  };
+
+  test("S37.5 Q11 a balance that takes off what others paid gives nothing", () => {
+    expect(run("CAL-07", paid)).toEqual({
+      found: [],
+      reasons: ["not_printed"],
+    });
+  });
+
+  test("S37.1 Q11 a balance above what is left after other payments is worth asking", () => {
+    const totals = { ...paid.totals, balance: 50_000 };
+    expect(run("CAL-07", { ...paid, totals }).found[0]).toMatchObject({
+      class: "worth_asking",
+      atStakePaise: 20_000,
+    });
+  });
+
+  test("S37.4 Q11 payments with no sum, or one that can be a receipt again, are not checked", () => {
+    const totals = { ...paid.totals, balance: 50_000 };
+    for (const paidByOthersPaise of [null, 0])
+      expect(
+        run("CAL-07", { ...paid, totals, paidByOthersPaise }).reasons,
+      ).toContain("payments_unclear");
+    expect(
+      run("CAL-07", {
+        ...paid,
+        paidByOthersPaise: 40_000,
+        receipts: [{ ref: "R1", paise: 40_000 }],
+      }).reasons,
+    ).toContain("payments_unclear");
+  });
+
   test("S37.1 S37.6 an amount to pay or a balance that is too high is a likely error", () => {
     expect(
       run("CAL-07", { totals: { gross: 1000, net: 1500 } }).found[0],

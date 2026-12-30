@@ -331,8 +331,13 @@ def bills():
             errors=[("CAL-06", "Advance credited")])
     yield B("advance-repeated-number", "Two receipts have the same number, and one is not credited. CAL-06 must not run.", usual(),
             receipt_refs=["R901", "R901"], credited=1000000, not_run=["CAL-06"])
-    yield B("payments-before-balance", "Insurer and patient payment lines stand before the balance. The balance does not add up without them, so it is not checked.",
-            usual(), payments=[("Paid by TPA", 1500000), ("Paid by Patient", 100000)], balance=1000000, not_run=["CAL-07 balance"])
+    paid = [("Paid by TPA", 1200000), ("Paid by Patient", 100000)]
+    yield B("payments-before-balance", "Insurer and patient payment lines stand before the balance, and the balance takes them off. No point.",
+            usual(), payments=paid)
+    yield B("payments-balance-too-high", "The balance is Rs 2,000 more than what is left after the advance and the payments. Worth asking.",
+            usual(), payments=paid, balance_off=200000, errors=[("CAL-07", "Balance")])
+    yield B("payments-only-approved", "An amount that the insurer approved is no payment yet. The balance is not checked.",
+            usual(), payments=[("Insurance Approved Amount", 1200000)], balance=1000000, not_run=["CAL-07 balance"])
 
     # pages
     rows = [L(n, 1 + i % 3, r, i % 4, mrp=round(r * 1.2)) for i, (n, r) in enumerate([("Paracetamol 650mg Tab", 200), ("Ceftriaxone 1g Inj", 6000), ("Pantoprazole 40mg Inj", 5000),

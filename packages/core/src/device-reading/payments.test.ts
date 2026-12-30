@@ -144,6 +144,32 @@ describe("S37 the mark that somebody else pays", () => {
     ).toBe(false);
   });
 
+  test("Q11 the amounts are kept only if every such line says what was paid", () => {
+    const paid = (...lines: string[][]) =>
+      readPdfPage(
+        page(heading, charge, ["Gross Total", "500.00"], ...lines),
+        firstPage,
+      ).page.payments;
+    expect(
+      paid(["Paid by TPA", "200.00"], ["Paid by Patient", "100.00"]),
+    ).toEqual(["200.00", "100.00"]);
+    for (const lines of [
+      [["TPA Approved Amount", "200.00"]],
+      [["Patient Payable", "200.00"]],
+      [["Paid by TPA (approved)", "200.00"]],
+      [["Not paid by Insurance", "200.00"]],
+      [
+        ["Paid by TPA", "200.00"],
+        ["Patient Share", "100.00"],
+      ],
+      [
+        ["Paid by TPA", "200.00"],
+        ["Paid by TPA", "200.00"],
+      ],
+    ])
+      expect(paid(...lines), lines.join()).toBeUndefined();
+  });
+
   test("is set by a line that says who pays", () => {
     expect(
       marked(charge, ["Gross Total", "500.00"], ["Paid by TPA", "200.00"]),

@@ -76,22 +76,34 @@ function isWhole({ totals, lines }: CheckBill, allowance: number) {
   ].some((whole) => Math.abs(whole - net) <= allowance);
 }
 
-/** The amount to pay less the advance against the balance. */
+/** The amount to pay less the advance and the other payments against the balance. */
 function balanceDue(bill: CheckBill, allowance: number): Part {
-  const { totals, otherPayments, advanceUnclear } = bill;
-  const { net, credited, balance } = totals;
+  const { totals, receipts, otherPayments, advanceUnclear } = bill;
+  const { net, balance } = totals;
+  // Q11: decided by the founder. What others paid is taken off too. A marked bill with no sum is not checked.
+  const others = bill.paidByOthersPaise;
+  const paidByOthers = otherPayments && others !== null && others > 0;
+  const credited =
+    totals.credited ?? (paidByOthers && !receipts.length ? 0 : undefined);
   if (net === undefined || credited === undefined || balance === undefined)
     return "not_printed";
-  // Q11: assumed. Somebody else pays a part, and that amount is not read. A refund changes the balance too.
-  if (otherPayments || advanceUnclear) return "payments_unclear";
-  const due = net - Math.abs(credited);
+  if (advanceUnclear || (otherPayments && !paidByOthers))
+    return "payments_unclear";
+  // A payment of the same figure as the advance or a receipt can be that same money.
+  if (
+    paidByOthers &&
+    [Math.abs(credited), ...receipts.map(({ paise }) => paise)].includes(others)
+  )
+    return "payments_unclear";
+  const due = net - Math.abs(credited) - (paidByOthers ? others : 0);
   // More was paid than the bill comes to. A balance can then be what is to be given back.
   if (due < 0) return "payments_unclear";
   if (Math.abs(balance - net) <= allowance && !isWhole(bill, allowance))
     return "totals_unclear";
-  return againstFamily(balance, due, allowance)
-    ? point("Balance", "balance", due, balance)
-    : null;
+  if (!againstFamily(balance, due, allowance)) return null;
+  if (!paidByOthers) return point("Balance", "balance", due, balance);
+  // A payment can still change when the insurer settles.
+  return { ...point("Balance", "balancePaid", due, balance), soft: true };
 }
 
 /** CAL-07: the final figures of the bill. */

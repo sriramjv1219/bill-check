@@ -152,8 +152,9 @@ def run(b):
         bases = [plain] + ([t["gross"]] if t.get("discount_in_lines") else [])
         right = [base + x + r for base in bases for x in (0, tax) for r in (ro, -ro)]
         if all(abs(t["net"] - v) > RUPEE for v in right) and t["net"] - (plain + tax + ro) > RUPEE: flag("CAL-07", where="Amount to pay")
-    if t.get("payments"): off.add("CAL-07 balance")
-    elif "balance" in t and t["balance"] - (t["net"] - t["advance_credited"]) > RUPEE: flag("CAL-07", where="Balance")
+    payments = t.get("payments", [])
+    if any(not p["label"].startswith("Paid by") for p in payments): off.add("CAL-07 balance")
+    elif "balance" in t and t["balance"] - (t["net"] - t["advance_credited"] - sum(p["amount"] for p in payments)) > RUPEE: flag("CAL-07", where="Balance")
     receipts = t.get("receipts", [])
     refs = [r["no"] for r in receipts]
     if len(set(refs)) < len(refs) or any(r["amount"] < 0 for r in receipts) or "advance_credited" not in t: off.add("CAL-06")

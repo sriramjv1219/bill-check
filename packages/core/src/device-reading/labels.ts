@@ -193,6 +193,20 @@ export function saysWhoPays(text: string, loose: boolean): boolean {
   );
 }
 
+/**
+ * Whether such a line says what was paid. An amount that is only approved, claimed, payable or a share is not money
+ * that was paid.
+ */
+export function saysWasPaid(text: string): boolean {
+  const found = simple(text);
+  return (
+    /\b(paid by|patient paid)\b/.test(found) &&
+    !/\b(not|to be|approved|estimated?|claim(ed)?|payable|share|pending|expected|refund(ed)?)\b/.test(
+      found,
+    )
+  );
+}
+
 /** A receipt number such as R0121, RCP-2291 or 004512/26. */
 const reference = /\b(?=[a-z0-9/-]*\d{3})[a-z]{0,5}[-/]?\d{3,}(?:[-/]\d+)*\b/i;
 const day = new RegExp(

@@ -4,7 +4,7 @@
   "kind": "pdf",
   "files": ["payments-before-balance.pdf"],
   "pages": 1,
-  "why": "Insurer and patient payment lines stand before the balance. The balance does not add up without them, so it is not checked.",
+  "why": "Insurer and patient payment lines stand before the balance, and the balance takes them off. No point.",
   "amounts_in": "paise",
   "header": {
     "hospital": "Copper Fern Test Hospital",
@@ -188,16 +188,15 @@
     "payments": [
       {
         "label": "Paid by TPA",
-        "amount": 1500000
+        "amount": 1200000
       },
       {
         "label": "Paid by Patient",
         "amount": 100000
       }
     ],
-    "balance": 1000000
+    "balance": 44000
   },
   "expected_findings": [],
-  "may_also_flag": [],
-  "expected_not_run": ["CAL-07 balance"]
+  "may_also_flag": []
 }

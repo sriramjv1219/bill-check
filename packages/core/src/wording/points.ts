@@ -60,6 +60,12 @@ export const points = {
     why: "Each advance paid should be taken off the bill.",
     ask: "Could you please check that every advance is counted?",
   },
+  balancePaid: {
+    what: (v) =>
+      `The amount to pay less the advance and the other payments comes to ${v.due}, but the balance printed is ${v.printed}.`,
+    why: finalAgree,
+    ask: "Could you please check the balance and the payments counted in it?",
+  },
   advanceMore: {
     what: (v) =>
       `The advance receipts on the bill add up to ${v.sum}, but the advance taken off is ${v.credited}, which is more.`,

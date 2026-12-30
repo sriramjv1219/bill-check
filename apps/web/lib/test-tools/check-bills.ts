@@ -76,6 +76,7 @@ export function billOfKey(key: Answers): CheckBill {
       paise: amount,
     })),
     otherPayments: false,
+    paidByOthersPaise: 0,
     advanceUnclear: false,
     taxUnclear: false,
     admitted: header.admitted,

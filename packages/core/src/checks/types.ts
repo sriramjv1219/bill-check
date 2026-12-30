@@ -109,6 +109,8 @@ export type CheckBill = {
   receipts: { ref: string; date?: IsoDate | null; paise: number }[];
   /** A line says that somebody pays or has paid, and its amount is not among the totals or receipts. */
   otherPayments: boolean;
+  /** What others have paid, beside the advance. Null if that is not known. */
+  paidByOthersPaise: number | null;
   /** A refund, a second line of advance, or a receipt outside a list of advances: the advances cannot be added up. */
   advanceUnclear: boolean;
   /** Tax is printed in more than one line, or in a line whose amount is not kept. */
