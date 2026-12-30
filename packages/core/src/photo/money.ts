@@ -1,0 +1,478 @@
+import type { TotalName } from "../schema";
+import { totalsOfBill } from "../bill-totals";
+import { partsOf, settle } from "../device-reading/settle";
+import { letters } from "./match-ai";
+import { dueOf, groupsOf, paiseOf, sumOf, type Group } from "./groups";
+import type { Money, SeenPage, SeenRow, SeenTotal } from "./types";
+import { isTrusted } from "./votes";
+
+// The money rules, M0 to M4. A real error is carried into the next total of the bill, and a misread is not. If the next
+// total only works with another figure, the figure was misread. If two things could explain a gap, nothing is changed.
+// Nothing but these rules changes a figure, and only on photo pages.
+
+/** "Adds up" allows one rupee here. */
+const allowance = 100;
+const fits = (a: number, b: number) => Math.abs(a - b) <= allowance;
+
+export type Change =
+  | { do: "move"; ids: string[]; section: string; sure: boolean }
+  | { do: "amount"; id: string; paise: number; sure: boolean }
+  | { do: "remove"; id: string }
+  | { do: "total"; ids: string[]; paise: number; sure: boolean };
+
+const canChange = (row: SeenRow) =>
+  !row.exact && row.figures.amount?.trust !== "corrected";
+
+const areTrusted = (figures: (Money | undefined)[]) =>
+  // F5 Q3: assumed. A figure that is worked out from one that nobody can be sure of is not sure either.
+  figures.every((figure) => !figure || isTrusted(figure));
+
+const amountsOf = (rows: SeenRow[]) =>
+  rows.map(({ figures }) => figures.amount as Money | undefined);
+
+/** How much more the total is than the rows, or null if they cannot be compared. */
+function gapOf(group: Group): number | null {
+  const due = group.blocked ? null : dueOf(group);
+  return due === null || !group.rows.length ? null : due - sumOf(group.rows);
+}
+
+const isOff = (group: Group) => !fits(gapOf(group) ?? 0, 0);
+
+/**
+ * M0, missed heading. A section has a subtotal and no rows, the section before it is too high by exactly that, and its
+ * last rows add up to it: those rows belong to the empty section.
+ */
+export function m0(pages: SeenPage[]): Change[] {
+  const groups = groupsOf(pages);
+  const subtotals = pages
+    .flatMap(({ totals }) => totals)
+    .filter(({ name }) => name === "subtotal");
+  const ways = subtotals.flatMap((empty, i): Change[] => {
+    const paise = empty.figure.value;
+    if (
+      !empty.of ||
+      !paise ||
+      groups.some(({ section }) => section === empty.of)
+    )
+      return [];
+    const before = subtotals
+      .slice(0, i)
+      .findLast(({ of }) => groups.some(({ section }) => section === of));
+    const group = groups.find(({ section }) => section === before?.of);
+    const gap = group ? gapOf(group) : null;
+    if (!group || gap === null || !fits(-gap, paise)) return [];
+    return group.rows.flatMap((_, from): Change[] => {
+      const rows = group.rows.slice(from);
+      return from > 0 && fits(sumOf(rows), paise) && rows.every(canChange)
+        ? [
+            {
+              do: "move",
+              ids: rows.map(({ id }) => id),
+              section: empty.of!,
+              sure: areTrusted([
+                empty.figure,
+                group.totals[0]!.figure,
+                ...amountsOf(group.rows),
+              ]),
+            },
+          ]
+        : [];
+    });
+  });
+  // The same subtotal can be printed again in a summary.
+  return onlyOne([
+    ...new Map(ways.map((way) => [JSON.stringify(way), way])).values(),
+  ]);
+}
+
+/** M1, wrong amount. A row adds up only if its amount changes by the gap of its group. */
+export function m1(group: Group): Change[] {
+  const gap = gapOf(group);
+  if (gap === null || !isOff(group)) return [];
+  return group.rows.flatMap((row): Change[] => {
+    const { qty, rate, discount, tax } = row.figures;
+    if (typeof qty?.value !== "number" || typeof rate?.value !== "number")
+      return [];
+    const due = Math.round((qty.value * rate.value) / 1000);
+    if (!fits(due - paiseOf(row)!, gap)) return [];
+    // With a discount or tax of its own, a row is right although its amount is not quantity x rate.
+    const isPlain = !discount?.value && !tax?.value && !row.leftOver;
+    return [
+      {
+        do: "amount",
+        id: isPlain && canChange(row) ? row.id : "",
+        paise: due,
+        sure: areTrusted([
+          qty as Money,
+          rate as Money,
+          group.totals[0]!.figure,
+          ...group.between.map(({ figure }) => figure),
+          ...amountsOf(group.rows.filter((one) => one !== row)),
+        ]),
+      },
+    ];
+  });
+}
+
+/** Two rows that say the same, one below the other. Two different printed numbers are two printed rows. */
+function isAgain(row: SeenRow, above: SeenRow | undefined) {
+  if (!above) return false;
+  const same = (["qty", "rate", "amount", "mrp"] as const).every(
+    (name) => row.figures[name]?.value === above.figures[name]?.value,
+  );
+  return (
+    same &&
+    letters(row.text.value ?? "") === letters(above.text.value ?? "") &&
+    row.from.value === above.from.value &&
+    row.to.value === above.to.value &&
+    (row.serial === null ||
+      above.serial === null ||
+      row.serial === above.serial)
+  );
+}
+
+/** M2, row read twice. A row is identical to the one above, and without it the group adds up. */
+export function m2(group: Group): Change[] {
+  const gap = gapOf(group);
+  if (gap === null || !isOff(group)) return [];
+  return group.rows.flatMap((row, i): Change[] =>
+    isAgain(row, group.rows[i - 1]) && fits(gap, -paiseOf(row)!)
+      ? [{ do: "remove", id: canChange(row) ? row.id : "" }]
+      : [],
+  );
+}
+
+type Bill = { groups: Group[]; rows: SeenRow[]; totals: BillTotals };
+
+/** Every row stands under a subtotal of its own, so the subtotals come to the gross total. */
+const areAllCovered = ({ groups, rows }: Bill) =>
+  groups.length > 0 &&
+  groups.every(
+    ({ section, totals }) => section !== null && totals.length > 0,
+  ) &&
+  groups.reduce((sum, group) => sum + group.rows.length, 0) === rows.length;
+
+const printedOf = (group: Group) => group.totals[0]!.figure.value!;
+
+const sumOfSubtotals = (bill: Bill) =>
+  areAllCovered(bill)
+    ? bill.groups.reduce((sum, group) => sum + printedOf(group), 0)
+    : null;
+
+/** M3, wrong subtotal. It does not match its rows, and the gross total works if it did. */
+export function m3(bill: Bill, group: Group): Change[] {
+  const { gross } = bill.totals;
+  const listed = sumOfSubtotals(bill);
+  if (
+    !gross ||
+    listed === null ||
+    !isOff(group) ||
+    group.between.length > 0 ||
+    fits(listed, gross.value)
+  )
+    return [];
+  const rows = sumOf(group.rows);
+  if (!fits(listed - printedOf(group) + rows, gross.value)) return [];
+  return [
+    {
+      do: "total",
+      ids: idsOf(group.totals),
+      paise: rows,
+      sure: areTrusted([
+        ...figuresOf(gross),
+        ...amountsOf(group.rows),
+        ...bill.groups
+          .filter((one) => one !== group)
+          .map(({ totals }) => totals[0]!.figure),
+      ]),
+    },
+  ];
+}
+
+/** A total of the bill, and the printed lines it is made of. Several discounts are one total. */
+type BillTotal = { value: number; of: SeenTotal[] };
+type BillTotals = Partial<Record<TotalName, BillTotal>>;
+
+const figuresOf = ({ of }: BillTotal) => of.map(({ figure }) => figure);
+
+/** One figure of a bill that is made of several printed lines cannot be put right. */
+const idsOf = (of: SeenTotal[]) =>
+  of.some(({ exact }) => exact) ? [""] : of.map(({ id }) => id);
+
+/** The totals of the bill, each with where it is printed. */
+export function totalsOf(pages: SeenPage[]): BillTotals {
+  return totalsOfBill<BillTotal>(
+    pages.map(({ rows, totals }) => {
+      const found = totals.flatMap(({ name, part, figure, ...one }) =>
+        name === "subtotal" || name === "receipt" || figure.value === null
+          ? []
+          : [
+              {
+                name,
+                ...(part && { part }),
+                value: {
+                  value: figure.value,
+                  of: [{ name, figure, ...(part && { part }), ...one }],
+                },
+              },
+            ],
+      );
+      return { lines: rows, ...onPage(found) };
+    }),
+    sums,
+  );
+}
+
+/** What has to be paid after discount, tax and round-off. */
+function netOf(
+  { discount, tax, roundOff }: BillTotals,
+  gross: number,
+  sign: 1 | -1 = 1,
+) {
+  return (
+    gross -
+    Math.abs(discount?.value ?? 0) +
+    Math.abs(tax?.value ?? 0) +
+    sign * (roundOff?.value ?? 0)
+  );
+}
+
+/** Whether the final figures of the bill work in any way that a bill can print them. */
+const works = (totals: BillTotals, gross: number, net: number) =>
+  ([1, -1] as const).some((sign) =>
+    [
+      netOf(totals, gross, sign),
+      netOf({ ...totals, tax: undefined }, gross, sign),
+      netOf({ ...totals, discount: undefined }, gross, sign),
+    ].some((way) => fits(way, net)),
+  );
+
+const used = (totals: BillTotals, names: TotalName[]) =>
+  names.flatMap((name) => (totals[name] ? figuresOf(totals[name]) : []));
+
+/** M4a, wrong gross. The subtotals do not come to it, but they do come to the amount to pay. */
+export function m4a(bill: Bill): Change[] {
+  const { gross, net } = bill.totals;
+  const listed = sumOfSubtotals(bill);
+  if (!gross || !net || listed === null || fits(listed, gross.value)) return [];
+  if (!fits(netOf(bill.totals, listed), net.value)) return [];
+  return [
+    {
+      do: "total",
+      ids: idsOf(gross.of),
+      paise: listed,
+      sure: areTrusted([
+        ...used(bill.totals, ["discount", "tax", "roundOff", "net"]),
+        ...bill.groups.map(({ totals }) => totals[0]!.figure),
+      ]),
+    },
+  ];
+}
+
+/** M4b, wrong discount. The amount to pay does not follow, and the stated percentage of the gross fills the gap. */
+export function m4b({ totals }: Bill, percent: SeenPage["percent"]): Change[] {
+  const { gross, discount, net } = totals;
+  const stated = Number(percent.value?.replace("%", "") || NaN);
+  if (!gross || !discount || !net || !(stated > 0)) return [];
+  if (works(totals, gross.value, net.value)) return [];
+  const due =
+    netOf({ ...totals, discount: undefined }, gross.value) - net.value;
+  if (!fits(due, (gross.value * stated) / 100)) return [];
+  return [
+    {
+      do: "total",
+      ids: discount.of.length === 1 ? idsOf(discount.of) : [""],
+      paise: Math.sign(discount.value) * due || due,
+      sure:
+        isTrusted(percent) &&
+        areTrusted(used(totals, ["gross", "tax", "roundOff", "net"])),
+    },
+  ];
+}
+
+/** M4c, wrong net. It does not follow from the figures above it, but what does, less the advance, is the balance. */
+export function m4c({ totals }: Bill): Change[] {
+  const { gross, net, credited, balance } = totals;
+  if (!gross || !net || !credited || !balance) return [];
+  if (works(totals, gross.value, net.value)) return [];
+  const due = netOf(totals, gross.value);
+  if (!fits(due - Math.abs(credited.value), balance.value)) return [];
+  return [
+    {
+      do: "total",
+      ids: idsOf(net.of),
+      paise: due,
+      sure: areTrusted(
+        used(totals, [
+          "gross",
+          "discount",
+          "tax",
+          "roundOff",
+          "credited",
+          "balance",
+        ]),
+      ),
+    },
+  ];
+}
+
+/** M4d, wrong advance. The balance does not follow, but it does with the sum of all printed receipts. */
+export function m4d({ totals }: Bill, receipts: SeenTotal[]): Change[] {
+  const { net, credited, balance } = totals;
+  if (!net || !credited || !balance || !receipts.length) return [];
+  if (fits(net.value - Math.abs(credited.value), balance.value)) return [];
+  const paid = receipts.reduce(
+    (sum, { figure }) => sum + (figure.value ?? NaN),
+    0,
+  );
+  if (!fits(net.value - paid, balance.value)) return [];
+  return [
+    {
+      do: "total",
+      ids: idsOf(credited.of),
+      paise: Math.sign(credited.value) * paid || paid,
+      sure: areTrusted([
+        ...used(totals, ["net", "balance"]),
+        ...receipts.map(({ figure }) => figure),
+      ]),
+    },
+  ];
+}
+
+/** The one change, or none if there are several ways, or if it is about a figure that nothing may change. */
+function onlyOne(ways: Change[]): Change[] {
+  const [way] = ways;
+  const ids = way && ("ids" in way ? way.ids : [way.id]);
+  return ways.length === 1 && !ids!.includes("") ? [way!] : [];
+}
+
+/** All money rules, in their order. Each works on what the one before it left. */
+export function followMoney(pages: SeenPage[]): SeenPage[] {
+  const moved = m0(pages).reduce(apply, pages);
+  const billOf = (now: SeenPage[]): Bill => ({
+    groups: groupsOf(now),
+    rows: now.flatMap(({ rows }) => rows),
+    totals: totalsOf(now),
+  });
+  const before = billOf(moved);
+  const subtotals = before.groups.flatMap((group) => m3(before, group));
+  const inRows = before.groups.flatMap((group) =>
+    // A gap that a row and the subtotal could both explain is left as it is.
+    onlyOne([...m1(group), ...m2(group), ...m3(before, group)]),
+  );
+  const settled = inRows
+    .filter((change) => change.do !== "total" || subtotals.length === 1)
+    .reduce(apply, moved);
+  const bill = billOf(settled);
+  const totals = settled.flatMap((page) => page.totals);
+  const percents = settled.flatMap(({ percent }) =>
+    percent.value === null ? [] : [percent],
+  );
+  const [percent] = percents;
+  const inNet = m4c(bill);
+  const [amountToPay, advance] = [
+    onlyOne([
+      ...m4a(bill),
+      ...(percent && new Set(percents.map(({ value }) => value)).size === 1
+        ? m4b(bill, percent)
+        : []),
+      ...inNet,
+    ]),
+    onlyOne([
+      ...m4d(
+        bill,
+        totals.filter(({ name }) => name === "receipt"),
+      ),
+      ...inNet,
+    ]),
+  ];
+  // M4c is an answer to both questions. If only one of them takes it, something else could explain the other.
+  const isBoth = ([way]: Change[]) => !!way && way === inNet[0];
+  const chosen =
+    isBoth(amountToPay) && isBoth(advance)
+      ? amountToPay
+      : [...amountToPay, ...advance].filter((way) => way !== inNet[0]);
+  return chosen.reduce(apply, settled);
+}
+
+const worked = (figure: Money, paise: number, sure: boolean): Money => ({
+  ...figure,
+  value: paise,
+  trust: sure
+    ? "adds_up"
+    : figure.trust === "disputed"
+      ? "disputed"
+      : "read_once",
+  proof: "money",
+  readAs: figure.value,
+});
+
+function apply(pages: SeenPage[], change: Change): SeenPage[] {
+  return pages.map((page) => {
+    if (change.do === "remove") {
+      const at = page.rows.findIndex(({ id }) => id === change.id);
+      if (at < 0) return page;
+      const above = page.rows[at - 1]?.id ?? null;
+      const gaps = page.gaps.map((gap) =>
+        gap.after === change.id ? { ...gap, after: above } : gap,
+      );
+      const rows = page.rows.toSpliced(at, 1);
+      return { ...page, rows, gaps, removed: [...page.removed, above] };
+    }
+    if (change.do === "total")
+      return {
+        ...page,
+        totals: page.totals.map((total) =>
+          change.ids.includes(total.id)
+            ? {
+                ...total,
+                figure: worked(total.figure, change.paise, change.sure),
+              }
+            : total,
+        ),
+      };
+    return {
+      ...page,
+      rows: page.rows.map((row): SeenRow => {
+        if (change.do === "move")
+          return change.ids.includes(row.id)
+            ? {
+                ...row,
+                section: {
+                  ...row.section,
+                  value: change.section,
+                  trust: change.sure ? "adds_up" : "read_once",
+                  proof: "money",
+                  readAs: row.section.value,
+                },
+              }
+            : row;
+        const { amount } = row.figures;
+        return row.id === change.id && amount
+          ? {
+              ...row,
+              figures: {
+                ...row.figures,
+                amount: worked(amount as Money, change.paise, change.sure),
+              },
+            }
+          : row;
+      }),
+    };
+  });
+}
+
+type FoundTotal = { name: TotalName; part?: string; value: BillTotal };
+
+const sums = {
+  add: (a: BillTotal, b: BillTotal): BillTotal => ({
+    value: a.value + b.value,
+    of: [...a.of, ...b.of],
+  }),
+  paiseOf: ({ value }: BillTotal) => value,
+};
+
+const onPage = (found: FoundTotal[]) => ({
+  totals: settle(found, sums),
+  parts: partsOf(found),
+});

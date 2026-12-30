@@ -100,6 +100,8 @@ export type LineField = "text" | "from" | "to" | FigureField;
 /** One row of a photo, with what each reader saw. Money is paise, quantity is thousandths, a percentage is text. */
 export type VotedRow = {
   section: string | null;
+  /** The heading above it, as each reader saw it. Not in a page saved before F5. */
+  sections?: Vote<string>[];
   serial: number | null;
   /** The row number as each reader saw it. Only used to notice that a row is missing. */
   serials: number[];
@@ -127,4 +129,6 @@ export type VotedTotal = {
   bottom: number;
   votes: Vote<number>[];
   clear: boolean;
+  /** Only if the second reader saw another label here: what it saw. */
+  other?: Pick<VotedTotal, "name" | "part" | "of" | "date">;
 };

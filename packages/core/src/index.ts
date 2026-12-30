@@ -52,3 +52,7 @@ export {
   whoToAsk,
   type Template,
 } from "./wording/points";
+export * from "./photo/types";
+export { isTrusted } from "./photo/votes";
+export { seePage } from "./photo/see-page";
+export { settleBill } from "./photo/settle-bill";

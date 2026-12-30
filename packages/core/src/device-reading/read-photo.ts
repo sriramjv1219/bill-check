@@ -21,8 +21,13 @@ import {
   totalOf,
 } from "./labels";
 import { isNumber, median } from "./lines";
-import { layOutPhoto, readPhotoText, withColumnsOf } from "./photo-text";
-import { sumWith, type Carry, type Row } from "./rows";
+import {
+  layOutPhoto,
+  readPhotoText,
+  withColumnsOf,
+  type PhotoText,
+} from "./photo-text";
+import { sumWith, toPage, type Carry, type Row } from "./rows";
 
 export type PhotoReading = {
   /** Why the page cannot be used at all, or null. */
@@ -37,8 +42,34 @@ export type PhotoReading = {
   /** The top of the page, as each reader saw it. */
   headers: { reader: PhotoReader; page: ReturnType<typeof readHeader> }[];
   discountPercent: ReadPage["discountPercent"];
+  /** What each reader noted that no figure tells, for the checks. Not in a page saved before F5. */
+  notes?: ({ reader: PhotoReader } & Notes)[];
   carry: Carry;
 };
+
+/** What a page says about payments, tax and discounts beside its totals. */
+export type Notes = Pick<
+  ReadPage,
+  | "discountPercent"
+  | "otherPayments"
+  | "payments"
+  | "advanceUnclear"
+  | "taxUnclear"
+  | "partDiscount"
+>;
+
+function notesOf({ layout, entries }: PhotoText): Notes {
+  const page = toPage(layout, entries, { pdfCheck: null });
+  const { otherPayments, payments, advanceUnclear, taxUnclear } = page;
+  return {
+    discountPercent: page.discountPercent,
+    ...(otherPayments && { otherPayments }),
+    ...(payments && { payments }),
+    ...(advanceUnclear && { advanceUnclear }),
+    ...(taxUnclear && { taxUnclear }),
+    ...(page.partDiscount && { partDiscount: true }),
+  };
+}
 
 /** Where there is ink on the tidied page: a character for each of 400 heights and 100 places, "1" for ink. */
 export type Ink = { across: number; down: number; bits: string };
@@ -109,6 +140,9 @@ export function readPhotoPage(
             ? [entry.percent]
             : [],
         )[0] ?? null,
+    notes: (["paddle", "tesseract"] as const)
+      .filter((reader) => seen[reader])
+      .map((reader) => ({ reader, ...notesOf(readings[reader]) })),
     carry: {
       ...carry,
       // The headings of the page before go on only if this page has none.

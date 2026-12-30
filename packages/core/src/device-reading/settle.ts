@@ -6,7 +6,7 @@ export type Totals<T> = Partial<Record<TotalName, T>>;
 export type Found<T> = { name: TotalName; value: T; part?: string };
 
 /** What has to be known of a value: how to add two of them, and what one comes to. */
-type Sums<T> = { add: (a: T, b: T) => T; paiseOf: (value: T) => number };
+export type Sums<T> = { add: (a: T, b: T) => T; paiseOf: (value: T) => number };
 
 /** Several discounts are added up. The last of three or more can be what the others come to. */
 function sumOf<T>(parts: T[], { add, paiseOf }: Sums<T>): T | undefined {

@@ -183,6 +183,7 @@ export function compareRows(readings: Readings): VotedRow[] {
       saw.map((one) => ({ reader: one.reader, value: of(one) }));
     const row: Omit<VotedRow, "clear"> = {
       section: saw.find(({ row }) => row.section)?.row.section ?? null,
+      sections: vote(({ row }) => row.section),
       serial: saw.find(({ row }) => row.serial !== null)?.row.serial ?? null,
       serials: saw.flatMap(({ row }) => row.serial ?? []),
       top: Math.min(...saw.map(({ row }) => row.line.top)),
@@ -274,6 +275,20 @@ const isAlike = (a: Labelled, b: Labelled) => {
   return b.is === "receipt" && letters(a.ref) === letters(b.ref);
 };
 
+const labelOf = (
+  entry: Labelled,
+): Pick<VotedTotal, "name" | "part" | "of" | "date"> => ({
+  name: entry.is === "total" ? entry.name : entry.is,
+  ...(entry.is === "total" && entry.part && { part: entry.part }),
+  of:
+    entry.is === "subtotal"
+      ? entry.section
+      : entry.is === "receipt"
+        ? entry.ref
+        : null,
+  date: entry.is === "receipt" ? entry.date : null,
+});
+
 /** Subtotals, totals and receipts. They are clear if both readers saw the same label and the same paise. */
 export function compareTotals(readings: Readings): VotedTotal[] {
   const [paddle, tesseract] = readers.map((name) =>
@@ -295,19 +310,12 @@ export function compareTotals(readings: Readings): VotedTotal[] {
       ...(b ? [{ reader: "tesseract" as const, value: value(b) }] : []),
     ];
     return {
-      name: entry.is === "total" ? entry.name : entry.is,
-      ...(entry.is === "total" && entry.part && { part: entry.part }),
-      of:
-        entry.is === "subtotal"
-          ? entry.section
-          : entry.is === "receipt"
-            ? entry.ref
-            : null,
-      date: entry.is === "receipt" ? entry.date : null,
+      ...labelOf(entry),
       top: entry.line.top,
       bottom: entry.line.bottom,
       votes,
       clear: !!a && !!b && isAlike(a, b) && same(votes),
+      ...(a && b && !isAlike(a, b) && { other: labelOf(b) }),
     };
   });
 }

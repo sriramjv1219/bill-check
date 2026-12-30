@@ -9,6 +9,7 @@ import {
   type Found,
   type Totals,
 } from "./device-reading/settle";
+import { totalsOfBill, withoutZero, type TotalsOnPage } from "./bill-totals";
 import type { Items } from "./items";
 import {
   pageOf,
@@ -261,11 +262,7 @@ const totalNames: readonly string[] = [
   "balance",
 ] satisfies TotalName[];
 
-type PageTotals = {
-  totals: Totals<Shown<number>>;
-  /** What some of them were made of. */
-  parts: Found<Shown<number>>[];
-};
+type PageTotals = TotalsOnPage<Shown<number>>;
 
 function totalsOnPage(page: PageRecord): PageTotals {
   const read = pageOf(page);
@@ -320,54 +317,6 @@ function phoneTotals(photo: PageRecord["photo"]): PageTotals {
   );
   return { totals: settle(found, sums), parts: partsOf(found) };
 }
-
-/**
- * The totals of the bill stand after its last row, sometimes over two pages. If there are none, such as on a bill with
- * lists added behind it, they are those of the last page that has a total.
- */
-function totalsOfBill(
-  pages: ({ lines: unknown[] } & PageTotals)[],
-): Totals<Shown<number>> {
-  const from = Math.max(
-    0,
-    pages.findLastIndex(({ lines }) => lines.length > 0),
-  );
-  const last = pages.slice(from);
-  const found = settle(
-    last.flatMap(({ totals, parts }, i) => [
-      ...Object.entries(totals).flatMap(([name, value]) =>
-        parts.some((part) => part.name === name)
-          ? []
-          : [{ name: name as TotalName, value }],
-      ),
-      // The next page can print a discount again.
-      ...parts.filter(
-        ({ part, value }) =>
-          !last
-            .slice(0, i)
-            .some((page) =>
-              page.parts.some(
-                (one) => one.part === part && one.value.value === value.value,
-              ),
-            ),
-      ),
-    ]),
-    sums,
-  );
-  if (found.gross) return found;
-  const earlier = pages.findLast(({ totals }) => totals.gross)?.totals;
-  return { ...earlier, ...found };
-}
-
-/** A total of nothing, such as on a receipt behind the bill, must not stand in the way of the real one. */
-const withoutZero = <T extends { totals: Totals<Shown<number>> }>(
-  page: T,
-): T => {
-  if (page.totals.gross?.value !== 0) return page;
-  const totals = { ...page.totals };
-  delete totals.gross;
-  return { ...page, totals };
-};
 
 /**
  * The full amount of the bill. A bill can print only what has to be paid. That is the full amount if it says nothing of
@@ -554,7 +503,7 @@ export function toBill(
   const [admitted, discharged] = [stay("admitted"), stay("discharged")];
   // A bill that charges something cannot come to nothing. What has to be paid still can.
   const isCharged = numbered.some(({ amountPaise }) => amountPaise);
-  const totals = totalsOfBill(isCharged ? pages.map(withoutZero) : pages);
+  const totals = totalsOfBill(isCharged ? pages.map(withoutZero) : pages, sums);
   const total = fullAmount(totals);
   return {
     hospital: stay("hospital"),
