@@ -20,7 +20,7 @@ HERE = Path(__file__).parent
 RUPEE = 100   # the allowance of the sum checks, in paise
 
 # The kind of room a name says. None: a room, but not which one. An attendant's bed is not here.
-ROOMS = {"ICU Bed": "icu", "Private Ward Bed": "private", "General Ward Bed": "general", "Semi Private Room": "semi", "Room Rent": None, "Room Charges": None, "Bed Charges": None}
+ROOMS = {"ICU Bed": "icu", "ICU Charges": "icu", "NICU Bed": "newborn", "Private Ward Bed": "private", "General Ward Bed": "general", "Semi Private Room": "semi", "Room Rent": None, "Room Charges": None, "Bed Charges": None}
 DAILY = {"Nursing Charge per day", "Nursing Charges", "ICU Nursing Charges", "RMO Charges", "Diet Charge per day", "Diet Charges"}
 CONSUMABLES = {"Syringe 5ml", "Syringe 10ml", "IV Cannula 20G", "IV Infusion Set", "Surgical Gloves 7.5", "Micropore Tape 1in", "Gauze Swab Pack", "Urine Bag", "ECG Electrode", "Three-way Stopcock"}
 MEDICINES = {"Paracetamol 650mg Tab", "Pantoprazole 40mg Inj", "Ceftriaxone 1g Inj", "Ondansetron 4mg Inj", "Amoxiclav 1.2g Inj", "Normal Saline 500ml", "Ringer Lactate 500ml",
@@ -66,7 +66,7 @@ def run(b):
     # arithmetic of the rows
     for l in L:
         if "unit" not in l or l["unit"] == "hrs":
-            gross = l["qty"] * l["rate"]; after = gross - part_of(l.get("discount"), gross); tax = part_of(l.get("tax"), after)
+            gross = l["qty"] * l["rate"]; after = gross - part_of(l.get("discount"), gross); tax = part_of(l.get("tax"), after) + l.get("cgst", 0) + l.get("sgst", 0)
             if min(l["amount"] - (after + tax), l["amount"] - after) > RUPEE: flag("CAL-01", l["no"])
 
     # repeats, dates, price, vague names
@@ -76,13 +76,22 @@ def run(b):
     for l in L:
         if medicine(l): lowest[l["item"]] = min(l["rate"], lowest.get(l["item"], l["rate"]))
     if not any(l["mrp"] for l in L): off |= {"RX-01", "CON-04"}
+    # something given back: nothing is asked about an item whose name is in the name of a return, or holds it
+    plain = lambda name: re.sub(r"[^a-z0-9]", "", re.sub(r"(?i)\b(return(ed)?|refund|reversal)\b", "", name).lower())
+    given = [plain(l["item"]) for l in L if l["amount"] < 0]
+    back = lambda l: any(g in plain(l["item"]) or plain(l["item"]) in g for g in given)
+    dated = [l for l in L if l["date"] and l["amount"] > 0]
+    outside = [l for l in dated if end and (day(l["date"]) < start or day(l["end_date"]) > end)]
+    doubted = len(outside) > 1 and len(outside) * 2 > len(dated)
+    if doubted: off.add("LOS-03")
     for l in L:
         n = l["no"]
+        if back(l): continue
         if l["date"]:
             key = (l["item"], l["date"], l["end_date"], l["qty"], l["rate"])
             if key in seen: flag("DUP-01", n)
             seen.add(key)
-            if end and (day(l["date"]) < start or day(l["end_date"]) > end): flag("LOS-03", n)
+            if not doubted and l in outside: flag("LOS-03", n)
         above = l["mrp"] and l["rate"] > l["mrp"] and l["amount"] > l["qty"] * l["mrp"]
         if above and medicine(l): flag("RX-01", n)
         if above and consumable(l): flag("CON-04", n)
@@ -96,7 +105,13 @@ def run(b):
     # rooms
     rooms = [l for l in L if l["item"] in ROOMS]
     days = sum(l["qty"] for l in rooms if "unit" not in l)
-    if end and days > nights + 1: flag("LOS-01", [l for l in rooms if "unit" not in l][-1]["no"])
+    # one kind of room under two names, or a newborn beside another room
+    two_names = any(ROOMS[a["item"]] and ROOMS[a["item"]] == ROOMS[z["item"]] and a["item"] != z["item"] for a in rooms for z in rooms)
+    kinds_here = {ROOMS[l["item"]] for l in rooms}
+    unsure = two_names or ("newborn" in kinds_here and len(kinds_here) > 1)
+    if unsure: off |= {"LOS-01", "ROOM-OVERLAP"}
+    if two_names: off.add("RM-02")
+    if end and not unsure and days > nights + 1: flag("LOS-01", [l for l in rooms if "unit" not in l][-1]["no"])
     cheapest = {}
     for l in rooms:
         kind = ROOMS[l["item"]]
@@ -105,13 +120,15 @@ def run(b):
     for l in rooms:
         kind = ROOMS[l["item"]]
         if not kind: continue
-        if l["rate"] > cheapest[kind]: flag("RM-02", l["no"])
+        # a day or two at half another rate or less can be parts of days
+        part = any(sum(o["qty"] for o in rooms if o["rate"] == a["rate"]) <= 2 and any(a["rate"] * 2 <= z["rate"] for z in rooms) for a in rooms if ROOMS[a["item"]] == kind)
+        if not two_names and not part and l["rate"] > cheapest[kind]: flag("RM-02", l["no"])
         if not l["date"]: continue
         span = (day(l["end_date"]) - day(l["date"])).days
         count = l["qty"] if l["qty"] in (span, span + 1) else None
         if count is None: continue
         mine = set(range(day(l["date"]).toordinal(), day(l["date"]).toordinal() + count))
-        if end and days > nights and any(other != kind and mine & theirs for other, theirs in taken): flag("ROOM-OVERLAP", l["no"])
+        if end and not unsure and days > nights and any(other != kind and mine & theirs for other, theirs in taken): flag("ROOM-OVERLAP", l["no"])
         taken.append((kind, mine))
 
     # subtotals and total

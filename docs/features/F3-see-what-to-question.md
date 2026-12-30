@@ -170,6 +170,9 @@ Each shows a family less where two readings were possible. The number in bracket
 
 **Rooms and days (Q12, Q13).**
 
+- A bill with no subtotals lists CAL-02 as not run, and one with no date on any charge lists LOS-03. A room that does not say which room it is, on a bill with rooms at more than one rate, is listed by RM-02 and ROOM-OVERLAP.
+- A bill headed "Interim Bill" is an interim bill, as is one whose bill type says so.
+- A point is "Complex" for the groups of S41.4, and for any line whose name says ICU, ICCU, CCU, NICU or PICU.
 - A room line is one whose name is a room or bed in the item list, in the room or ICU group. An attendant's bed is not a room day. Another line under a room heading, such as linen, is not a room line.
 - The nights of a line are read from its quantity: if it equals the days from the first date to the last, the last date is the day of leaving; if one more, it is the last night. If it is neither, the dates of that line are unknown, so two rooms on one night cannot be checked.
 - "Room Rent", "Room Charges" and "Bed Charges" do not say which room. RM-02 compares only lines that name the same kind of room, and ROOM-OVERLAP counts two rooms only when both names say which room.

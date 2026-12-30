@@ -32,6 +32,8 @@ Written overnight on 29 December 2026. The founder answered every question on 30
 
 **Q11, narrower than agreed.** A balance that ignores a payment is "could not check" and not a point: it looks the same as a payment that is already inside the advance, and a correct bill would get a wrong point.
 
+One sentence written after an audit of the criteria, which the founder has not seen: "The bill does not say which room a charge is for." (under "what we could not check")
+
 Sentences written after these answers, approved by the founder on 30 December 2026:
 
 - "The advance receipts on the bill add up to {sum}, but the advance taken off is {credited}, which is more." "Some receipts may not be listed on the bill." "Could you please confirm the advance amount?" (Q4)

@@ -34,13 +34,16 @@ def share(base, value):
     return value
 
 
-def L(item, qty, rate, start=0, end=None, *, mrp=None, disc=None, tax=None, unit=None, batch=None, expiry=None, off=0, flag=None):
+def L(item, qty, rate, start=0, end=None, *, mrp=None, disc=None, tax=None, gst=None, unit=None, batch=None, expiry=None, off=0, flag=None):
     """One row. "off" is added to the right amount, to print a wrong sum. "flag" is the check that should point at it."""
     gross = qty * rate; less = share(gross, disc); amount = gross - less + share(gross - less, tax) + off
+    half = share(gross - less, gst) // 2 if gst else 0      # "gst" is printed as two columns, CGST and SGST
+    amount += 2 * half
     out = dict(item=item, qty=qty, rate=rate, amount=amount, mrp=mrp, date=None if start is None else day(start).isoformat(),
                end_date=None if start is None else day(start if end is None else end).isoformat())
     for key, value in (("discount", disc), ("tax", tax), ("unit", unit), ("batch", batch), ("expiry", expiry)):
         if value is not None: out[key] = value
+    if gst: out["cgst"] = out["sgst"] = half
     if flag: out["_flag"] = flag.split()
     return out
 
@@ -108,6 +111,7 @@ class Bill:
         has = lambda k: any(k in l for l in self.lines)
         cols = [("amount", "Amount", 64)]
         if has("tax"): cols.append(("tax", "GST", 46))
+        if has("cgst"): cols += [("sgst", "SGST Amt", 56), ("cgst", "CGST Amt", 56)]
         if has("discount"): cols.append(("discount", "Disc", 46))
         if self.mrp_column: cols.append(("mrp", "MRP", 46))
         cols += [("rate", "Rate", 48), ("qty", "Qty", 42)]
@@ -402,6 +406,25 @@ def bills():
             base, hidden=(gone,), not_run=["CAL-02 Pharmacy"])
     yield B("row-number-jump-no-subtotals", "No subtotals and one row number is skipped. The total holds that amount. CAL-03 must not run.",
             base, hidden=(gone,), grand_only=True, not_run=["CAL-03"])
+
+    # the founder's answers, and the rules where the design is silent
+    meds = [L("Ceftriaxone 1g Inj", 4, 21000, 0, mrp=7000), L("Ceftriaxone 1g Inj Return", -4, 21000, 0), L("Pantoprazole 40mg Inj", 2, 5000, 1, mrp=6000)]
+    yield B("returned-medicine", "A medicine above its MRP is given back in full. It is not asked about.", with_rows("Pharmacy", meds))
+    cons = [L("Syringe 5ml", 100, 800, 0, mrp=1000, gst="18%"), L("IV Infusion Set", 2, 12000, 1, mrp=15000, gst="18%")]
+    yield B("tax-in-two-columns", "GST stands in a CGST and an SGST column, and the amounts have it in them. Correct.", with_rows("Consumables", cons))
+    stay = [("Room charges", [L("Private Ward Bed", 4, 500000, 0, 3), L("NICU Bed", 4, 900000, 0, 3)]), nursing(), doctors()]
+    yield B("mother-and-newborn", "A newborn's intensive care beside the mother's room. Not added together.", stay)
+    care = ("Nursing and daily care", [L("Nursing Charge per day", 4, 85000, 0, 3), L("Diet Meals", 12, 16000, 0, 3)])
+    yield B("meals-by-the-meal", "Twelve meals in a 4 night stay. Meals are not a daily charge.", [room(), care, doctors()])
+    other = ("Other", [L("Ward Sundries Kit", 1, 40000, 1, flag="UNEXPLAINED")])
+    yield B("vague-word-in-a-name", "A name that holds \"Sundries\" among other words.", [*usual(), other], classes=[("UNEXPLAINED", "Worth asking")])
+    stay = [("Room charges", [L("ICU Bed", 4, 1200000, 0, 3), L("ICU Charges", 4, 200000, 0, 3)]), nursing(), doctors()]
+    yield B("room-under-two-names", "One intensive care room under two names on the same days. One can be a fee: no room check runs.", stay)
+    stay = [("Room charges", [L("Private Ward Bed", 3, 500000, 0, 2), L("Private Ward Bed", 1, 250000, 3, 3)]), nursing(), doctors()]
+    yield B("half-day-at-half-rate", "The last day at half the rate. A part of a day, not a change of rate.", stay)
+    outside = ("Investigations", [L("Complete Blood Count", 1, 42000, 9), L("Serum Creatinine", 1, 28000, 10)])
+    yield B("most-dates-outside", "Both dated tests and nothing else stand outside the stay, against one inside. The dates of the stay are doubted: no LOS-03.",
+            [("Room charges", [L("Private Ward Bed", 4, 500000, None)]), outside], not_run=["LOS-03"])
 
     # advances
     yield B("advance-refund-receipt", "A refund stands among the receipts, and less is credited than they add up to. CAL-06 must not run.",
