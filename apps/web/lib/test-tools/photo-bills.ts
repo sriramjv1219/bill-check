@@ -24,6 +24,7 @@ const saved = {
   "60": loadReadings().pages,
   more: loadReadings().pages,
   photos: loadReadings("photos").pages,
+  pages: loadReadings("pages").pages,
 };
 
 export const photoKeys = (set: keyof typeof saved) =>

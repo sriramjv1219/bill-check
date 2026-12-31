@@ -60,7 +60,7 @@ const consumables = [
 ];
 
 /** The lines of a made-up stay, section by section, with their row numbers. */
-function stay(admitted, nights) {
+function stay(admitted, nights, offset = 0) {
   const lines = [];
   const add = (section, item, qty, rate, from, to = from) =>
     lines.push({
@@ -82,7 +82,12 @@ function stay(admitted, nights) {
   const each = (count, from, make) => {
     for (let d = 0; d < nights; d++)
       for (let i = 0; i < count; i++)
-        make(from[(d * count + i) % from.length], day(admitted, d), d, i);
+        make(
+          from[(d * count + i + offset) % from.length],
+          day(admitted, d),
+          d,
+          i,
+        );
   };
   each(1, doctors, ([name, rate], on) =>
     add("Professional fees", name, 1, rate, on),
@@ -117,8 +122,10 @@ function makeBill(options) {
     frontSummary,
     listed,
     numberOnEveryPage,
+    offset,
+    quantities = true,
   } = options;
-  const lines = listed ?? stay(admitted, nights);
+  const lines = listed ?? stay(admitted, nights, offset);
   const sections = [...new Set(lines.map(({ section }) => section))];
   const subtotals = Object.fromEntries(
     sections.map((name) => [
@@ -161,6 +168,7 @@ function makeBill(options) {
       facts,
       serials,
       rates,
+      quantities,
     });
     at += size;
   }
@@ -198,7 +206,7 @@ const rule = (y) =>
 
 function pageHtml(page) {
   if (page.html) return page.html;
-  const { facts, lines, serials, rates } = page;
+  const { facts, lines, serials, rates, quantities = true } = page;
   const out = [];
   out.push(
     text(48, 40, page.title ?? hospital, { bold: true, size: 22 }),
@@ -249,9 +257,10 @@ function pageHtml(page) {
     out.push(
       text(columns.date, y, "Date", { bold: true }),
       text(columns.item, y, "Particulars", { bold: true }),
-      text(columns.qty, y, "Qty", { bold: true, right: true }),
       text(columns.amt, y, "Amount", { bold: true, right: true }),
     );
+    if (quantities)
+      out.push(text(columns.qty, y, "Qty", { bold: true, right: true }));
     if (rates)
       out.push(text(columns.rate, y, "Rate", { bold: true, right: true }));
     y += 18;
@@ -277,9 +286,9 @@ function pageHtml(page) {
     out.push(
       text(columns.date, y, dates),
       text(columns.item, y, line.item),
-      text(columns.qty, y, line.qty, { right: true }),
       text(columns.amt, y, rupees(line.amount), { right: true }),
     );
+    if (quantities) out.push(text(columns.qty, y, line.qty, { right: true }));
     if (rates)
       out.push(text(columns.rate, y, rupees(line.rate), { right: true }));
     y += 19;
@@ -408,7 +417,7 @@ function cases() {
   b = two({ serials: false });
   add("look-order", "no numbers at all, in order", b.pages, b);
   let first = three();
-  let second = other("SB/7730", "2026-05-11");
+  let second = other("SB/7730", "2026-05-11", { offset: 1 });
   add(
     "two-bills",
     "two bills in one upload",
@@ -422,7 +431,7 @@ function cases() {
   // No bill numbers: only the page numbers, which start again, and the two totals show it.
   first = three();
   for (const page of first.pages) page.facts.number = null;
-  second = other(null, "2026-05-11");
+  second = other(null, "2026-05-11", { offset: 1 });
   add(
     "two-bills-restart",
     "two bills without numbers",
@@ -434,8 +443,8 @@ function cases() {
     },
   );
   first = other("SB/4101", "2026-03-02");
-  second = other("SB/7730", "2026-05-11");
-  const third = other("KD/9915", "2026-07-20");
+  second = other("SB/7730", "2026-05-11", { offset: 1 });
+  const third = other("KD/9915", "2026-07-20", { offset: 3 });
   add(
     "three-bills",
     "three bills in one upload",
@@ -479,6 +488,20 @@ function cases() {
   add("look-same-number", "two pages print one number", b.pages, b);
   b = makeBill({ breaks: [20, 20, 13], rates: false });
   add("look-no-rate", "items with quantities and no rates", b.pages, b);
+  // Names and amounts only. Not every name is the name of a section, so it is no summary bill.
+  b = makeBill({ quantities: false, rates: false, breaks: [20, 20, 13] });
+  add("look-names-amounts", "names and amounts, no quantities", b.pages, b);
+  // Each section counts its rows from 1.
+  b = makeBill({ breaks: [20, 20, 13], pageNumbers: null });
+  for (const [i, line] of b.lines.entries())
+    line.no =
+      i - b.lines.findIndex(({ section }) => section === line.section) + 1;
+  add(
+    "look-section-numbers",
+    "row numbers start again in each section",
+    b.pages,
+    b,
+  );
   b = makeBill({
     nights: 4,
     breaks: [15, 28],

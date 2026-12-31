@@ -1,14 +1,23 @@
 import {
   firstPage,
+  newBill,
+  newPage,
   readPdfPage,
   readPhotoPage,
+  runChecks,
+  toBill,
+  toCheckBill,
   type Carry,
+  type PageRecord,
 } from "@bill-check/core";
+import { items } from "@bill-check/core/items";
 import { existsSync } from "node:fs";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, test } from "vitest";
 import { readPdfText } from "@/lib/readers/pdf-text";
 import { answer, answers, billBytes, billPath } from "./bills";
+import { pagesOfPdf } from "./check-bills";
+import { photosOf } from "./photo-bills";
 import { loadReadings, readersNow } from "./readings";
 
 const problems = [
@@ -34,6 +43,8 @@ const lookAlikes = [
   "look-same-number",
   "look-annexure-unnumbered",
   "look-no-rate",
+  "look-names-amounts",
+  "look-section-numbers",
   "look-front-summary",
   "look-annexure",
   "look-same-days",
@@ -113,4 +124,33 @@ describe("S65.1 the made-up bills of F4", () => {
       [2, 2],
     ]);
   });
+
+  /** The pages of a photo bill, as the phone keeps them after it read them. */
+  const photoPages = (name: string): PageRecord[] =>
+    photosOf(answer(name), "pages").map(({ reading }, i) => ({
+      ...newPage(i + 1, 1, "photo"),
+      photo: reading,
+      results: {
+        O1: { ok: !reading.missingRows && !reading.why, why: reading.why },
+      },
+    }));
+
+  test.each(lookAlikes.flatMap((name) => [`${name}-pdf`, `${name}-photo`]))(
+    "no check gives a point on %s, and every row is read",
+    async (name) => {
+      const key = answer(name);
+      const pages =
+        key.kind === "pdf" ? await pagesOfPdf(key.files[0]!) : photoPages(name);
+      const bill = toBill(newBill("test"), pages, items);
+      expect(bill.pages.map(({ lines }) => lines.length)).toEqual(
+        pages.map(
+          (_, i) => key.lines.filter(({ page }) => page === i + 1).length,
+        ),
+      );
+      expect(
+        runChecks(toCheckBill(newBill("test"), pages, items)!).findings,
+      ).toEqual([]);
+    },
+    60_000,
+  );
 });

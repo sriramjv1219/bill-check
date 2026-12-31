@@ -58,6 +58,8 @@ const expected = {
   "look-receipts": {},
   "look-same-number": {},
   "look-no-rate": {},
+  "look-names-amounts": {},
+  "look-section-numbers": {},
   "look-front-summary": {},
   "look-annexure": {},
   "look-annexure-unnumbered": {},
@@ -208,11 +210,35 @@ for (const name of names) {
     "look-annexure": () => restarts,
     "look-annexure-unnumbered": () => restarts && !numbers.length,
     "look-no-rate": () => /\bQty\b/.test(all) && !/\bRate\b/.test(all),
+    "look-names-amounts": () => !/\bQty\b/.test(all) && !/\bRate\b/.test(all),
+    "look-section-numbers": () =>
+      !labels.some(Boolean) && (all.match(/^1 \d\d-/gm) ?? []).length > 2,
     "look-front-summary": () => !/\bQty\b/.test(pages[0].join()),
     "look-order": () => !labels.some(Boolean) && !/^#/m.test(all),
     "look-same-days": () => key.lines[0].item === key.lines[6].item,
   }[short];
   if (has && !has()) say("does not come close to a problem");
+  // What a bill must not print, or it would be found another way.
+  const rowNumbers = /^\d+ \d\d-/m.test(all);
+  const labelled = labels.some(Boolean);
+  const silent = {
+    "missing-silent": () => !labelled && !rowNumbers,
+    "order-unknown": () => {
+      // Without numbers, only the total before the dates shows that the order is off.
+      const at = (pattern) =>
+        pages.findIndex((rows) => pattern.test(rows.join("\n")));
+      return (
+        !labelled &&
+        !rowNumbers &&
+        at(/Gross Total/) === 0 &&
+        at(/Admitted:/) === 1
+      );
+    },
+    "order-rows": () => !labelled && rowNumbers,
+    "missing-rows": () => !labelled && rowNumbers,
+    "two-bills-restart": () => !numbers.length && restarts,
+  }[short];
+  if (silent && !silent()) say("shows more than it should");
   if (key.order) {
     // In the order that the app should arrive at, the page numbers or the row numbers go up.
     const firstRow = (rows) =>
