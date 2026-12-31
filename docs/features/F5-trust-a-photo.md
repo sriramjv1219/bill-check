@@ -261,7 +261,7 @@ Kept up to date while building, so a new session can continue from here.
 
 ### Results of Stage 7
 
-Measured on commit 3146fc5, on made-up bills only. The real AI was not used.
+On made-up bills only. The real AI was not used. First measured on commit 3146fc5. The simulation was run again in full on 31 December 2026, on commit f27f986, so with the answer to Q4 (ask AI first) and the fixes of the last two reviews. Of the table of the simulation, one cell changed: "Likely error" on `device_first` with two AIs, from 24 of 24 to 25 of 25. The notes below it stay true. The counts of the 30 photo bills and the hard page styles are fixed in tests, which pass on that commit too. The comparison of the 98 PDF bills with main was not repeated.
 
 **Tests.** `npm run check` passes. `npm run e2e`: 861 passed, 15 skipped. Each skipped test belongs to the other screen size or build. 98 made-up PDF bills, with the 30 of the design, give the same points and the same "could not check" as main before F5.
 
@@ -285,7 +285,7 @@ Measured on commit 3146fc5, on made-up bills only. The real AI was not used.
 | Route          | AI  | "Worth asking" right at 97% (target 75%) | "Likely error" right at 98% (target 95%) | Correct bills with a wrong "Likely error" (target at most 2%) | Correct bills with any wrong point at 97% | Real errors shown at 97% |
 | -------------- | --- | ---------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- | ----------------------------------------- | ------------------------ |
 | `device_first` | one | 99.6%                                    | 23 of 23                                 | 0%                                                            | 0.8%                                      | 82.9%                    |
-| `device_first` | two | 99.6%                                    | 24 of 24                                 | 0%                                                            | 0.8%                                      | 82.9%                    |
+| `device_first` | two | 99.6%                                    | 25 of 25                                 | 0%                                                            | 0.8%                                      | 82.9%                    |
 | `ai_first`     | one | 90.3%                                    | 2 of 2                                   | 0%                                                            | 15.0%                                     | 56.7%                    |
 | `ai_first`     | two | 85.7%                                    | 3 of 3                                   | 0%                                                            | 22.1%                                     | 58.1%                    |
 
@@ -301,4 +301,4 @@ Every target is met at 30%. What these numbers do not prove:
 
 **Not checked:** a real phone, real photos and the real AI. The browser inside the Claude app stops the photo readers, so photos were not tested there.
 
-**Next:** the founder answers [F5-open-questions.md](F5-open-questions.md).
+**Next:** the founder approves this document. [F5-open-questions.md](F5-open-questions.md) is answered. What stays open is under "Still open after F5".
