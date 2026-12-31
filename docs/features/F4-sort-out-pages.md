@@ -205,7 +205,7 @@ Kept up to date while building, so a new session can continue from here.
 | 3. Finding page problems | Done. Review 1: 7 findings; review 2: 4; all 11 fixed, each with a test that failed first. The fix for the second review's "Bill No" finding broke the number of a later page, which a new test caught. No third review: the whole-branch review of stage 6 covers these                                |
 | 4. Asking and answering  | Done. Screen tests in `page-question.test.tsx`, browser tests in `s55-page-questions.tools.spec.ts`                                                                                                                                                                                                     |
 | 5. Adding a page later   | Done. Stages 4 and 5 were reviewed together: 11, 7 and 3 findings, all 21 fixed. Each got a test that failed first, except one (a doubtful added page), which is tested at the rules, not on a screen. Three rounds are done, so the last three fixes have had no review of their own                   |
-| 6. Final tests           | Being done                                                                                                                                                                                                                                                                                              |
+| 6. Final tests           | Done, with the failures below. Whole-branch review: 6, 3 and 2 findings                                                                                                                                                                                                                                 |
 
 **Baseline on main, before F4.** This checkout is a new clone: only the first 60 made-up bills could be had (copied from `../test-bills/bills`), and `uv`, which makes the rest, is not installed (see "Never assumed" in the open questions).
 
@@ -213,5 +213,34 @@ Kept up to date while building, so a new session can continue from here.
 - `npm run e2e`: the whole run stops before any test, because one file (`s25-fallbacks.tools.spec.ts`) needs a missing bill when it loads. The other 39 files are run without it.
 
 **A mistake found in stage 6.** The browser tests that use test tools run a separate test build (`.next-test`). `npm run build` does not rebuild it, so their results in stages 3 to 5 were of older code. Both builds were made again in stage 6, and the tests run again. `npm run e2e` builds both by itself.
+
+**Stage 6 review of the whole branch.** Round 1: 6 findings. Five were fixed, each with a test that failed before the fix: nothing was checked after "They are different pages"; "Back" showed a result for a bill with no bill page; an old answer about order or a summary bill applied to files added in place of deleted ones; dead buttons while an added page was read; a comment left behind. The sixth is not from F4 and is left for the founder: `.claude/launch.json`, already on `main`, names a folder of this computer. Round 2: 3 findings, all fixed (dead buttons on the other result screens; a summary bill answer kept by a kept page). Round 3: 2 findings, both in the round 2 fix, both fixed (too much was switched off, also "Try again" after a failed stop). Three rounds are done, so the round 3 fixes have had no review of their own.
+
+**Seen, not from F4, not changed.** Dates or a hospital that the family typed stay after every file is deleted, and apply to files added after that.
+
+**Stage 6 simulation.** Run on the made-up bills that this computer has, with 8 seeds (F5 reported 4, so counts here are about double), before the review fixes of stage 6, which change no check of a bill without a "different pages" answer. AI repeats 30% of its misreads (one AI), or two share 30%. "No, let me add a page" ends with every page there, which is the "all pages" rows. "Wrong point" is counted over all bills, as F5 counted it.
+
+| Pages, answer                  | Route          | AI  | "Worth asking" right at 97% (target 75%) | at 98% | Bills with any wrong point at 97% | Design says       |
+| ------------------------------ | -------------- | --- | ---------------------------------------- | ------ | --------------------------------- | ----------------- |
+| All pages                      | `device_first` | one | 99.6%                                    | 99.6%  | 0.8%                              |                   |
+| All pages                      | `device_first` | two | 99.6%                                    | 99.6%  | 0.8%                              |                   |
+| All pages                      | `ai_first`     | one | 90.5%                                    | 93.3%  | 15.0%                             |                   |
+| All pages                      | `ai_first`     | two | 86.1%                                    | 90.3%  | 21.5%                             |                   |
+| One missing, "not sure"        | `device_first` | one | 97.2%                                    | 97.0%  | 5.0%                              | about 9 in 10     |
+| One missing, "not sure"        | `device_first` | two | 97.2%                                    | 97.0%  | 5.0%                              | about 9 in 10     |
+| One missing, "not sure"        | `ai_first`     | one | 86.6%                                    | 92.9%  | 18.3%                             | about 9 in 10     |
+| One missing, "not sure"        | `ai_first`     | two | 82.1%                                    | 90.0%  | 24.0%                             | about 9 in 10     |
+| One missing, "yes, every page" | `device_first` | one | 96.8%                                    | 96.6%  | 5.8%                              | only about a half |
+| One missing, "yes, every page" | `device_first` | two | 96.8%                                    | 96.6%  | 5.8%                              | only about a half |
+| One missing, "yes, every page" | `ai_first`     | one | 86.6%                                    | 92.9%  | 18.3%                             | only about a half |
+| One missing, "yes, every page" | `ai_first`     | two | 82.1%                                    | 90.0%  | 24.0%                             | only about a half |
+
+- A wrong "yes" costs far less than the design feared, because the missing page is usually seen by its page or row number, and then "Is every page here?" is not asked (2 times in 240 bills on `device_first`, never on `ai_first`).
+- No correct bill got a wrong "Likely error", with the setting on in the simulation only.
+- With one page missing, `device_first` trusted a wrong figure 5 times in 133,438 at 97% and twice at 98%. F5 saw it once, with half as many seeds. It was not compared with `main`.
+
+**Stage 6 checks.** Browser tests: every page bill as PDF and as photos, with AI help and with AI blocked, at phone and desktop size, with each question also at twice the text size and answered with the keyboard. One case is not tested: a bill that AI reads first, with AI reading the whole of it, because the made-up AI does not know the page bills. That route is tested with AI blocked and with AI ending halfway.
+
+**Last runs, 1 January 2027.** `npm run check`: formatting, lint, types and build pass; core 1075 and server 48 tests pass. Web, with long time limits: 942 pass, 14 fail, 92 skipped, and 8 test files fail: missing made-up bills, tests too slow for their limit on this computer, and the recorded list of S36.5. With the normal limits 46 fail. Browser, without `s25-fallbacks`: 1085 pass, 40 fail, 15 skipped; on `main` 35 failed. Six of the 40 are not among those: one is the size limit of `/` (S34.4: about 3 KB over, Q20), and the other five passed when run one at a time.
 
 **To watch.** The list of harder bills that the phone does not read by itself (S36.5, in `score.test.ts`) may change for `missing-page`, which the phone should now read. This computer has no copy of that bill, so the recorded list was not changed.
