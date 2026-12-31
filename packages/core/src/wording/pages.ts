@@ -45,7 +45,6 @@ export const sayPages = {
   looksTheSame: (first: number, second: number) =>
     `Pages ${first} and ${second} look the same`,
   keepPage: (page: number) => `Keep page ${page}`,
-  pageFirst: (page: number) => `Page ${page} comes first`,
   seemsMissing: (...numbers: number[]) =>
     `${capital(pages(numbers))} ${numbers.length === 1 ? "seems" : "seem"} to be missing`,
   missingAfter: (page: number) =>

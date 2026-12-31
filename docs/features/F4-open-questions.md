@@ -22,7 +22,7 @@ Sentences from the approved mockup and design are used as they are. These are ne
 | Missing page, several, below the line        | "You can add them now. If you do not have them, we will check the other pages and tell you what we could not check." |
 | Two bills, pages that are not side by side   | "Pages {pages}", such as "Pages 1, 3 and 4"                                                                          |
 | Summary bill, instead of the letter sentence | "Hospitals can give an itemised bill. It lists every charge on its own line. You can ask the billing desk for one."  |
-| Order question, the two choices              | "Page {page} comes first" (spoken for "This one")                                                                    |
+| Order question, the two choices              | "Page {page}" above "This one"                                                                                       |
 | Added page not read, on the result           | the approved "Page {page} could not be read."                                                                        |
 
 - **Options:** (a) these; (b) your own words.

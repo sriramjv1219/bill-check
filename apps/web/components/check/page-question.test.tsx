@@ -174,6 +174,8 @@ describe("one page twice", () => {
     expect(shown).toContain(pageProblems.whichFirst);
     expect(shown).toContain("|Page 1|");
     expect(shown).toContain("|Page 2|");
+    // What a screen reader says is what is written.
+    expect(render(opened.state())).not.toContain("comes first|");
   });
 
   test("S57.2 'They are different pages' keeps both", async () => {

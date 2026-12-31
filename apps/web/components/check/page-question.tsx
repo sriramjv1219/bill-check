@@ -36,7 +36,6 @@ function Thumb({ place }: { place: Place }) {
 function Pair({
   pages,
   label,
-  name,
   onChoose,
   numbers,
 }: {
@@ -44,8 +43,6 @@ function Pair({
   /** Shown where nothing else tells the two apart. */
   numbers?: [number, number];
   label: (which: 0 | 1) => string;
-  /** Said by a screen reader instead of the label, where both labels are the same. */
-  name?: (which: 0 | 1) => string;
   onChoose: (which: 0 | 1) => void;
 }) {
   return (
@@ -56,7 +53,6 @@ function Pair({
           size="touch"
           variant="outline"
           className="h-auto flex-col gap-2 border-input py-3 whitespace-normal"
-          aria-label={name?.(which)}
           onClick={() => onChoose(which)}
         >
           <Thumb place={pages[which]} />
@@ -264,7 +260,6 @@ export function PageQuestion({
             pages={question.pages}
             numbers={question.numbers}
             label={() => text.thisOne}
-            name={(which) => sayPages.pageFirst(question.numbers[which])}
             onChoose={(first) =>
               void check.answerPages({ ask: "order", first })
             }
