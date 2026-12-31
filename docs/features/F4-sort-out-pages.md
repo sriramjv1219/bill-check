@@ -56,7 +56,7 @@ Each story has criteria (S55.1) that a test names. "Bill" always means a made-up
 
 ## S56. Choose which bill to check
 
-- **S56.1** Two bills are seen if two sure bill numbers differ by more than one character, changed, added or lost (Q2), or if printed page numbers start again at 1 after a page with a final total, the new part has a final total of its own that is **another** amount, the first page of the new part is no copy of an earlier one (S57.1), and no sure bill number says that both parts are one bill (Q3).
+- **S56.1** Two bills are seen if two sure bill numbers differ by more than one character, changed, added or lost (Q2), or if printed page numbers start again at 1 after a page with a final total, no sure bill number says that both parts are one bill, the first page of the new part is no copy of an earlier one (S57.1), and the new part has a final total of its own that is clearly another bill's (Q3): gross is compared with gross and net with net, and its amount is none of the earlier part's totals, section totals or row amounts. If it cannot be compared, nothing is asked.
 - **S56.2** The screen says "We found two bills. Which one should we check?" and "We check one bill at a time. You can check the other one afterwards." Each choice shows the hospital, the date of the stay or of the bill, the total and the pages, as far as they are known; what is unknown is left out (A2). A third bill is listed too.
 - **S56.3** Choosing one removes the pages of the others. A page without a sure number goes with the numbered page before it, or the first after it (Q13). "These are one bill" keeps all. The other bill is checked by starting over, as for any new bill.
 - **S56.4** Silent: several receipt numbers; an interim and a final number on one page (a page with two different bill numbers counts as having none); a number that one reader misread; page numbers that start again inside one bill. An annexure with a sure number of its own is asked about (Q14). An interim and a final bill with different numbers are two bills.
@@ -78,19 +78,19 @@ Each story has criteria (S55.1) that a test names. "Bill" always means a made-up
 
 - **S59.1** If every bill page has a sure, different printed number, they are sorted by it, without a question (A5).
 - **S59.2** Otherwise by row numbers, if every page has sure ones and their ranges do not overlap, without a question.
-- **S59.3** Only with neither: it asks "Which page comes first?" if the page with the final total has item rows and no stay dates, stands before every page that has stay dates, and no section goes on from one page to another (Q7). The two choices are the page with the total and the first page with the dates. The one chosen moves to the front.
+- **S59.3** Only with neither: it asks "Which page comes first?" if the page with the final total has item rows and no stay dates, at least one other page has stay dates and all such pages stand after it, and no section goes on from one page to another (Q7). The two choices are the page with the total and the first page with the dates. The one chosen moves to the front.
 - **S59.4** A sorted bill gives the same sections and points as the same bill added in order.
 
 ## S60. Be told that it is a summary bill
 
-- **S60.1** A bill is a summary bill if every page is read, no reader saw a quantity or rate column or figure, every row, if there are rows, is named like a section, and at least two section totals are printed (Q9).
+- **S60.1** A bill is a summary bill if every page is read, no reader saw a quantity or rate column or figure, every row, if there are rows, is named like a section, and the rows and section totals together give at least two amounts named like sections (Q9).
 - **S60.2** The screen explains it, with "I have the itemised bill", which goes to "Add every page of the bill", and "Continue without it", which goes on to the bill check. No letter is offered until F6 (A6, Q8). Once any page lists items, it is no summary bill, and the summary pages are kept.
 - **S60.3** Silent: a bill that lists items with quantities and has no Rate column, and a bill of names and amounts with any name that is no section name (A6).
 
 ## S61. Remove or keep a page that is not a bill
 
 - **S61.1** A page brings "Page 6 does not look like a bill." with "Remove page 6" and "Keep it" if it has text (on a photo, at least 50 letters) and no money figure at all, or if AI calls it no bill and the phone read no line on it (A7). If the phone read lines, they stay, as F2 decided.
-- **S61.2** A kept page counts as read, the app says "Page 6 was kept. It has nothing on it to check.", and no check is held back by it: a kept or removed page never counts against the page numbers, the page count, or the proof that one PDF holds the whole bill. If it has a sure printed number, that number still counts as present, so it is never named as missing (Q16).
+- **S61.2** A kept page counts as read, the app says "Page 6 was kept. It has nothing on it to check.", and no check is held back by it: a kept or removed page never counts against the page numbers, the page count, or the proof that one PDF holds the whole bill. The sure printed number of a kept page, or of one removed with "Remove page 6", still counts as present, so it is never named as missing. The pages of another bill count for nothing: no numbers, no "of N", no totals (Q16).
 - **S61.3** A page that the phone found to have no money figure is not sent to AI, before or after the answer.
 
 ## S62. Go on without a page that is hard to read
@@ -106,7 +106,7 @@ Each story has criteria (S55.1) that a test names. "Bill" always means a made-up
   - that total and every row under it are sure, so no second look is still to settle them. If a look is to come, nothing is asked until it has ended;
   - it is not a summary bill that is still unanswered or was continued without items.
 - **S63.2** Never asked: a complete bill whose figures add up; a bill with a page not read, partly read or waiting for AI; a bill with an unreadable row; a bill with a doubtful amount. A complete bill with a real error in its total, and nothing to prove its pages, **is** asked (Q12).
-- **S63.3** "Yes, every page is here": the bill's total and section totals are checked (CAL-03, CAL-02), and those points say "Worth asking" at most, also for a PDF.
+- **S63.3** "Yes, every page is here": the bill's total and section totals are checked (CAL-03, CAL-02), and those points say "Worth asking" at most, also for a PDF. A printed number out of step where no page is known to be missing (S58) only means that the pages are not proven: this answer, and the run "as if proven" of S63.1, go past it. A page that S58 found missing still blocks, also after "I do not have it".
 - **S63.4** "I am not sure": CAL-02 (for the section concerned) and CAL-03 are listed under "could not check". The same while the question is unanswered.
 - **S63.5** "No, let me add a page" goes to "Add every page of the bill"; back from there the question is still open.
 - **S63.6** If a look is still to come when the first look is shown, the question is asked when the family goes on from the first look, once the looks have ended, and before the bill check. Until then the first look is as in F5 (Q18).
@@ -197,10 +197,10 @@ The table "Finished means" of [F1](F1-start-a-private-check.md) holds for every 
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage             | State                                                                                   |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| 0. Starting point | Local main was already at e41f8f3. Branch `f4-sort-out-pages`. Baseline below           |
-| 1. This document  | Written. Review 1: 35 findings, all taken in. Review 2: 9, all taken in. Review 3: next |
+| Stage             | State                                                                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0. Starting point | Local main was already at e41f8f3. Branch `f4-sort-out-pages`. Baseline below                                                                                                                                      |
+| 1. This document  | Written. Review 1: 35 findings, all taken in. Review 2: 9, all taken in. Review 3: 5, all taken in; three rounds are done, so these last fixes have had no review. Code reviews of stages 3 and 4 check them again |
 
 **Baseline on main, before F4.** This checkout is a new clone: only the first 60 made-up bills could be had (copied from `../test-bills/bills`), and `uv`, which makes the rest, is not installed (see "Never assumed" in the open questions).
 

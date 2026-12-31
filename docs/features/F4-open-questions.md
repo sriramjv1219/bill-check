@@ -41,7 +41,7 @@ Sentences from the approved mockup and design are used as they are. These are ne
 
 ## Q3. Page numbers start again at 1 after a final total. Is that two bills?
 
-- **Options:** (a) only if the part after the restart has a final total of its own that is another amount, its first page is no copy of an earlier one, and the bill numbers do not say it is one bill; (b) every restart after a final total, as the design says.
+- **Options:** (a) only if the part after the restart has a final total of its own that can be compared with the first one (gross with gross, net with net) and is none of its totals, section totals or rows, its first page is no copy of an earlier one, and the bill numbers do not say it is one bill; (b) every restart after a final total, as the design says.
 - **Choice:** (a). An annexure with the details often follows the summary and starts again at page 1. With (b) such a complete bill would be asked about.
 - **What a family would see with (b):** the question on bills with an annexure, and on a second bill that has no total.
 - **Files:** `packages/core/src/pages/two-bills.ts`. **Tests:** `packages/core/src/pages/two-bills.test.ts` (new). **Change:** small.
@@ -77,7 +77,7 @@ Your request says to keep the more careful rule of F5.
 
 The design says to ask "only if neither is printed and sections do not continue". Many complete bills print neither.
 
-- **Options:** (a) only if a page with item rows, the final total and no stay dates stands before every page with stay dates, and no section goes on from page to page, which shows that the order is off; (b) whenever neither is printed and no section goes on from page to page.
+- **Options:** (a) only if a page with item rows, the final total and no stay dates stands before every page with stay dates, of which there is at least one, and no section goes on from page to page, which shows that the order is off; (b) whenever neither is printed and no section goes on from page to page.
 - **Choice:** (a). With (b) a complete bill, added in order, could be asked. With (a) a bill whose middle pages are mixed up is not noticed, and a section heading that goes on over the pages can then be wrong, as it can be today: a row under the wrong section can give a wrong point about a section total.
 - **What a family would see with (b):** the question on many bills without page numbers.
 - **Files:** `packages/core/src/pages/order.ts`. **Tests:** `packages/core/src/pages/order.test.ts` (new). **Change:** small.
@@ -155,7 +155,7 @@ The design says "if no row has a quantity or rate".
 
 ## Q16. Do kept or removed pages count when we ask whether every page is here?
 
-- **Options:** (a) no: a kept or removed page never counts against the page numbers, "of N" or the one-PDF proof, though its own sure printed number counts as present; (b) every page counts in full.
+- **Options:** (a) no: a kept or removed page never counts against the page numbers, "of N" or the one-PDF proof, though the sure printed number of a kept or "not a bill" page counts as present, while the pages of another bill count for nothing; (b) every page counts in full.
 - **Choice:** (a). "No other check is held back".
 - **What a family would see with (b):** a bill with a kept cover letter is not proven complete, and can be asked about.
 - **Files and tests:** `packages/core/src/checks/input.ts` and its tests.
