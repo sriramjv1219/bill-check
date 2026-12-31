@@ -188,6 +188,16 @@ The design says "if no row has a quantity or rate".
 - **Files and tests:** `addMorePages` in `apps/web/lib/check/check.ts`, `first-look.tsx`. **Change:** medium.
 - **Status:** assumed, waiting for the founder.
 
+## Q20. The start page is about 3 KB over its limit (a test fails)
+
+- **What happens:** S34.4 allows 300 KB of JavaScript on every page. The start page was 295 KB before F4 and is about 303 KB with it (302,419 and 310,038 bytes as the test counts them; the limit is 307,200). `/check` passes. The test is left as it is and reported as failing.
+- **Why:** the menu and the idle timer on every page hold the whole check, so everything a check needs is on the start page. F4 added code to it.
+- **Tried:** loading the page rules with the item list (saved about 4 KB), moving the new sentences with them, loading the question screen when a bill is added, marking the core package free of side effects (made it bigger), loading the correction forms on a tap (no change).
+- **Options:** (a) change the menu and the timer to load the check only once one is begun, so the start page is far under the limit again; (b) raise the limit. **Recommended: (a)**, as a change of its own, because it touches how every page starts.
+- **What a family would see:** with 3 KB, nothing to notice.
+- **Change:** large for (a).
+- **Status:** not done. Waiting for the founder.
+
 ## Never assumed
 
 What needed the founder and was left out.
