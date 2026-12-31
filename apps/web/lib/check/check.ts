@@ -1,5 +1,13 @@
 import {
+  inBill,
+  marksFor,
+  openQuestion,
+  orderFound,
+  renumbered,
+  replyTo,
   stayProblem,
+  type PageRecord,
+  type Reply,
   type Items,
   type Stay,
   type BillRecord,
@@ -511,6 +519,46 @@ export function createCheck(vault: Vault, browser: Browser) {
     await saveAndOpen(screen, state.answers, vault.save, "failed");
   };
 
+  /** Puts another choice of pages into the bill: without the removed ones, in the new order. */
+  const arrange = async (
+    changes: Pick<BillRecord, "removed" | "order" | "answers">,
+  ) => {
+    const view = state.reading!;
+    const next = { ...view.bill, ...changes };
+    const pages = inBill(view.pages, next);
+    const own = renumbered(next, pages);
+    const bill = {
+      ...own.bill,
+      ...(next.marks && { marks: marksFor(next.marks, view.pages, pages) }),
+    };
+    const { screen, answers } = state;
+    await keep(toSave({ screen: screen as SavedScreen, answers, bill }));
+    set({ reading: { ...state.reading!, bill, pages: own.pages } });
+  };
+
+  /** An answer took out every page, or all that are left charge nothing. */
+  const hasNoBillPage = ({ bill, pages }: ReadingView) =>
+    !!(bill.removed?.length || pages.some(({ keptAnyway }) => keptAnyway)) &&
+    pages.every(({ keptAnyway }) => keptAnyway);
+
+  /**
+   * F4 S55.2, S59: sorts the pages where they show their order, then opens the first question that is still open, or
+   * else the result.
+   */
+  const showPages = async () => {
+    const { bill, pages } = state.reading!;
+    const order = orderFound(bill, pages, state.items!);
+    if (order) await arrange({ order });
+    const view = state.reading!;
+    if (!openQuestion(view.bill, view.pages, state.items!)) {
+      // F4 S55.9: no page of the bill is left, only none or ones that charge nothing.
+      if (hasNoBillPage(view))
+        return saveAndOpen("upload", state.answers, vault.save, "failed");
+      return showResult();
+    }
+    await saveAndOpen("page_question", state.answers, vault.save, "failed");
+  };
+
   /** Without its item list, the result would put some lines in other groups. So it is waited for. */
   const getItems = async () => {
     if (state.items) return;
@@ -544,7 +592,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       await getItems();
       if (mine !== visit || left) return;
       set({ reading: { ...state.reading!, now: null } });
-      await showResult();
+      await showPages();
       // A family that went on to the bill check is not taken back by itself.
       if (
         mine === visit &&
@@ -854,7 +902,7 @@ export function createCheck(vault: Vault, browser: Browser) {
         if (error instanceof Updated) return set({ updated: true });
         return set({ problem: { field: "failed" } });
       }
-      if (mine === visit && !left) await showResult();
+      if (mine === visit && !left) await showPages();
     },
 
     /** "Read the remaining pages". */
@@ -865,13 +913,31 @@ export function createCheck(vault: Vault, browser: Browser) {
         await changeBill({ firstLookLeft: false });
       }),
 
+    /** F4: the answer to the open question about the pages. The bill is then read on. */
+    answerPages: (reply: Reply) =>
+      readAfter(async () => {
+        const { bill, pages } = state.reading!;
+        const items = state.items!;
+        const question = openQuestion(bill, pages, items);
+        if (question?.ask !== reply.ask) return;
+        const answered = replyTo(bill, pages, items, question, reply);
+        const kept = (page: PageRecord) =>
+          page.file === answered.keep?.file && page.at === answered.keep.at;
+        const index = pages.findIndex(kept);
+        if (index >= 0) await reading.keepAnyway(index);
+        await arrange(answered.bill);
+      }),
+
     /** "Continue without page 4". The question comes again for the next page that is hard to read. */
     continueWithout: (page: number) => readAfter(() => reading.leaveOut(page)),
 
     /** A clearer photo of one page. Only that page is read, and the result stays meanwhile. */
     async retake(page: number, chosen: Chosen[]) {
       if (saving || left || state.adding || reading.isRunning()) return;
-      const { file, at } = originalOf(state.files, page);
+      const { file, at } = originalOf(
+        state.files,
+        state.reading!.pages[page - 1]!,
+      );
       const mine = visit;
       const before = state.files.filter(
         ({ instead }) => instead?.file === file && instead.at === at,
@@ -961,8 +1027,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     /** "Add more pages". The result stays until the bill is read again. */
     async addMorePages() {
       const { screen, reading: view } = state;
-      if (saving || changing || left || screen !== "first_look" || view?.now)
-        return;
+      const from = screen === "first_look" || screen === "page_question";
+      if (saving || changing || left || !from || view?.now) return;
       await saveAndOpen("upload", state.answers, vault.save, "failed");
     },
 
@@ -1010,6 +1076,15 @@ export function createCheck(vault: Vault, browser: Browser) {
     async back() {
       const { screen, answers } = state;
       if (saving || (screen !== "moment" && screen !== "upload")) return;
+      // F4 S58.3: back from adding a page to a bill that was read, the question or the result is there again.
+      const open =
+        state.reading &&
+        state.items &&
+        openQuestion(state.reading.bill, state.reading.pages, state.items);
+      if (screen === "upload" && open) {
+        await saveAndOpen("reading", answers, vault.save, "failed");
+        return read();
+      }
       const previous = screen === "upload" ? "moment" : "consent";
       await saveAndOpen(previous, answers, vault.save, "failed");
     },

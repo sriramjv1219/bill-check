@@ -749,12 +749,6 @@ export async function runBill(
     for (;;) {
       signal.throwIfAborted();
       const open = waiting();
-      // A page with text but no amount counts as read, with nothing on it to check. F4 will ask about it.
-      const asks = open.find((index) => next(index).do === "ask_keep");
-      if (asks !== undefined) {
-        await savePage(asks, { keptAnyway: true });
-        continue;
-      }
       const onDevice = open.find((index) => next(index).do === "device");
       const step = onDevice === undefined ? null : next(onDevice);
       const needsReaders =

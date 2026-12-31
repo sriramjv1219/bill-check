@@ -1,11 +1,12 @@
 import { items } from "@bill-check/core/items";
 import { describe, expect, test, vi } from "vitest";
-import { madeUpPhone, pageWithRows } from "../readers/made-up-phone";
+import { aiPage, pageWithRows } from "../readers/made-up-phone";
 import {
   aiIsOff,
   noText,
   openAgain,
   readingCheck,
+  rowsOf,
   wholePhoto,
 } from "./made-up-check";
 import { madeUpPdf } from "./memory";
@@ -15,10 +16,10 @@ import { Updated } from "./updated";
 // The whole check, from "Read my bill" to the first look. How each page is read is tested in reading.test.ts.
 
 test("S24 a PDF and a photo are read, and the first look opens", async () => {
-  const { check, state, sent } = await readingCheck([
-    madeUpPdf("a.pdf", "2 pages"),
-    wholePhoto("b.jpg"),
-  ]);
+  const { check, state, sent } = await readingCheck(
+    [madeUpPdf("a.pdf", "2 pages"), wholePhoto("b.jpg")],
+    { sees: () => pageWithRows(7, 9) },
+  );
   const seen: string[] = [];
   check.subscribe(() => seen.push(state().screen));
   await check.read();
@@ -46,7 +47,7 @@ test("S29.1 a page that is hard to read: the family goes on without it", async (
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
       sees: (_, picture) =>
-        /b.jpg/.test(picture) ? noText() : pageWithRows(1, 3),
+        /b.jpg/.test(picture) ? noText() : rowsOf(picture),
       replies: ({ route }) =>
         route === "read" ? "UNREADABLE" : { token: "t", extraLooks: 2 },
     },
@@ -62,7 +63,7 @@ test("S29.1 S29.3 or takes a clearer photo, which is read alone and takes its pl
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
       sees: (_, picture) =>
-        /b.jpg/.test(picture) ? noText() : pageWithRows(1, 3),
+        /b.jpg/.test(picture) ? noText() : rowsOf(picture),
       replies: ({ route }) =>
         route === "read" ? "UNREADABLE" : { token: "t", extraLooks: 2 },
     },
@@ -121,7 +122,7 @@ test("S26.2 Try again: only what is missing is asked for", async () => {
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
       sees: (_, picture) =>
-        /b.jpg/.test(picture) ? noText() : pageWithRows(1, 3),
+        /b.jpg/.test(picture) ? noText() : rowsOf(picture),
       replies: aiIsOff,
     },
   );
@@ -130,7 +131,7 @@ test("S26.2 Try again: only what is missing is asked for", async () => {
     screen: "first_look",
     reading: { bill: { noHelp: { code: "BUSY" } } },
   });
-  plan.replies = madeUpPhone().plan.replies;
+  plan.replies = says([ofAi(aiPage(4, 6))]);
   await check.tryAgain();
   expect(state()).toMatchObject({
     screen: "first_look",
@@ -175,7 +176,7 @@ test('S26.4 "Continue without it" shows what the phone could read', async () => 
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
       sees: (_, picture) =>
-        /b.jpg/.test(picture) ? noText() : pageWithRows(1, 3),
+        /b.jpg/.test(picture) ? noText() : rowsOf(picture),
       online: false,
     },
   );
@@ -189,7 +190,13 @@ test.each([true, false])(
   async (agreed) => {
     const { check, state, log } = await readingCheck(
       [wholePhoto("a.jpg"), madeUpPdf("b.pdf", "1 pages")],
-      { download: "works", saves: "data_saver", replies: aiIsOff },
+      {
+        download: "works",
+        saves: "data_saver",
+        replies: aiIsOff,
+        // Other rows than the photo's, so that they are two pages.
+        text: () => ({ real: true, ...pageWithRows(4, 6) }),
+      },
     );
     await check.read();
     expect(state()).toMatchObject({
@@ -249,8 +256,7 @@ test("S23.4 S23.5 stop, see what there is, and read the rest later", async () =>
   const { check, state, plan, running } = await readingCheck(
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
-      sees: (_, picture) =>
-        /b.jpg/.test(picture) ? "hang" : pageWithRows(1, 3),
+      sees: (_, picture) => (/b.jpg/.test(picture) ? "hang" : rowsOf(picture)),
     },
   );
   void check.read();
@@ -263,7 +269,7 @@ test("S23.4 S23.5 stop, see what there is, and read the rest later", async () =>
     screen: "first_look",
     reading: { pages: [{ leftOut: null }, { leftOut: "stopped" }] },
   });
-  plan.sees = () => pageWithRows(1, 3);
+  plan.sees = (_, picture) => rowsOf(picture);
   await check.readRest();
   expect(state()).toMatchObject({
     screen: "first_look",
@@ -275,8 +281,7 @@ test("S27.1 a reload while reading: it goes on by itself, from the page where it
   const opened = await readingCheck(
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
-      sees: (_, picture) =>
-        /b.jpg/.test(picture) ? "hang" : pageWithRows(1, 3),
+      sees: (_, picture) => (/b.jpg/.test(picture) ? "hang" : rowsOf(picture)),
     },
   );
   void opened.check.read();
@@ -284,7 +289,7 @@ test("S27.1 a reload while reading: it goes on by itself, from the page where it
     expect(opened.state().reading?.pages[1]?.running).toBe("O1"),
   );
   opened.check.close();
-  opened.plan.sees = () => pageWithRows(1, 3);
+  opened.plan.sees = (_, picture) => rowsOf(picture);
   const before = opened.log.length;
   const { state } = await openAgain(opened);
   expect(state().reading?.carriedOn).toBe(2);
@@ -394,7 +399,7 @@ test("S27.1 a phone too full to note the interruption does not lose the bill", a
   expect(state()).toMatchObject({ screen: "reading", notice: null });
   expect(state().files).toHaveLength(1);
   opened.store.saveReading = saveReading;
-  opened.plan.sees = () => pageWithRows(1, 3);
+  opened.plan.sees = (_, picture) => rowsOf(picture);
   await check.tryAgain();
   expect(state().screen).toBe("first_look");
 });
@@ -452,7 +457,7 @@ test("S23.5 S29.4 who stopped before any page was read can read the bill again",
   await check.stopReading();
   expect(state().screen).toBe("nothing_read");
   await check.backToPages();
-  plan.sees = () => pageWithRows(1, 3);
+  plan.sees = (_, picture) => rowsOf(picture);
   await check.read();
   expect(state().screen).toBe("first_look");
   expect(state().reading!.pages.map(({ leftOut }) => leftOut)).toEqual([
@@ -519,7 +524,7 @@ test("S23.5 a second tap on Read my bill does nothing while the first is being s
   );
   await check.stopReading();
   await check.backToPages();
-  plan.sees = () => pageWithRows(1, 3);
+  plan.sees = (_, picture) => rowsOf(picture);
   log.length = 0;
   const views: number[] = [];
   check.subscribe(() =>
@@ -623,8 +628,7 @@ test("S23.5 S32.1 a result that is opened by stopping waits for the item list to
   const { check, state } = await readingCheck(
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
-      sees: (_, picture) =>
-        /b.jpg/.test(picture) ? "hang" : pageWithRows(1, 3),
+      sees: (_, picture) => (/b.jpg/.test(picture) ? "hang" : rowsOf(picture)),
     },
     async () => {
       if (++loads <= 2) throw new Error("no signal");

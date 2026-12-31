@@ -1,4 +1,5 @@
 import {
+  inBill,
   isFinished,
   newBill,
   newPage,
@@ -51,21 +52,28 @@ export const placesOf = (files: BillFile[]) =>
     }),
   );
 
-/** Which page of which file this page of the bill was at first, also if a photo replaced it since. */
-export function originalOf(files: BillFile[], page: number) {
-  const all = billFiles(files).flatMap(({ place, pages }) =>
-    Array.from({ length: pages }, (_, i) => ({ file: place, at: i + 1 })),
-  );
-  return all[page - 1]!;
-}
+/** Which page of which file this page was at first, also if a photo replaced it since. */
+export const originalOf = (
+  files: BillFile[],
+  { file, at }: { file: number; at: number },
+) => files.find(({ place }) => place === file)?.instead ?? { file, at };
 
-/** Every page of the bill, with what is known of it. */
-export const pagesOf = (files: BillFile[], known: PageRecord[]): PageRecord[] =>
-  placesOf(files).map(
-    ({ file, at }) =>
-      known.find((page) => page.file === file.place && page.at === at) ??
-      newPage(file.place, at, isPdf(file) ? "pdf" : "photo"),
-  );
+/** Every page of the bill, with what is known of it, without those that an answer removed, in the order of F4. */
+export const pagesOf = (
+  files: BillFile[],
+  known: PageRecord[],
+  bill: Pick<BillRecord, "removed" | "order"> = {},
+): PageRecord[] =>
+  inBill(
+    placesOf(files).map(({ file, at }) => ({
+      file: file.place,
+      at,
+      page:
+        known.find((page) => page.file === file.place && page.at === at) ??
+        newPage(file.place, at, isPdf(file) ? "pdf" : "photo"),
+    })),
+    bill,
+  ).map(({ page }) => page);
 
 /** The pages, from 1, that the family can be asked about: AI said that they cannot be read. */
 export const hardPages = ({ bill, pages }: ReadingView) =>
@@ -214,7 +222,7 @@ export function createReading({
       const { deviceUnfit, download } = bill;
       const again = deviceUnfit === "load_failed" || canBeFast(bill);
       const pages = await change(
-        pagesOf(files(), known?.pages ?? []),
+        pagesOf(files(), known?.pages ?? [], bill),
         ({ leftOut }) =>
           takeRest && leftOut === "stopped" ? { leftOut: null } : null,
       );
@@ -266,7 +274,7 @@ export function createReading({
         };
       };
       const pages = await change(
-        pagesOf(files(), saved),
+        pagesOf(files(), saved, bill),
         interrupted,
         keepIfPossible,
       );
@@ -375,6 +383,15 @@ export function createReading({
       show({
         pages: await change(view()!.pages, ({ leftOut }) =>
           leftOut === "stopped" ? { leftOut: null } : null,
+        ),
+      });
+    },
+
+    /** "Keep it", for a page that has nothing to check. */
+    async keepAnyway(index: number) {
+      show({
+        pages: await change(view()!.pages, (_, i) =>
+          i === index ? { keptAnyway: true } : null,
         ),
       });
     },

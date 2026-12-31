@@ -1,0 +1,320 @@
+"use client";
+
+import {
+  day,
+  openQuestion,
+  rupees,
+  say,
+  wording,
+  type Items,
+  type OneBill,
+  type PageQuestion as Question,
+  type Place,
+} from "@bill-check/core";
+import type { ReactNode } from "react";
+import { Screen } from "@/components/screen";
+import { Button } from "@/components/ui/button";
+import type { ReadingView } from "@/lib/check/reading";
+import { PdfIcon, Small } from "./file-list";
+import { Problems } from "./problems";
+import { Reading } from "./reading";
+import { Refusals } from "./refusals";
+import { check, useCheck } from "./use-check";
+
+// F4: one question about the pages at a time. Which one is open is worked out from what is saved, so it is the same
+// after a reload. No question asks about a figure.
+
+const text = wording.pageProblems;
+
+/** The small picture of a photo, or the mark of a PDF. */
+function Thumb({ place }: { place: Place }) {
+  const { files } = useCheck();
+  const small = files.find((file) => file.place === place.file)?.small;
+  return small ? <Small bytes={small} /> : <PdfIcon />;
+}
+
+/** Two pages beside each other, each with the button that chooses it. */
+function Pair({
+  pages,
+  label,
+  name,
+  onChoose,
+}: {
+  pages: [Place, Place];
+  label: (which: 0 | 1) => string;
+  /** Said by a screen reader instead of the label, where both labels are the same. */
+  name?: (which: 0 | 1) => string;
+  onChoose: (which: 0 | 1) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {([0, 1] as const).map((which) => (
+        <Button
+          key={which}
+          size="touch"
+          variant="outline"
+          className="h-auto flex-col gap-2 border-input py-3 whitespace-normal"
+          aria-label={name?.(which)}
+          onClick={() => onChoose(which)}
+        >
+          <Thumb place={pages[which]} />
+          {label(which)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function BillChoice({
+  bill,
+  onChoose,
+}: {
+  bill: OneBill;
+  onChoose: () => void;
+}) {
+  const { hospital, date, totalPaise, numbers } = bill;
+  const about = [
+    date && day(date),
+    totalPaise === null ? null : rupees(totalPaise),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <Button
+      size="touch"
+      variant="outline"
+      className="h-auto flex-col items-start gap-0 border-input py-3 text-left whitespace-normal"
+      onClick={onChoose}
+    >
+      {hospital && <span className="font-bold">{hospital}</span>}
+      {about && <span>{about}</span>}
+      <span>{say.pageList(...numbers)}</span>
+    </Button>
+  );
+}
+
+/** "I do not have it", and the other second choices. */
+function Other({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void | Promise<void>;
+}) {
+  return (
+    <Button
+      size="touch"
+      variant="outline"
+      className="border-input"
+      onClick={() => void onClick()}
+    >
+      {label}
+    </Button>
+  );
+}
+
+const addPages = () => void check.addMorePages();
+
+function Missing({
+  question,
+}: {
+  question: Extract<Question, { ask: "missing" }>;
+}) {
+  const { printedPages, of, before, after, rows } = question;
+  const several = printedPages.length > 1;
+  let seen: string | null = null;
+  if (rows) seen = say.rowsGo(rows.last, rows.next);
+  else if (before?.printed && after?.printed)
+    seen = say.billSaysNext(before.printed, of, after.printed);
+  else if (after?.printed)
+    seen = say.billSaysFirst(after.printed, of, ...printedPages);
+  else if (before?.printed && of !== null)
+    seen = say.billSaysLast(before.printed, of);
+  return (
+    <Frame
+      id={`missing ${printedPages.join()} ${before?.number}`}
+      heading={
+        rows
+          ? say.missingAfter(before!.number)
+          : say.seemsMissing(...printedPages)
+      }
+      actions={
+        <>
+          <Button size="touch" onClick={addPages}>
+            {rows ? text.addThePage : say.addPages(...printedPages)}
+          </Button>
+          <Other
+            label={several ? text.noPages : text.noPage}
+            onClick={() => check.answerPages({ ask: "missing" })}
+          />
+        </>
+      }
+    >
+      {seen && <p>{seen}</p>}
+      <p>{several ? text.canAddSeveral : text.canAdd}</p>
+    </Frame>
+  );
+}
+
+function Frame({
+  id,
+  heading,
+  actions,
+  children,
+}: {
+  id: string;
+  heading: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Screen
+      // The next question is another one, so its heading is read out again.
+      key={id}
+      heading={heading}
+      selectOnLoad
+      step={2}
+      actions={actions}
+    >
+      <Problems />
+      <Refusals />
+      {children}
+    </Screen>
+  );
+}
+
+export function PageQuestion({
+  reading,
+  items,
+}: {
+  reading: ReadingView;
+  items: Items | null;
+}) {
+  const question =
+    items && !reading.now
+      ? openQuestion(reading.bill, reading.pages, items)
+      : null;
+  // Nothing is open while the answer is taken and the bill is read on.
+  if (!question) return <Reading reading={reading} />;
+  switch (question.ask) {
+    case "two_bills":
+      return (
+        <Frame
+          id="two_bills"
+          heading={text.twoBills}
+          actions={
+            <Other
+              label={text.oneBill}
+              onClick={() =>
+                check.answerPages({ ask: "two_bills", choose: "one" })
+              }
+            />
+          }
+        >
+          <div className="grid gap-3">
+            {question.bills.map((bill, choose) => (
+              <BillChoice
+                key={choose}
+                bill={bill}
+                onChoose={() =>
+                  void check.answerPages({ ask: "two_bills", choose })
+                }
+              />
+            ))}
+          </div>
+          <p className="text-muted-foreground">{text.oneAtATime}</p>
+        </Frame>
+      );
+    case "same_page": {
+      const [first, second] = question.numbers;
+      return (
+        <Frame
+          id={`same ${first} ${second}`}
+          heading={say.looksTheSame(first, second)}
+          actions={
+            <Other
+              label={text.different}
+              onClick={() =>
+                check.answerPages({ ask: "same_page", keep: "both" })
+              }
+            />
+          }
+        >
+          <p>{text.whichToKeep}</p>
+          <Pair
+            pages={question.pages}
+            label={(which) => say.keepPage(question.numbers[which])}
+            onChoose={(keep) =>
+              void check.answerPages({ ask: "same_page", keep })
+            }
+          />
+        </Frame>
+      );
+    }
+    case "missing":
+      return <Missing question={question} />;
+    case "order":
+      return (
+        <Frame id="order" heading={text.whichFirst}>
+          <p>{text.noNumbers}</p>
+          <Pair
+            pages={question.pages}
+            label={() => text.thisOne}
+            name={(which) => say.pageFirst(question.numbers[which])}
+            onChoose={(first) =>
+              void check.answerPages({ ask: "order", first })
+            }
+          />
+        </Frame>
+      );
+    case "summary_bill":
+      return (
+        <Frame
+          id="summary"
+          heading={text.summaryHeading}
+          actions={
+            <>
+              <Button size="touch" onClick={addPages}>
+                {text.haveItemised}
+              </Button>
+              <Other
+                label={text.without}
+                onClick={() => check.answerPages({ ask: "summary_bill" })}
+              />
+            </>
+          }
+        >
+          <p>{text.summary}</p>
+          <p>{text.askForItemised}</p>
+        </Frame>
+      );
+    case "not_bill":
+      return (
+        <Frame
+          id={`not_bill ${question.number}`}
+          heading={say.notABill(question.number)}
+          actions={
+            <>
+              <Button
+                size="touch"
+                onClick={() =>
+                  void check.answerPages({ ask: "not_bill", remove: true })
+                }
+              >
+                {say.removePage(question.number)}
+              </Button>
+              <Other
+                label={text.keepIt}
+                onClick={() =>
+                  check.answerPages({ ask: "not_bill", remove: false })
+                }
+              />
+            </>
+          }
+        >
+          <p>{text.notABill}</p>
+          <Thumb place={question.page} />
+        </Frame>
+      );
+  }
+}

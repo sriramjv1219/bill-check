@@ -74,7 +74,7 @@ export function FileList({
 
 const frame = "h-16 w-12 shrink-0 rounded-sm border bg-muted";
 
-function PdfIcon() {
+export function PdfIcon() {
   return (
     <span className={`${frame} grid place-items-center`} aria-hidden>
       <FileTextIcon className="size-6" />
@@ -83,7 +83,7 @@ function PdfIcon() {
 }
 
 /** A small picture from the locked storage. It has an address only while it is on the screen. */
-function Small({ bytes }: { bytes: NonNullable<BillFile["small"]> }) {
+export function Small({ bytes }: { bytes: NonNullable<BillFile["small"]> }) {
   const show = useCallback(
     (image: HTMLImageElement) => {
       const address = URL.createObjectURL(

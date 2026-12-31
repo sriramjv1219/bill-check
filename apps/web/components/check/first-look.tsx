@@ -312,48 +312,55 @@ function NotChecked({
   const { bill, pages } = reading;
   const { noHelp } = bill;
   const missing = notCheckedOf(reading, shown);
-  if (!missing && !(isOpen && noHelp)) return null;
+  // F4 S61.2: a page that the family kept. It holds back nothing.
+  const kept = pages.flatMap(({ keptAnyway }, i) =>
+    keptAnyway ? [<p key={i}>{say.pageKept(i + 1)}</p>] : [],
+  );
+  if (!missing && !(isOpen && noHelp)) return kept;
   const { stopped, lost } = missing ?? { stopped: [], lost: [] };
   const hasLines = (page: number) => hasRows(pages[page - 1]!);
   const partly = lost.filter(hasLines);
   const unread = lost.filter((page) => !hasLines(page));
   return (
-    <Info heading={words.notChecked.heading}>
-      {noHelp && <p>{reasonOf(noHelp)}</p>}
-      {noHelp && canTryAgain(noHelp) && (
-        <Button
-          size="touch"
-          variant="outline"
-          className="border-input"
-          onClick={check.tryAgain}
-        >
-          {words.notChecked.again}
-        </Button>
-      )}
-      {stopped.length > 0 && (
-        <>
-          <p>{say.notRead(...stopped)}</p>
+    <>
+      {kept}
+      <Info heading={words.notChecked.heading}>
+        {noHelp && <p>{reasonOf(noHelp)}</p>}
+        {noHelp && canTryAgain(noHelp) && (
           <Button
             size="touch"
             variant="outline"
             className="border-input"
-            onClick={check.readRest}
+            onClick={check.tryAgain}
           >
-            {words.notChecked.rest}
+            {words.notChecked.again}
           </Button>
-        </>
-      )}
-      {unread.length > 0 && <p>{say.couldNotRead(...unread)}</p>}
-      {partly.length > 0 && <p>{say.partlyRead(...partly)}</p>}
-      {lost.map((page) => (
-        <Choose
-          key={page}
-          label={say.clearerPhoto(page)}
-          accept="image/*"
-          onChoose={(files) => check.retake(page, files)}
-        />
-      ))}
-    </Info>
+        )}
+        {stopped.length > 0 && (
+          <>
+            <p>{say.notRead(...stopped)}</p>
+            <Button
+              size="touch"
+              variant="outline"
+              className="border-input"
+              onClick={check.readRest}
+            >
+              {words.notChecked.rest}
+            </Button>
+          </>
+        )}
+        {unread.length > 0 && <p>{say.couldNotRead(...unread)}</p>}
+        {partly.length > 0 && <p>{say.partlyRead(...partly)}</p>}
+        {lost.map((page) => (
+          <Choose
+            key={page}
+            label={say.clearerPhoto(page)}
+            accept="image/*"
+            onChoose={(files) => check.retake(page, files)}
+          />
+        ))}
+      </Info>
+    </>
   );
 }
 
