@@ -1,7 +1,7 @@
 {
   "bill": "missing-silent-pdf",
   "kind": "pdf",
-  "files": ["missing-silent.pdf"],
+  "files": ["missing-silent-1.pdf", "missing-silent-2.pdf"],
   "pages": 2,
   "synthetic": true,
   "about": "page 2 is left out, nothing shows it",
@@ -263,7 +263,7 @@
       "end_date": "2026-03-02",
       "mrp": null,
       "no": 21,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -275,7 +275,7 @@
       "end_date": "2026-03-02",
       "mrp": null,
       "no": 22,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -287,7 +287,7 @@
       "end_date": "2026-03-03",
       "mrp": null,
       "no": 23,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -299,7 +299,7 @@
       "end_date": "2026-03-03",
       "mrp": null,
       "no": 24,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -311,7 +311,7 @@
       "end_date": "2026-03-03",
       "mrp": null,
       "no": 25,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -323,7 +323,7 @@
       "end_date": "2026-03-03",
       "mrp": null,
       "no": 26,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -335,7 +335,7 @@
       "end_date": "2026-03-04",
       "mrp": null,
       "no": 27,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -347,7 +347,7 @@
       "end_date": "2026-03-04",
       "mrp": null,
       "no": 28,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -359,7 +359,7 @@
       "end_date": "2026-03-04",
       "mrp": null,
       "no": 29,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -371,7 +371,7 @@
       "end_date": "2026-03-04",
       "mrp": null,
       "no": 30,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -383,7 +383,7 @@
       "end_date": "2026-03-05",
       "mrp": null,
       "no": 31,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -395,7 +395,7 @@
       "end_date": "2026-03-05",
       "mrp": null,
       "no": 32,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -407,7 +407,7 @@
       "end_date": "2026-03-05",
       "mrp": null,
       "no": 33,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -419,7 +419,7 @@
       "end_date": "2026-03-05",
       "mrp": null,
       "no": 34,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -431,7 +431,7 @@
       "end_date": "2026-03-06",
       "mrp": null,
       "no": 35,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -443,7 +443,7 @@
       "end_date": "2026-03-06",
       "mrp": null,
       "no": 36,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -455,7 +455,7 @@
       "end_date": "2026-03-06",
       "mrp": null,
       "no": 37,
-      "page": 2
+      "page": null
     },
     {
       "section": "Pharmacy",
@@ -467,7 +467,7 @@
       "end_date": "2026-03-06",
       "mrp": null,
       "no": 38,
-      "page": 2
+      "page": null
     },
     {
       "section": "Consumables",
@@ -479,7 +479,7 @@
       "end_date": "2026-03-02",
       "mrp": null,
       "no": 39,
-      "page": 2
+      "page": null
     },
     {
       "section": "Consumables",
@@ -491,7 +491,7 @@
       "end_date": "2026-03-02",
       "mrp": null,
       "no": 40,
-      "page": 2
+      "page": null
     },
     {
       "section": "Consumables",
@@ -503,7 +503,7 @@
       "end_date": "2026-03-02",
       "mrp": null,
       "no": 41,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -515,7 +515,7 @@
       "end_date": "2026-03-03",
       "mrp": null,
       "no": 42,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -527,7 +527,7 @@
       "end_date": "2026-03-03",
       "mrp": null,
       "no": 43,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -539,7 +539,7 @@
       "end_date": "2026-03-03",
       "mrp": null,
       "no": 44,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -551,7 +551,7 @@
       "end_date": "2026-03-04",
       "mrp": null,
       "no": 45,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -563,7 +563,7 @@
       "end_date": "2026-03-04",
       "mrp": null,
       "no": 46,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -575,7 +575,7 @@
       "end_date": "2026-03-04",
       "mrp": null,
       "no": 47,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -587,7 +587,7 @@
       "end_date": "2026-03-05",
       "mrp": null,
       "no": 48,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -599,7 +599,7 @@
       "end_date": "2026-03-05",
       "mrp": null,
       "no": 49,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -611,7 +611,7 @@
       "end_date": "2026-03-05",
       "mrp": null,
       "no": 50,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -623,7 +623,7 @@
       "end_date": "2026-03-06",
       "mrp": null,
       "no": 51,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -635,7 +635,7 @@
       "end_date": "2026-03-06",
       "mrp": null,
       "no": 52,
-      "page": 3
+      "page": 2
     },
     {
       "section": "Consumables",
@@ -647,7 +647,7 @@
       "end_date": "2026-03-06",
       "mrp": null,
       "no": 53,
-      "page": 3
+      "page": 2
     }
   ],
   "subtotals": {
@@ -663,12 +663,12 @@
     "net": 4374500,
     "receipts": [
       {
-        "no": "R4101A",
+        "no": "841011",
         "date": "2026-03-02",
         "amount": 440000
       },
       {
-        "no": "R4101B",
+        "no": "841012",
         "date": "2026-03-03",
         "amount": 870000
       }

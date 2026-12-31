@@ -116,6 +116,7 @@ function makeBill(options) {
     summaryOnly,
     frontSummary,
     listed,
+    numberOnEveryPage,
   } = options;
   const lines = listed ?? stay(admitted, nights);
   const sections = [...new Set(lines.map(({ section }) => section))];
@@ -128,9 +129,11 @@ function makeBill(options) {
   const gross = sum(lines);
   // A tenth and two tenths of the bill, in whole hundreds of rupees.
   const share = (tenths) => Math.round((gross * tenths) / 100000) * 10000;
+  // Receipt numbers are digits only: one with a letter at its end is not read as a receipt.
+  const receipt = `8${(number ?? "9").replace(/\D/g, "")}`;
   const receipts = [
-    { no: `R${number.slice(-4)}A`, date: admitted, amount: share(1) },
-    { no: `R${number.slice(-4)}B`, date: day(admitted, 1), amount: share(2) },
+    { no: `${receipt}1`, date: admitted, amount: share(1) },
+    { no: `${receipt}2`, date: day(admitted, 1), amount: share(2) },
   ];
   const credited = sum(receipts);
   const facts = {
@@ -174,6 +177,7 @@ function makeBill(options) {
       summary: true,
       title: "BILL SUMMARY SHEET",
     });
+  if (numberOnEveryPage) for (const page of pages.slice(1)) page.again = true;
   pages.forEach((page, i) => {
     page.summaryOnly = summaryOnly;
     page.number =
@@ -182,8 +186,6 @@ function makeBill(options) {
         : pageNumbers === "bare"
           ? `Page ${i + 1}`
           : null;
-    // The lines that the key says are on this page.
-    for (const line of page.lines) line.page = i + 1;
   });
   return { ...facts, pages };
 }
@@ -207,24 +209,42 @@ function pageHtml(page) {
       { size: 9 },
     ),
   );
-  if (page.number) out.push(text(746, 1090, page.number, { right: true }));
+  if (page.number)
+    out.push(
+      text(746, 1070, `<span style="word-spacing:6px">${page.number}</span>`, {
+        right: true,
+        size: 16,
+      }),
+    );
   let y = 84;
   if (page.header) {
     const rows = [
-      ["Patient: Test Person", `Bill No: ${facts.number}`],
-      ["UHID: TEST00417", `Bill Type: ${facts.interim ? "Interim" : "Final"}`],
+      [
+        "Patient: Test Person",
+        facts.number ? `Bill No: ${facts.number}` : "Payment: Self",
+      ],
+      ["UHID: TEST00417", "Bill Type: Final"],
       [
         `Admitted: ${long(facts.admitted)}`,
         `Discharged: ${long(facts.discharged)}`,
       ],
     ];
-    if (facts.interim)
-      rows.push([`Interim Bill No: ${facts.interim}`, "Payment: Self"]);
     for (const [a, b] of rows) {
       out.push(text(48, y, a), text(430, y, b));
       y += 19;
     }
     y += 10;
+  }
+  // A later page that says its bill number again, or another number of its own.
+  if (page.again) {
+    out.push(text(430, y, `Bill No: ${page.billNumber ?? facts.number}`));
+    if (facts.interim)
+      out.push(text(48, y, `Interim Bill No: ${facts.interim}`));
+    y += 24;
+  }
+  if (page.note) {
+    out.push(text(48, y, page.note));
+    y += 24;
   }
   out.push(rule(y));
   y += 8;
@@ -370,6 +390,7 @@ function cases() {
     b,
     {
       ask: [{ ask: "every_page", pages: [] }],
+      apart: true,
     },
   );
   b = three();
@@ -397,7 +418,24 @@ function cases() {
     "two bills in one upload",
     [...first.pages, ...second.pages],
     first,
-    { ask: [{ ask: "two_bills", pages: [[1, 2, 3], [4]] }] },
+    {
+      ask: [{ ask: "two_bills", pages: [[1, 2, 3], [4]] }],
+      others: [second],
+    },
+  );
+  // No bill numbers: only the page numbers, which start again, and the two totals show it.
+  first = three();
+  for (const page of first.pages) page.facts.number = null;
+  second = other(null, "2026-05-11");
+  add(
+    "two-bills-restart",
+    "two bills without numbers",
+    [...first.pages, ...second.pages],
+    first,
+    {
+      ask: [{ ask: "two_bills", pages: [[1, 2, 3], [4]] }],
+      others: [second],
+    },
   );
   first = other("SB/4101", "2026-03-02");
   second = other("SB/7730", "2026-05-11");
@@ -407,7 +445,10 @@ function cases() {
     "three bills in one upload",
     [...first.pages, ...second.pages, ...third.pages],
     first,
-    { ask: [{ ask: "two_bills", pages: [[1], [2], [3]] }] },
+    {
+      ask: [{ ask: "two_bills", pages: [[1], [2], [3]] }],
+      others: [second, third],
+    },
   );
   b = makeBill({ summaryOnly: true });
   add("summary", "a summary bill", b.pages, b, {
@@ -424,8 +465,22 @@ function cases() {
     },
   );
   // Bills that look like a problem and are none.
-  b = makeBill({ breaks: [20, 20, 13], interim: "SB/I-0032" });
+  b = makeBill({
+    breaks: [20, 20, 13],
+    interim: "SB/I-0032",
+    numberOnEveryPage: true,
+  });
   add("look-interim-number", "an interim and a final number", b.pages, b);
+  // One character off, as a reader can get it wrong.
+  b = makeBill({ breaks: [20, 20, 13], numberOnEveryPage: true });
+  b.pages[1].billNumber = "SB/4107";
+  add("look-misread-number", "a number that differs by one", b.pages, b);
+  b = makeBill({ breaks: [20, 20, 13], numberOnEveryPage: true });
+  b.pages.forEach((page, i) => (page.note = `Receipt No: ${55821 + i * 137}`));
+  add("look-receipts", "a receipt number on every page", b.pages, b);
+  b = three();
+  b.pages[2].number = "Page 2 of 3";
+  add("look-same-number", "two pages print one number", b.pages, b);
   b = makeBill({ breaks: [20, 20, 13], rates: false });
   add("look-no-rate", "items with quantities and no rates", b.pages, b);
   b = makeBill({
@@ -442,6 +497,15 @@ function cases() {
     "look-annexure",
     "page numbers start again after a summary sheet",
     [...sheet.pages, ...b.pages],
+    b,
+  );
+  const bare = makeBill({ summaryOnly: true, nights: 4 });
+  b = two({ pageNumbers: "of" });
+  for (const page of [...bare.pages, ...b.pages]) page.facts.number = null;
+  add(
+    "look-annexure-unnumbered",
+    "the same, with no bill number",
+    [...bare.pages, ...b.pages],
     b,
   );
   // Two days with the same services, each on a page of its own.
@@ -502,7 +566,7 @@ async function main() {
   };
   try {
     for (const [name, one] of Object.entries(cases())) {
-      const { about, pages, bill, ...expected } = one;
+      const { about, pages, bill, apart, others, ...expected } = one;
       const summaryOnly = pages.every(({ lines }) => !lines.length);
       const key = {
         synthetic: true,
@@ -514,10 +578,25 @@ async function main() {
           nights: bill.nights,
           mrp_printed: false,
         },
-        lines: summaryOnly ? [] : bill.lines,
+        // On which of these pages each line is printed. Null: its page is left out.
+        lines: summaryOnly
+          ? []
+          : bill.lines.map((line) => ({
+              ...line,
+              page:
+                pages.findIndex((page) => page.lines.includes(line)) + 1 ||
+                null,
+            })),
         subtotals: bill.subtotals,
         totals: bill.totals,
         ...expected,
+        ...(others && {
+          others: others.map((one) => ({
+            number: one.number,
+            admitted: one.admitted,
+            gross: one.totals.gross,
+          })),
+        }),
         expected_findings: [],
       };
       const save = (bill, kind, made) =>
@@ -526,14 +605,21 @@ async function main() {
           `${JSON.stringify({ bill, kind, files: made, pages: pages.length, ...key }, null, 2)}\n`,
         );
       // One PDF holds the pages in the order in which they are added.
-      await paper.setContent(
-        `<style>@page{size:794px 1123px;margin:0}body{margin:0}body>div{break-after:page}</style>${pages.map((page) => sheetOf(pageHtml(page))).join("")}`,
-      );
-      writeFileSync(
-        new URL(`${name}.pdf`, files),
-        await paper.pdf({ preferCSSPageSize: true }),
-      );
-      save(`${name}-pdf`, "pdf", [`${name}.pdf`]);
+      const pdf = async (file, sheets) => {
+        await paper.setContent(
+          `<style>@page{size:794px 1123px;margin:0}body{margin:0}body>div{break-after:page}</style>${sheets.map((page) => sheetOf(pageHtml(page))).join("")}`,
+        );
+        writeFileSync(
+          new URL(file, files),
+          await paper.pdf({ preferCSSPageSize: true }),
+        );
+        return file;
+      };
+      const made = apart ? [] : [await pdf(`${name}.pdf`, pages)];
+      if (apart)
+        for (const [at, page] of pages.entries())
+          made.push(await pdf(`${name}-${at + 1}.pdf`, [page]));
+      save(`${name}-pdf`, "pdf", made);
       const shots = [];
       for (const [at, page] of pages.entries()) {
         const file = `${name}-page-${at + 1}.jpg`;
