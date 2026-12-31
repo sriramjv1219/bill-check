@@ -183,6 +183,11 @@ describe("one page twice", () => {
     await opened.check.answerPages({ ask: "same_page", keep: "both" });
     expect(opened.state().screen).toBe("first_look");
     expect(pagesOf(opened)).toHaveLength(2);
+    // The checks run on both: nothing says a page may have been added twice.
+    await opened.check.leaveFirstLook();
+    expect(render(opened.state())).not.toContain(
+      checkScreen.reasons.repeated_page,
+    );
   });
 });
 
@@ -269,6 +274,31 @@ describe("a page that is not a bill", () => {
     asked(opened);
     await opened.check.answerPages({ ask: "not_bill", remove: true });
     expect(opened.state().screen).toBe("upload");
+  });
+
+  test("S55.9 Back from there does not show a result, also when the page is kept", async () => {
+    const opened = await reading(letter);
+    await opened.check.answerPages({ ask: "not_bill", remove: false });
+    expect(opened.state().screen).toBe("upload");
+    await opened.check.back();
+    expect(opened.state().screen).toBe("moment");
+  });
+
+  test("S60.2 a summary bill answer goes with its file, also when a kept page stays", async () => {
+    const summary = [
+      { name: "Particulars", amount: "Amount" },
+      { name: "Room Charges", amount: "2000.00" },
+      { name: "Pharmacy Charges", amount: "500.00" },
+      total(2500),
+    ];
+    const opened = await reading(summary, letter);
+    await opened.check.answerPages({ ask: "summary_bill" });
+    await opened.check.answerPages({ ask: "not_bill", remove: false });
+    await opened.check.addMorePages();
+    await opened.check.removeFile(1);
+    expect(opened.state().reading!.bill.answers ?? []).not.toContainEqual(
+      expect.objectContaining({ ask: "summary_bill" }),
+    );
   });
 });
 
@@ -397,6 +427,9 @@ async function addSheet({ check }: Opened, number: number) {
   await check.addFiles([wholePhoto(`sheet${number}.jpg`)]);
   return check.read();
 }
+
+const disabledButton = (text: string) =>
+  new RegExp(`<button[^>]* disabled=""[^>]*>${text}<`);
 
 describe("a page added later", () => {
   // Row 2 is charged twice as much as its quantity and rate say: a point that stays.
@@ -601,6 +634,45 @@ describe("a page added later", () => {
     expect(now(opened).pages[1]!.added).toBe(true);
   });
 
+  test("S64.3 on a PDF bill too, the result is held still while an added page is read", async () => {
+    const opened = await readingCheck([madeUpPdf("first.pdf", "1 pages")], {
+      replies: aiIsOff,
+      sees: () => "hang",
+    });
+    await opened.check.read();
+    void addSheet(opened, 2);
+    await vi.waitFor(() => expect(now(opened).now).toBeTruthy());
+    state = opened.state();
+    const html = renderToStaticMarkup(<CheckScreens />);
+    expect(html).toMatch(disabledButton(checkScreen.addPages));
+    expect(html).not.toContain(wording.firstLook.change);
+    // What only shows something still works.
+    expect(html).toContain(checkScreen.seeLines);
+    expect(html).not.toMatch(disabledButton(checkScreen.seeLines));
+    await opened.check.stopReading();
+  });
+
+  test("S64.3 if stopping cannot be saved, 'Try again' can still be tapped", async () => {
+    const opened = await readingCheck([madeUpPdf("first.pdf", "1 pages")], {
+      replies: aiIsOff,
+      sees: () => "hang",
+    });
+    await opened.check.read();
+    void addSheet(opened, 2);
+    await vi.waitFor(() => expect(now(opened).now).toBeTruthy());
+    opened.store.saveReading = () => Promise.reject(new Error("full"));
+    await opened.check.stopReading();
+    state = opened.state();
+    const html = renderToStaticMarkup(<CheckScreens />);
+    expect(html).toContain(wording.firstLook.notChecked.again);
+    expect(html).not.toMatch(
+      disabledButton(wording.firstLook.notChecked.again),
+    );
+    const held =
+      html.match(/<fieldset[^>]* disabled=""[^>]*>[\s\S]*?<\/fieldset>/g) ?? [];
+    expect(held.join("")).not.toContain(wording.firstLook.notChecked.again);
+  });
+
   test("S64.3 S64.4 the points stay on the screen, while and after an added page is read", async () => {
     let finish = false;
     const opened = await startWith(
@@ -614,6 +686,12 @@ describe("a page added later", () => {
     void addSheet(opened, 2);
     await vi.waitFor(() => expect(now(opened).now).toMatchObject({ page: 2 }));
     expect(render(opened.state())).toContain(ready);
+    // Nothing that would do nothing can be tapped.
+    state = opened.state();
+    const html = renderToStaticMarkup(<CheckScreens />);
+    expect(html).toMatch(/<button[^>]* disabled=""[^>]*>See the bill check</);
+    // Also what stands in the result itself.
+    expect(html).not.toContain(wording.firstLook.change);
     await opened.check.stopReading();
     finish = true;
     await vi.waitFor(() => expect(opened.state().busy).toBe(false));
@@ -626,6 +704,35 @@ describe("a page added later", () => {
     await opened.check.read();
     await vi.waitFor(() => expect(opened.state().busy).toBe(false));
   };
+
+  test("S59.1 an order chosen for deleted files is not kept for the bill added in their place", async () => {
+    const plain = (no: number): Cells => ({ ...row(no), no: "" });
+    const later = [headings, plain(6), plain(7), total(160)];
+    const earlier = [
+      "Date of Admission: 02/03/2026",
+      "Date of Discharge: 07/03/2026",
+      headings,
+      plain(1),
+      plain(2),
+    ];
+    const bill: Sheet[] = [later, earlier, later, earlier];
+    const opened = await startWith((number) => pageOf(bill[number - 1]!), {
+      replies: aiIsOff,
+    });
+    await opened.check.addFiles([wholePhoto("sheet2.jpg")]);
+    await opened.check.read();
+    await opened.check.answerPages({ ask: "order", first: 1 });
+    await opened.check.addMorePages();
+    for (const { place } of [...opened.state().files])
+      await opened.check.removeFile(place);
+    await opened.check.addFiles([
+      wholePhoto("sheet3.jpg"),
+      wholePhoto("sheet4.jpg"),
+    ]);
+    await opened.check.read();
+    expect(now(opened).bill.answers ?? []).toEqual([]);
+    expect(asked(opened)).toContain(pageProblems.whichFirst);
+  });
 
   test("S56.3 with the chosen bill's file deleted, the other bill is back", async () => {
     const opened = await reading(...twoBills);

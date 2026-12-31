@@ -313,20 +313,49 @@ function subtotalsOf(
 
 /**
  * Whether two pages have the same rows: a page that is here twice would be counted twice. The rows are compared as they
- * were read, so that setting one copy right does not hide the other.
+ * were read, so that setting one copy right does not hide the other. Two photos of one page are never read exactly
+ * alike, so most of their rows have to be the same.
+ * F5 Q21: answered by the founder on 30 December 2026. F4 asks the family about it. Until then nothing is checked, as
+ * with two pages that are alike.
  */
-function repeats({ pages }: Bill, isPhoto: boolean[]) {
-  const all = pages
-    .filter(({ lines }) => lines.length > 0)
-    .map(({ lines }) =>
-      JSON.stringify(
-        lines.map((line) => {
-          const { text, qtyMilli, amountPaise } = line.corrected ?? line;
-          return [line.serial, text, line.printed?.from, qtyMilli, amountPaise];
-        }),
-      ),
+function repeats(
+  { pages }: Bill,
+  records: PageRecord[],
+  isPhoto: boolean[],
+  answers: BillRecord["answers"] = [],
+) {
+  const rows = pages.map(({ lines }) =>
+    JSON.stringify(
+      lines.map((line) => {
+        const { text, qtyMilli, amountPaise } = line.corrected ?? line;
+        return [line.serial, text, line.printed?.from, qtyMilli, amountPaise];
+      }),
+    ),
+  );
+  // F4 S57.2: "They are different pages" is taken at its word.
+  const isDifferent = (i: number, j: number) =>
+    answers.some(
+      (answer) =>
+        answer.ask === "same_page" &&
+        answer.answer === "different" &&
+        [i, j].every((k) =>
+          answer.pages.some(
+            ({ file, at }) =>
+              file === records[k]!.file && at === records[k]!.at,
+          ),
+        ),
     );
-  return new Set(all).size < all.length || hasPhotoTwice(pages, isPhoto);
+  return pages.some((page, i) =>
+    pages.some(
+      (other, j) =>
+        j > i &&
+        page.lines.length > 0 &&
+        !isDifferent(i, j) &&
+        (rows[i] === rows[j] ||
+          ((isPhoto[i] || isPhoto[j]) &&
+            arePhotosOfOnePage(page.lines, other.lines))),
+    ),
+  );
 }
 
 /** So much of two pages has to be the same, and so alike have two names to be. */
@@ -377,20 +406,6 @@ export function arePhotosOfOnePage(page: Line[], other: Line[]) {
     same >= most - 1 && sure > 0 && (!one || !two || sameLine(one, two).canBe())
   );
 }
-
-/**
- * Two photos of one page are never read exactly alike, so most of their rows have to be the same.
- * F5 Q21: answered by the founder on 30 December 2026. F4 asks the family about it. Until then nothing is checked, as with two pages that are alike.
- */
-const hasPhotoTwice = (pages: Bill["pages"], isPhoto: boolean[]) =>
-  pages.some((page, i) =>
-    pages.some(
-      (other, j) =>
-        j > i &&
-        (isPhoto[i] || isPhoto[j]) &&
-        arePhotosOfOnePage(page.lines, other.lines),
-    ),
-  );
 
 /** Null if the bill cannot be checked. */
 export function toCheckBill(
@@ -529,7 +544,9 @@ export function toCheckBill(
     ),
     repeatedPages: repeats(
       bill,
+      records,
       pages.map((page) => page.isPhoto),
+      record.answers,
     ),
     pagesProven:
       !gapPages.length &&

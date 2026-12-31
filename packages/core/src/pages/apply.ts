@@ -73,6 +73,8 @@ export function withPlace(
 export function afterRemoving(
   { removed = [], answers = [] }: Pick<BillRecord, "removed" | "answers">,
   files: number[],
+  /** Whether a page of the bill, of another file, is still there. A page that was only kept is not one. */
+  pagesLeft: boolean,
 ): Pick<BillRecord, "removed" | "answers"> {
   const isGone = (place: Place) => files.includes(place.file);
   const isUndone = (one: (typeof answers)[number]) =>
@@ -83,6 +85,10 @@ export function afterRemoving(
   const copies = undone.flatMap((one) =>
     one.ask === "same_page" ? one.pages : [],
   );
+  // An order and a summary bill are about pages that are gone, not about the ones added in their place.
+  const isStale = (one: (typeof answers)[number]) =>
+    (one.ask === "order" && one.pages.some(isGone)) ||
+    (one.ask === "summary_bill" && !pagesLeft);
   return {
     removed: removed.filter(
       (one) =>
@@ -93,7 +99,10 @@ export function afterRemoving(
     // What was said about every page being here, or about a missing one, may no longer be true.
     answers: answers.filter(
       (one) =>
-        !isUndone(one) && one.ask !== "missing" && one.ask !== "every_page",
+        !isUndone(one) &&
+        !isStale(one) &&
+        one.ask !== "missing" &&
+        one.ask !== "every_page",
     ),
   };
 }

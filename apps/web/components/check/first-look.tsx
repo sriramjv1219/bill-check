@@ -30,6 +30,7 @@ import { Choose } from "./choose";
 import { Correct } from "./correct";
 import { CorrectLine } from "./correct-line";
 import { FindingScreen, markOf } from "./finding";
+import { Held } from "./held";
 import { Info } from "./info";
 import { Lines } from "./lines";
 import { Money } from "./money";
@@ -162,9 +163,12 @@ export function FirstLook({
           ) : (
             <>
               {again}
+              {/* F4 S64.3: while an added page is read, what would be refused cannot be tapped. */}
+              {isReading && readingActions(reading)}
               <Button
                 size="touch"
                 variant={again ? "outline" : "default"}
+                disabled={isReading}
                 onClick={() => void check.leaveFirstLook()}
               >
                 {secondLook.open}
@@ -174,6 +178,7 @@ export function FirstLook({
                 size="touch"
                 variant="outline"
                 className="border-input"
+                disabled={isReading}
                 onClick={() => void check.addMorePages()}
               >
                 {checkScreen.addPages}
@@ -182,11 +187,11 @@ export function FirstLook({
           )
         }
       >
-        {problems}
         {progress}
+        {problems}
         <LookBox looks={looks} isPart={isPart} asked={asked} />
         {!looks && (
-          <>
+          <Held when={isReading}>
             <NotChecked
               reading={reading}
               bill={bill}
@@ -197,9 +202,9 @@ export function FirstLook({
               isExplained={isExplained}
               hasPoints={checked.findings.length > 0}
             />
-          </>
+          </Held>
         )}
-        <Overview bill={bill} still={!!looks} />
+        <Overview bill={bill} still={!!looks || isReading} />
         <Money bill={bill} />
         {looks && (
           <PossiblePoints
@@ -242,10 +247,12 @@ export function FirstLook({
         after={after}
         isExplained={isExplained}
         marks={record.marks ?? {}}
+        isHeld={isReading}
         problem={
           <>
             {problems}
             {progress}
+            {isReading && readingActions(reading)}
             {again}
           </>
         }

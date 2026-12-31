@@ -20,6 +20,7 @@ import {
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { markOf, sentencesOf, Tags, titleOf } from "./finding";
+import { Held } from "./held";
 import { Money } from "./money";
 import { NotCheckedList, notCheckedItems } from "./not-checked-list";
 import { Overview, Row } from "./overview";
@@ -61,6 +62,7 @@ export function BillCheck({
   after,
   isExplained,
   marks,
+  isHeld = false,
   problem,
   notRead,
   onOpen,
@@ -78,6 +80,8 @@ export function BillCheck({
   /** Why AI did not finish is said in "notRead". */
   isExplained: boolean;
   marks: Record<string, Mark>;
+  /** F4 S64.3: an added page is being read, so what would change the result cannot be tapped. */
+  isHeld?: boolean;
   /** What went wrong, and what was not read, as on the first look. */
   problem: ReactNode;
   notRead: ReactNode;
@@ -100,8 +104,9 @@ export function BillCheck({
         <li key={finding.key}>
           <button
             type="button"
+            disabled={isHeld}
             onClick={() => onOpen(finding)}
-            className="grid w-full cursor-pointer gap-2 rounded-lg border border-input p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid"
+            className="grid w-full cursor-pointer gap-2 rounded-lg border border-input p-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-60 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid"
           >
             <Tags finding={finding} />
             <Row strong label={titleOf(finding, checkBill)}>
@@ -138,18 +143,20 @@ export function BillCheck({
       step={3}
     >
       {problem}
-      {notRead}
+      <Held when={isHeld}>{notRead}</Held>
       {/* Then nothing at all was checked, which must not be folded away. */}
       {checkBill.repeatedPages && <p>{words.reasons.repeated_page}</p>}
-      {after && (
-        <LooksFailed
-          after={after}
-          isExplained={isExplained}
-          hasPoints={findings.length > 0}
-        />
-      )}
+      <Held when={isHeld}>
+        {after && (
+          <LooksFailed
+            after={after}
+            isExplained={isExplained}
+            hasPoints={findings.length > 0}
+          />
+        )}
+      </Held>
       {!findings.length && !after?.failed && <p>{words.notConfirm}</p>}
-      <Overview bill={bill} still={false} />
+      <Overview bill={bill} still={isHeld} />
       {findings.length > 0 && (
         <>
           {amount > 0 && (
@@ -202,6 +209,7 @@ export function BillCheck({
         size="touch"
         variant="outline"
         className="border-input"
+        disabled={isHeld}
         onClick={() => void check.addMorePages()}
       >
         {words.addPages}

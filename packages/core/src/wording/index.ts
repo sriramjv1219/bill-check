@@ -353,7 +353,6 @@ export const say = {
     `${othersAreFine ? "The other pages are fine. " : ""}A clearer photo of page ${page} will let us check it.`,
   takeAgain: (page: number) => `Take page ${page} again`,
   withoutPage: (page: number) => `Continue without page ${page}`,
-  /** F4: the numbers of pages in a sentence. */
   /** Nobody could read them. */
   couldNotRead: (...numbers: number[]) =>
     `${capital(pages(numbers))} could not be read, so some checks are not complete.`,

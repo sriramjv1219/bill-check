@@ -1122,6 +1122,7 @@ export function createCheck(vault: Vault, browser: Browser) {
           const without = afterRemoving(
             own.bill,
             gone.map((file) => file.place),
+            own.pages.some(({ keptAnyway }) => !keptAnyway),
           );
           let next = { ...own, bill: { ...own.bill, ...without } };
           // A page that comes back is as it was read, and not read again.
@@ -1178,6 +1179,9 @@ export function createCheck(vault: Vault, browser: Browser) {
           places.length === pages.length &&
           places.every((page, i) => statusOf(bill, page, i + 1) !== null);
         if (!isWhole) return readAll();
+        // F4 S55.9: without a bill page there is no first look to go back to.
+        if (hasNoBillPage(state.reading!))
+          return saveAndOpen("moment", answers, vault.save, "failed");
         if (state.items && !pageRules!.openQuestion(bill, pages, state.items))
           return saveAndOpen("first_look", answers, vault.save, "failed");
         await saveAndOpen("reading", answers, vault.save, "failed");
