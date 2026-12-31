@@ -65,6 +65,8 @@ export type Entry = {
       dates: Piece | null;
       /** The lines that a long name goes on in. */
       more: Line[];
+      /** No heading of this page stands above it: its section is the one of the page before. */
+      carried?: boolean;
     }
   | {
       is: "subtotal";
@@ -819,6 +821,8 @@ export function readEntries(
   const entries: Entry[] = [];
   const sections = [...carry.sections];
   let section = carry.section;
+  // No heading of this page yet: the rows stand under one of the page before.
+  let carried = true;
   let inReceipts = false;
   let inAdvances = false;
   const hospital = hospitalOf(layout);
@@ -839,6 +843,7 @@ export function readEntries(
         above: rows,
       });
       ({ section } = head);
+      carried = false;
       inReceipts = false;
       continue;
     }
@@ -888,6 +893,7 @@ export function readEntries(
         charges.has(line) || (onlyAmounts && !isNamed(label, sections, loose));
       if (isSection(label, sections, loose)) {
         const row = isCharge && readRow(line, columns, height, section, loose);
+        if (row && carried) row.carried = true;
         entries.push(row || { is: "subtotal", line, section: label, amount });
         continue;
       }
@@ -904,6 +910,7 @@ export function readEntries(
     }
     if (!columns.length) continue;
     const row = readRow(line, columns, height, section, loose);
+    if (row && carried) row.carried = true;
     if (row) {
       entries.push(sumLine(row, loose) ?? row);
       continue;
@@ -942,6 +949,7 @@ export function readEntries(
       )
         continue;
       section = label;
+      carried = false;
       inReceipts = false;
       if (!sections.some((name) => simple(name) === simple(label)))
         sections.push(label);
@@ -1066,6 +1074,7 @@ export function toPage(
       )
         page.taxUnclear = true;
       page.rows.push({
+        ...(entry.carried && { carried: true as const }),
         section,
         serial,
         text: name,

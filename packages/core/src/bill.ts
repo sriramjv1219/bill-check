@@ -239,7 +239,8 @@ function linesOf(read: ReadPage, items: Items, before: string | null): Rows {
   };
   gaps(0);
   for (const [i, row] of read.rows.entries()) {
-    section = row.section ?? section;
+    // F4 S59.4: a row under no heading of its own page goes on from the page that now stands before it.
+    section = row.carried ? before : (row.section ?? section);
     if (isRegional(row.text)) add("language");
     else lines.push(fromRow(row, section, items));
     gaps(i + 1);

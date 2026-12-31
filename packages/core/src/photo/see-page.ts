@@ -40,7 +40,7 @@ function pdfPage(
   };
   gapsAt(0);
   for (const [i, row] of read.rows.entries()) {
-    section = row.section ?? section;
+    section = row.carried ? before : (row.section ?? section);
     if (isRegional(row.text))
       gaps.push({ after: rows.at(-1)?.id ?? null, reason: "language" });
     else rows.push(rowOfPdf(row, i, number, section));

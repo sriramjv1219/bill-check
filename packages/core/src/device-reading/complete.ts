@@ -21,6 +21,13 @@ const ignored = ["serial", "date", "batch", "expiry", "taxCode"];
 export const rowsOf = (entries: Entry[]) =>
   entries.filter((entry): entry is Row => entry.is === "row");
 
+/**
+ * F4 Q6: assumed. Whether the numbers from one page to the next show a matter of pages, not a lost row: they go back,
+ * or many are skipped. Such a page is read in full, and F4 asks about the pages.
+ */
+export const isOtherPage = (before: number, first: number) =>
+  first <= before || first - before - 1 >= reading.rowsForAPage;
+
 /** Why a reading of a page cannot be used, or null if it is complete. */
 export function whyIncomplete(
   layout: Layout,
@@ -60,11 +67,18 @@ export function whyIncomplete(
     }
   }
   let before = carry.serial;
+  let first = true;
   for (const { serial } of rows) {
     if (serial === null) continue;
     // A new section may count from 1 again.
-    if (before !== null && serial !== before + 1 && serial !== 1)
+    if (
+      before !== null &&
+      serial !== before + 1 &&
+      serial !== 1 &&
+      !(first && isOtherPage(before, serial))
+    )
       return "incomplete_text";
+    first = false;
     before = serial;
   }
   return isMisColumned(entries) ? "incomplete_text" : null;

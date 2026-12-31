@@ -19,7 +19,11 @@ const labels: [Field, RegExp][] = [
   ],
   ["billDate", /^(?:bill date|invoice date|date of bill)\b[\s.:-]*/i],
   ["billType", /^(?:bill type|type of bill)\b[\s.:-]*/i],
-  ["billNumber", /^(?:bill|invoice) (?:no|number|#)\b[\s.:-]*/i],
+  // A photo reader can join the two words: "BillNo".
+  [
+    "billNumber",
+    /^(?:(?:interim|final) )?(?:bill|invoice) ?(?:no|number|#)(?![a-z])[\s.:-]*/i,
+  ],
 ];
 
 const dateFields: Field[] = ["admitted", "discharged", "billDate"];
@@ -135,7 +139,7 @@ function pageNumber(lines: Line[]) {
     if (top > 12 && bottom < 88) continue;
     for (const { text } of pieces) {
       const found =
-        /^page\s*(?:no\.?)?\s*:?\s*(\d{1,3})(?:\s*(?:of|\/)\s*(\d{1,3}))?$/i.exec(
+        /^page\s*(?:no\.?)?\s*:?\s*(\d{1,3})(?:\s*(?:of|0f|\/)\s*(\d{1,3}))?$/i.exec(
           text,
         ) ?? /^(\d{1,3})\s*(?:of|\/)\s*(\d{1,3})$/i.exec(text);
       if (found)
@@ -188,16 +192,23 @@ export function readHeader(
 ): Pick<ReadPage, "header" | "billNumber" | "printedPage" | "printedPages"> {
   const { lines } = layout;
   const found: Partial<Record<Field, string>> = {};
+  /** Every bill number on the page. */
+  const numbers = new Set<string>();
   for (const [i, line] of lines.entries())
     for (const [at, { text }] of line.pieces.entries())
       for (const [field, label] of labels) {
         const start = label.exec(text)?.[0];
-        if (start === undefined || found[field]) continue;
+        if (start === undefined || (found[field] && field !== "billNumber"))
+          continue;
         const rest = text.slice(start.length).trim();
         const value = valueOf(rest, line, at, lines[i + 1]);
         // "Admission No" begins like the date of admission. The date itself can come later.
         const fits = !dateFields.includes(field) || justDate(value) !== null;
-        if (value && fits) found[field] = value;
+        if (value && fits) {
+          if (field === "billNumber")
+            numbers.add(value.toUpperCase().replace(/\s/g, ""));
+          found[field] ??= value;
+        }
         break;
       }
   const said = found.billType?.toLowerCase() ?? "";
@@ -219,7 +230,8 @@ export function readHeader(
   const known = Object.values(header).some(Boolean);
   return {
     header: known ? header : null,
-    billNumber: found.billNumber ?? null,
+    // F4 S56.4: a page with an interim and a final number says neither.
+    billNumber: numbers.size === 1 ? found.billNumber! : null,
     ...pageNumber(lines),
   };
 }

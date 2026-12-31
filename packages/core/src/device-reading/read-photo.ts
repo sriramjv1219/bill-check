@@ -1,3 +1,4 @@
+import { isOtherPage } from "./complete";
 import type { PageText, ReadPage, VotedRow, VotedTotal } from "../schema";
 import {
   compareRows,
@@ -276,17 +277,28 @@ function serialCheck(
       return goesOn.some((n) => n > serial && n <= serial + after + 1);
     };
     const from = last;
+    // F4: a number that goes back or far ahead at the top of a page is a matter of pages, not of a lost row.
+    const isFirst = sure.every((n) => n === null);
     const near = serials.find(
       (serial) =>
         from !== null && serial > from && serial <= from + 1 + between,
     );
     const other = serials.find(
       (serial) =>
-        (from === null || serial === 1 || serial > from) && isReal(serial),
+        (from === null ||
+          serial === 1 ||
+          serial > from ||
+          (isFirst && serials.length === 2 && serials[0] === serials[1])) &&
+        isReal(serial),
     );
     if (near !== undefined) last = near;
     else if (other !== undefined) {
-      if (from !== null && other !== 1) jumps.push(i);
+      if (
+        from !== null &&
+        other !== 1 &&
+        !(isFirst && isOtherPage(from, other))
+      )
+        jumps.push(i);
       last = other;
     } else {
       between++;

@@ -9,6 +9,7 @@
   "readReplySeconds": 95,
   "allowanceReplySeconds": 10,
   "doubtLimit": 0.4,
+  "rowsForAPage": 5,
   "misColumned": 0.2,
   "bySums": 0.6,
   "lowMemoryGb": 2,

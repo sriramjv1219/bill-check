@@ -39,6 +39,8 @@ export type Header = {
  */
 export type ReadRow = {
   section: string | null;
+  /** No heading on its own page stands above it. Only from the readers of the phone. */
+  carried?: true;
   serial: number | null;
   text: string;
   from: IsoDate | null;
@@ -100,6 +102,8 @@ export type LineField = "text" | "from" | "to" | FigureField;
 /** One row of a photo, with what each reader saw. Money is paise, quantity is thousandths, a percentage is text. */
 export type VotedRow = {
   section: string | null;
+  /** No heading on its own page stands above it, for any reader. */
+  carried?: true;
   /** The heading above it, as each reader saw it. Not in a page saved before F5. */
   sections?: Vote<string>[];
   serial: number | null;

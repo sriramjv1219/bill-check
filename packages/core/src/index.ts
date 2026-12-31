@@ -83,3 +83,4 @@ export {
 
 export { totalsBehind } from "./photo/needs";
 export { renumbered } from "./photo/renumber";
+export * from "./pages";

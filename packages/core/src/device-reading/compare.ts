@@ -195,6 +195,7 @@ export function compareRows(readings: Readings): VotedRow[] {
     const vote = <T>(of: (one: (typeof saw)[number]) => T | null): Vote<T>[] =>
       saw.map((one) => ({ reader: one.reader, value: of(one) }));
     const row: Omit<VotedRow, "clear"> = {
+      ...(saw.every(({ row }) => row.carried) && { carried: true as const }),
       section: saw.find(({ row }) => row.section)?.row.section ?? null,
       sections: vote(({ row }) => row.section),
       serial: saw.find(({ row }) => row.serial !== null)?.row.serial ?? null,

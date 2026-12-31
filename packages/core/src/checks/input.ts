@@ -294,7 +294,7 @@ function sameLine(one: Line, other: Line) {
   };
 }
 
-function arePhotosOfOnePage(page: Line[], other: Line[]) {
+export function arePhotosOfOnePage(page: Line[], other: Line[]) {
   const left = [...other];
   const alone: Line[] = [];
   let same = 0;

@@ -90,12 +90,10 @@ describe("S65.1 the made-up bills of F4", () => {
   }
 
   test("the app reads the page numbers and every page of the PDF bills", async () => {
-    // Rows that skip or repeat over the end of a page make the page unread today. F4 changes that.
-    const notYet = ["missing-numbered", "missing-rows", "repeated"];
     for (const name of [...problems, ...lookAlikes]) {
       const pages = await readPdf(`${name}-pdf`);
       expect(pages.length, name).toBe(answer(`${name}-pdf`).pages);
-      if (name.startsWith("order-") || notYet.includes(name)) continue;
+      // Rows that skip or repeat over the end of a page no longer make it unread: F4 asks about the pages.
       expect(
         pages.map((page) => page.why ?? null),
         name,
