@@ -134,7 +134,7 @@ describe("S65.1 the made-up bills of F4", () => {
     }));
 
   test.each(lookAlikes.flatMap((name) => [`${name}-pdf`, `${name}-photo`]))(
-    "no check gives a point on %s, and every row is read",
+    "S65.4 no check gives a point on %s, and every row is read",
     async (name) => {
       const key = answer(name);
       const pages =

@@ -182,6 +182,15 @@ describe("S57 the same page twice", () => {
     ).toBeNull();
   });
 
+  test("S57.3 two days with the same services, and two pages with one printed number, are not one page", () => {
+    const day = (at: number, paise: number) =>
+      page(at, {
+        printed: { page: 1, of: null },
+        lines: [line("Nursing Charge", 100), line(`Day ${at}`, paise)],
+      });
+    expect(ask([day(1, 100), day(2, 200)])).not.toBe("same_page");
+  });
+
   test("S57.2 'These are different pages' is not asked again", () => {
     expect(
       ask(twice, [

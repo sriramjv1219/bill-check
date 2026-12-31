@@ -104,7 +104,7 @@ describe("S55.1 every complete single bill brings no question", () => {
     );
 });
 
-describe("S59.4 a sorted bill", () => {
+describe("S59.4 S65.4 a sorted bill", () => {
   test.each(
     ["order-numbered", "order-rows"].flatMap((name) => [
       `${name}-pdf`,

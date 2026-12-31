@@ -27,7 +27,7 @@ const main = routes.flatMap((route) =>
 const at30 = main.filter(({ repeat }) => repeat === 0.3);
 const rows: [string, Omit<Setup, "seeds">][] = [
   ...main.map((one): [string, Omit<Setup, "seeds">] => ["all pages", one]),
-  // F4 asks about missing pages, with each answer to "Is every page here?".
+  // S65.3: F4 asks about missing pages, with each answer to "Is every page here?".
   ...at30.flatMap((one) =>
     (["yes", "not_sure"] as const).map(
       (everyPage): [string, Omit<Setup, "seeds">] => [
