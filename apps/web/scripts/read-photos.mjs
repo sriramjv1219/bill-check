@@ -2,6 +2,7 @@
 // test-bills/readings.json.gz. Run it by hand after a reader package, a model, or the tidying of pictures changed. It
 // needs the bills (npm run test-bills) and a fresh test build, and takes about three minutes.
 // "npm run read-photos -- photos" reads only the photo bills of F5, into photo-readings.json.gz.
+// "npm run read-photos -- pages" reads only those of F4, into page-readings.json.gz.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -10,7 +11,7 @@ import { chromium } from "@playwright/test";
 import { answers, billPath } from "../lib/test-tools/bills.ts";
 import { saveReadings } from "../lib/test-tools/readings.ts";
 
-const onlyNew = process.argv.includes("photos");
+const set = ["photos", "pages"].find((name) => process.argv.includes(name));
 const port = 4319;
 const site = `http://localhost:${port}`;
 const server = spawn("npx", ["next", "start", "-p", port], {
@@ -25,9 +26,7 @@ try {
     if (await fetch(site).catch(() => null)) break;
     else await new Promise((done) => setTimeout(done, 100));
 
-  const photos = (
-    onlyNew ? answers("photos") : [...answers("60"), ...answers("more")]
-  )
+  const photos = (set ? answers(set) : [...answers("60"), ...answers("more")])
     .filter(({ kind }) => kind !== "pdf")
     .flatMap(({ files }) => files);
   const queue = [...photos];
@@ -78,7 +77,7 @@ try {
   if (problems.length) throw new Error(problems.join("\n"));
   saveReadings(
     Object.fromEntries(photos.toSorted().map((name) => [name, pages[name]])),
-    onlyNew ? "photos" : "all",
+    set ?? "all",
   );
   console.log(`${photos.length} photos read and saved.`);
 } finally {

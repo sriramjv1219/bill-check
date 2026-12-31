@@ -1,0 +1,49 @@
+{
+  "bill": "summary-pdf",
+  "kind": "pdf",
+  "files": ["summary.pdf"],
+  "pages": 1,
+  "synthetic": true,
+  "about": "a summary bill",
+  "header": {
+    "hospital": "Silver Birch Hospital",
+    "admitted": "2026-03-02",
+    "discharged": "2026-03-07",
+    "nights": 5,
+    "mrp_printed": false
+  },
+  "lines": [],
+  "subtotals": {
+    "Room charges": 2250000,
+    "Nursing and daily care": 665000,
+    "Professional fees": 490000,
+    "Investigations": 529000,
+    "Pharmacy": 244400,
+    "Consumables": 196100
+  },
+  "totals": {
+    "gross": 4374500,
+    "net": 4374500,
+    "receipts": [
+      {
+        "no": "R4101A",
+        "date": "2026-03-02",
+        "amount": 440000
+      },
+      {
+        "no": "R4101B",
+        "date": "2026-03-03",
+        "amount": 870000
+      }
+    ],
+    "advance_credited": 1310000,
+    "balance": 3064500
+  },
+  "ask": [
+    {
+      "ask": "summary_bill",
+      "pages": []
+    }
+  ],
+  "expected_findings": []
+}

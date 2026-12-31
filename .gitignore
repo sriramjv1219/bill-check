@@ -34,3 +34,4 @@ __pycache__/
 
 # the photo readers' files: copied from their packages when the site is built
 apps/web/public/readers/
+test-bills/pages/
