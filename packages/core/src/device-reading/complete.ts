@@ -68,14 +68,19 @@ export function whyIncomplete(
   }
   let before = carry.serial;
   let first = true;
+  /** Rows at the top of the page that have no number that can be read. */
+  let unnumbered = 0;
   for (const { serial } of rows) {
-    if (serial === null) continue;
+    if (serial === null) {
+      if (first) unnumbered++;
+      continue;
+    }
     // A new section may count from 1 again.
     if (
       before !== null &&
       serial !== before + 1 &&
       serial !== 1 &&
-      !(first && isOtherPage(before, serial))
+      !(first && isOtherPage(before + unnumbered, serial))
     )
       return "incomplete_text";
     first = false;

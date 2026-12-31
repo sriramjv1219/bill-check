@@ -495,7 +495,8 @@ export function rowsOfPhoto(
     ]
       .sort((a, b) => a.place - b.place)
       .map(({ after, reason }): Gap => ({ after, reason })),
-    section: last ? headingOf(last.sections).value : null,
+    section:
+      photo?.lastHeading ?? (last ? headingOf(last.sections).value : null),
   };
 }
 

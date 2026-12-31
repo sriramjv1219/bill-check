@@ -6,6 +6,7 @@ import { layOut, firstPage, type Carry } from "../device-reading/rows";
 import { readHeader } from "../device-reading/header";
 import { pageOf, type Cells } from "../device-reading/made-up-page";
 import { readPdfPage } from "../device-reading/read-pdf";
+import { readPhotoPage } from "../device-reading/read-photo";
 import { items } from "../items";
 import { newBill, newPage, type PageRecord } from "../reading";
 import { pageQuestion } from "./index";
@@ -148,5 +149,109 @@ describe("review of stage 3", () => {
         { ...views[1]!, hasStayDates: true },
       ])?.ask,
     ).toBe("order");
+  });
+});
+
+/** Pages that are photos, both readers seeing the same, read in the order of the upload. */
+function photos(...uploaded: (Cells | string)[][]): PageRecord[] {
+  let carry: Carry = firstPage;
+  return uploaded.map((lines, i) => {
+    const text = pageOf(lines);
+    const reading = readPhotoPage(
+      { paddle: text, tesseract: text },
+      null,
+      carry,
+    );
+    ({ carry } = reading);
+    return {
+      ...newPage(i + 1, 1, "photo"),
+      results: { O1: { ok: !reading.why, why: reading.why } },
+      photo: reading,
+    };
+  });
+}
+
+describe("second review of stage 3", () => {
+  test("S59.4 finding 1: a heading at the foot of a photo page goes on to the next", () => {
+    const pages = photos(
+      [
+        headings,
+        "LABORATORY",
+        row(1),
+        row(2),
+        { name: "Sub Total", amount: "20.00" },
+        "PHARMACY",
+      ],
+      [headings, row(3, "30.00"), row(4, "40.00")],
+    );
+    expect(
+      toBill(bill, pages, items)!.pages[1]!.lines.map(({ section }) => section),
+    ).toEqual(["PHARMACY", "PHARMACY"]);
+  });
+
+  test("S56.4 finding 2: a 'Bill No' line inside the table is not the number of the bill", () => {
+    const pages = read(
+      ["Bill No: IP-100", headings, "PHARMACY", row(1)],
+      [
+        headings,
+        "Bill No: PH-5521",
+        row(2),
+        { name: "Gross Total", amount: "20.00" },
+      ],
+    );
+    expect(pageQuestion(pageViews(bill, pages, items))).toBeNull();
+  });
+
+  test("S55.5 finding 3: a page that is not read is not asked about as a copy", () => {
+    const pages = photos(
+      [headings, row(1), row(2), row(3)],
+      [headings, row(1), row(2), row(3)],
+    );
+    pages[1] = {
+      ...pages[1]!,
+      results: { O1: { ok: false, why: null } },
+      photo: { ...pages[1]!.photo!, missingRows: true, gaps: [3] },
+    };
+    expect(pageQuestion(pageViews(bill, pages, items))?.ask).not.toBe(
+      "same_page",
+    );
+  });
+
+  test("finding 4: rows lost at the top of a page are seen beside rows without a number", () => {
+    const unnumbered = (no: string, name: string): Cells => ({
+      no,
+      name,
+      qty: "1",
+      rate: "10.00",
+      amount: "10.00",
+    });
+    const second = [
+      headings,
+      ...["Cotton", "Gauze", "Mask", "Glove"].map((name) =>
+        unnumbered("", name),
+      ),
+      unnumbered("12", "Tape"),
+      unnumbered("13", "Tube"),
+    ];
+    const first = [headings, ...[1, 2, 3, 4, 5].map((no) => row(no))];
+    expect(photos(first, second)[1]!.photo!.missingRows).toBe(true);
+    expect(read(first, second)[1]!.pdf!.why).toBe("incomplete_text");
+  });
+});
+
+describe("second review of stage 3, two bills", () => {
+  test("S55.5 a page that is not read is not asked about as another bill", () => {
+    const pages = photos(
+      ["Bill No: IP-100", headings, row(1)],
+      ["Bill No: IP-222", headings, row(2)],
+    );
+    pages[1] = {
+      ...pages[1]!,
+      results: { O1: { ok: false, why: null } },
+      photo: { ...pages[1]!.photo!, missingRows: true, gaps: [1] },
+    };
+    expect(pageQuestion(pageViews(bill, pages, items))?.ask).not.toBe(
+      "two_bills",
+    );
   });
 });

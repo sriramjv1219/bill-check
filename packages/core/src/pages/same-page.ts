@@ -9,8 +9,13 @@ const exactly = ({ lines }: PageView) =>
     }),
   );
 
-/** F4 Q4: assumed, by the careful rule of F5 Q21. F4 Q15: assumed. Pages without rows are not compared. */
+/**
+ * F4 Q4: assumed, by the careful rule of F5 Q21. F4 Q15: assumed. Pages without rows are not compared, and nor is a
+ * page that was not read to the end.
+ */
 export const isSamePage = (one: PageView, other: PageView) =>
+  one.read &&
+  other.read &&
   one.lines.length > 0 &&
   other.lines.length > 0 &&
   (exactly(one) === exactly(other) ||

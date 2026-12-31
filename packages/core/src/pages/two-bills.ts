@@ -107,7 +107,9 @@ export const twoBills: PageRule = (all, answers) => {
   // A page that charges nothing and has no number says nothing about which bill it is of.
   const numbered = byNumber(all);
   const groups = numbered.length ? numbered : byRestart(all);
-  if (groups.length < 2) return null;
+  // S55.5: a bill of which no page was read is not asked about.
+  if (groups.length < 2 || groups.some((pages) => !pages.some((p) => p.read)))
+    return null;
   const isOne = answers.some(
     (answer) =>
       answer.ask === "two_bills" &&

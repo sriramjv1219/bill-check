@@ -163,12 +163,14 @@ const isOtherField = (start: string, rest: string) =>
   !saysDate.test(rest) &&
   /#|[a-z]{2}/i.test(rest);
 
+/** Where the first table of items begins, with its column headings. */
+const firstTable = ({ lines, tables }: Layout) =>
+  Math.min(...tables.map(({ from, heading }) => from - heading), lines.length);
+
 /** The lines with the dates of the stay and of the bill, each with the line below it if the date stands there. */
-export function stayLines({ lines, tables }: Layout) {
-  const table = Math.min(
-    ...tables.map(({ from, heading }) => from - heading),
-    lines.length,
-  );
+export function stayLines(layout: Layout) {
+  const { lines } = layout;
+  const table = firstTable(layout);
   return lines.flatMap((line, i) =>
     line.pieces.flatMap(({ text }, at) =>
       labels.flatMap(([field, label]): { field: Field; lines: Line[] }[] => {
@@ -222,6 +224,8 @@ export function readHeader(
         // "Admission No" begins like the date of admission. The date itself can come later.
         const fits = !dateFields.includes(field) || justDate(value) !== null;
         if (field === "billNumber") {
+          // F4 S56.4: inside the table it can be the number of a pharmacy slip.
+          if (i >= firstTable(layout)) break;
           const number = value && billNumberIn(value);
           if (number) {
             numbers.add(number.toUpperCase().replace(/\s/g, ""));

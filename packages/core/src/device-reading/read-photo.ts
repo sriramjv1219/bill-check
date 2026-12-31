@@ -38,6 +38,8 @@ export type PhotoReading = {
   /** Where: the number of rows that stand above it. A row in another language is not here, because it was seen. */
   gaps: number[];
   noMoney: boolean;
+  /** F4 S59.4: the heading at the foot of the page, if it has no rows under it. */
+  lastHeading?: string;
   rows: VotedRow[];
   totals: VotedTotal[];
   /** The top of the page, as each reader saw it. */
@@ -140,7 +142,17 @@ export function readPhotoPage(
         ...(ink ? unreadInk(rows, readings, ink) : []),
       ]
     : [];
+  const section = sectionAtEnd(
+    tesseract.section,
+    paddle.section,
+    carry.section,
+  );
+  // F4 S59.4: a heading at the foot of the page, with no rows under it, goes on to the next.
+  const atFoot =
+    !!(tesseract.lastHeading || paddle.lastHeading) &&
+    section !== (rows.at(-1)?.section ?? null);
   return {
+    ...(atFoot && section && { lastHeading: section }),
     why: alone ? "reader_failed" : lost ? "no_columns" : null,
     missingRows: gaps.length > 0 || rows.some(isForeign),
     gaps: [...new Set(gaps)].sort((a, b) => a - b),
@@ -175,7 +187,7 @@ export function readPhotoPage(
       ...carry,
       // The headings of the page before go on only if this page has none.
       columns: best.columns ?? carry.columns,
-      section: sectionAtEnd(tesseract.section, paddle.section, carry.section),
+      section,
       sections: [
         ...new Set([
           ...tesseract.sections.filter(
@@ -296,7 +308,7 @@ function serialCheck(
       if (
         from !== null &&
         other !== 1 &&
-        !(isFirst && isOtherPage(from, other))
+        !(isFirst && isOtherPage(from + between, other))
       )
         jumps.push(i);
       last = other;
