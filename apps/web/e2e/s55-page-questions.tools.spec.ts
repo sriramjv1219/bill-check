@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { pageProblems, sayPages } from "@bill-check/core/pages";
 import { answers } from "../lib/test-tools/bills";
 import { loadReadings } from "../lib/test-tools/readings";
@@ -59,6 +59,23 @@ const ways: Record<string, Forced> = {
 /** Where the pictures of the questions go. They are not committed. */
 const shots = process.env.BILL_CHECK_SHOTS;
 
+const setTextSize = (page: Page, size: string) =>
+  page.evaluate(
+    (size) => void (document.documentElement.style.fontSize = size),
+    size,
+  );
+
+/** S65.5: reached with the Tab key, and pressed with Enter. */
+async function pressByKeyboard(page: Page, target: Locator) {
+  await expect(target).toBeEnabled();
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((one) => one === document.activeElement))
+      return page.keyboard.press("Enter");
+  }
+  throw new Error("the Tab key does not reach the button");
+}
+
 async function answerAll(page: Page) {
   // At most one question after the first: an answer can show the next one.
   for (let i = 0; i < 4; i++) {
@@ -66,8 +83,10 @@ async function answerAll(page: Page) {
     if (resultHeading.test(now)) return;
     const found = Object.values(questions).find((one) => one.heading.test(now));
     if (!found) return;
-    if (found.goOn) await button(page, found.goOn).click();
-    else await page.getByRole("button", { name: text.thisOne }).first().click();
+    const answer = found.goOn
+      ? button(page, found.goOn)
+      : page.getByRole("button", { name: text.thisOne }).first();
+    await pressByKeyboard(page, answer);
     await expect(heading(page)).not.toHaveText(now, { timeout: 20_000 });
   }
 }
@@ -118,6 +137,10 @@ for (const key of answers("pages")) {
               path: join(shots, `${key.bill}, ${project.name}.png`),
               fullPage: true,
             });
+          // S65.5: with text twice as large, which is what 200% zoom does to it.
+          await setTextSize(page, "32px");
+          await fitsAndIsAccessible(page);
+          await setTextSize(page, "");
         }
         await answerAll(page);
       }
