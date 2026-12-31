@@ -1,4 +1,6 @@
 import {
+  statusOf,
+  afterRemoving,
   withPlace,
   inBill,
   marksFor,
@@ -595,10 +597,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       set({ asking: null });
       // Otherwise the family is asked something, on the screen that shows the reading.
       if (outcome !== "done") {
-        if (
-          state.screen === "first_look" &&
-          state.reading.now?.stage === "download"
-        )
+        if (state.screen === "first_look" && state.reading.now)
           await saveAndOpen("reading", state.answers, vault.save, "failed");
         return;
       }
@@ -764,6 +763,32 @@ export function createCheck(vault: Vault, browser: Browser) {
     }
   };
 
+  /** "Read my bill". Pages that were read before are not read again. */
+  const readAll = async () => {
+    if (saving || removing || left || !begun || state.adding) return;
+    if (!state.files.length) return;
+    const mine = visit;
+    // F4 S64.3: the result of the pages that were read stays on the screen while the new ones are read.
+    const had = !!state.reading && isAnyRead(state.reading);
+    let view: ReadingView;
+    saving = true; // a second tap, or a page that is removed now, would not fit what is being saved
+    try {
+      view = await reading.begin({ takeRest: true });
+    } catch (error) {
+      if (mine !== visit || left) return;
+      if (error instanceof Gone) return await reportGone();
+      return set({ problem: { field: "failed" } });
+    } finally {
+      saving = false;
+    }
+    if (mine !== visit || left) return;
+    const screen = had ? "first_look" : "reading";
+    await saveAndOpen(screen, state.answers, vault.save, "failed", {
+      reading: view,
+    });
+    if (mine === visit && state.screen === screen) await read();
+  };
+
   return {
     /** Downloads, reading and requests. They stop when the family leaves. */
     work,
@@ -850,31 +875,8 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (mine === visit && !left && begun) void reading.prepare();
     },
 
-    /** "Read my bill". Pages that were read before are not read again. */
-    async read() {
-      if (saving || removing || left || !begun || state.adding) return;
-      if (!state.files.length) return;
-      const mine = visit;
-      // F4 S64.3: the result of the pages that were read stays on the screen while the new ones are read.
-      const had = !!state.reading && isAnyRead(state.reading);
-      let view: ReadingView;
-      saving = true; // a second tap, or a page that is removed now, would not fit what is being saved
-      try {
-        view = await reading.begin({ takeRest: true });
-      } catch (error) {
-        if (mine !== visit || left) return;
-        if (error instanceof Gone) return await reportGone();
-        return set({ problem: { field: "failed" } });
-      } finally {
-        saving = false;
-      }
-      if (mine !== visit || left) return;
-      const screen = had ? "first_look" : "reading";
-      await saveAndOpen(screen, state.answers, vault.save, "failed", {
-        reading: view,
-      });
-      if (mine === visit && state.screen === screen) await read();
-    },
+    /** "Read my bill". */
+    read: () => readAll(),
 
     /** "Try again", after AI or the phone could not go on. */
     tryAgain: () =>
@@ -1110,8 +1112,24 @@ export function createCheck(vault: Vault, browser: Browser) {
         // where a marked one stood.
         if (mine === visit && state.reading) {
           const { bill, pages } = state.reading;
-          const own = renumbered(bill, pagesOf(state.files, pages, bill));
-          set({ reading: { ...state.reading, ...own } });
+          // Pages are only taken away here. Those that come back, or are not read yet, are seen to by the reading.
+          const own = renumbered(
+            bill,
+            pages.filter((page) =>
+              state.files.some((file) => file.place === page.file),
+            ),
+          );
+          const without = afterRemoving(
+            own.bill,
+            gone.map((file) => file.place),
+          );
+          set({
+            reading: {
+              ...state.reading,
+              bill: { ...own.bill, ...without },
+              pages: own.pages,
+            },
+          });
           await changeBill(bill.marks ? { marks: {} } : {});
         }
       } catch {
@@ -1134,8 +1152,17 @@ export function createCheck(vault: Vault, browser: Browser) {
       // F4 S58.3: back from adding a page to a bill that was read, the question or the result is there again.
       if (screen === "upload" && state.reading && isAnyRead(state.reading)) {
         // After a reload on this screen the list is not there yet. Reading gets it, and says if it cannot.
+        const mine = visit;
         await getItems().catch(() => {});
-        const { bill, pages } = state.reading;
+        // The family can have gone on, or left, while the list was on its way.
+        if (mine !== visit || left || state.screen !== "upload") return;
+        const { bill, pages } = state.reading!;
+        // A page can be unread, or have come back, when a file was deleted or after a reload.
+        const places = pagesOf(state.files, pages, bill);
+        const isWhole =
+          places.length === pages.length &&
+          places.every((page, i) => statusOf(bill, page, i + 1) !== null);
+        if (!isWhole) return readAll();
         if (state.items && !pageRules!.openQuestion(bill, pages, state.items))
           return saveAndOpen("first_look", answers, vault.save, "failed");
         await saveAndOpen("reading", answers, vault.save, "failed");

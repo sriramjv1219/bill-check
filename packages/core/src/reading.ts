@@ -440,3 +440,12 @@ export const photoOf = ({ results, photo }: PageRecord) =>
 /** Whether any row of the page was seen. */
 export const hasRows = (page: PageRecord) =>
   (pageOf(page) ?? photoOf(page) ?? { rows: [] }).rows.length > 0;
+
+/**
+ * The pages as what is doubtful on them is worked out. An added page with rows counts here before it is read to the
+ * end: left out, it would have no doubts, so it would count as read, and then have them again.
+ */
+export const asDoubted = (records: PageRecord[]): PageRecord[] =>
+  records.map((page) =>
+    page.added && hasRows(page) ? { ...page, added: undefined } : page,
+  );

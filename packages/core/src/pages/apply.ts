@@ -65,3 +65,35 @@ export function withPlace(
     }),
   };
 }
+
+/**
+ * F4 S56.3, S57.2: files were deleted. An answer about one of their pages is forgotten, and the pages that it took out
+ * are part of the bill again, and asked about again.
+ */
+export function afterRemoving(
+  { removed = [], answers = [] }: Pick<BillRecord, "removed" | "answers">,
+  files: number[],
+): Pick<BillRecord, "removed" | "answers"> {
+  const isGone = (place: Place) => files.includes(place.file);
+  const dropped = answers.filter(
+    (one) => "pages" in one && one.pages.some(isGone),
+  );
+  // The answer about two bills names only the chosen one. The pages of the others are marked as such.
+  const otherBills = dropped.some(({ ask }) => ask === "two_bills");
+  const restored = dropped.flatMap((one) => ("pages" in one ? one.pages : []));
+  return {
+    removed: removed.filter(
+      (one) =>
+        !isGone(one) &&
+        !(otherBills && one.why === "other_bill") &&
+        !restored.some((page) => isSame(page, one)),
+    ),
+    // What was said about every page being here, or about a missing one, may no longer be true.
+    answers: answers.filter(
+      (one) =>
+        !dropped.includes(one) &&
+        one.ask !== "missing" &&
+        one.ask !== "every_page",
+    ),
+  };
+}

@@ -1,4 +1,5 @@
 import {
+  asDoubted,
   askedSoFar,
   billStateOf,
   carryTo,
@@ -413,7 +414,7 @@ export async function runBill(
     });
     signal.throwIfAborted();
     if (!items) return null;
-    const judged = judge(bill(), pages(), items);
+    const judged = judge(bill(), asDoubted(pages()), items);
     // F5 Q18: answered by the founder on 30 December 2026. A family that went on to the bill check may have set something right. That alone sends nothing, so
     // a page that was read before keeps what was doubtful then.
     const isKept = part === "pages" && bill().firstLookLeft;

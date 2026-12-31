@@ -1,6 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { checkScreen, runChecks, toCheckBill, say } from "@bill-check/core";
+import {
+  checkScreen,
+  runChecks,
+  say,
+  statusOf,
+  toCheckBill,
+  wording,
+} from "@bill-check/core";
+import { items } from "@bill-check/core/items";
 import { pageProblems, sayPages } from "@bill-check/core/pages";
 import { pageOf, type Cells } from "@bill-check/core/made-up-page";
 import { opening, type State } from "@/lib/check/check";
@@ -11,7 +19,7 @@ import {
   readingCheck,
   wholePhoto,
 } from "@/lib/check/made-up-check";
-import { ofAi, part, says } from "@/lib/check/made-up-reading";
+import { ofAi, part, says, withDoubts } from "@/lib/check/made-up-reading";
 import { madeUpPdf } from "@/lib/check/memory";
 import { CheckScreens } from "./screens";
 
@@ -148,6 +156,24 @@ describe("one page twice", () => {
     await opened.check.answerPages({ ask: "same_page", keep: 1 });
     expect(opened.state().screen).toBe("first_look");
     expect(pagesOf(opened)).toHaveLength(1);
+  });
+
+  test("S59.2 both buttons of a choice name their page", async () => {
+    const plain = (no: number): Cells => ({ ...row(no), no: "" });
+    const opened = await reading(
+      [headings, plain(6), plain(7), total(160)],
+      [
+        "Date of Admission: 02/03/2026",
+        "Date of Discharge: 07/03/2026",
+        headings,
+        plain(1),
+        plain(2),
+      ],
+    );
+    const shown = asked(opened);
+    expect(shown).toContain(pageProblems.whichFirst);
+    expect(shown).toContain("|Page 1|");
+    expect(shown).toContain("|Page 2|");
   });
 
   test("S57.2 'They are different pages' keeps both", async () => {
@@ -590,6 +616,123 @@ describe("a page added later", () => {
     finish = true;
     await vi.waitFor(() => expect(opened.state().busy).toBe(false));
     expect(render(opened.state())).toContain(ready);
+  });
+
+  const remove = async (opened: Opened, file: number) => {
+    await opened.check.addMorePages();
+    await opened.check.removeFile(file);
+    await opened.check.read();
+    await vi.waitFor(() => expect(opened.state().busy).toBe(false));
+  };
+
+  test("S56.3 with the chosen bill's file deleted, the other bill is back", async () => {
+    const opened = await reading(...twoBills);
+    await opened.check.answerPages({ ask: "two_bills", choose: 0 });
+    await remove(opened, 1);
+    expect(pagesOf(opened)).toEqual([2]);
+    expect(opened.state().screen).not.toBe("upload");
+  });
+
+  test("S57.2 with the kept copy's file deleted, the other copy is back", async () => {
+    const sheet = [headings, ...rows(1, 2, 3)];
+    const opened = await reading(sheet, sheet);
+    await opened.check.answerPages({ ask: "same_page", keep: 1 });
+    await remove(opened, 2);
+    expect(pagesOf(opened)).toEqual([1]);
+  });
+
+  test("S58.3 a page left unread when another file is deleted is read on Back", async () => {
+    const opened = await startWith(read, { replies: aiIsOff });
+    await opened.check.read();
+    await opened.check.addMorePages();
+    await opened.check.addFiles([
+      wholePhoto("sheet2.jpg"),
+      wholePhoto("sheet2b.jpg"),
+    ]);
+    await opened.check.removeFile(opened.state().files.at(-1)!.place);
+    await opened.check.back();
+    await vi.waitFor(() => expect(opened.state().busy).toBe(false));
+    expect(now(opened).pages).toHaveLength(2);
+    expect(judged(opened).lines).toHaveLength(4);
+  });
+
+  test("S58.3 a late Back does nothing once the family has left the screen", async () => {
+    let arrive = () => {};
+    let slow = false;
+    const opened = await readingCheck(
+      [wholePhoto("sheet1.jpg")],
+      { sees: (_, picture) => read(Number(/sheet(\d+)/.exec(picture)![1])) },
+      async () => {
+        if (slow) await new Promise<void>((done) => (arrive = done));
+        return items;
+      },
+    );
+    await opened.check.read();
+    await opened.check.addMorePages();
+    opened.check.close();
+    slow = true;
+    const again = await openAgain(opened);
+    const back = again.check.back();
+    await again.check.discard();
+    arrive();
+    await expect(back).resolves.toBeUndefined();
+    expect(again.state().screen).not.toBe("first_look");
+  });
+
+  test("S64.3 with no signal, the added page waits on a screen that has its buttons", async () => {
+    const opened = await startWith(
+      (number) => (number === 2 ? noText() : read(number)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    opened.plan.online = false;
+    await addSheet(opened, 2);
+    expect(opened.state().reading!.now?.stage).toBe("signal");
+    expect(render(opened.state())).toContain(wording.reading.signal.again);
+  });
+
+  test("S64.3 the progress of an added page is shown with the result", async () => {
+    const opened = await startWith(
+      (number) => (number === 2 ? "hang" : read(number)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    void addSheet(opened, 2);
+    await vi.waitFor(() => expect(now(opened).now).toMatchObject({ page: 2 }));
+    expect(render(opened.state())).toContain("Page 2");
+    await opened.check.stopReading();
+  });
+
+  test("S64.3 while an earlier page is read again, no point shows from half a bill", async () => {
+    let hang = false;
+    const opened = await startWith(
+      (number) => (hang && number === 1 ? "hang" : read(number === 2 ? 2 : 1)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    await addSheet(opened, 2);
+    hang = true;
+    void opened.check.retake(1, [wholePhoto("sheet1.jpg")]);
+    await vi.waitFor(() => expect(now(opened).now).toMatchObject({ page: 1 }));
+    expect(render(opened.state())).not.toContain("See the bill check");
+    await opened.check.stopReading();
+  });
+
+  test("S64.4 a doubtful added page is judged the same every time", async () => {
+    const opened = await readingCheck([wholePhoto("sheet1.jpg")], {
+      replies: aiIsOff,
+      sees: (reader, picture, turn) =>
+        picture.includes("sheet2")
+          ? withDoubts(3, 1, 2, 3)(reader, picture, turn)
+          : read(1),
+    });
+    await opened.check.read();
+    await addSheet(opened, 2);
+    const status = () => statusOf(now(opened).bill, now(opened).pages[1]!, 2);
+    const first = [status(), !!now(opened).pages[1]!.doubts];
+    for (let i = 0; i < 2; i++) await opened.check.tryAgain();
+    expect([status(), !!now(opened).pages[1]!.doubts]).toEqual(first);
+    expect(first[1]).toBe(true);
   });
 
   test("S58.3 back from adding, without a new page, the result is there again", async () => {

@@ -69,7 +69,11 @@ export function FirstLook({
   );
   const isReading = !!now && now.stage !== "looks";
   // F4 S64.3: an added page that is not read yet is left out, so the result of the others can stay.
-  const isHalfRead = isReading && !pages.some(({ added }) => added);
+  const isHalfRead =
+    isReading &&
+    pages.some(
+      (page, i) => !page.added && statusOf(record, page, i + 1) === null,
+    );
   // Null for a bill that cannot be checked, and while a page is being read, so that no point is shown from half a bill.
   const checked = useMemo(
     () =>
@@ -133,6 +137,8 @@ export function FirstLook({
     <>
       <Problems />
       <Refusals />
+      {/* F4 S64.3: an added page is read while the result stays. */}
+      {isReading && !isHalfRead && <ReadingNow reading={reading} />}
     </>
   );
   const again = problem && (

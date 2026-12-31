@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  say,
   day,
   rupees,
   type Items,
@@ -37,8 +38,11 @@ function Pair({
   label,
   name,
   onChoose,
+  numbers,
 }: {
   pages: [Place, Place];
+  /** Shown where nothing else tells the two apart. */
+  numbers?: [number, number];
   label: (which: 0 | 1) => string;
   /** Said by a screen reader instead of the label, where both labels are the same. */
   name?: (which: 0 | 1) => string;
@@ -56,6 +60,7 @@ function Pair({
           onClick={() => onChoose(which)}
         >
           <Thumb place={pages[which]} />
+          {numbers && <span>{say.page(numbers[which])}</span>}
           {label(which)}
         </Button>
       ))}
@@ -257,6 +262,7 @@ export function PageQuestion({
           <p>{text.noNumbers}</p>
           <Pair
             pages={question.pages}
+            numbers={question.numbers}
             label={() => text.thisOne}
             name={(which) => sayPages.pageFirst(question.numbers[which])}
             onChoose={(first) =>
