@@ -181,8 +181,13 @@ export function runEach(
     const result = bill.repeatedPages
       ? cannot("repeated_page")
       : check(bill, rule);
+    // F4 S63.3: a total that rests on the family's word that every page is here asks, and says no more.
+    const byWord =
+      bill.pagesByWord && ["CAL-02", "CAL-03"].includes(rule.checkId);
     for (const raw of result.found)
-      findings.push(toFinding(rule, version, lines, raw));
+      findings.push(
+        toFinding(rule, version, lines, byWord ? { ...raw, soft: true } : raw),
+      );
     notRun.push(
       ...result.notRun.map((one) => ({ ...one, checkId: rule.checkId })),
     );

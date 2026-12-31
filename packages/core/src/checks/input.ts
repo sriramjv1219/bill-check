@@ -136,37 +136,76 @@ function checkLine(
   };
 }
 
-/** A printed page number that is out of step shows that a page is missing, whatever else looks whole. */
-const skipsPages = (pages: (ReadPage | null)[]) =>
-  pages.some(
-    (page, i) =>
-      (page?.printedPage && page.printedPage !== i + 1) ||
-      (page?.printedPages && page.printedPages !== pages.length),
+/**
+ * F4 Q16: assumed. The printed numbers that the pages of the bill should have, in their order. A page that was kept
+ * although it charges nothing, or removed as a copy or as no bill, has its number all the same.
+ */
+function numbersDue(
+  { removed = [] }: BillRecord,
+  records: PageRecord[],
+  printed: (ReadPage | null)[],
+): { due: number[]; all: number } {
+  const aside = new Set([
+    ...removed.flatMap(({ why, printedPage }) =>
+      why !== "other_bill" && printedPage ? [printedPage] : [],
+    ),
+    ...records.flatMap(({ keptAnyway }, i) =>
+      keptAnyway ? (printed[i]?.printedPage ?? []) : [],
+    ),
+  ]);
+  const all =
+    records.filter(({ keptAnyway }) => !keptAnyway).length + aside.size;
+  const due = Array.from({ length: all + aside.size }, (_, i) => i + 1).filter(
+    (number) => !aside.has(number),
   );
+  return { due, all };
+}
+
+/** A printed page number that is out of step shows that a page is missing, whatever else looks whole. */
+function skipsPages(
+  bill: BillRecord,
+  records: PageRecord[],
+  printed: (ReadPage | null)[],
+) {
+  const { due, all } = numbersDue(bill, records, printed);
+  return printed
+    .filter((_, i) => !records[i]!.keptAnyway)
+    .some(
+      (page, i) =>
+        (page?.printedPage && page.printedPage !== due[i]) ||
+        (page?.printedPages && page.printedPages !== all),
+    );
+}
+
+/** Every page of the one PDF file is in the bill, or was taken out of it by an answer. */
+function isOneFile({ removed = [] }: BillRecord, records: PageRecord[]) {
+  const file = records[0]?.file;
+  if (!records.every((page) => page.file === file)) return false;
+  const here = [...records, ...removed.filter((one) => one.file === file)]
+    .map(({ at }) => at)
+    .sort((a, b) => a - b);
+  return here.every((at, i) => at === i + 1);
+}
 
 /**
  * Whether every page of the bill is proven to be here: printed page numbers with none missing, row numbers unbroken
  * from 1, or one whole PDF file that holds the final total.
  */
 function isProven(
+  bill: BillRecord,
   records: PageRecord[],
   printed: (ReadPage | null)[],
   seen: SeenPage[] | null,
   lines: CheckLine[],
   hasTotal: boolean,
 ) {
-  if (skipsPages(printed)) return false;
-  const of = printed[0]?.printedPages;
-  const numbers = new Set(printed.map((page) => page?.printedPage));
+  if (skipsPages(bill, records, printed)) return false;
+  const { all } = numbersDue(bill, records, printed);
+  const own = printed.filter((_, i) => !records[i]!.keptAnyway);
+  // They are in step, so each has its own number.
   if (
-    of === records.length &&
-    numbers.size === of &&
-    printed.every(
-      (page) =>
-        page?.printedPages === of &&
-        !!page.printedPage &&
-        page.printedPage <= of,
-    )
+    own.length > 0 &&
+    own.every((page) => page?.printedPages === all && !!page.printedPage)
   )
     return true;
   if (!hasTotal) return false;
@@ -181,9 +220,7 @@ function isProven(
   )
     return true;
   // Whoever took photos can have left one out.
-  if (seen) return false;
-  const file = records[0]?.file;
-  return records.every((page, i) => page.file === file && page.at === i + 1);
+  return !seen && isOneFile(bill, records);
 }
 
 /** Rows that are known to be there: nobody could read them, or their numbers are skipped. */
@@ -457,7 +494,10 @@ export function toCheckBill(
     datesCorrected:
       record.corrected?.admitted !== undefined ||
       record.corrected?.discharged !== undefined,
-    pageNumbersSkip: skipsPages(reads),
+    pageNumbersSkip: skipsPages(record, records, reads),
+    ...(record.answers?.some(
+      (one) => one.ask === "every_page" && one.answer === "yes",
+    ) && { pagesByWord: true }),
     gapPages,
     unreadRows: unreadRows(bill, lines, seen),
     repeatedPages: repeats(
@@ -467,6 +507,7 @@ export function toCheckBill(
     pagesProven:
       !gapPages.length &&
       isProven(
+        record,
         records,
         reads,
         seen,

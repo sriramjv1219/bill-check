@@ -148,6 +148,8 @@ export type CheckBill = {
   repeatedPages: boolean;
   /** Every page of the bill is proven to be here. */
   pagesProven: boolean;
+  /** F4 S63.3: the family said that every page is here. CAL-02 and CAL-03 run on their word, and ask at most. */
+  pagesByWord?: boolean;
 };
 
 export type Reason =

@@ -1,5 +1,6 @@
 import type { Items } from "../items";
 import type { BillRecord, Mark, PageRecord } from "../reading";
+import { asksEveryPage } from "./every-page";
 import { pageQuestion, sortedPages } from "./index";
 import {
   isSame,
@@ -54,7 +55,11 @@ export function openQuestion(
   const aside = (bill.removed ?? []).flatMap(({ why, printedPage }) =>
     why !== "other_bill" && printedPage ? [printedPage] : [],
   );
-  return pageQuestion(views, bill.answers, aside);
+  return (
+    pageQuestion(views, bill.answers, aside) ??
+    // F4 S55.2: last, and nextStep decides it.
+    (asksEveryPage(bill, records, items, views) ? { ask: "every_page" } : null)
+  );
 }
 
 export type Reply =
@@ -65,7 +70,8 @@ export type Reply =
   | { ask: "missing" }
   | { ask: "order"; first: 0 | 1 }
   | { ask: "summary_bill" }
-  | { ask: "not_bill"; remove: boolean };
+  | { ask: "not_bill"; remove: boolean }
+  | { ask: "every_page"; answer: "yes" | "not_sure" };
 
 export type Answered = {
   bill: Pick<BillRecord, "answers" | "removed" | "order">;
@@ -131,6 +137,8 @@ export function replyTo(
     say({ ask: "order", pages: out.bill.order });
   } else if (question.ask === "summary_bill" && reply.ask === "summary_bill")
     say({ ask: "summary_bill", answer: "seen" });
+  else if (question.ask === "every_page" && reply.ask === "every_page")
+    say({ ask: "every_page", answer: reply.answer });
   else if (question.ask === "not_bill" && reply.ask === "not_bill") {
     if (reply.remove) remove(question.page, "not_bill");
     else out.keep = question.page;

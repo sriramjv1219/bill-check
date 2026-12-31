@@ -92,7 +92,8 @@ export type PageQuestion =
     }
   | { ask: "order"; pages: [Place, Place]; numbers: [number, number] }
   | { ask: "summary_bill" }
-  | { ask: "not_bill"; page: Place; number: number };
+  | { ask: "not_bill"; page: Place; number: number }
+  | { ask: "every_page" };
 
 export type PageRule = (
   pages: PageView[],
