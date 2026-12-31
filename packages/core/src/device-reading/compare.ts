@@ -144,7 +144,6 @@ function printed(readings: Readings): Set<FigureField> {
   return found;
 }
 
-/** All rows that either reader saw, with a vote of each. */
 /** What a quantity is counted in. Hours count whoever saw them, so that they are never taken for days. */
 function unitIn(texts: string[]) {
   const units = texts.flatMap(
@@ -153,6 +152,7 @@ function unitIn(texts: string[]) {
   return units.find(timeUnitOf) ?? units[0] ?? null;
 }
 
+/** All rows that either reader saw, with a vote of each. */
 export function compareRows(readings: Readings): VotedRow[] {
   // With a stamp over its label, a receipt can look like a row that has only an amount. The other reader knows better.
   const [paddle, tesseract] = readers.map((name) =>
