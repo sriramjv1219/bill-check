@@ -64,6 +64,4 @@ export const sayPages = {
   addPages: (...numbers: number[]) => `Add ${pages(numbers)}`,
   notABill: (page: number) => `Page ${page} does not look like a bill`,
   removePage: (page: number) => `Remove page ${page}`,
-  pageKept: (page: number) =>
-    `Page ${page} was kept. It has nothing on it to check.`,
 };

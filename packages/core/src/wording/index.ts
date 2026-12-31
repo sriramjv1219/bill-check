@@ -329,6 +329,9 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Sentences with a number in them. */
 export const say = {
+  /** F4 S61.2. Here, not with the other page sentences, because the first look shows it. */
+  pageKept: (page: number) =>
+    `Page ${page} was kept. It has nothing on it to check.`,
   page: (n: number) => `Page ${n}`,
   pages: (n: number) => count(n, "page"),
   pagesAdded: (n: number) => `${count(n, "page")} added`,

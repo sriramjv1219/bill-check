@@ -21,7 +21,6 @@ import {
   type NoHelp,
   type PageStatus,
 } from "@bill-check/core";
-import { sayPages } from "@bill-check/core/pages";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import type { ReadingView } from "@/lib/check/reading";
@@ -324,7 +323,7 @@ function NotChecked({
   const missing = notCheckedOf(reading, shown);
   // F4 S61.2: a page that the family kept. It holds back nothing.
   const kept = pages.flatMap(({ keptAnyway }, i) =>
-    keptAnyway ? [<p key={i}>{sayPages.pageKept(i + 1)}</p>] : [],
+    keptAnyway ? [<p key={i}>{say.pageKept(i + 1)}</p>] : [],
   );
   if (!missing && !(isOpen && noHelp)) return kept;
   const { stopped, lost } = missing ?? { stopped: [], lost: [] };

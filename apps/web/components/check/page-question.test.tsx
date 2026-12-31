@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { checkScreen, runChecks, toCheckBill } from "@bill-check/core";
+import { checkScreen, runChecks, toCheckBill, say } from "@bill-check/core";
 import { pageProblems, sayPages } from "@bill-check/core/pages";
 import { pageOf, type Cells } from "@bill-check/core/made-up-page";
 import { opening, type State } from "@/lib/check/check";
@@ -19,6 +19,8 @@ import { CheckScreens } from "./screens";
 // F4 Q4, Q6, Q7, Q9, Q12, Q15: assumed. The tests here depend on those choices.
 
 let state: State = opening;
+// The screens are loaded when they are first needed. Here they are there at once.
+vi.mock("./page-question-lazy", () => import("./page-question"));
 vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
 afterEach(() => void (state = opening));
 
@@ -222,7 +224,7 @@ describe("a page that is not a bill", () => {
     expect(shown).toContain(sayPages.notABill(2));
     await opened.check.answerPages({ ask: "not_bill", remove: false });
     expect(opened.state().screen).toBe("first_look");
-    expect(render(opened.state())).toContain(sayPages.pageKept(2));
+    expect(render(opened.state())).toContain(say.pageKept(2));
     expect(opened.sent).toEqual([]);
   });
 

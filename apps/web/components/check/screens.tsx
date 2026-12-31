@@ -8,7 +8,7 @@ import { Ended } from "./ended";
 import { FirstLook } from "./first-look";
 import { Moment } from "./moment";
 import { NothingRead } from "./nothing-read";
-import { PageQuestion } from "./page-question";
+import { PageQuestion } from "./page-question-lazy";
 import { Password } from "./password";
 import { Reading } from "./reading";
 import { Unreadable } from "./unreadable";
