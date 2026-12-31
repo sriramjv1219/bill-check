@@ -1,7 +1,7 @@
 import { browserPhone } from "../readers/browser-phone";
 import { createCheck } from "./check";
 import { indexedDbStore } from "./indexed-db";
-import { loadItems } from "./load-items";
+import { loadItems, loadPageRules } from "./load-items";
 import { countPages, preparePdf } from "./pdf";
 import { redraw } from "./picture";
 import { browserTab, type Why } from "./tab";
@@ -22,7 +22,9 @@ export const check = createCheck(vault, {
     countPages,
     prepare() {
       void preparePdf();
-      loadItems().catch(() => {}); // it is tried again when the bill is read
+      // Both are fetched early, so they are there if the signal is lost later. Tried again when the bill is read.
+      loadItems().catch(() => {});
+      loadPageRules().catch(() => {});
     },
   },
   loadItems,
