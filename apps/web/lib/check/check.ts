@@ -1123,13 +1123,28 @@ export function createCheck(vault: Vault, browser: Browser) {
             own.bill,
             gone.map((file) => file.place),
           );
-          set({
-            reading: {
-              ...state.reading,
-              bill: { ...own.bill, ...without },
-              pages: own.pages,
-            },
-          });
+          let next = { ...own, bill: { ...own.bill, ...without } };
+          // A page that comes back is as it was read, and not read again.
+          if (
+            (without.removed?.length ?? 0) < (own.bill.removed?.length ?? 0)
+          ) {
+            const saved = readPages(await lane.run(vault.readPages, openLimit));
+            if (mine !== visit || !saved) return;
+            const known = [
+              ...own.pages,
+              ...saved.filter(
+                (one) =>
+                  !own.pages.some(
+                    (page) => page.file === one.file && page.at === one.at,
+                  ),
+              ),
+            ];
+            const back = pagesOf(state.files, known, next.bill).filter((page) =>
+              known.includes(page),
+            );
+            next = renumbered(next.bill, back);
+          }
+          set({ reading: { ...state.reading, ...next } });
           await changeBill(bill.marks ? { marks: {} } : {});
         }
       } catch {

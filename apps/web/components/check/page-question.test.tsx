@@ -633,6 +633,43 @@ describe("a page added later", () => {
     expect(opened.state().screen).not.toBe("upload");
   });
 
+  test("S56.3 pages that come back are as they were read", async () => {
+    const opened = await reading(...twoBills);
+    await opened.check.answerPages({ ask: "two_bills", choose: 0 });
+    await opened.check.addMorePages();
+    await opened.check.removeFile(1);
+    expect(now(opened).pages.map(({ file }) => file)).toEqual([2]);
+    expect(now(opened).pages[0]!.results).not.toEqual({});
+  });
+
+  test("S55.10 deleting another file answers nothing again and restores nothing", async () => {
+    const copy = [headings, ...rows(1, 2)];
+    const opened = await reading(
+      copy,
+      copy,
+      [
+        "Dear family, thank you for choosing our hospital for your care.",
+        "Please visit the outpatient clinic again after one week.",
+      ],
+      [headings, ...rows(6, 7)],
+    );
+    for (const reply of [
+      { ask: "same_page", keep: 0 },
+      { ask: "not_bill", remove: true },
+    ] as const) {
+      asked(opened);
+      await opened.check.answerPages(reply);
+    }
+    const removed = () => now(opened).bill.removed!.map(({ file }) => file);
+    expect(removed()).toEqual([2, 3]);
+    await opened.check.addMorePages();
+    await opened.check.removeFile(4);
+    expect(removed()).toEqual([2, 3]);
+    expect(now(opened).bill.answers!.map(({ ask }) => ask)).toContain(
+      "same_page",
+    );
+  });
+
   test("S57.2 with the kept copy's file deleted, the other copy is back", async () => {
     const sheet = [headings, ...rows(1, 2, 3)];
     const opened = await reading(sheet, sheet);
@@ -689,6 +726,21 @@ describe("a page added later", () => {
     await addSheet(opened, 2);
     expect(opened.state().reading!.now?.stage).toBe("signal");
     expect(render(opened.state())).toContain(wording.reading.signal.again);
+  });
+
+  test("S64.3 the progress is shown once, also for a bill that cannot be checked", async () => {
+    const opened = await startWith(
+      (number) => (number === 2 ? "hang" : read(number)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    void addSheet(opened, 2);
+    await vi.waitFor(() => expect(now(opened).now).toMatchObject({ page: 2 }));
+    // Without the item list nothing is checked yet.
+    expect(
+      render({ ...opened.state(), items: null }).split("Page 2|"),
+    ).toHaveLength(2);
+    await opened.check.stopReading();
   });
 
   test("S64.3 the progress of an added page is shown with the result", async () => {

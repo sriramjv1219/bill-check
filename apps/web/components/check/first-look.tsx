@@ -137,10 +137,10 @@ export function FirstLook({
     <>
       <Problems />
       <Refusals />
-      {/* F4 S64.3: an added page is read while the result stays. */}
-      {isReading && !isHalfRead && <ReadingNow reading={reading} />}
     </>
   );
+  // F4 S64.3: an added page is read while the result stays. The screen without a result shows this itself.
+  const progress = isReading && <ReadingNow reading={reading} />;
   const again = problem && (
     <Button size="touch" onClick={check.tryAgain}>
       {words.notChecked.again}
@@ -183,6 +183,7 @@ export function FirstLook({
         }
       >
         {problems}
+        {progress}
         <LookBox looks={looks} isPart={isPart} asked={asked} />
         {!looks && (
           <>
@@ -244,6 +245,7 @@ export function FirstLook({
         problem={
           <>
             {problems}
+            {progress}
             {again}
           </>
         }
