@@ -45,3 +45,23 @@ export function marksFor(
     }),
   );
 }
+
+/** F4 S64.6: a clearer photo took the place of a page. What names that page names the new one. */
+export function withPlace(
+  { order, answers }: Pick<BillRecord, "order" | "answers">,
+  from: Place,
+  to: Place,
+): Pick<BillRecord, "order" | "answers"> {
+  const now = (place: Place) => (isSame(place, from) ? to : place);
+  return {
+    ...(order && { order: order.map(now) }),
+    ...(answers && {
+      answers: answers.map((one) => ({
+        ...one,
+        ...("pages" in one && { pages: one.pages.map(now) }),
+        ...("afterPage" in one &&
+          one.afterPage && { afterPage: now(one.afterPage) }),
+      })),
+    }),
+  };
+}

@@ -375,6 +375,25 @@ export function statusOf(
 export const isCounted = (bill: BillRecord, page: PageRecord, number: number) =>
   !page.added || statusOf(bill, page, number) === "read";
 
+/**
+ * The same pages, with nothing on the ones that do not count yet. Each page keeps its place, so that a line, a point
+ * and a mark keep their number.
+ */
+export const asCounted = (
+  bill: BillRecord,
+  records: PageRecord[],
+): PageRecord[] =>
+  records.map((page, i) =>
+    isCounted(bill, page, i + 1)
+      ? page
+      : {
+          ...newPage(page.file, page.at, "pdf"),
+          added: true,
+          hasPieces: false,
+          canDraw: false,
+        },
+  );
+
 /** What goes on from the pages before this one. Rows of a page that was not read cannot be counted. */
 export function carryTo(pages: PageRecord[], index: number): Carry {
   for (let i = index - 1; i >= 0; i--) {

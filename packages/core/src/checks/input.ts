@@ -17,6 +17,7 @@ import {
   pageOf,
   type BillRecord,
   type PageRecord,
+  asCounted,
   isCounted,
 } from "../reading";
 import { nameOf } from "./shared";
@@ -150,14 +151,21 @@ function numbersDue(
   records: PageRecord[],
   printed: (ReadPage | null)[],
 ): { due: number[]; all: number } {
-  const aside = new Set([
-    ...removed.flatMap(({ why, printedPage }) =>
-      why !== "other_bill" && printedPage ? [printedPage] : [],
+  const own = new Set(
+    records.flatMap(({ keptAnyway }, i) =>
+      keptAnyway ? [] : (printed[i]?.printedPage ?? []),
     ),
-    ...records.flatMap(({ keptAnyway }, i) =>
-      keptAnyway ? (printed[i]?.printedPage ?? []) : [],
-    ),
-  ]);
+  );
+  const aside = new Set(
+    [
+      ...removed.flatMap(({ why, printedPage }) =>
+        why !== "other_bill" && printedPage ? [printedPage] : [],
+      ),
+      ...records.flatMap(({ keptAnyway }, i) =>
+        keptAnyway ? (printed[i]?.printedPage ?? []) : [],
+      ),
+    ].filter((number) => !own.has(number)),
+  );
   const all =
     records.filter(({ keptAnyway }) => !keptAnyway).length + aside.size;
   const due = Array.from({ length: all + aside.size }, (_, i) => i + 1).filter(
@@ -392,15 +400,11 @@ export function toCheckBill(
   /** The pages after all decisions, if the bill has photos. */
   seen: SeenPage[] | null = seeBill(record, records, items),
 ): CheckBill | null {
+  // F4 S64.3: an added page that is not read yet is left out. It keeps its number.
   const counted = records.map((page, i) => isCounted(record, page, i + 1));
-  if (!counted.every(Boolean))
-    return toCheckBill(
-      record,
-      records.filter((_, i) => counted[i]),
-      items,
-      seen && seen.filter((_, i) => counted[i] ?? true),
-    );
-  if (!hasAll(records)) return null;
+  records = asCounted(record, records);
+  const own = records.filter((_, i) => counted[i]);
+  if (!hasAll(own)) return null;
   const bill = toBill(record, records, items, seen);
   const pages = records.map((page, i) => {
     const photo = seen?.[i]?.photo ? seen[i] : null;
@@ -434,7 +438,7 @@ export function toCheckBill(
   );
   const [percent] = percents;
   const gapPages = bill.pages
-    .filter(({ status }) => status !== "read")
+    .filter(({ status, number }) => counted[number - 1] && status !== "read")
     .map(({ number }) => number);
   const totals = Object.fromEntries(
     Object.entries(bill.totals).map(([name, { value }]) => [name, value]),
@@ -507,14 +511,22 @@ export function toCheckBill(
     datesCorrected:
       record.corrected?.admitted !== undefined ||
       record.corrected?.discharged !== undefined,
-    pageNumbersSkip: skipsPages(record, records, reads),
+    pageNumbersSkip: skipsPages(
+      record,
+      own,
+      reads.filter((_, i) => counted[i]),
+    ),
     // F4 S64.5: after a page was added, "Yes" counts as "I am not sure".
     ...(!records.some(({ added }) => added) &&
       record.answers?.some(
         (one) => one.ask === "every_page" && one.answer === "yes",
       ) && { pagesByWord: true }),
     gapPages,
-    unreadRows: unreadRows(bill, lines, seen),
+    unreadRows: unreadRows(
+      { ...bill, pages: bill.pages.filter((_, i) => counted[i]) },
+      lines,
+      seen,
+    ),
     repeatedPages: repeats(
       bill,
       pages.map((page) => page.isPhoto),
@@ -523,8 +535,8 @@ export function toCheckBill(
       !gapPages.length &&
       isProven(
         record,
-        records,
-        reads,
+        own,
+        reads.filter((_, i) => counted[i]),
         seen,
         lines,
         totals.gross !== undefined || totals.net !== undefined,

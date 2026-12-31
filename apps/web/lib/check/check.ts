@@ -1,4 +1,5 @@
 import {
+  withPlace,
   inBill,
   marksFor,
   renumbered,
@@ -30,8 +31,10 @@ import {
 } from "./answers";
 import { eraseAfter, judge, warnAfter } from "./idle";
 import { createLane } from "./lane";
+import { loadPageRules } from "./load-items";
 import type { Phone } from "../readers/phone";
 import {
+  pagesOf,
   billFiles,
   createReading,
   hardPages,
@@ -564,7 +567,7 @@ export function createCheck(vault: Vault, browser: Browser) {
     if (state.items) return;
     const late = wait(itemsLimit).then(() => null);
     // F4: the rules for the pages come with it. Every page of the app holds this file, and they are not needed there.
-    const both = Promise.all([loadItems(), import("@bill-check/core/pages")]);
+    const both = Promise.all([loadItems(), loadPageRules()]);
     const [items, rules] = (await Promise.race([both, late])) ?? [];
     if (!items) throw new Error("the item list did not load");
     pageRules = rules;
@@ -708,6 +711,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     const mine = visit;
     set({ adding: true, refused: [], problem: null });
     const changes: Partial<State> = { adding: false, asking: null };
+    // F4 S64: pages that come to a bill that was read.
+    const later = !instead && !!state.reading && isAnyRead(state.reading);
     // Filled while files are added, so it is complete also when adding stops with an error.
     const refused: Refused[] = [];
     changes.refused = refused;
@@ -720,7 +725,14 @@ export function createCheck(vault: Vault, browser: Browser) {
             wait,
             files: () => (instead ? [] : billFiles(state.files)),
             save: (about, original) =>
-              addFile(instead ? { ...about, instead } : about, original),
+              addFile(
+                {
+                  ...about,
+                  ...(instead && { instead }),
+                  ...(later && { later }),
+                },
+                original,
+              ),
             ask: async (name, wrong) =>
               (lastPassword = await askPassword(name, wrong)),
             photosOnly: !!instead,
@@ -962,10 +974,23 @@ export function createCheck(vault: Vault, browser: Browser) {
         ({ instead }) => instead?.file === file && instead.at === at,
       );
       const count = state.files.length;
+      const place = state.reading!.pages[page - 1]!;
       await add(chosen.slice(0, 1), { file, at });
       if (mine !== visit || left || !begun || state.files.length === count)
         return;
       await readAfter(async () => {
+        // F4 S64.6: the order and the answers name the page by its file, which is now the new one.
+        const { bill } = state.reading!;
+        const to = { file: state.files.at(-1)!.place, at: 1 };
+        set({
+          reading: {
+            ...state.reading!,
+            bill: {
+              ...bill,
+              ...withPlace(bill, { file: place.file, at: place.at }, to),
+            },
+          },
+        });
         const view = await reading.begin();
         const { marks } = view.bill;
         set({ reading: view });
@@ -1081,9 +1106,14 @@ export function createCheck(vault: Vault, browser: Browser) {
           (file) => file.place === place || file.instead?.file === place,
         );
         await removeFiles(gone);
-        // A point of another file can stand where a marked one stood.
-        if (mine === visit && state.reading?.bill.marks)
-          await changeBill({ marks: {} });
+        // F4 S58.3: the pages of the file leave the bill that was read, too. A point of another file can stand
+        // where a marked one stood.
+        if (mine === visit && state.reading) {
+          const { bill, pages } = state.reading;
+          const own = renumbered(bill, pagesOf(state.files, pages, bill));
+          set({ reading: { ...state.reading, ...own } });
+          await changeBill(bill.marks ? { marks: {} } : {});
+        }
       } catch {
         if (mine === visit) set({ problem: { field: "failed" } });
       } finally {
@@ -1103,12 +1133,13 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (saving || (screen !== "moment" && screen !== "upload")) return;
       // F4 S58.3: back from adding a page to a bill that was read, the question or the result is there again.
       if (screen === "upload" && state.reading && isAnyRead(state.reading)) {
+        // After a reload on this screen the list is not there yet. Reading gets it, and says if it cannot.
+        await getItems().catch(() => {});
         const { bill, pages } = state.reading;
-        if (state.items && pageRules!.openQuestion(bill, pages, state.items)) {
-          await saveAndOpen("reading", answers, vault.save, "failed");
-          return read();
-        }
-        return saveAndOpen("first_look", answers, vault.save, "failed");
+        if (state.items && !pageRules!.openQuestion(bill, pages, state.items))
+          return saveAndOpen("first_look", answers, vault.save, "failed");
+        await saveAndOpen("reading", answers, vault.save, "failed");
+        return read();
       }
       const previous = screen === "upload" ? "moment" : "consent";
       await saveAndOpen(previous, answers, vault.save, "failed");

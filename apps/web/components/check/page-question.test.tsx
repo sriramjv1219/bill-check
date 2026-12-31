@@ -472,6 +472,126 @@ describe("a page added later", () => {
     expect(bill.marks).toHaveProperty(["CAL-01@1.1"]);
   });
 
+  const now = (opened: Opened) => opened.state().reading!;
+  const judged = (opened: Opened) =>
+    toCheckBill(now(opened).bill, now(opened).pages, opened.state().items!)!;
+
+  test("S64.5 'Yes' does not count either while the added page is not read", async () => {
+    const list = [
+      { name: "Particulars", amount: "Amount" },
+      { name: "Gauze", amount: "10.00" },
+      total(500),
+    ];
+    const opened = await startWith(
+      (number) => (number === 2 ? noText() : pageOf(list)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    await opened.check.answerPages({ ask: "every_page", answer: "yes" });
+    await addSheet(opened, 2);
+    expect(judged(opened).pagesByWord).toBeUndefined();
+  });
+
+  test("S58.3 a file removed while pages are added is gone after Back", async () => {
+    const opened = await reading(wrong, next);
+    await opened.check.addMorePages();
+    await opened.check.removeFile(opened.state().files[1]!.place);
+    await opened.check.back();
+    await vi.waitFor(() => expect(opened.state().busy).toBe(false));
+    expect(now(opened).pages).toHaveLength(1);
+  });
+
+  test("S64.4 a page that is not read does not move the numbers of the pages after it", async () => {
+    const opened = await startWith(
+      (number) => (number === 2 ? noText() : read(number === 1 ? 1 : 2)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    await opened.check.addMorePages();
+    await opened.check.addFiles([
+      wholePhoto("sheet2.jpg"),
+      wholePhoto("sheet3.jpg"),
+    ]);
+    await opened.check.read();
+    expect([...new Set(judged(opened).lines.map(({ id }) => id[0]))]).toEqual([
+      "1",
+      "3",
+    ]);
+  });
+
+  test("S64.6 a clearer photo on a sorted bill keeps the order and the marks", async () => {
+    const opened = await reading(
+      ["Page 2 of 3", headings, ...rows(3, 4)],
+      ["Page 1 of 3", headings, ...rows(1, 2)],
+      ["Page 3 of 3", ...wrong.slice(0, 1), { ...row(5), amount: "90.00" }],
+    );
+    await opened.check.mark(["CAL-01@3.1"], "not_pursuing");
+    const names = () => judged(opened).lines.map(({ id, text }) => id + text);
+    const before = names();
+    await opened.check.retake(2, [wholePhoto("sheet1.jpg")]);
+    await vi.waitFor(() => expect(opened.state().busy).toBe(false));
+    expect(names()).toEqual(before);
+    expect(now(opened).bill.marks).toHaveProperty(["CAL-01@3.1"]);
+    expect(opened.state().screen).not.toBe("page_question");
+  });
+
+  test("S64.4 a page added just before a reload counts as added", async () => {
+    const opened = await startWith(
+      (number) => (number === 2 ? noText() : read(number)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    await opened.check.addMorePages();
+    await opened.check.addFiles([wholePhoto("sheet2.jpg")]);
+    opened.check.close();
+    const again = await openAgain(opened);
+    await again.check.read();
+    expect(again.state().reading!.pages[1]!.added).toBe(true);
+  });
+
+  test("S58.3 Back after a reload on 'Add pages' shows the result, with its points", async () => {
+    const opened = await startWith(read, { replies: aiIsOff });
+    await opened.check.read();
+    await opened.check.addMorePages();
+    opened.check.close();
+    const again = await openAgain(opened);
+    await again.check.back();
+    await vi.waitFor(() => expect(again.state().busy).toBe(false));
+    expect(again.state().screen).toBe("first_look");
+    expect(again.state().items).not.toBeNull();
+  });
+
+  test("S64.4 a clearer photo of an added page is still an added page", async () => {
+    const opened = await startWith(
+      (number) => (number === 1 ? read(1) : noText()),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    await addSheet(opened, 2);
+    await opened.check.retake(2, [wholePhoto("sheet3.jpg")]);
+    await vi.waitFor(() => expect(opened.state().busy).toBe(false));
+    expect(now(opened).pages[1]!.added).toBe(true);
+  });
+
+  test("S64.3 S64.4 the points stay on the screen, while and after an added page is read", async () => {
+    let finish = false;
+    const opened = await startWith(
+      (number) => (number === 1 ? read(1) : finish ? noText() : "hang"),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    // The button to the bill check is there only if the bill was checked.
+    const ready = "See the bill check";
+    expect(render(opened.state())).toContain(ready);
+    void addSheet(opened, 2);
+    await vi.waitFor(() => expect(now(opened).now).toMatchObject({ page: 2 }));
+    expect(render(opened.state())).toContain(ready);
+    await opened.check.stopReading();
+    finish = true;
+    await vi.waitFor(() => expect(opened.state().busy).toBe(false));
+    expect(render(opened.state())).toContain(ready);
+  });
+
   test("S58.3 back from adding, without a new page, the result is there again", async () => {
     const opened = await startWith(read, { replies: aiIsOff });
     await opened.check.read();

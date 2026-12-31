@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { toCheckBill } from "../checks/input";
 import { items } from "../items";
 import { newBill, newPage, type BillRecord, type PageRecord } from "../reading";
 import type { ReadPage } from "../schema";
@@ -188,4 +189,14 @@ test("S64.6 marks follow their page, and go with a page that is gone", () => {
       after,
     ),
   ).toEqual({ "CAL-03 Gross total": "ask", "CAL-01 x@2.2,1.1": "ask" });
+});
+
+test("S57.2 one of two copies with a printed number is kept: no page is missing", () => {
+  const of = (at: number, printedPage: number) =>
+    page(at, { printedPage, printedPages: 3 }, `Item ${printedPage}`);
+  const records = [of(1, 1), of(2, 2), { ...of(2, 2), at: 3 }, of(4, 3)];
+  const next = answer(records, { ask: "same_page", keep: 0 });
+  expect(toCheckBill(next.bill, next.pages, items)!.pageNumbersSkip).toBe(
+    false,
+  );
 });

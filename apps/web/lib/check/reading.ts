@@ -59,6 +59,9 @@ export const originalOf = (
   { file, at }: { file: number; at: number },
 ) => files.find(({ place }) => place === file)?.instead ?? { file, at };
 
+const isLater = (files: BillFile[], place: number) =>
+  !!files.find((file) => file.place === place)?.later;
+
 /** Every page of the bill, with what is known of it, without those that an answer removed, in the order of F4. */
 export const pagesOf = (
   files: BillFile[],
@@ -69,9 +72,18 @@ export const pagesOf = (
     placesOf(files).map(({ file, at }) => ({
       file: file.place,
       at,
-      page:
-        known.find((page) => page.file === file.place && page.at === at) ??
-        newPage(file.place, at, isPdf(file) ? "pdf" : "photo"),
+      page: known.find(
+        (page) => page.file === file.place && page.at === at,
+      ) ?? {
+        ...newPage(file.place, at, isPdf(file) ? "pdf" : "photo"),
+        // F4 S64: a clearer photo of an added page is an added page too.
+        ...(isLater(
+          files,
+          originalOf(files, { file: file.place, at }).file,
+        ) && {
+          added: true as const,
+        }),
+      },
     })),
     bill,
   ).map(({ page }) => page);
@@ -222,27 +234,18 @@ export function createReading({
       const bill = known?.bill ?? newBill(folder);
       const { deviceUnfit, download } = bill;
       const again = deviceUnfit === "load_failed" || canBeFast(bill);
-      // F4 S64: pages that come to a bill that was read. A clearer photo of a page is not one.
-      const isNew = (page: PageRecord) =>
-        !!known &&
-        isAnyRead(known) &&
-        !known.pages.some(
-          (one) => one.file === page.file && one.at === page.at,
-        ) &&
-        !files().find(({ place }) => place === page.file)?.instead;
       const all = pagesOf(files(), known?.pages ?? [], bill);
-      const answers = all.some(isNew) ? afterAdding(bill) : bill.answers;
-      const pages = await change(all, (page) => {
-        const rest = takeRest && page.leftOut === "stopped";
-        const added = isNew(page);
-        // Only a page that changes is saved again.
-        return rest || added
-          ? {
-              ...(rest && { leftOut: null }),
-              ...(added && { added: true as const }),
-            }
-          : null;
-      });
+      // F4 S64.5: pages that are new to a bill that was read. A clearer photo of a page is not one.
+      const hasNew = all.some(
+        ({ added, file, results }) =>
+          added &&
+          !Object.keys(results).length &&
+          !files().find(({ place }) => place === file)?.instead,
+      );
+      const answers = hasNew ? afterAdding(bill) : bill.answers;
+      const pages = await change(all, (page) =>
+        takeRest && page.leftOut === "stopped" ? { leftOut: null } : null,
+      );
       const own = renumbered(bill, pages);
       return {
         // A new try: AI may be able to help again, a download that failed can work, and one that was declined is

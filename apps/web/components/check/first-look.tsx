@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   afterLooks,
   canCheck,
+  isCounted,
   checkScreen,
   hasRows,
   judge,
@@ -67,13 +68,17 @@ export function FirstLook({
     [record, pages, items],
   );
   const isReading = !!now && now.stage !== "looks";
+  // F4 S64.3: an added page that is not read yet is left out, so the result of the others can stay.
+  const isHalfRead = isReading && !pages.some(({ added }) => added);
   // Null for a bill that cannot be checked, and while a page is being read, so that no point is shown from half a bill.
   const checked = useMemo(
     () =>
-      !isReading && items && canCheck(pages)
+      !isHalfRead &&
+      items &&
+      canCheck(pages.filter((page, i) => isCounted(record, page, i + 1)))
         ? judge(record, pages, items)
         : null,
-    [isReading, record, pages, items],
+    [isHalfRead, record, pages, items],
   );
   const [open, setOpen] = useState<Open>({ at: "result" });
   const result = () => setOpen({ at: "result" });
