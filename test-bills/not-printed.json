@@ -1,0 +1,11 @@
+{
+  "about": "What the paper of a made-up bill does not show, although its answer key has it. Nobody can read that, and it is no mistake to miss it.",
+  "no-rate-column": ["rate"],
+  "no-rate-column-photo": ["rate"],
+  "no-rate-no-headings": ["rate", "section"],
+  "ruled-table": ["from", "to"],
+  "ruled-table-photo": ["from", "to"],
+  "dot-matrix-photo": ["serial"],
+  "fresh-2": ["serial"],
+  "fresh-5": ["serial"]
+}

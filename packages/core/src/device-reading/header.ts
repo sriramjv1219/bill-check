@@ -148,6 +148,41 @@ function pageNumber(lines: Line[]) {
   return { printedPage: null, printedPages: null };
 }
 
+/** "Admission" alone can begin a number, a time or a summary. It is a date if that is said, or if nothing else is. */
+const isBare = /^(?:admission|admitted|discharged?)[\s.:-]*$/i;
+const saysDate =
+  /\b(?:date|dt|on\b|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)/i;
+const isOtherField = (start: string, rest: string) =>
+  isBare.test(start) &&
+  // "07-Oet-2026" is a date with a wrong letter.
+  !/^\W*\d/.test(rest) &&
+  !saysDate.test(rest) &&
+  /#|[a-z]{2}/i.test(rest);
+
+/** The lines with the dates of the stay and of the bill, each with the line below it if the date stands there. */
+export function stayLines({ lines, tables }: Layout) {
+  const table = Math.min(
+    ...tables.map(({ from, heading }) => from - heading),
+    lines.length,
+  );
+  return lines.flatMap((line, i) =>
+    line.pieces.flatMap(({ text }, at) =>
+      labels.flatMap(([field, label]): { field: Field; lines: Line[] }[] => {
+        const start = dateFields.includes(field) && label.exec(text)?.[0];
+        if (!start) return [];
+        const rest = text.slice(start.length).trim();
+        if (justDate(valueOf(rest, line, at)) !== null)
+          return [{ field, lines: [line] }];
+        // "Admission charges" in the table is something that was charged, and "Admission No" is no date.
+        if (i >= table || isOtherField(start, rest)) return [];
+        // A date that nobody could read is still beside its label or below it.
+        const below = lines[i + 1];
+        return [{ field, lines: below ? [line, below] : [line] }];
+      }),
+    ),
+  );
+}
+
 export function readHeader(
   layout: Layout,
 ): Pick<ReadPage, "header" | "billNumber" | "printedPage" | "printedPages"> {

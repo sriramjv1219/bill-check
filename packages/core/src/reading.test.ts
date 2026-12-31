@@ -1,4 +1,4 @@
-import { linesOf } from "./bill";
+import { toBill } from "./bill";
 import { items } from "./items";
 import { describe, expect, test } from "vitest";
 import { isRightWhy } from "./api";
@@ -213,8 +213,8 @@ test("a line is shown in paise and thousandths, and an unreadable figure stays e
     ai: page([row(1, { rate: "l0.OO?" })]),
     results: { O3: { ok: true, why: null } },
   };
-  expect(linesOf(read, items).lines).toEqual([
-    {
+  expect(toBill(newBill("r"), [read], items).pages[0]!.lines).toEqual([
+    expect.objectContaining({
       serial: 1,
       section: "PHARMACY",
       category: "medicines",
@@ -225,7 +225,7 @@ test("a line is shown in paise and thousandths, and an unreadable figure stays e
       ratePaise: null,
       amountPaise: 1500,
       notClear: [],
-    },
+    }),
   ]);
   expect(statusOf(newBill("r"), read, 1)).toBe("read");
 });

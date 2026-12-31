@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { checkScreen, wording } from "@bill-check/core";
+import { checkScreen, secondLook, wording } from "@bill-check/core";
 import { answer, billPath } from "../lib/test-tools/bills";
 import type { Forced, MadeUpReading } from "../lib/test-tools/forced";
 import { loadReadings } from "../lib/test-tools/readings";
@@ -17,10 +17,10 @@ export const billFile = (name: string): MadeUp => ({
   buffer: readFileSync(billPath(name)),
 });
 
-/** A bill whose photos the made-up readers know: 6 pages, read without a doubt. */
+/** Up to 8 photos that the made-up readers know. The first three need no AI: nothing on them is doubtful. */
 export const goodPhotos = (count: number) =>
   Array.from({ length: count }, (_, i) =>
-    billFile(`bill-004-page-${String(i + 1).padStart(2, "0")}.jpg`),
+    billFile(`bill-050-page-0${i + 1}.jpg`),
   );
 
 let saved: ReturnType<typeof loadReadings>["pages"] | undefined;
@@ -46,7 +46,12 @@ export async function force(page: Page, forced: Forced) {
   );
 }
 export const change = (page: Page, forced: Forced) =>
-  page.evaluate((forced) => void Object.assign(window.forced!, forced), forced);
+  page.evaluate((forced) => {
+    // A new list of answers begins with its first.
+    for (const name of Object.keys(forced))
+      sessionStorage.removeItem(`forced ${name}`);
+    Object.assign(window.forced!, forced);
+  }, forced);
 export const logOf = (page: Page) =>
   page.evaluate(() => window.forced!.log ?? []);
 
@@ -64,21 +69,41 @@ export async function readBill(page: Page, files: MadeUp[]) {
 }
 
 /**
- * The heading of a result. A bill from a PDF opens "Bill check", whose heading says what was found. Any other bill
+ * The heading of a result. A bill from a PDF opens "Bill check", whose heading says what was found. A bill with a photo
  * opens the first look.
  */
 export const resultHeading = new RegExp(
-  `^(${wording.firstLook.heading}|\\d+ points? you may want to ask about|${checkScreen.none}|${checkScreen.nonePart})$`,
+  `^(${wording.firstLook.heading}|${secondLook.finished}|${secondLook.notFinished}|\\d+ points? you may want to ask about|${checkScreen.none}|${checkScreen.nonePart})$`,
 );
-export const atFirstLook = (page: Page, timeout = 10_000) =>
-  expect(heading(page)).toHaveText(resultHeading, { timeout });
+/** The result is shown, and the doubtful rows were looked at again. */
+export async function atFirstLook(page: Page, timeout = 10_000) {
+  await expect(heading(page)).toHaveText(resultHeading, { timeout });
+  const busy = () =>
+    page.evaluate(() => window.testTools?.check.getState().busy ?? false);
+  await expect.poll(busy, { timeout }).toBe(false);
+}
 
-/** What was asked of our own server. A test that expects it calls this, and any other call still fails the test. */
+/** From the first look, "Bill check". From there, every line. */
+export async function openCheck(page: Page) {
+  const go = button(page, secondLook.open);
+  if (await go.isVisible()) await go.click();
+  await expect(go).toBeHidden();
+}
+export async function openLines(page: Page) {
+  await openCheck(page);
+  await button(page, checkScreen.seeLines).click();
+  await expect(heading(page)).toHaveText(wording.firstLook.lines.heading);
+}
+
+/**
+ * What was asked of our own server. A test that expects it calls this, and any other call still fails the test. The
+ * second looks are left out: s53-first-look.tools.spec.ts has the tests for those.
+ */
 export function takeSent(
   watch: { sent: string[]; errors: string[] },
   baseURL: string,
 ) {
-  const sent = watch.sent.splice(0);
+  const sent = watch.sent.splice(0).filter((line) => !line.endsWith(" again"));
   // The browser reports each refusal of the made-up server as an error.
   const errors = watch.errors.filter(
     (error) =>

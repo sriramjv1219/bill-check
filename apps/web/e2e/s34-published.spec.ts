@@ -1,5 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { rupees, wording, runChecks, sayCheck } from "@bill-check/core";
+import {
+  checkScreen,
+  rupees,
+  runChecks,
+  sayCheck,
+  secondLook,
+  wording,
+} from "@bill-check/core";
 import { billOfKey } from "../lib/test-tools/check-bills";
 import { answer, billFile, takeSent } from "./bills";
 import { addPages, button, expect, heading, openUpload, test } from "./support";
@@ -129,7 +136,8 @@ test("S22.1 S34.2 a photo is read on the live build by the real readers, and not
   });
   // The first reader is one thread itself, and starts the others.
   expect(threads).toBe(3);
-  await expect(page.getByText(wording.firstLook.photos)).toBeVisible();
+  await button(page, secondLook.open).click();
+  await button(page, checkScreen.seeLines).click();
   // The first line of the bill, by its answer key.
   const [first] = answer("bill-004").lines;
   await expect(page.getByText(rupees(first!.amount)).first()).toBeVisible();

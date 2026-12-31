@@ -6,6 +6,7 @@ import {
   type Reading,
   type Results,
   type Step,
+  type Target,
   type Why,
 } from "./device-reading/ladder";
 import type { PdfReading } from "./device-reading/read-pdf";
@@ -25,6 +26,52 @@ export type DeviceUnfit =
   | "slow_network"
   | "interrupted";
 
+/** A part of a page that AI looks at once more. The rows are named by their ids, and "stay" is the stay dates. */
+export type LookTarget = {
+  page: number;
+  want: "rows" | "totals" | "dates";
+  why: "rows_disagree" | "total_doubtful" | "dates_doubtful" | "confirm";
+  ids: string[];
+};
+
+/** A cut-out of a page that the phone read. It is saved as soon as it has ended, and is not sent again. */
+export type Crop = Omit<LookTarget, "page" | "why"> & {
+  why: Exclude<LookTarget["why"], "confirm">;
+  /** Every row in the picture, from top to bottom. */
+  around: string[];
+  /** Null: it failed. */
+  page: ReadPage | null;
+  /** The answer about all rows was cut off, and this is the first half of them. These are the rest. */
+  left?: string[];
+};
+
+/** A second or third look, after AI read the whole page, or to confirm an amount. */
+export type LookRecord = LookTarget & {
+  /** The page it belongs to, whatever its number is now: its file, and its number in that file. */
+  file: number;
+  at: number;
+  look: "check" | "again";
+  around: string[];
+  /**
+   * How many cut-outs and readings of its whole page were there when it was sent. One that comes later goes behind it,
+   * so that a row which only this look found stays the same row. Without it, the look is behind all of them.
+   */
+  after?: number;
+  /** "sent" is saved before the request leaves. If it is still there after a reload, the look is sent once more. */
+  state: "sent" | "read" | "failed";
+  reading: ReadPage | null;
+  /** The answer about all rows was cut off, and this is one half of them. A half is never cut again. */
+  half?: true;
+};
+
+/** What is doubtful on a page that the phone read, worked out for the whole bill. */
+export type Doubts = {
+  /** The rows of the page, and how many of them are doubtful. */
+  rows: number;
+  doubtful: number;
+  targets: Target[];
+};
+
 export type PageRecord = {
   /** The file it is in, and its number in that file, from 1. */
   file: number;
@@ -35,6 +82,8 @@ export type PageRecord = {
    * that has none of it, so its bill is not checked.
    */
   forChecks?: true;
+  /** The same for photos: the page was begun by a version that notes what the checks need of a photo. */
+  forPhotos?: true;
   results: Results;
   hasPieces: boolean;
   canDraw: boolean;
@@ -51,6 +100,8 @@ export type PageRecord = {
   photo: PhotoReading | null;
   /** The page as AI read it. Null also if AI said that it is no bill. */
   ai: ReadPage | null;
+  crops?: Crop[];
+  doubts?: Doubts;
   /** Why AI was asked, for the record of how each page was read. No text of the bill. */
   aiWhy: Why[];
   /** The step that is running now. If it is still here after a reload, it was interrupted. */
@@ -81,6 +132,13 @@ export type LineEdit = {
   file: number;
   at: number;
   line: number;
+  /** On a photo: which row it is, whatever stands above it now, and its figures before any sum changed them. */
+  row?: {
+    id: string;
+    qtyMilli: number | null;
+    ratePaise: number | null;
+    amountPaise: number | null;
+  };
   was: {
     source: PageSource;
     text: string;
@@ -118,6 +176,12 @@ export type BillRecord = {
   extraLooks: number;
   looksUsed: number;
   noHelp: NoHelp | null;
+  /** The looks after the pages were read. */
+  looks?: LookRecord[];
+  /** The family went on from the first look to the bill check. A new reading opens the first look again. */
+  firstLookLeft?: boolean;
+  /** Whether a second AI takes the second looks. The server says so. */
+  secondReader?: "same" | "other";
   /** What the family changed of the hospital and dates. A date they took out is null. */
   corrected: Partial<Stay> | null;
   /** Lines that the family set right. */
@@ -149,6 +213,7 @@ export const newPage = (
   at,
   handledAs,
   forChecks: true,
+  forPhotos: true,
   results: {},
   hasPieces: handledAs === "pdf",
   canDraw: true,
@@ -205,10 +270,15 @@ export function stateOf(
     asked: page.asked,
     looksLeft: bill.extraLooks - bill.looksUsed,
     setting: ladderSettings,
-    rows: (page.photo?.rows ?? []).map(() => ({ doubtful: [] })),
+    // What is doubtful depends on the whole bill, so it is worked out apart, see evidence.ts.
+    rows: page.doubts
+      ? Array.from({ length: page.doubts.rows }, (_, i) => ({
+          doubtful: i < page.doubts!.doubtful ? ["amount"] : [],
+        }))
+      : (page.photo?.rows ?? []).map(() => ({ doubtful: [] })),
     totals: page.photo?.totals ?? [],
     missingRows: page.cutOff || (page.photo?.missingRows ?? false),
-    targets: [],
+    targets: page.doubts?.targets ?? [],
   };
 }
 
@@ -224,18 +294,38 @@ function hasNoMoney({ results, pdf, photo, ai }: PageRecord) {
   return photo?.noMoney ?? false;
 }
 
-/** Nothing more is tried for this page, unless something changes. */
-export const isFinished = (
-  bill: BillRecord,
-  page: PageRecord,
-  number: number,
-) =>
-  !!page.leftOut ||
-  ["accept", "keep", "give_up"].includes(nextFor(bill, page, number).do);
+/** Every row was seen, and some of them are looked at once more. That comes after the first look. */
+const isLookedAtAgain = (step: Reading) =>
+  step.do === "ai" && step.step === "O2";
+
+/** The page itself is read, or nothing more is tried for it, unless something changes. */
+export function isFinished(bill: BillRecord, page: PageRecord, number: number) {
+  if (page.leftOut) return true;
+  const step = nextFor(bill, page, number);
+  return (
+    ["accept", "keep", "give_up"].includes(step.do) || isLookedAtAgain(step)
+  );
+}
 
 /** The page has to be sent for AI help, and was not yet. */
-export const needsHelp = (bill: BillRecord, page: PageRecord, number: number) =>
-  !page.leftOut && nextFor(bill, page, number).do === "ai";
+export function needsHelp(bill: BillRecord, page: PageRecord, number: number) {
+  const step = nextFor(bill, page, number);
+  return !page.leftOut && step.do === "ai" && !isLookedAtAgain(step);
+}
+
+/**
+ * F5 Q8: answered by the founder on 30 December 2026. Doubtful rows that nobody could look at again do not make a page less read: every row of it was seen,
+ * and each point names what it could not confirm.
+ */
+function isOnlyDoubtful(state: PageState) {
+  const { results, missingRows, rows } = state;
+  const doubtful = rows.filter((row) => row.doubtful.length).length;
+  return (
+    !!results.O1?.ok &&
+    !missingRows &&
+    doubtful <= state.setting.doubtLimit * rows.length
+  );
+}
 
 export type PageStatus =
   /** Every row was seen. */
@@ -256,8 +346,11 @@ export function statusOf(
   page: PageRecord,
   number: number,
 ): PageStatus | null {
-  const step = nextFor(bill, page, number).do;
-  if (step === "accept") return "read";
+  const next = nextFor(bill, page, number);
+  const step = next.do;
+  if (step === "accept" || isLookedAtAgain(next)) return "read";
+  if (step === "keep" && isOnlyDoubtful(stateOf(bill, page, number)))
+    return "read";
   if (page.leftOut) return page.leftOut === "stopped" ? "stopped" : "skipped";
   if (step === "keep")
     return hasRows(page) || page.photo?.totals.length ? "partly" : "failed";

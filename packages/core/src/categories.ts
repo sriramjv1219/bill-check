@@ -53,8 +53,13 @@ const headings = (Object.entries(sections) as [Category, string[]][]).flatMap(
  */
 export function categoryOfSection(section: string | null): Category {
   const found = subject(section ?? "");
+  // Two texts of very different length are never alike, and to compare them takes long.
+  const canBe = ({ length }: string) =>
+    Math.min(length, found.length) >= 0.85 * Math.max(length, found.length);
   const known =
     headings.find(({ subject }) => subject === found) ??
-    headings.find(({ subject }) => alike(subject, found) >= 0.85);
+    headings.find(
+      ({ subject }) => canBe(subject) && alike(subject, found) >= 0.85,
+    );
   return known?.category ?? "admin_other";
 }

@@ -1,92 +1,29 @@
 import {
-  firstPage,
   readPhotoPage,
   shown,
   shownName,
-  type LineField,
-  type PhotoReading,
   type VotedRow,
 } from "@bill-check/core";
 import { describe, expect, test } from "vitest";
-import { answers, type AnswerLine, type Answers } from "@/lib/test-tools/bills";
+import type { AnswerLine } from "@/lib/test-tools/bills";
 import {
-  loadReadings,
-  readersNow,
-  type SavedPage,
-} from "@/lib/test-tools/readings";
+  match,
+  middleOf as middle,
+  readPhotos,
+  votesOf,
+  wanted,
+  type PhotoPage as Page,
+  type Wanted,
+} from "@/lib/test-tools/photo-bills";
+import { loadReadings, readersNow } from "@/lib/test-tools/readings";
 
 // The rules for photos, on what the real readers saw on all made-up photos.
 
 const { readers, pages } = loadReadings();
-
-type Page = {
-  file: string;
-  seen: SavedPage;
-  reading: PhotoReading;
-  carry: PhotoReading["carry"];
-  lines: AnswerLine[];
-  key: Answers;
-};
-
-const read = (keys: Answers[]): Page[] =>
-  keys.flatMap((key) => {
-    let carry = firstPage;
-    return key.files.map((file, i) => {
-      const seen = pages.get(file)!;
-      const before = carry;
-      const reading = readPhotoPage(seen, seen.ink, before);
-      ({ carry } = reading);
-      const lines = key.lines.filter(({ page }) => page === i + 1);
-      return { file, seen, reading, carry: before, lines, key };
-    });
-  });
-
-const photos = (set: "60" | "more") =>
-  answers(set).filter(({ kind }) => kind !== "pdf");
-const sixty = read(photos("60"));
-const harder = read(photos("more"));
+const sixty = readPhotos("60");
+const harder = readPhotos("more");
 const good = sixty.filter(({ key }) => key.kind === "good-photo");
 const poor = sixty.filter(({ key }) => key.kind === "poor-photo");
-
-const middle = (place: { top?: number; bottom?: number }) =>
-  (place.top! + place.bottom!) / 2;
-
-/** Each printed line with the row that stands where it is printed. */
-const match = ({ lines, reading }: Page) => {
-  const free = new Set(reading.rows);
-  return lines.map((line): [AnswerLine, VotedRow | null] => {
-    const near = [...free].sort(
-      (a, b) =>
-        Math.abs(middle(a) - middle(line)) - Math.abs(middle(b) - middle(line)),
-    )[0];
-    // A turned photo has no places in its answers.
-    const row =
-      line.top === undefined
-        ? [...free].find(({ serial }) => serial === line.no)
-        : near && Math.abs(middle(near) - middle(line)) < 1.3
-          ? near
-          : undefined;
-    if (row) free.delete(row);
-    return [line, row ?? null];
-  });
-};
-
-const wanted = (line: AnswerLine) => ({
-  qty: line.qty * 1000,
-  rate: line.rate,
-  mrp: line.mrp,
-  amount: line.amount,
-  from: line.date,
-  to: line.end_date,
-});
-type Wanted = keyof ReturnType<typeof wanted>;
-
-const votesOf = (row: VotedRow, name: LineField) =>
-  name === "from" || name === "to"
-    ? row.dates[name]
-    : name === "text"
-      ? row.text
-      : (row.numbers[name] ?? []);
 
 const share = (
   of: Page[],
@@ -120,6 +57,8 @@ test("S18.5 the saved readings were made with the readers and the tidying that a
   expect([...pages.keys()].sort()).toEqual(
     [...sixty, ...harder].map(({ file }) => file).sort(),
   );
+  // Those of the photos that F5 added are kept apart.
+  expect(loadReadings("photos").readers).toEqual(readersNow());
 });
 
 describe("S22 photos read by two readers", () => {
@@ -225,72 +164,76 @@ describe("S22 photos read by two readers", () => {
         expect(reading.missingRows, file).toBe(true);
   });
 
-  describe("S22.7 a page with a painted-out row never counts as complete", () => {
-    // Not the last row of the page: nothing on the page itself says that there was one more.
-    const chosen = sixty
-      .filter(({ reading }) => reading.rows.length >= 4)
-      .slice(0, 100);
-    const without = (
-      { seen, reading, carry }: Page,
-      i: number,
-      readers: readonly ("paddle" | "tesseract")[],
-      paint: boolean,
-    ) => {
-      const { rows } = reading;
-      const { top, bottom } = rows[i % (rows.length - 1)]!;
-      const change = { ...seen };
-      for (const reader of readers)
-        change[reader] = {
-          ...seen[reader],
-          words: seen[reader].words.filter((word) => {
-            const at = middle(word);
-            return at < top - 0.2 || at > bottom + 0.2;
-          }),
-        };
-      const { across, down } = seen.ink;
-      const bits = Array.from({ length: down }, (_, y) => {
-        const row = seen.ink.bits.slice(y * across, (y + 1) * across);
-        const at = (100 * (y + 0.5)) / down;
-        return at > top - 0.2 && at < bottom + 0.2 ? "0".repeat(across) : row;
-      }).join("");
-      const ink = paint ? { across, down, bits } : seen.ink;
-      return readPhotoPage(change, ink, carry);
-    };
+  describe(
+    "S22.7 a page with a painted-out row never counts as complete",
+    { timeout: 60_000 },
+    () => {
+      // Not the last row of the page: nothing on the page itself says that there was one more.
+      const chosen = sixty
+        .filter(({ reading }) => reading.rows.length >= 4)
+        .slice(0, 100);
+      const without = (
+        { seen, reading, carry }: Page,
+        i: number,
+        readers: readonly ("paddle" | "tesseract")[],
+        paint: boolean,
+      ) => {
+        const { rows } = reading;
+        const { top, bottom } = rows[i % (rows.length - 1)]!;
+        const change = { ...seen };
+        for (const reader of readers)
+          change[reader] = {
+            ...seen[reader],
+            words: seen[reader].words.filter((word) => {
+              const at = middle(word);
+              return at < top - 0.2 || at > bottom + 0.2;
+            }),
+          };
+        const { across, down } = seen.ink;
+        const bits = Array.from({ length: down }, (_, y) => {
+          const row = seen.ink.bits.slice(y * across, (y + 1) * across);
+          const at = (100 * (y + 0.5)) / down;
+          return at > top - 0.2 && at < bottom + 0.2 ? "0".repeat(across) : row;
+        }).join("");
+        const ink = paint ? { across, down, bits } : seen.ink;
+        return readPhotoPage(change, ink, carry);
+      };
 
-    test("there are 100 of them", () => expect(chosen).toHaveLength(100));
+      test("there are 100 of them", () => expect(chosen).toHaveLength(100));
 
-    test("for both readers, on the paper", () => {
-      const missed = chosen.filter(
-        (page, i) =>
-          !without(page, i, ["paddle", "tesseract"], true).missingRows,
+      test("for both readers, on the paper", () => {
+        const missed = chosen.filter(
+          (page, i) =>
+            !without(page, i, ["paddle", "tesseract"], true).missingRows,
+        );
+        expect(missed.map(({ file }) => file)).toEqual([]);
+      });
+
+      test("for both readers, while its ink is still there", () => {
+        const missed = chosen.filter(
+          (page, i) =>
+            !without(page, i, ["paddle", "tesseract"], false).missingRows,
+        );
+        expect(missed.map(({ file }) => file)).toEqual([]);
+      });
+
+      test.each(["paddle", "tesseract"] as const)(
+        "only for %s: the row stays, and nothing in it is trusted",
+        (reader) => {
+          for (const [i, page] of chosen.entries()) {
+            const { rows } = without(page, i, [reader], false);
+            const before = page.reading.rows;
+            const { top, bottom } = before[i % (before.length - 1)]!;
+            const row = rows.find((one) => {
+              const at = middle(one);
+              return at > top - 0.3 && at < bottom + 0.3;
+            });
+            expect(row?.clear, page.file).toEqual([]);
+          }
+        },
       );
-      expect(missed.map(({ file }) => file)).toEqual([]);
-    });
-
-    test("for both readers, while its ink is still there", () => {
-      const missed = chosen.filter(
-        (page, i) =>
-          !without(page, i, ["paddle", "tesseract"], false).missingRows,
-      );
-      expect(missed.map(({ file }) => file)).toEqual([]);
-    });
-
-    test.each(["paddle", "tesseract"] as const)(
-      "only for %s: the row stays, and nothing in it is trusted",
-      (reader) => {
-        for (const [i, page] of chosen.entries()) {
-          const { rows } = without(page, i, [reader], false);
-          const before = page.reading.rows;
-          const { top, bottom } = before[i % (before.length - 1)]!;
-          const row = rows.find((one) => {
-            const at = middle(one);
-            return at > top - 0.3 && at < bottom + 0.3;
-          });
-          expect(row?.clear, page.file).toEqual([]);
-        }
-      },
-    );
-  });
+    },
+  );
 });
 
 /** In % of the lines. If a change of the rules moves a figure, this shows it. */

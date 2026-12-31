@@ -14,5 +14,7 @@
   "lowMemoryGb": 2,
   "restartAfterPages": 10,
   "timeoutsInBill": 2,
-  "headingAlike": 0.74
+  "headingAlike": 0.74,
+  "photoTestPassed": false,
+  "firstLookPoints": 3
 }

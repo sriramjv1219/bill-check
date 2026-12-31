@@ -79,13 +79,14 @@ export function joinHalves(upper: ReadPage, lower: ReadPage): ReadPage | null {
     printedPage: upper.printedPage ?? lower.printedPage,
     printedPages: upper.printedPages ?? lower.printedPages,
     // A section that begins in the upper half goes on in the lower one, where its heading cannot be seen.
+    // A place is in % of its half, so it says nothing about the page.
     rows: [
       ...upper.rows,
       ...lower.rows.slice(shared).map((row) => ({
         ...row,
         section: row.section ?? upper.rows.at(-1)!.section,
       })),
-    ],
+    ].map((row) => ({ ...row, top: null, bottom: null })),
     subtotals: [...subtotals.values()],
     discountPercent: upper.discountPercent ?? lower.discountPercent,
     totals: { ...upper.totals, ...lower.totals },

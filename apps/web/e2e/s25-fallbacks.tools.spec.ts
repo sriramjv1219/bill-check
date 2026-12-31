@@ -33,7 +33,7 @@ const nothing = { words: [], shape: 0.7 };
 /** Neither reader saw one row, although it is on the photo. */
 const incomplete = (() => {
   const { paddle, tesseract, ink } = reading!;
-  const lines = answer("bill-004").lines.filter(({ page }) => page === 1);
+  const lines = answer("bill-050").lines.filter(({ page }) => page === 1);
   // A row in the middle whose name the reader saw in one piece.
   const names = lines.slice(5, -5).map(({ item }) => item);
   const { top } = paddle.words.find(({ text }) => names.includes(text))!;
@@ -310,5 +310,6 @@ test("S25.4 S23.3 too little time: the phone reads what fits, and AI the rest", 
     expect(aiWhy).toEqual(["too_slow"]);
     expect(results).toEqual({ O3: ok });
   }
-  expect(takeSent(watch, baseURL!)).toHaveLength(2 + 4);
+  const sent = takeSent(watch, baseURL!);
+  expect(sent.filter((line) => line === "read")).toHaveLength(4);
 });

@@ -7,10 +7,12 @@ import type {
 } from "../schema";
 import { alike } from "./columns";
 import {
+  isNothing,
   hasPaise,
   nameAndDates,
   toDates,
   toPaise,
+  timeUnitOf,
   toQuantity,
 } from "./figures";
 import { simple } from "./labels";
@@ -104,7 +106,11 @@ const letters = (text: string) => simple(text).replaceAll(" ", "");
 
 /** What a printed figure says: paise, thousandths or a percentage. */
 function valueOf(name: FigureField, text: string): number | string | null {
-  if (/%$/.test(text)) return text.replace(/\s/g, "");
+  if (/%$/.test(text)) {
+    // "0%" says the same as "0.00": there is none.
+    const isNone = (name === "discount" || name === "tax") && isNothing(text);
+    return isNone ? 0 : text.replace(/\s/g, "");
+  }
   return name === "qty" ? (toQuantity(text)?.milli ?? null) : toPaise(text);
 }
 
@@ -139,6 +145,14 @@ function printed(readings: Readings): Set<FigureField> {
 }
 
 /** All rows that either reader saw, with a vote of each. */
+/** What a quantity is counted in. Hours count whoever saw them, so that they are never taken for days. */
+function unitIn(texts: string[]) {
+  const units = texts.flatMap(
+    (text) => toQuantity(text)?.unit ?? timeUnitOf(text) ?? [],
+  );
+  return units.find(timeUnitOf) ?? units[0] ?? null;
+}
+
 export function compareRows(readings: Readings): VotedRow[] {
   // With a stamp over its label, a receipt can look like a row that has only an amount. The other reader knows better.
   const [paddle, tesseract] = readers.map((name) =>
@@ -169,7 +183,6 @@ export function compareRows(readings: Readings): VotedRow[] {
     const saw = readers.flatMap((reader, i) =>
       both[i] ? [{ reader, row: both[i], ...read(both[i]) }] : [],
     );
-    const first = saw[0]!;
     const numbers: VotedRow["numbers"] = {};
     for (const name of figureNames)
       if (onPage.has(name))
@@ -183,6 +196,7 @@ export function compareRows(readings: Readings): VotedRow[] {
       saw.map((one) => ({ reader: one.reader, value: of(one) }));
     const row: Omit<VotedRow, "clear"> = {
       section: saw.find(({ row }) => row.section)?.row.section ?? null,
+      sections: vote(({ row }) => row.section),
       serial: saw.find(({ row }) => row.serial !== null)?.row.serial ?? null,
       serials: saw.flatMap(({ row }) => row.serial ?? []),
       top: Math.min(...saw.map(({ row }) => row.line.top)),
@@ -190,9 +204,11 @@ export function compareRows(readings: Readings): VotedRow[] {
         ...saw.map(({ row }) => (row.more.at(-1) ?? row.line).bottom),
       ),
       numbers,
-      unit: first.row.figures.qty
-        ? (toQuantity(first.row.figures.qty.text)?.unit ?? null)
-        : null,
+      unit: unitIn(
+        saw.flatMap(({ row }) =>
+          row.figures.qty ? [row.figures.qty.text] : [],
+        ),
+      ),
       dates: {
         from: vote(({ from }) => from),
         to: vote(({ to }) => to),
@@ -274,6 +290,20 @@ const isAlike = (a: Labelled, b: Labelled) => {
   return b.is === "receipt" && letters(a.ref) === letters(b.ref);
 };
 
+const labelOf = (
+  entry: Labelled,
+): Pick<VotedTotal, "name" | "part" | "of" | "date"> => ({
+  name: entry.is === "total" ? entry.name : entry.is,
+  ...(entry.is === "total" && entry.part && { part: entry.part }),
+  of:
+    entry.is === "subtotal"
+      ? entry.section
+      : entry.is === "receipt"
+        ? entry.ref
+        : null,
+  date: entry.is === "receipt" ? entry.date : null,
+});
+
 /** Subtotals, totals and receipts. They are clear if both readers saw the same label and the same paise. */
 export function compareTotals(readings: Readings): VotedTotal[] {
   const [paddle, tesseract] = readers.map((name) =>
@@ -294,20 +324,19 @@ export function compareTotals(readings: Readings): VotedTotal[] {
       ...(a ? [{ reader: "paddle" as const, value: value(a) }] : []),
       ...(b ? [{ reader: "tesseract" as const, value: value(b) }] : []),
     ];
+    const isSameDay =
+      a?.is === "receipt" &&
+      b?.is === "receipt" &&
+      !!a.date &&
+      a.date === b.date;
     return {
-      name: entry.is === "total" ? entry.name : entry.is,
-      ...(entry.is === "total" && entry.part && { part: entry.part }),
-      of:
-        entry.is === "subtotal"
-          ? entry.section
-          : entry.is === "receipt"
-            ? entry.ref
-            : null,
-      date: entry.is === "receipt" ? entry.date : null,
+      ...labelOf(entry),
+      ...(isSameDay && { dateTwice: true as const }),
       top: entry.line.top,
       bottom: entry.line.bottom,
       votes,
       clear: !!a && !!b && isAlike(a, b) && same(votes),
+      ...(a && b && !isAlike(a, b) && { other: labelOf(b) }),
     };
   });
 }

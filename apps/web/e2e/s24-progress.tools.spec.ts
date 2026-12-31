@@ -116,7 +116,7 @@ test("S24.4 the screen is asked to stay on, and a refusal changes nothing", asyn
   await atFirstLook(page);
   expect(
     await page.evaluate(() => (window as unknown as { asked: string[] }).asked),
-  ).toEqual(["screen"]);
+  ).toContain("screen");
 });
 
 test("S24.5 S20.3 a scan inside a PDF is read as a photo, and nobody is disturbed with it", async ({

@@ -11,6 +11,8 @@ import {
   rupees,
   say,
   sayCheck,
+  saySecondLook,
+  totalsBehind,
   whoToAsk,
   type CheckBill,
   type CheckLine,
@@ -21,6 +23,7 @@ import {
 import { Explained } from "@/components/explained";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
+import { workedOutOf } from "./lines";
 import { Row } from "./overview";
 import { Problems } from "./problems";
 import { check } from "./use-check";
@@ -148,6 +151,11 @@ export function FindingScreen({
                         .join(" · ")}
                     </p>
                   )}
+                  {workedOutOf(line.readAs).map((one) => (
+                    <p key={one} className="text-muted-foreground">
+                      {one}
+                    </p>
+                  ))}
                   <Button
                     size="touch"
                     variant="outline"
@@ -165,6 +173,20 @@ export function FindingScreen({
             </ul>
           </>
         )}
+        {lines.length === 0 &&
+          totalsBehind(finding).map((name) => {
+            const read = bill.totalsReadAs?.[name];
+            return (
+              read !== undefined && (
+                <p key={name} className="text-muted-foreground">
+                  {saySecondLook.totalWorkedOut(
+                    name,
+                    read === null ? null : rupees(read),
+                  )}
+                </p>
+              )
+            );
+          })}
         {finding.atStakePaise !== 0 && (
           <Row strong label={words.atStake}>
             {rupees(finding.atStakePaise)}

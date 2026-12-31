@@ -191,8 +191,12 @@ test("S21.5 not if the family agreed to wait", async () => {
 test("S27.3 a download that was stopped goes on with the files that are missing", async () => {
   network["two.bin"] = ["stuck"];
   const stop = new AbortController();
-  setTimeout(() => stop.abort(new Error("left")), 3000);
+  // Not after a fixed time: the clock is made up, and checking the first file takes real time.
+  const leave = setInterval(() => {
+    if (asked.includes("two.bin")) stop.abort(new Error("left"));
+  }, 500);
   await expect(get(false, stop.signal)).rejects.toThrow("left");
+  clearInterval(leave);
   network = {};
   asked = [];
   await get();

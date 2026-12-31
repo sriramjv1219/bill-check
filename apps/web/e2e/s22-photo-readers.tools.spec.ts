@@ -5,6 +5,7 @@ import {
   billFile,
   force,
   logOf,
+  openLines,
   readBill,
   takeSent,
 } from "./bills";
@@ -67,6 +68,7 @@ test("S22.1 S22.2 a good photo, a poor one, a ruled table and a sideways page ar
   }
   expect(read[3]!.turn % 180).toBe(90);
   const { amount } = answer("bill-004").lines[0]!;
+  await openLines(page);
   await expect(page.getByText(rupees(amount)).first()).toBeVisible();
   takeSent(watch, baseURL!);
 

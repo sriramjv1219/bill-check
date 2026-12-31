@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { ReadPage } from "@bill-check/core";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   handleAllowance,
@@ -7,7 +8,14 @@ import {
   type PageReader,
   type Server,
 } from "./handle";
-import { label, standIn, type Label } from "./stand-in";
+import {
+  label,
+  standIn,
+  toPage,
+  withMisreads,
+  type Label,
+  type Misread,
+} from "./stand-in";
 
 const key = (name: string) =>
   JSON.parse(
@@ -297,5 +305,205 @@ test("the made-up AI says what a test asks for", async () => {
   expect(reply.status).toBe(429);
   expect(await jsonOf(reply)).toEqual({
     error: { code: "DAILY_LIMIT", retryAfterSeconds: 21_600 },
+  });
+});
+
+describe("S49 S50 the made-up AI, asked to look again", () => {
+  const look = (want: string, more = {}) => ({
+    look: "check",
+    kind: "image",
+    why: {
+      rows: "rows_disagree",
+      totals: "total_doubtful",
+      dates: "dates_doubtful",
+    }[want],
+    firstForPage: false,
+    jpeg: "/9j/AAAA",
+    want,
+    items: [],
+    ...more,
+  });
+  const file = "bill-004-page-04.jpg";
+  const pageOf = async (body: unknown, about: Label) =>
+    (await jsonOf(await signed(body, about))).page as ReadPage;
+
+  test("a cut-out of rows holds only the rows that it shows, and nothing else", async () => {
+    const { lines } = key("bill-004") as {
+      lines: { no: number; page: number; top: number; bottom: number }[];
+    };
+    const row = lines.find(({ no }) => no === 129)!;
+    const parts = [{ top: row.top - 5, bottom: row.bottom + 0.5 }];
+    const page = await pageOf(look("rows"), { file, parts });
+    expect(page.rows.at(-1)?.serial).toBe(129);
+    expect(page.rows.length).toBeLessThan(6);
+    expect(page).toMatchObject({ header: null, totals: {}, subtotals: [] });
+    expect(page.rows[0]).toMatchObject({ section: null, top: null });
+  });
+
+  test("totals and dates have no rows", async () => {
+    const totals = await pageOf(look("totals"), {
+      file: "bill-004-page-06.jpg",
+    });
+    expect(totals.rows).toEqual([]);
+    expect(totals.totals.gross).toBe("91884.10");
+    const dates = await pageOf(look("dates"), { file: "bill-004-page-01.jpg" });
+    expect(dates).toMatchObject({
+      rows: [],
+      totals: {},
+      header: { admitted: "2026-10-07" },
+    });
+  });
+
+  test("it repeats a planted mistake in every look, or makes it in one only", async () => {
+    const wrong = { page: 4, line: 129, field: "amount", value: "53.50" };
+    const amounts = async (misreads: Label["misreads"]) =>
+      Promise.all(
+        [{ ...page }, look("rows"), look("rows", { look: "again" })].map(
+          async (body) =>
+            (await pageOf(body, { file, misreads })).rows.find(
+              ({ serial }) => serial === 129,
+            )?.amount,
+        ),
+      );
+    expect(await amounts([wrong])).toEqual(["53.50", "53.50", "53.50"]);
+    expect(await amounts([{ ...wrong, looks: ["check"] }])).toEqual([
+      "58.50",
+      "53.50",
+      "58.50",
+    ]);
+    expect(await amounts([{ ...wrong, value: "gone" }])).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test("a second AI takes the second looks, if a test asks for one", async () => {
+    const about: Label = { file, secondReader: "other" };
+    const slot = async (body: unknown) =>
+      (await jsonOf(await signed(body, about))).ai.slot;
+    expect(await slot(page)).toBe("first");
+    expect(await slot(look("rows"))).toBe("second");
+    expect(await slot(look("rows", { look: "again" }))).toBe("first");
+  });
+});
+
+describe("S49 S50 what the made-up AI can get wrong", () => {
+  const found = toPage(key("bill-004"), 5);
+  const last = toPage(key("bill-004"), 6);
+  const wrong = (field: string, value: string | null, line?: number) => ({
+    page: 5,
+    field,
+    value,
+    ...(line && { line }),
+  });
+  const { serial } = found.rows[1]!;
+
+  test("it misses a subtotal or a receipt", () => {
+    const { section } = found.subtotals[0]!;
+    expect(
+      withMisreads(found, [wrong(section, null)], "first").subtotals,
+    ).toEqual(found.subtotals.slice(1));
+    const { ref } = last.receipts[0]!;
+    expect(withMisreads(last, [wrong(ref, null)], "first").receipts).toEqual(
+      last.receipts.slice(1),
+    );
+  });
+
+  test.each([
+    { page: 4, line: 999, field: "amount", value: "1.00" },
+    { page: 4, line: 129, field: "amout", value: "1.00" },
+    { page: 99, line: 129, field: "amount", value: "1.00" },
+    { page: 4, field: "admitted", value: "2026-10-01" },
+    { page: 4, line: 129, field: "rate", value: "1.00" },
+    { page: 6, field: "gross", value: "gone" },
+    { page: 6, field: "grosss", value: "1.00" },
+    { page: 4, line: 129, field: "amount", value: "58.50" },
+    { page: 4, line: 129, field: "tax", value: null },
+    { page: 4, line: 129, field: "amount", value: "1.00", looks: [] },
+    // As the cases of planted.json have it.
+    { line: 129, field: "amount", value: "1.00" } as Misread,
+  ])("a mistake that would change nothing is an error: %o", async (one) => {
+    const own = standIn(async () => [
+      { ...key("bill-004"), notPrinted: ["rate"] },
+    ]);
+    const file = "bill-004-page-04.jpg";
+    // Not "BUSY": the app goes on without AI then, and the test could pass.
+    expect(
+      await codeOf(await signed(page, { file, misreads: [one] }, own)),
+    ).toEqual([400, "BAD_REQUEST"]);
+  });
+
+  test("a mistake for one bill says nothing of another, and one for an unknown file is an error", async () => {
+    const wrong = {
+      page: 4,
+      line: 129,
+      field: "amount",
+      value: "1.00",
+      file: "bill-004-page-04.jpg",
+    };
+    const read = async (file: string, misread: Misread = wrong) =>
+      codeOf(await signed(page, { file, misreads: [misread] }));
+    expect(await read("bill-001.pdf")).toEqual([200, undefined]);
+    expect(await read("other.jpg")).toEqual([422, "UNREADABLE"]);
+    expect(await read("other.jpg", { ...wrong, file: "other.jpg" })).toEqual([
+      400,
+      "BAD_REQUEST",
+    ]);
+  });
+
+  test("a cut-out of a page whose rows have no place is an error", async () => {
+    const { lines, ...bill } = key("bill-004");
+    const own = standIn(async () => [
+      {
+        ...bill,
+        lines: lines.map((line: object) => ({ ...line, top: undefined })),
+      },
+    ]);
+    const body = {
+      ...page,
+      look: "check",
+      why: "rows_disagree",
+      firstForPage: false,
+      want: "rows",
+      items: [],
+    };
+    const file = "bill-004-page-04.jpg";
+    const parts = [{ top: 10, bottom: 12 }];
+    expect(await codeOf(await signed(body, { file, parts }, own))).toEqual([
+      400,
+      "BAD_REQUEST",
+    ]);
+    expect((await signed(body, { file }, own)).status).toBe(200);
+  });
+
+  test("it gives a row twice, and differently", () => {
+    const { rows } = withMisreads(
+      found,
+      [wrong("", "twice", serial!), wrong("amount", "1.00", serial!)],
+      "first",
+    );
+    expect(rows.slice(1, 3).map(({ amount }) => amount)).toEqual([
+      "1.00",
+      found.rows[1]!.amount,
+    ]);
+  });
+
+  test("it does not see what the paper does not show", async () => {
+    const own = standIn(async () => [
+      { ...key("bill-004"), notPrinted: ["serial", "rate"] },
+    ]);
+    const reply = await signed(page, { file: "bill-004-page-04.jpg" }, own);
+    const { rows } = ((await jsonOf(reply)) as { page: ReadPage }).page;
+    expect(rows[0]).toMatchObject({ serial: null, rate: null });
+    expect(rows[0]!.amount).not.toBeNull();
+  });
+
+  test("it can point at the wrong columns of a PDF", async () => {
+    const reply = await signed(text, {
+      file: "bill-001.pdf",
+      pointsWrong: true,
+    });
+    expect((await jsonOf(reply)).page.pdfCheck).toBe("failed");
   });
 });

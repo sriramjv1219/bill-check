@@ -11,7 +11,7 @@ import {
   shown,
 } from "./compare";
 import { hasPaise } from "./figures";
-import { readHeader } from "./header";
+import { readHeader, stayLines } from "./header";
 import {
   isNoCharge,
   isNamed,
@@ -20,9 +20,14 @@ import {
   subtotalOf,
   totalOf,
 } from "./labels";
-import { isNumber, median } from "./lines";
-import { layOutPhoto, readPhotoText, withColumnsOf } from "./photo-text";
-import { sumWith, type Carry, type Row } from "./rows";
+import { isNumber, median, type Line } from "./lines";
+import {
+  layOutPhoto,
+  readPhotoText,
+  withColumnsOf,
+  type PhotoText,
+} from "./photo-text";
+import { sumWith, toPage, type Carry, type Row } from "./rows";
 
 export type PhotoReading = {
   /** Why the page cannot be used at all, or null. */
@@ -37,8 +42,54 @@ export type PhotoReading = {
   /** The top of the page, as each reader saw it. */
   headers: { reader: PhotoReader; page: ReturnType<typeof readHeader> }[];
   discountPercent: ReadPage["discountPercent"];
+  /** What each reader noted that no figure tells, for the checks. Not in a page saved before F5. */
+  notes?: ({ reader: PhotoReader } & Notes)[];
+  /** Where the heading lines of the tables and the lines with the stay dates are, for a cut-out of the page. */
+  places?: { headings: Place[]; stay: (Place & { field: string })[] };
   carry: Carry;
 };
+type Place = { top: number; bottom: number };
+
+/** What a page says about payments, tax and discounts beside its totals. */
+export type Notes = Pick<
+  ReadPage,
+  | "discountPercent"
+  | "otherPayments"
+  | "payments"
+  | "advanceUnclear"
+  | "taxUnclear"
+  | "partDiscount"
+>;
+
+/**
+ * What a reader noted. A receipt stands in the list of advances if either reader found the heading of that list above
+ * it: the other one only missed the heading.
+ */
+function notesOf({ layout, entries }: PhotoText, other: PhotoText): Notes {
+  const isListed = ({ line }: { line: { top: number; bottom: number } }) =>
+    other.entries.some(
+      (one) =>
+        one.is === "receipt" &&
+        one.listed &&
+        one.line.top < line.bottom &&
+        one.line.bottom > line.top,
+    );
+  const known = entries.map((entry) =>
+    entry.is === "receipt" && isListed(entry)
+      ? { ...entry, listed: true }
+      : entry,
+  );
+  const page = toPage(layout, known, { pdfCheck: null });
+  const { otherPayments, payments, advanceUnclear, taxUnclear } = page;
+  return {
+    discountPercent: page.discountPercent,
+    ...(otherPayments && { otherPayments }),
+    ...(payments && { payments }),
+    ...(advanceUnclear && { advanceUnclear }),
+    ...(taxUnclear && { taxUnclear }),
+    ...(page.partDiscount && { partDiscount: true }),
+  };
+}
 
 /** Where there is ink on the tidied page: a character for each of 400 heights and 100 places, "1" for ink. */
 export type Ink = { across: number; down: number; bits: string };
@@ -109,6 +160,16 @@ export function readPhotoPage(
             ? [entry.percent]
             : [],
         )[0] ?? null,
+    notes: (["paddle", "tesseract"] as const)
+      .filter((reader) => seen[reader])
+      .map((reader) => ({
+        reader,
+        ...notesOf(
+          readings[reader],
+          readings[reader === "paddle" ? "tesseract" : "paddle"],
+        ),
+      })),
+    places: placesOf(best, texts),
     carry: {
       ...carry,
       // The headings of the page before go on only if this page has none.
@@ -140,6 +201,28 @@ export function readPhotoPage(
             }),
       ),
     },
+  };
+}
+
+const placeOf = (lines: Line[]): Place => ({
+  top: Math.min(...lines.map(({ top }) => top)),
+  bottom: Math.max(...lines.map(({ bottom }) => bottom)),
+});
+
+function placesOf(best: PhotoText, all: PhotoText[]) {
+  const { lines, tables } = best.layout;
+  return {
+    // Columns that go on from the page before have no heading on this one.
+    headings: tables.flatMap(({ from, heading }) =>
+      heading > 0 ? [placeOf(lines.slice(from - heading, from))] : [],
+    ),
+    // Both readers can miss one of the two dates.
+    stay: all.flatMap(({ layout }) =>
+      stayLines(layout).map(({ field, lines }) => ({
+        ...placeOf(lines),
+        field,
+      })),
+    ),
   };
 }
 

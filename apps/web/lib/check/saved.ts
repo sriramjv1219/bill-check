@@ -79,6 +79,11 @@ const isEdit = (edit: Partial<LineEdit> | null) =>
   !!edit &&
   [edit.file, edit.at, edit.line].every(Number.isInteger) &&
   typeof edit.text === "string" &&
+  (edit.row === undefined ||
+    (typeof edit.row?.id === "string" &&
+      [edit.row.qtyMilli, edit.row.ratePaise, edit.row.amountPaise].every(
+        isFigure,
+      ))) &&
   [edit.qtyMilli, edit.ratePaise, edit.amountPaise].every(isFigure) &&
   typeof edit.was === "object" &&
   typeof edit.was?.text === "string" &&

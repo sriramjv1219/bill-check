@@ -1,6 +1,5 @@
-import { categoryOfSection, type Category } from "./categories";
-import { alike } from "./device-reading/columns";
-import { isForeign, shown, shownName } from "./device-reading/compare";
+import type { Category } from "./categories";
+import { itemOf } from "./item-of";
 import { toDate, toMoney, toQuantity } from "./device-reading/figures";
 import { saysHospital } from "./device-reading/header";
 import {
@@ -9,6 +8,7 @@ import {
   type Found,
   type Totals,
 } from "./device-reading/settle";
+import { totalsOfBill, withoutZero, type TotalsOnPage } from "./bill-totals";
 import type { Items } from "./items";
 import {
   pageOf,
@@ -21,12 +21,18 @@ import {
   type PageStatus,
   type Stay,
 } from "./reading";
-import type { IsoDate, ReadRow, TotalName, VotedRow } from "./schema";
+import { readRowOf } from "./photo/as-read";
+import { isRegional } from "./photo/drafts";
+import { pageFor } from "./photo/stay";
+import type { Figure, SeenPage } from "./photo/types";
+import { isTrusted } from "./photo/votes";
+import { seeBill } from "./photo/whole-bill";
+import type { IsoDate, ReadPage, ReadRow } from "./schema";
 
 // Joins the pages into one bill, as the family sees it. Nothing here chooses a figure to make a sum fit.
 
-/** A value, and whether the two readers of a photo saw the same. */
-export type Shown<T> = { value: T; clear: boolean };
+/** A value, and whether it is clear. "readAs" is what was read, if the value was worked out. */
+export type Shown<T> = { value: T; clear: boolean; readAs?: T | null };
 
 /** The figures of a line that a family sees. */
 export type LineFigure = "qty" | "rate" | "amount";
@@ -47,14 +53,20 @@ export type Line = {
   ratePaise: number | null;
   /** Null: the row was seen, but not its amount. */
   amountPaise: number | null;
-  /** The two readers of a photo differ on these. */
+  /** The readings of a photo differ on these, or only one reader of the phone has them. */
   notClear: LineFigure[];
-  /** What else is printed on the row, for the checks. Not kept for a photo, which is not checked. */
+  /** Figures that were worked out from the total, with what was read. */
+  readAs?: Partial<Record<LineFigure, number | null>>;
+  /** What else is printed on the row, for the checks. */
   printed?: Pick<ReadRow, "from" | "to" | "mrp" | "discount" | "tax">;
   /** Its place on the page, from 1. */
   place: number;
+  /** On a photo: which row it is, and its figures as they were read, before any sum changed them. */
+  row?: LineEdit["row"];
   /** Only for a line that the family set right: what had been read. */
   corrected?: Pick<Line, "text" | "qtyMilli" | "ratePaise" | "amountPaise">;
+  /** On such a line of a photo: the figures that the family typed. The others can still be worked out anew. */
+  typed?: LineFigure[];
 };
 
 /** Something on a page that nobody could read. It is in no sum. */
@@ -70,6 +82,8 @@ export type BillPage = {
   lines: Line[];
   unread: Unread[];
   hasTotals: boolean;
+  /** Rows of a photo that were read twice and are counted once: how many lines stand above each. */
+  readTwice?: number[];
 };
 
 export type Bill = {
@@ -86,11 +100,6 @@ export type Bill = {
   totals: Totals<Shown<number>>;
 };
 
-/** Letters that are not Latin, and no word that is. The readers know only English. */
-const isRegional = (text: string) =>
-  /(?:(?=\p{L})\P{Script=Latin}.*){2}/u.test(text) &&
-  !/\p{Script=Latin}{3}/u.test(text);
-
 const plain = (value: string) =>
   value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -100,9 +109,6 @@ type Rows = {
   /** The section that goes on after the page. */
   section: string | null;
 };
-
-const orNull = (value: number | string | null) =>
-  typeof value === "number" ? value : null;
 
 function printedOf({ from, to, mrp, discount, tax }: ReadRow) {
   const printed = { from, to, mrp, discount, tax };
@@ -124,153 +130,127 @@ const fromRow = (row: ReadRow, section: string | null, items: Items) => ({
 
 const lineFigures = ["qty", "rate", "amount"] as const;
 
-function fromVotes(row: VotedRow, items: Items) {
-  const { numbers, clear } = row;
-  const names = row.text.flatMap(({ value }) => value ?? []);
-  const item = itemOf(names, row.section, items);
-  // The readers can differ in a space or a letter. The one that is written as in our list has it right.
-  // One that has less on it than the other is cut short.
-  const name = shownName(row);
-  const spelled = names.find(
-    (one) =>
-      item.itemId &&
-      items.isSpelled(one) &&
-      alike(plain(one), plain(name)) >= 0.8,
-  );
-  return {
-    serial: row.serial,
-    ...item,
-    section: row.section,
-    text: spelled ?? name,
-    qtyMilli: orNull(shown(numbers.qty)),
-    unit: row.unit,
-    ratePaise: orNull(shown(numbers.rate)),
-    amountPaise: orNull(shown(numbers.amount)),
-    notClear: lineFigures.filter(
-      (name) => numbers[name] && !clear.includes(name),
-    ),
-  };
-}
-
-/** The item that the readers' names stand for. If they name two items, nobody knows which one it is. */
-function itemOf(names: string[], section: string | null, items: Items) {
-  const found = new Set(names.flatMap((name) => items.find(name) ?? []));
-  const [item] = found;
-  const groups = new Set([...found].map(({ category }) => category));
-  return {
-    itemId: item && found.size === 1 ? item.id : null,
-    // Without a heading above it, a charge such as "Pharmacy" says itself where it belongs.
-    category:
-      item && groups.size === 1
-        ? item.category
-        : categoryOfSection(section ?? names[0] ?? null),
-  };
-}
-
-/** A name in our list is English, also if one reader missed it. */
-const isRegionalRow = (row: VotedRow, items: Items) =>
-  isForeign(row) && !row.text.some(({ value }) => value && items.find(value));
-
-const isRegionalPlace = ({ reason }: Unread) => reason === "language";
-
-/**
- * The regional lines that the phone saw on a photo, for when AI read the page and said nothing of them. A line is never
- * hidden. One whose amount AI did read is left out.
- */
-function regionalOfPhone(
-  page: PageRecord,
-  lines: Rows["lines"],
-  items: Items,
-): Unread[] {
-  const rows = page.photo?.rows ?? [];
-  const amountOf = (row: VotedRow) => orNull(shown(row.numbers.amount));
-  const count = <T>(all: T[], is: (one: T) => boolean) => all.filter(is).length;
-  const places: Unread[] = [];
-  let after = 0;
-  for (const row of rows) {
-    const amount = amountOf(row);
-    if (!isRegionalRow(row, items)) {
-      const found = lines.findIndex(
-        (line, i) => i >= after && line.amountPaise === amount,
-      );
-      if (found >= 0) after = found + 1;
-    } else if (
-      count(lines, (line) => line.amountPaise === amount) <=
-      count(
-        rows,
-        (one) => !isRegionalRow(one, items) && amountOf(one) === amount,
-      )
+/** Shown as it is. What AI alone read has nothing to be compared with, and is not marked. */
+function isClear(figure: Figure<unknown>): boolean {
+  if (isTrusted(figure)) return true;
+  return (
+    figure.trust !== "disputed" &&
+    // Worked out, and by nobody read.
+    figure.readAs === undefined &&
+    // What the phone did not see says nothing against it. If nobody could read it, the phone could not either.
+    figure.votes.every(
+      ({ reader, value }) =>
+        reader.startsWith("ai") || (value === null && figure.value !== null),
     )
-      places.push({ after, reason: "language" });
-  }
-  return places;
+  );
+}
+
+const readAsOf = <T>({ readAs }: Figure<T>) =>
+  readAs === undefined ? {} : { readAs };
+
+/** The lines of a photo page, after all its readings were compared. */
+function fromPhoto(page: SeenPage, items: Items): Rows {
+  const placeOf = (id: string | null) =>
+    page.rows.findIndex((row) => row.id === id) + 1;
+  return {
+    lines: page.rows.map((row) => {
+      const { figures, fixed } = row;
+      const read = readRowOf(row, items);
+      const names =
+        fixed && fixed.text !== fixed.was.text
+          ? [fixed.text]
+          : row.text.votes.flatMap(({ value }) => value ?? []);
+      const readAs = Object.fromEntries(
+        lineFigures.flatMap((name) =>
+          figures[name]?.readAs === undefined
+            ? []
+            : [[name, figures[name].readAs]],
+        ),
+      );
+      return {
+        ...fromRow(read, row.section.value, items),
+        ...itemOf(names, row.section.value, items),
+        ...(fixed && {
+          text: fixed.text,
+          corrected: fixed.was,
+          typed: lineFigures.filter(
+            (name) => figures[name]?.trust === "corrected",
+          ),
+        }),
+        notClear: lineFigures.filter(
+          (name) => figures[name] && !isClear(figures[name]),
+        ),
+        ...(Object.keys(readAs).length && { readAs }),
+        ...(row.read && { row: { id: row.id, ...row.read } }),
+      };
+    }),
+    unread: page.gaps
+      .map(({ after, reason }) => ({ after: placeOf(after), reason }))
+      .sort((a, b) => a.after - b.after),
+    section: page.section,
+  };
+}
+
+function photoTotals({ totals }: SeenPage, byAi: boolean): PageTotals {
+  /** AI read the whole page without it, and only one reader of the phone has it. */
+  const isAlone = ({ votes }: Figure<number>) =>
+    byAi && votes.filter(({ value }) => value !== null).length < 2;
+  const found = totals.flatMap(
+    ({ name, part, figure }): Found<Shown<number>>[] =>
+      name === "subtotal" ||
+      name === "receipt" ||
+      figure.value === null ||
+      (isAlone(figure) &&
+        !isTrusted(figure) &&
+        !figure.votes.some(({ reader }) => reader.startsWith("ai")))
+        ? []
+        : [
+            {
+              name,
+              value: {
+                value: figure.value,
+                clear: isClear(figure),
+                ...readAsOf(figure),
+              },
+              ...(part && { part }),
+            },
+          ],
+  );
+  return { totals: settle(found, sums), parts: partsOf(found) };
 }
 
 /**
- * The lines of one page, and the places where something could not be read. A section goes on over the end of a page, so
- * it can have begun before.
+ * The lines of a page that was copied from PDF text, and the places where something could not be read. A section goes
+ * on over the end of a page, so it can have begun before.
  */
-export function linesOf(
-  page: PageRecord,
-  items: Items,
-  before: string | null = null,
-): Rows {
-  const read = pageOf(page);
+function linesOf(read: ReadPage, items: Items, before: string | null): Rows {
   let section = before;
   const lines: Rows["lines"] = [];
   const unread: Unread[] = [];
   const add = (reason: Unread["reason"]) =>
     unread.push({ after: lines.length, reason });
-  if (read) {
-    // AI gives the place. One that cannot be right is moved to the nearest end, because a missing row is never hidden.
-    const placeOf = (afterRow: number) =>
-      Math.min(Math.max(Math.floor(afterRow), 0), read.rows.length);
-    const gaps = (row: number) => {
-      for (const { afterRow, reason } of read.unread)
-        if (placeOf(afterRow) === row)
-          add(reason === "language" ? "language" : "other");
-    };
-    gaps(0);
-    for (const [i, row] of read.rows.entries()) {
-      section = row.section ?? section;
-      if (isRegional(row.text)) add("language");
-      else lines.push(fromRow(row, section, items));
-      gaps(i + 1);
-    }
-    if (read.isBill && page.results.O3?.ok && !unread.some(isRegionalPlace))
-      unread.push(...regionalOfPhone(page, lines, items));
-    return { lines, unread, section };
+  // AI gives the place. One that cannot be right is moved to the nearest end, because a missing row is never hidden.
+  const placeOf = (afterRow: number) =>
+    Math.min(Math.max(Math.floor(afterRow), 0), read.rows.length);
+  const gaps = (row: number) => {
+    for (const { afterRow, reason } of read.unread)
+      if (placeOf(afterRow) === row)
+        add(reason === "language" ? "language" : "other");
+  };
+  gaps(0);
+  for (const [i, row] of read.rows.entries()) {
+    section = row.section ?? section;
+    if (isRegional(row.text)) add("language");
+    else lines.push(fromRow(row, section, items));
+    gaps(i + 1);
   }
-  const { rows = [], gaps = [] } = photoOf(page) ?? {};
-  for (const [i, row] of rows.entries()) {
-    if (gaps.includes(i)) add("other");
-    if (isRegionalRow(row, items)) add("language");
-    else lines.push(fromVotes(row, items));
-  }
-  if (rows.length && (page.cutOff || gaps.includes(rows.length))) add("other");
-  return { lines, unread, section: rows.at(-1)?.section ?? before };
+  return { lines, unread, section };
 }
 
-const totalNames: readonly string[] = [
-  "gross",
-  "discount",
-  "tax",
-  "roundOff",
-  "net",
-  "credited",
-  "balance",
-] satisfies TotalName[];
+type PageTotals = TotalsOnPage<Shown<number>>;
 
-type PageTotals = {
-  totals: Totals<Shown<number>>;
-  /** What some of them were made of. */
-  parts: Found<Shown<number>>[];
-};
-
-function totalsOnPage(page: PageRecord): PageTotals {
-  const read = pageOf(page);
-  if (!read) return phoneTotals(photoOf(page));
-  const found: Totals<Shown<number>> = Object.fromEntries(
+function totalsOnPage(read: ReadPage): PageTotals {
+  const totals: Totals<Shown<number>> = Object.fromEntries(
     Object.entries(read.totals).flatMap(([name, text]) => {
       const value = toMoney(text);
       return value === null ? [] : [[name, { value, clear: true }]];
@@ -282,91 +262,22 @@ function totalsOnPage(page: PageRecord): PageTotals {
       ? []
       : [{ name, part: label, value: { value, clear: true } }];
   });
-  // AI can leave out a total that both readers of the phone saw alike. Only for a page on which AI found totals.
-  if (!read.isBill || !page.results.O3?.ok || !Object.keys(found).length)
-    return { totals: found, parts };
-  const phone = phoneTotals(page.photo);
-  const sure = Object.entries(phone.totals).filter(([, total]) => total.clear);
-  return {
-    totals: { ...Object.fromEntries(sure), ...found },
-    parts: phone.parts.filter(
-      ({ name }) => phone.totals[name]?.clear && !found[name],
-    ),
-  };
+  return { totals, parts };
 }
 
 const sums = {
   add: (a: Shown<number>, b: Shown<number>): Shown<number> => ({
     value: a.value + b.value,
     clear: a.clear && b.clear,
+    // A part that was worked out makes the sum a worked-out one, so the change is never lost.
+    ...((a.readAs !== undefined || b.readAs !== undefined) && {
+      readAs:
+        a.readAs === null || b.readAs === null
+          ? null
+          : (a.readAs ?? a.value) + (b.readAs ?? b.value),
+    }),
   }),
   paiseOf: ({ value }: Shown<number>) => value,
-};
-
-function phoneTotals(photo: PageRecord["photo"]): PageTotals {
-  const found = (photo?.totals ?? []).flatMap(
-    ({ name, votes, clear, part }): Found<Shown<number>>[] => {
-      const value = shown(votes);
-      return totalNames.includes(name) && value !== null
-        ? [
-            {
-              name: name as TotalName,
-              value: { value, clear },
-              ...(part && { part }),
-            },
-          ]
-        : [];
-    },
-  );
-  return { totals: settle(found, sums), parts: partsOf(found) };
-}
-
-/**
- * The totals of the bill stand after its last row, sometimes over two pages. If there are none, such as on a bill with
- * lists added behind it, they are those of the last page that has a total.
- */
-function totalsOfBill(
-  pages: ({ lines: unknown[] } & PageTotals)[],
-): Totals<Shown<number>> {
-  const from = Math.max(
-    0,
-    pages.findLastIndex(({ lines }) => lines.length > 0),
-  );
-  const last = pages.slice(from);
-  const found = settle(
-    last.flatMap(({ totals, parts }, i) => [
-      ...Object.entries(totals).flatMap(([name, value]) =>
-        parts.some((part) => part.name === name)
-          ? []
-          : [{ name: name as TotalName, value }],
-      ),
-      // The next page can print a discount again.
-      ...parts.filter(
-        ({ part, value }) =>
-          !last
-            .slice(0, i)
-            .some((page) =>
-              page.parts.some(
-                (one) => one.part === part && one.value.value === value.value,
-              ),
-            ),
-      ),
-    ]),
-    sums,
-  );
-  if (found.gross) return found;
-  const earlier = pages.findLast(({ totals }) => totals.gross)?.totals;
-  return { ...earlier, ...found };
-}
-
-/** A total of nothing, such as on a receipt behind the bill, must not stand in the way of the real one. */
-const withoutZero = <T extends { totals: Totals<Shown<number>> }>(
-  page: T,
-): T => {
-  if (page.totals.gross?.value !== 0) return page;
-  const totals = { ...page.totals };
-  delete totals.gross;
-  return { ...page, totals };
 };
 
 /**
@@ -382,33 +293,51 @@ function fullAmount(totals: Totals<Shown<number>>): Shown<number> | null {
   return isBeforeAdvance ? net : null;
 }
 
-/** One field of the page tops: what is sure on any page, otherwise what was seen first. */
-function fromHeaders(
-  pages: PageRecord[],
-  field: "hospital" | "admitted" | "discharged",
-): Shown<string> | null {
-  const seen = pages.flatMap((page): Shown<string>[] => {
-    const read = pageOf(page);
-    if (read) {
-      const value = read.header?.[field];
-      return value ? [{ value, clear: true }] : [];
-    }
-    const [first, second] = (["paddle", "tesseract"] as const).map(
-      (reader) =>
-        photoOf(page)?.headers.find((one) => one.reader === reader)?.page
-          .header?.[field] ?? null,
-    );
-    if (!first && !second) return [];
-    const same = !!first && !!second && plain(first) === plain(second);
-    // One reader alone can take any large text for the hospital.
-    if (field === "hospital" && !same) {
+const sureFirst = (seen: Shown<string>[]) =>
+  seen.find(({ clear }) => clear) ?? seen[0] ?? null;
+
+/** The hospital: what is sure on any page, otherwise what was seen first. */
+function hospitalOf(pages: PageRecord[]): Shown<string> | null {
+  return sureFirst(
+    pages.flatMap((page): Shown<string>[] => {
+      const read = pageOf(page);
+      if (read) {
+        const value = read.header?.hospital;
+        return value ? [{ value, clear: true }] : [];
+      }
+      const [first, second] = (["paddle", "tesseract"] as const).map(
+        (reader) =>
+          photoOf(page)?.headers.find((one) => one.reader === reader)?.page
+            .header?.hospital ?? null,
+      );
+      // The second reader separates words better.
+      if (first && second && plain(first) === plain(second))
+        return [{ value: second, clear: true }];
+      // One reader alone can take any large text for the hospital.
       const named = [first, second].find((name) => name && saysHospital(name));
       return named ? [{ value: named, clear: false }] : [];
-    }
-    // The second reader separates words better.
-    return [{ value: (same ? second : (first ?? second))!, clear: same }];
-  });
-  return seen.find(({ clear }) => clear) ?? seen[0] ?? null;
+    }),
+  );
+}
+
+function dateOf(
+  pages: PageRecord[],
+  seen: SeenPage[] | null,
+  field: "admitted" | "discharged",
+): Shown<string> | null {
+  if (seen) {
+    // The page that the trust in the date is decided on. One reading alone never comes before two that agree.
+    const figure = pageFor(seen, (page) => page[field])?.[field];
+    return figure?.value
+      ? { value: figure.value, clear: isClear(figure) }
+      : null;
+  }
+  return sureFirst(
+    pages.flatMap((page) => {
+      const value = pageOf(page)?.header?.[field];
+      return value ? [{ value, clear: true }] : [];
+    }),
+  );
 }
 
 /** The nights between two days, or null if the second is before the first. */
@@ -524,37 +453,57 @@ export function toBill(
   record: BillRecord,
   records: PageRecord[],
   items: Items,
+  /** The pages after all decisions, if the bill has photos. */
+  seen: SeenPage[] | null = seeBill(record, records, items),
 ): Bill {
   let section: string | null = null;
   const pages = records.map((page, i) => {
-    const { lines, unread, ...after } = linesOf(page, items, section);
-    ({ section } = after);
+    const photo = seen?.[i]?.photo ? seen[i] : null;
+    const read = photo ? null : pageOf(page);
+    const { lines, unread, ...after } = photo
+      ? fromPhoto(photo, items)
+      : read
+        ? linesOf(read, items, section)
+        : { lines: [], unread: [], section };
+    section = after.section ?? section;
+    const placed = lines.map((line, at) => ({
+      ...line,
+      page: i + 1,
+      place: at + 1,
+    }));
     return {
       number: i + 1,
       status: statusOf(record, page, i + 1),
-      lines: lines.map((line, at) =>
-        edited(
-          { ...line, page: i + 1, place: at + 1 },
-          page,
-          record.edits ?? [],
-          items,
-        ),
-      ),
+      lines: photo
+        ? placed
+        : placed.map((line) => edited(line, page, record.edits ?? [], items)),
       unread,
-      ...totalsOnPage(page),
+      ...(photo?.removed.length && {
+        readTwice: photo.removed.map(
+          (id) => photo.rows.findIndex((row) => row.id === id) + 1,
+        ),
+      }),
+      ...(photo
+        ? photoTotals(photo, !!page.results.O3?.ok)
+        : read
+          ? totalsOnPage(read)
+          : { totals: {}, parts: [] }),
     };
   });
   const numbered = numberRows(pages.flatMap(({ lines }) => lines));
   const { corrected } = record;
   const stay = (field: keyof Stay): Shown<string> | null => {
     const value = corrected?.[field];
-    if (value === undefined) return fromHeaders(records, field);
+    if (value === undefined)
+      return field === "hospital"
+        ? hospitalOf(records)
+        : dateOf(records, seen, field);
     return value ? { value, clear: true } : null;
   };
   const [admitted, discharged] = [stay("admitted"), stay("discharged")];
   // A bill that charges something cannot come to nothing. What has to be paid still can.
   const isCharged = numbered.some(({ amountPaise }) => amountPaise);
-  const totals = totalsOfBill(isCharged ? pages.map(withoutZero) : pages);
+  const totals = totalsOfBill(isCharged ? pages.map(withoutZero) : pages, sums);
   const total = fullAmount(totals);
   return {
     hospital: stay("hospital"),
@@ -567,10 +516,11 @@ export function toBill(
       admitted && discharged
         ? nightsBetween(admitted.value, discharged.value)
         : null,
-    pages: pages.map(({ totals, number, status, unread }) => ({
+    pages: pages.map(({ totals, number, status, unread, readTwice }) => ({
       number,
       status,
       unread,
+      ...(readTwice && { readTwice }),
       lines: numbered.filter((line) => line.page === number),
       hasTotals: Object.keys(totals).length > 0,
     })),

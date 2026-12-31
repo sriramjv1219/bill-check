@@ -604,6 +604,12 @@ const underNames = (line: Line, row: Row, h: number) =>
 const isReceiptsHeading = (text: string) =>
   /^(?:advance |deposit |payment )?receipts?(?: details)?$/.test(simple(text));
 
+/** A line printed across the page. On a photo, tesseract returns it as "EEEE==—=————". No heading has both signs. */
+const isRuledLine = (text: string) =>
+  text.includes("=") &&
+  text.includes("—") &&
+  (text.match(/[=—]/g) ?? []).length > 2;
+
 type Head = { rows: Line[]; section: string };
 
 /**
@@ -891,7 +897,10 @@ export function readEntries(
     );
     if (receiptsHeading) {
       inReceipts = true;
-      inAdvances = /advance|deposit/i.test(receiptsHeading.text);
+      // A photo has "ADVANCE" and "RECEIPTS" as two pieces.
+      inAdvances = /advance|deposit/i.test(
+        loose ? textOf(line.pieces) : receiptsHeading.text,
+      );
     }
     if (!columns.length) continue;
     const row = readRow(line, columns, height, section, loose);
@@ -918,7 +927,7 @@ export function readEntries(
       continue;
     }
     const all = line.pieces;
-    if (label === hospital) continue;
+    if (label === hospital || (loose && isRuledLine(label))) continue;
     if (
       isSection(label, sections, loose) ||
       (all.every(({ bold }) => bold) && all.length === 1 && simple(label)) ||

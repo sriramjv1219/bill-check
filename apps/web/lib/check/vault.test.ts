@@ -32,7 +32,7 @@ test("S6.2 S6.3 stored answers, pages and file names cannot be read", async () =
   const { checks, files, pages } = store.all();
   expect([checks.length, files.length, pages.length]).toEqual([1, 1, 1]);
   const text = readable([checks, files, pages]);
-  for (const secret of ["minor", "made-up", "relationship", "pdf", " !\\"])
+  for (const secret of ["minor", "made-up", "relationship", "pdf", ' !\\"'])
     expect(text).not.toContain(secret);
   expect(Object.keys(checks[0]!).sort()).toEqual([
     "data",

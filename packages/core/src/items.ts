@@ -17,6 +17,7 @@ export type CatalogueItem = {
 export type Items = {
   version: number;
   find: (text: string) => CatalogueItem | null;
+  byId: (id: string) => CatalogueItem | null;
   /** Whether the text is written exactly like a name in the list. Only capitals can differ. */
   isSpelled: (text: string) => boolean;
 };
@@ -151,6 +152,7 @@ export function createItems({
   return {
     version,
     find: (text) => search(text) || search(withoutDoctor(text)) || null,
+    byId: (id) => items.find((item) => item.id === id) ?? null,
     isSpelled: (text) => spelled.has(text.toLowerCase()),
   };
 }

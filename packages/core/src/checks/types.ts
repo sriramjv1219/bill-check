@@ -93,8 +93,12 @@ export type CheckLine = {
   tax: Less | null;
   /** Figures that are printed, but could not be read as a number. */
   unreadFigures: ("qty" | "rate" | "mrp")[];
+  /** On a photo: a figure with paise on the row belongs to no column that we know. */
+  unplaced?: boolean;
   /** The family changed it. */
   corrected: boolean;
+  /** Figures that were worked out from the total, with what was read. */
+  readAs?: Partial<Record<"qty" | "rate" | "amount", number | null>>;
 };
 
 /** The page on which a total is printed, for the sentence of a point about it. */
@@ -112,6 +116,8 @@ export type CheckBill = {
   totals: Partial<Record<TotalName, number>>;
   /** The last page that prints each of these totals. None where no page prints the figure under that name. */
   totalPages: Partial<Record<TotalName, number>>;
+  /** The totals that were worked out from the other figures, with what was read. */
+  totalsReadAs?: Partial<Record<TotalName, number | null>>;
   discountBasisPoints: number | null;
   /** More than one discount or percentage is printed, or the percentage names only a part of the bill. */
   partDiscount: boolean;
@@ -153,6 +159,7 @@ export type Reason =
   | "part_discount"
   | "hours"
   | "figure_not_read"
+  | "unplaced_figure"
   | "nested_subtotals"
   | "payments_unclear"
   | "totals_unclear"
@@ -194,6 +201,8 @@ export type Finding = {
   class: FindingClass;
   lineIds: string[];
   places: { page: number; serial: number | null; at: number }[];
+  /** On photos: which rows these are, whatever is found above them later. In the order of the lines. */
+  rowIds?: string[];
   atStakePaise: number;
   perLine: Record<string, number>;
   /** ICU, operation theatre, procedure, anaesthesia or blood. */

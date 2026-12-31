@@ -9,6 +9,7 @@ import {
   rulesFile,
   runChecks,
   say,
+  secondLook,
   sayCheck,
   toCheckBill,
   whoToAsk,
@@ -224,49 +225,42 @@ describe("S42 see the bill check", () => {
     expect(checkScreen.lineMrp("₹5.00")).toBe("MRP ₹5.00");
   });
 
-  test("S41.8 a bill with a photo page shows no point", () => {
-    const shown = show({ ...pdfPage(wrong(1)), handledAs: "photo" });
-    expect(shown).toContain(wording.firstLook.photos);
-    expect(shown).not.toContain(checkScreen.why);
-    expect(shown).not.toContain(sayCheck.points(1));
-  });
-
-  test("S41.8 Q1 a bill of PDF and photo pages says that it cannot be checked", () => {
-    const shown = show([
-      pdfPage(wrong(1)),
-      { ...pdfPage(wrong(2)), handledAs: "photo" },
-    ]);
-    expect(shown).toContain(wording.firstLook.mixed);
-    expect(shown).not.toContain(checkScreen.why);
-  });
-
-  test("S41.8 Q1 a PDF page whose text could not be read is not called a photo", () => {
+  test("S51.12 a PDF page whose text could not be read stops every check, and is not called a photo", () => {
     const unread = {
       ...pdfPage(wrong(2)),
       handledAs: "photo" as const,
       results: { P1: { ok: false, why: "no_columns" as const } },
     };
-    const shown = show([pdfPage(wrong(1)), unread]);
-    expect(shown).toContain(say.pdfNotChecked(2));
-    expect(shown).not.toContain(wording.firstLook.mixed);
-    expect(shown).not.toContain(wording.firstLook.photos);
-    expect(shown).not.toContain(checkScreen.why);
+    const photo = {
+      ...pdfPage(wrong(3)),
+      handledAs: "photo" as const,
+      results: {},
+    };
+    for (const pages of [
+      [pdfPage(wrong(1)), unread],
+      [pdfPage(wrong(1)), unread, photo],
+      [photo, unread],
+    ]) {
+      const shown = show(pages);
+      expect(shown).toContain(
+        say.pdfNotChecked(pages.indexOf(unread as never) + 1),
+      );
+      for (const absent of [
+        wording.firstLook.photos,
+        checkScreen.why,
+        secondLook.possible,
+        secondLook.open,
+        "you may want to ask about",
+      ])
+        expect(shown).not.toContain(absent);
+    }
+  });
 
-    // With a photo of another page too, the bill is a mixed one.
-    const both = show([
-      pdfPage(wrong(1)),
-      unread,
-      { ...pdfPage(wrong(3)), handledAs: "photo", results: {} },
-    ]);
-    expect(both).toContain(wording.firstLook.mixed);
-
-    // A scan is a PDF page without text of its own: it is a photo.
-    const scan = show({
-      ...pdfPage(wrong(1)),
-      handledAs: "photo",
-      results: { P1: { ok: false, why: null } },
-    });
-    expect(scan).toContain(wording.firstLook.photos);
+  test("S53.1 S53.2 a bill of PDF text goes straight to its points", () => {
+    const shown = show(pdfPage(wrong(1), { totals: { gross: "20.00" } }));
+    expect(shown).toContain(sayCheck.points(1));
+    expect(shown).not.toContain(secondLook.open);
+    expect(shown).not.toContain(secondLook.fromPhotos);
   });
 });
 

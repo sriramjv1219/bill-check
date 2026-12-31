@@ -94,7 +94,11 @@ function toPieces(value: unknown): TextPiece[] {
 const looks: Look[] = ["first", "retake", "half", "check", "again"];
 
 /** A reading request, with "why" left out if this version does not know it. */
-export type Asked = Omit<ReadRequest, "why"> & { why: Why | null };
+export type Asked = Unexplained<ReadRequest>;
+/** Each kind of request keeps its own fields. */
+type Unexplained<T> = T extends unknown
+  ? Omit<T, "why"> & { why: Why | null }
+  : never;
 
 export function toReadRequest(body: Record<string, unknown>): Asked {
   const { look, kind, why, firstForPage } = body;

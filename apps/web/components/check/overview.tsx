@@ -5,6 +5,8 @@ import {
   day,
   rupees,
   say,
+  saySecondLook,
+  secondLook,
   wording,
   type Bill,
   type Shown,
@@ -43,6 +45,35 @@ export const shownAs = <T,>(
     ? `${write(shown.value)}${shown.clear ? "" : `, ${words.notClear}`}`
     : words.notRead;
 
+/** An amount of the bill. If a sum changed it, that is said, with what we read. */
+export function Amount({
+  label,
+  strong,
+  shown,
+  write = rupees,
+}: {
+  label: ReactNode;
+  strong?: boolean;
+  shown: Shown<number> | null;
+  write?: (paise: number) => string;
+}) {
+  const { readAs } = shown ?? {};
+  return (
+    <div>
+      <Row label={label} strong={strong}>
+        {shownAs(shown, write)}
+      </Row>
+      {readAs !== undefined && (
+        <p className="text-muted-foreground">
+          {`${secondLook.workedOut}. ${saySecondLook.weRead(
+            readAs === null ? null : write(readAs),
+          )}`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The hospital, the stay and the total. The family can change what was read wrong, but does not have to. */
 export function Overview({ bill, still }: { bill: Bill; still: boolean }) {
   const { hospital, admitted, discharged, emptied, nights, total } = bill;
@@ -66,9 +97,7 @@ export function Overview({ bill, still }: { bill: Bill; still: boolean }) {
           <Row label={stay.discharged}>{date("discharged")}</Row>
         </>
       )}
-      <Row label={words.total}>
-        <strong>{shownAs(total, rupees)}</strong>
-      </Row>
+      <Amount strong label={words.total} shown={total} />
       {!still && (
         <Button
           size="touch"

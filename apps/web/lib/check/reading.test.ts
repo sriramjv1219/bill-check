@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import {
-  linesOf as readLines,
-  newBill,
-  statusOf,
-  type BillRecord,
-  type PageRecord,
-} from "@bill-check/core";
+import { newBill, toBill, type PageRecord } from "@bill-check/core";
 import { items } from "@bill-check/core/items";
 import { pageOf } from "@bill-check/core/made-up-page";
 import {
@@ -14,151 +8,30 @@ import {
   pageWithRows,
   type Plan,
 } from "../readers/made-up-phone";
-import type { Now } from "../readers/run-bill";
-import {
-  createReading,
-  hardPages,
-  isAnyRead,
-  type ReadingView,
-} from "./reading";
+import { hardPages, isAnyRead } from "./reading";
 import { Updated } from "./updated";
 import { CannotOpen } from "./picture";
-import type { BillFile } from "./vault";
-import { createWork } from "./work";
+import {
+  crash,
+  finish,
+  minutes,
+  noColumns,
+  open,
+  photos,
+  read,
+  seconds,
+  withoutRow2,
+  type Kept,
+} from "./made-up-reading";
 
 // S21, S23 and S25 to S29, on a made-up phone with the clock of the test. The same is done in a real browser in e2e/.
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-const linesOf = (page: PageRecord) => readLines(page, items).lines;
+const linesOf = (page: PageRecord) =>
+  toBill(newBill("r"), [page], items).pages[0]!.lines;
 
-const seconds = (count: number) => count * 1000;
-const minutes = (count: number) => seconds(count * 60);
-
-/** Lets the time pass until the job has ended. Nothing really waits. */
-async function finish<T>(job: Promise<T>): Promise<T> {
-  let over = false;
-  const end = () => void (over = true);
-  job.then(end, end);
-  for (let i = 0; !over; i++) {
-    if (i > 5000) throw new Error("it never ends");
-    await vi.advanceTimersByTimeAsync(1000);
-  }
-  return job;
-}
-
-/** What the phone has kept, so that a reload can bring it back. */
-type Kept = { bill: BillRecord | null; pages: PageRecord[] };
-
-/** A bill of these files: "photo", or a PDF such as "pdf of 3". Each file gets its place, from 1. */
-function open(names: string[], changes: Partial<Plan> = {}, kept?: Kept) {
-  const made = madeUpPhone(changes);
-  const files = names.map((name, i): BillFile => ({
-    place: i + 1,
-    name: `${name} ${i + 1}`,
-    type: name.startsWith("pdf") ? "application/pdf" : "image/webp",
-    pages: Number(/of (\d+)/.exec(name)?.[1] ?? 1),
-    password: name.includes("password"),
-    small: null,
-  }));
-  let view: ReadingView | null = null;
-  let saves = 0;
-  let last = Date.now();
-  const store: Kept = kept ?? { bill: null, pages: [] };
-  const shown: Now[] = [];
-  const asked: [string, boolean][] = [];
-  const answers: (string | null)[] = [];
-  /** Reading stops at this save, as if the tab was closed there. */
-  let closeAt = Infinity;
-  const work = createWork(() => void (last = Date.now()));
-  const save = async (keep: () => void) => {
-    keep();
-    if (++saves === closeAt) work.stop();
-  };
-  const vault = {
-    original: async (place: number) =>
-      new TextEncoder().encode(files[place - 1]!.name),
-  };
-  const reading = createReading({
-    vault: { original: (place: number) => vault.original(place) } as never,
-    phone: made.phone,
-    work,
-    files: () => files,
-    view: () => view,
-    show(changes) {
-      view = { ...view!, ...changes };
-      if (changes.now) shown.push(changes.now);
-    },
-    keepPage: (page) =>
-      save(() => {
-        const others = store.pages.filter(
-          ({ file, at }) => file !== page.file || at !== page.at,
-        );
-        store.pages = [...others, structuredClone(page)];
-      }),
-    keepBill: (bill) => save(() => (store.bill = structuredClone(bill))),
-    ask: async (name, wrong) => {
-      asked.push([name, wrong]);
-      return answers.shift() ?? null;
-    },
-    opened: () => {},
-  });
-  /** "Read my bill", or carrying on after a reload. It does not let the time pass. */
-  const start = async () => {
-    view ??= store.bill
-      ? await reading.comeBack(store.bill, store.pages)
-      : await reading.begin();
-    store.bill ??= view.bill; // the check does this when it opens the reading screen
-    return reading.run();
-  };
-  return {
-    ...made,
-    vault,
-    reading,
-    start,
-    work,
-    store,
-    shown,
-    asked,
-    answers,
-    files,
-    view: () => view!,
-    /** Reads until the end, or until this save. */
-    read(until = Infinity) {
-      closeAt = until;
-      return finish(start());
-    },
-    change: (bill: Partial<BillRecord>) =>
-      (view = { ...view!, bill: { ...view!.bill, ...bill } }),
-    saves: () => saves,
-    idleFor: () => Date.now() - last,
-    /** What became of each page. */
-    results: () =>
-      view!.pages.map((page, i) => statusOf(view!.bill, page, i + 1)),
-    page: (number: number) => view!.pages[number - 1]!,
-    /** The routes that were called, and for which page. */
-    asks: () =>
-      made.log
-        .filter((line) => line.startsWith("send"))
-        .map((line) => line.slice(5)),
-  };
-}
-
-const read = async (...what: Parameters<typeof open>) => {
-  const bill = open(...what);
-  await bill.read();
-  return bill;
-};
-const photos = (count: number) => Array<string>(count).fill("photo");
-const crash = () => "crash" as const;
-/** A photo without row 2. */
-const withoutRow2 = () => {
-  const page = pageWithRows(1, 3);
-  const { top } = page.words.find(({ text }) => text === "2.00")!;
-  return { ...page, words: page.words.filter((word) => word.top !== top + 2) };
-};
-const noColumns = () => ({ words: [], shape: 0.7 });
 const session = ["sessions", "allowance"];
 
 describe("the phone reads what it can by itself", () => {

@@ -7,11 +7,15 @@ import {
   place,
   rupees,
   sayCheck,
+  saySecondLook,
+  secondLook,
+  type AfterLooks,
   type Bill,
   type CheckBill,
   type Checked,
   type Finding,
   type Mark,
+  type Unconfirmed,
 } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -19,6 +23,7 @@ import { markOf, sentencesOf, Tags, titleOf } from "./finding";
 import { Money } from "./money";
 import { NotCheckedList, notCheckedItems } from "./not-checked-list";
 import { Overview, Row } from "./overview";
+import { LooksFailed, UnconfirmedList, unconfirmedItems } from "./second-look";
 import { check } from "./use-check";
 
 /** The rows of a grouped point that the sentence above does not speak of, or null. */
@@ -51,6 +56,10 @@ export function BillCheck({
   bill,
   checkBill,
   checked: { findings, notRun },
+  unconfirmed,
+  photos,
+  after,
+  isExplained,
   marks,
   problem,
   notRead,
@@ -60,6 +69,14 @@ export function BillCheck({
   bill: Bill;
   checkBill: CheckBill;
   checked: Checked;
+  /** Possible points that rest on something that was not read for certain. */
+  unconfirmed: Unconfirmed[];
+  /** Whether all of the bill was read from photos, or some of it. */
+  photos: "all" | "some" | null;
+  /** How the second looks ended. Null for a bill that is only PDF text. */
+  after: AfterLooks | null;
+  /** Why AI did not finish is said in "notRead". */
+  isExplained: boolean;
   marks: Record<string, Mark>;
   /** What went wrong, and what was not read, as on the first look. */
   problem: ReactNode;
@@ -71,8 +88,10 @@ export function BillCheck({
     checkBill.gapPages.length > 0 ||
     checkBill.unreadRows.length > 0 ||
     checkBill.repeatedPages ||
-    checkBill.pageNumbersSkip;
+    checkBill.pageNumbersSkip ||
+    !!after?.open;
   const not = notCheckedItems(notRun, checkBill);
+  const open = unconfirmedItems(unconfirmed);
   // Q22: decided by the founder. Points about totals are never added, so there can be no amount to show.
   const amount = amountInQuestion(findings, checkBill.lines);
   const cards = (some: Finding[]) => (
@@ -109,9 +128,11 @@ export function BillCheck({
       heading={
         findings.length
           ? sayCheck.points(findings.length)
-          : part
-            ? words.nonePart
-            : words.none
+          : after?.failed
+            ? secondLook.notFinished
+            : part
+              ? words.nonePart
+              : words.none
       }
       selectOnLoad
       step={3}
@@ -120,7 +141,14 @@ export function BillCheck({
       {notRead}
       {/* Then nothing at all was checked, which must not be folded away. */}
       {checkBill.repeatedPages && <p>{words.reasons.repeated_page}</p>}
-      {!findings.length && <p>{words.notConfirm}</p>}
+      {after && (
+        <LooksFailed
+          after={after}
+          isExplained={isExplained}
+          hasPoints={findings.length > 0}
+        />
+      )}
+      {!findings.length && !after?.failed && <p>{words.notConfirm}</p>}
       <Overview bill={bill} still={false} />
       {findings.length > 0 && (
         <>
@@ -128,6 +156,13 @@ export function BillCheck({
             <Row strong label={words.totalAtStake}>
               {rupees(amount)}
             </Row>
+          )}
+          {photos && (
+            <p className="text-muted-foreground">
+              {photos === "all"
+                ? secondLook.fromPhotos
+                : secondLook.someFromPhotos}
+            </p>
           )}
           <section className="grid gap-3">
             <h2 className="text-xl font-bold">
@@ -147,6 +182,11 @@ export function BillCheck({
       {not.length > 0 && (
         <Fold title={sayCheck.notChecked(not.length)}>
           <NotCheckedList items={not} />
+        </Fold>
+      )}
+      {open.length > 0 && (
+        <Fold title={saySecondLook.notConfirmed(open.length)}>
+          <UnconfirmedList items={open} />
         </Fold>
       )}
       <Money bill={bill} />

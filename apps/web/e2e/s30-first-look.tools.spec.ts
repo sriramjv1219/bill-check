@@ -5,8 +5,10 @@ import {
   atFirstLook,
   billFile,
   force,
+  openLines,
   readBill,
   readingsOf,
+  takeSent,
 } from "./bills";
 import { button, expect, heading, stored, test } from "./support";
 
@@ -61,8 +63,7 @@ async function expectBill(page: Page, name: string) {
     rupees(totals.balance!),
   );
   // Every line, under its page. "Bill check" has them on their own screen.
-  const see = button(page, checkScreen.seeLines);
-  if (await see.isVisible()) await see.click();
+  await openLines(page);
   for (let number = 1; number <= answer(name).pages; number++) {
     const own = lines.filter((line) => line.page === number);
     const part = sectionOf(page, say.page(number)).last();
@@ -83,15 +84,17 @@ test("S30.1 S31.1 S33.1 S33.3 S33.6 a PDF bill: the hospital, the money and ever
   await expectBill(page, "bill-001");
 });
 
-test("S30.1 S31.1 S33.1 S33.5 a photo bill: the same, and that it is not checked", async ({
+test("S30.1 S31.1 S33.1 S53.1 a photo bill: the same, behind its first look", async ({
   page,
+  watch,
+  baseURL,
 }) => {
   const photos = answer("bill-004").files.map(billFile);
   await force(page, { readings: readingsOf(photos) });
   await readBill(page, photos);
   await atFirstLook(page);
   await expectBill(page, "bill-004");
-  await expect(page.getByText(firstLook.photos)).toBeVisible();
+  takeSent(watch, baseURL!);
 });
 
 test("S31.3 S33.2 two lines in Hindi are named in their place, and their amount is not itemised", async ({

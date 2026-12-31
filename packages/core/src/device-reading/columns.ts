@@ -42,6 +42,7 @@ for (const [name, texts] of Object.entries(headings))
 
 /** How alike two texts are, from 0 to 1: the share of letters that need no change. */
 export function alike(a: string, b: string): number {
+  if (a === b) return 1;
   const longest = Math.max(a.length, b.length);
   if (!longest) return 1;
   let before = Array.from({ length: b.length + 1 }, (_, i) => i);

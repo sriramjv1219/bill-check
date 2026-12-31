@@ -38,6 +38,7 @@ export const checkScreen = {
   seeLines: "See every line of the bill",
   linesNote:
     "You can correct a line if you want to. You do not have to check anything.",
+  tryAgain: "Try again",
   addPages: "Add more pages",
   /** For a bill that is not checked, such as one with photos. */
   correctOnly: "Change only what we misread.",
@@ -99,6 +100,8 @@ export const checkScreen = {
     part_discount: "A discount covers only part of the bill.",
     hours: "The charge is counted in hours or part days, not whole days.",
     figure_not_read: "A figure that this needs could not be read.",
+    // F5 Q1: approved by the founder on 30 December 2026.
+    unplaced_figure: "A figure on the row belongs to no column that we know.",
     nested_subtotals: "The subtotals on this bill stand inside one another.",
     payments_unclear:
       "The payments on the bill could not be added up for certain.",

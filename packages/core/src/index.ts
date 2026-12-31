@@ -40,11 +40,17 @@ export { canCheck, pdfPagesNotRead, toCheckBill } from "./checks/input";
 export {
   amountInQuestion,
   markKeys,
+  marksWithoutPage,
   runChecks,
   type Checked,
 } from "./checks/run";
 export { rulesFile } from "./checks/rules";
 export { checkScreen, sayCheck } from "./wording/check";
+export {
+  saySecondLook,
+  sayUnconfirmed,
+  secondLook,
+} from "./wording/second-look";
 export {
   papers,
   place,
@@ -52,3 +58,28 @@ export {
   whoToAsk,
   type Template,
 } from "./wording/points";
+export * from "./photo/types";
+export { isTrusted } from "./photo/votes";
+export { seePage } from "./photo/see-page";
+export { settleBill } from "./photo/settle-bill";
+export { judge, type Judged, type Unconfirmed } from "./photo/judge";
+export { cutOutOf, halvesOf, type CutOut } from "./photo/cut-outs";
+export {
+  looksToCome,
+  nextStep,
+  type BillState,
+  type NextStep,
+} from "./next-step";
+export { readingsOfPage, seeBill } from "./photo/whole-bill";
+export {
+  afterLooks,
+  askedSoFar,
+  billStateOf,
+  lookProgress,
+  looksWanted,
+  namesOf,
+  type AfterLooks,
+} from "./photo/after-looks";
+
+export { totalsBehind } from "./photo/needs";
+export { renumbered } from "./photo/renumber";

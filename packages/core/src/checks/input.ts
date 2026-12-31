@@ -1,17 +1,27 @@
 import { toBill, type Bill, type Line } from "../bill";
 import { toBreakdown } from "../breakdown";
-import { toMoney, toQuantity } from "../device-reading/figures";
-import type { ReadPage, TotalName } from "../schema";
+import { alike } from "../device-reading/columns";
+import {
+  isNothing,
+  timeUnitOf,
+  toMoney,
+  toQuantity,
+} from "../device-reading/figures";
+import { billTypeOf, pageFor } from "../photo/stay";
+import { asRead, hasNotes } from "../photo/as-read";
+import type { SeenPage } from "../photo/types";
+import { seeBill } from "../photo/whole-bill";
+import type { ReadPage, ReadRow, TotalName } from "../schema";
 import type { Items } from "../items";
 import { pageOf, type BillRecord, type PageRecord } from "../reading";
+import { nameOf } from "./shared";
 import type { CheckBill, CheckLine, Less } from "./types";
 
 // The bill as the checks see it. Nothing here chooses a figure.
 
 /** "5%" or "10.00". */
 function lessOf(text: string | null | undefined): Less | null {
-  // Nothing, a dash or zero takes nothing off.
-  if (!text || /^([\s0.,%()₹*/\-–—]|rs\.?|inr|nil)*$/i.test(text)) return null;
+  if (!text || isNothing(text)) return null;
   const percent = /^(\d{1,2}(?:\.\d{1,2})?)\s*%$/.exec(text.trim())?.[1];
   if (percent) return { basisPoints: Math.round(Number(percent) * 100) };
   const money = toMoney(text);
@@ -23,31 +33,37 @@ function lessOf(text: string | null | undefined): Less | null {
     : { paise };
 }
 
-/**
- * Q1: decided by the founder. Points are shown only for a bill that was read from PDF text alone, because totals and sections run
- * over pages, and a misread photo page could turn a correct PDF page into a point.
- */
-export const canCheck = (pages: PageRecord[]) =>
-  pages.length > 0 &&
-  pages.every(({ handledAs, forChecks }) => handledAs === "pdf" && forChecks);
+/** A page of a PDF whose text was there and could not be read for a check. A scan has no text, so it has no reason. */
+const isUnusable = ({ handledAs, results }: PageRecord) =>
+  handledAs !== "pdf" && !!results.P1?.why;
 
 /**
- * The pages of a PDF whose text was there but could not be read for a check, if nothing but these keeps the bill from
- * one. Empty if a page is a photo or a scan.
+ * F5 Q2: answered by the founder on 30 December 2026. A bill with photo pages is checked by the rules for photos, also if some of its pages are PDF text.
+ * F5 Q15: answered by the founder on 30 December 2026. A photo page that was begun before F5 lacks what the checks need, and is not checked.
  */
-export function pdfPagesNotRead(pages: PageRecord[]): number[] {
-  const numbers: number[] = [];
-  for (const [i, { handledAs, results }] of pages.entries()) {
-    if (handledAs === "pdf") continue;
-    // Only a page with real text of its own has a reason. A scan has none, and a photo has no such result.
-    if (!results.P1?.why) return [];
-    numbers.push(i + 1);
-  }
-  return numbers;
-}
+const hasAll = (pages: PageRecord[]) =>
+  pages.length > 0 &&
+  pages.every(
+    (page) =>
+      page.forChecks &&
+      (page.handledAs === "pdf" || page.forPhotos) &&
+      !isUnusable(page),
+  );
+
+/**
+ * Whether a family is shown points.
+ * F5 Q2: answered by the founder on 30 December 2026. Also if some pages are PDF text and others photos.
+ */
+export const canCheck = hasAll;
+
+/** The numbers of those pages. They keep the whole bill from being checked. */
+export const pdfPagesNotRead = (pages: PageRecord[]): number[] =>
+  pages.flatMap((page, i) => (isUnusable(page) ? [i + 1] : []));
 
 /** The rows that can be this line. A row number that nobody read is filled in on the line, so it can be empty here. */
-const rowsOfLine = (line: Line, read: ReadPage | null) => {
+const rowsOfLine = (line: Line, read: ReadPage | null, isPhoto: boolean) => {
+  // Every row of a photo is a line, in the same order.
+  if (isPhoto) return read?.rows.slice(line.place - 1, line.place) ?? [];
   // A line that the family set right is found by what was read.
   const was = line.corrected ?? line;
   return (
@@ -61,8 +77,7 @@ const rowsOfLine = (line: Line, read: ReadPage | null) => {
 };
 
 /** A quantity or rate that is printed on the row of this line, and is no number. */
-function unreadOnRow(line: Line, read: ReadPage | null): ("qty" | "rate")[] {
-  const rows = rowsOfLine(line, read);
+function unreadOnRow(line: Line, rows: ReadRow[]): ("qty" | "rate")[] {
   // A figure that the family typed is no longer unread.
   const typed = (value: number | null) => !!line.corrected && value !== null;
   return [
@@ -76,22 +91,17 @@ function unreadOnRow(line: Line, read: ReadPage | null): ("qty" | "rate")[] {
   ];
 }
 
-/** "12 half days" is no quantity that can be counted, but it says what it is counted in. */
-const timeUnit = (line: Line, read: ReadPage | null) =>
-  rowsOfLine(line, read)
-    .flatMap(
-      ({ qty }) =>
-        /(half[\s-]*days?|hours?|hrs?)\b/i.exec(qty ?? "")?.[0] ?? [],
-    )
-    .at(0) ?? null;
+const timeUnit = (rows: ReadRow[]) =>
+  rows.flatMap(({ qty }) => timeUnitOf(qty) ?? []).at(0) ?? null;
 
 function checkLine(
   line: Line,
   at: number,
   items: Items,
-  read: ReadPage | null,
+  rows: ReadRow[],
+  isUnplaced: boolean,
 ): CheckLine {
-  const item = line.itemId ? items.find(line.text) : null;
+  const item = line.itemId ? items.byId(line.itemId) : null;
   const { printed } = line;
   const mrpPaise = toMoney(printed?.mrp ?? null);
   return {
@@ -109,7 +119,7 @@ function checkLine(
     text: line.text,
     from: printed?.from ?? null,
     to: printed?.to ?? null,
-    unit: line.unit ?? timeUnit(line, read),
+    unit: line.unit ?? timeUnit(rows),
     qtyMilli: line.qtyMilli,
     ratePaise: line.ratePaise,
     mrpPaise,
@@ -117,22 +127,22 @@ function checkLine(
     discount: lessOf(printed?.discount),
     tax: lessOf(printed?.tax),
     unreadFigures: [
-      ...unreadOnRow(line, read),
+      ...unreadOnRow(line, rows),
       ...(printed?.mrp && mrpPaise === null ? (["mrp"] as const) : []),
     ],
+    ...(isUnplaced && { unplaced: true }),
     corrected: !!line.corrected,
+    ...(line.readAs && { readAs: line.readAs }),
   };
 }
 
 /** A printed page number that is out of step shows that a page is missing, whatever else looks whole. */
-const skipsPages = (records: PageRecord[]) =>
-  records
-    .map(pageOf)
-    .some(
-      (page, i) =>
-        (page?.printedPage && page.printedPage !== i + 1) ||
-        (page?.printedPages && page.printedPages !== records.length),
-    );
+const skipsPages = (pages: (ReadPage | null)[]) =>
+  pages.some(
+    (page, i) =>
+      (page?.printedPage && page.printedPage !== i + 1) ||
+      (page?.printedPages && page.printedPages !== pages.length),
+  );
 
 /**
  * Whether every page of the bill is proven to be here: printed page numbers with none missing, row numbers unbroken
@@ -140,11 +150,12 @@ const skipsPages = (records: PageRecord[]) =>
  */
 function isProven(
   records: PageRecord[],
+  printed: (ReadPage | null)[],
+  seen: SeenPage[] | null,
   lines: CheckLine[],
   hasTotal: boolean,
 ) {
-  const printed = records.map((page) => pageOf(page));
-  if (skipsPages(records)) return false;
+  if (skipsPages(printed)) return false;
   const of = printed[0]?.printedPages;
   const numbers = new Set(printed.map((page) => page?.printedPage));
   if (
@@ -159,17 +170,32 @@ function isProven(
   )
     return true;
   if (!hasTotal) return false;
-  if (lines.length > 0 && lines.every(({ serial }, i) => serial === i + 1))
+  // A number on a photo counts if two readings agree on it. Between two that do, and that are as many rows apart as
+  // their numbers, no row can be missing.
+  const rows = seen?.flatMap(({ rows }) => rows);
+  const isSure = (i: number) => !rows || rows[i]!.serialTwice;
+  if (
+    lines.length > 0 &&
+    isSure(lines.length - 1) &&
+    lines.every(({ serial }, i) => serial === i + 1 || !isSure(i))
+  )
     return true;
+  // Whoever took photos can have left one out.
+  if (seen) return false;
   const file = records[0]?.file;
   return records.every((page, i) => page.file === file && page.at === i + 1);
 }
 
 /** Rows that are known to be there: nobody could read them, or their numbers are skipped. */
-function unreadRows(bill: Bill, lines: CheckLine[]) {
+function unreadRows(bill: Bill, lines: CheckLine[], seen: SeenPage[] | null) {
   // The row can belong to the section above it, or be the first under the next heading.
-  const rows = bill.pages.flatMap(({ number, unread }) =>
-    unread.flatMap(({ after }) => {
+  const rows = bill.pages.flatMap((page) => {
+    const { number, unread } = page;
+    const ends = [0, page.lines.length];
+    return [
+      ...unread.map(({ after }) => after),
+      ...(seen?.[number - 1]?.isUnfinished ? ends : []),
+    ].flatMap((after) => {
       const isBefore = ({ page, at }: CheckLine) =>
         page < number || (page === number && at <= after);
       const above = lines.filter(isBefore).at(-1)?.section ?? null;
@@ -178,8 +204,8 @@ function unreadRows(bill: Bill, lines: CheckLine[]) {
         page: number,
         section,
       }));
-    }),
-  );
+    });
+  });
   type Numbered = { serial: number; section: string | null };
   let last = null as Numbered | null;
   for (const { serial, page, section } of lines) {
@@ -231,7 +257,7 @@ function subtotalsOf(
  * Whether two pages have the same rows: a page that is here twice would be counted twice. The rows are compared as they
  * were read, so that setting one copy right does not hide the other.
  */
-function repeats({ pages }: Bill) {
+function repeats({ pages }: Bill, isPhoto: boolean[]) {
   const all = pages
     .filter(({ lines }) => lines.length > 0)
     .map(({ lines }) =>
@@ -242,27 +268,105 @@ function repeats({ pages }: Bill) {
         }),
       ),
     );
-  return new Set(all).size < all.length;
+  return new Set(all).size < all.length || hasPhotoTwice(pages, isPhoto);
 }
+
+/** So much of two pages has to be the same, and so alike have two names to be. */
+const mostlySame = 0.8;
+
+/** How two lines of two photos can be one line on paper. "date" and "number" say more than a name and an amount. */
+function sameLine(one: Line, other: Line) {
+  const [a, b] = [one.corrected ?? one, other.corrected ?? other];
+  const [from, otherFrom] = [one, other].map(
+    ({ printed }) => printed?.from ?? null,
+  );
+  const isNumbered = one.serial !== null && one.serial === other.serial;
+  const isPriced = a.amountPaise === b.amountPaise && from === otherFrom;
+  const isOtherNumber =
+    !isNumbered && one.serial !== null && other.serial !== null;
+  // Comparing names is slow, so it comes last.
+  const isNamed = () => alike(nameOf(a), nameOf(b)) >= mostlySame;
+  return {
+    is: () => isPriced && !isOtherNumber && isNamed(),
+    /** One of the photos can have a figure or the name wrong. */
+    canBe: () => !isOtherNumber && (isNumbered || isPriced || isNamed()),
+    isSure: isNumbered || (from !== null && from === otherFrom),
+  };
+}
+
+function arePhotosOfOnePage(page: Line[], other: Line[]) {
+  const left = [...other];
+  const alone: Line[] = [];
+  let same = 0;
+  let sure = 0;
+  for (const line of page) {
+    const at = left.findIndex((one) => sameLine(line, one).is());
+    if (at < 0) {
+      alone.push(line);
+      continue;
+    }
+    same++;
+    if (sameLine(line, left[at]!).isSure) sure++;
+    left.splice(at, 1);
+  }
+  const most = Math.max(page.length, other.length);
+  if (!same) return false;
+  if (same >= mostlySame * most) return true;
+  // On a short page, one row that is misread is a large part of it. Then the others have to say more.
+  const [one] = alone;
+  const [two] = left;
+  return (
+    same >= most - 1 && sure > 0 && (!one || !two || sameLine(one, two).canBe())
+  );
+}
+
+/**
+ * Two photos of one page are never read exactly alike, so most of their rows have to be the same.
+ * F5 Q21: answered by the founder on 30 December 2026. F4 asks the family about it. Until then nothing is checked, as with two pages that are alike.
+ */
+const hasPhotoTwice = (pages: Bill["pages"], isPhoto: boolean[]) =>
+  pages.some((page, i) =>
+    pages.some(
+      (other, j) =>
+        j > i &&
+        (isPhoto[i] || isPhoto[j]) &&
+        arePhotosOfOnePage(page.lines, other.lines),
+    ),
+  );
 
 /** Null if the bill cannot be checked. */
 export function toCheckBill(
   record: BillRecord,
   records: PageRecord[],
   items: Items,
+  /** The pages after all decisions, if the bill has photos. */
+  seen: SeenPage[] | null = seeBill(record, records, items),
 ): CheckBill | null {
-  if (!canCheck(records)) return null;
-  const bill = toBill(record, records, items);
-  const lines = bill.pages.flatMap((page) =>
-    page.lines.map((line, i) =>
-      checkLine(line, i + 1, items, pageOf(records[page.number - 1]!)),
-    ),
-  );
-  const pages = records.map((page, i) => ({
-    number: i + 1,
-    page: pageOf(page),
-    byAi: !!page.ai,
-  }));
+  if (!hasAll(records)) return null;
+  const bill = toBill(record, records, items, seen);
+  const pages = records.map((page, i) => {
+    const photo = seen?.[i]?.photo ? seen[i] : null;
+    return {
+      number: i + 1,
+      page: photo ? asRead(photo, page, items) : pageOf(page),
+      isPhoto: !!photo,
+      // The readers of the phone note what was paid. AI does not.
+      byAi: !!page.ai && !(photo && hasNotes(page)),
+    };
+  });
+  const lines = bill.pages.flatMap((page) => {
+    const { page: read, isPhoto } = pages[page.number - 1]!;
+    return page.lines.map((line, i) =>
+      checkLine(
+        line,
+        i + 1,
+        items,
+        rowsOfLine(line, read, isPhoto),
+        isPhoto && !!seen?.[page.number - 1]?.rows[i]?.leftOver,
+      ),
+    );
+  });
+  const reads = pages.map(({ page }) => page);
   const printed = pages.flatMap(({ page }) => page?.discountPercent ?? []);
   // Such as "10% on room": it names a part of the bill.
   const percents = new Set(
@@ -276,6 +380,11 @@ export function toCheckBill(
     .map(({ number }) => number);
   const totals = Object.fromEntries(
     Object.entries(bill.totals).map(([name, { value }]) => [name, value]),
+  );
+  const totalsReadAs = Object.fromEntries(
+    Object.entries(bill.totals).flatMap(([name, { readAs }]) =>
+      readAs === undefined ? [] : [[name, readAs]],
+    ),
   );
   const totalPages: CheckBill["totalPages"] = {};
   for (const { number, page } of pages)
@@ -293,6 +402,7 @@ export function toCheckBill(
     subtotals: subtotalsOf(pages, lines),
     totals,
     totalPages,
+    ...(Object.keys(totalsReadAs).length && { totalsReadAs }),
     discountBasisPoints:
       percents.size === 1 && percent ? Math.round(Number(percent) * 100) : null,
     partDiscount:
@@ -328,21 +438,30 @@ export function toCheckBill(
     taxUnclear: pages.some(({ page }) => page?.taxUnclear),
     admitted: bill.admitted?.value ?? null,
     discharged: bill.discharged?.value ?? null,
-    billDate: header.flatMap(({ billDate }) => billDate ?? [])[0] ?? null,
-    billType: header.some(({ billType }) => billType === "final")
-      ? "final"
-      : (header.flatMap(({ billType }) => billType ?? [])[0] ?? null),
+    billDate: seen
+      ? (pageFor(seen, (page) => page.billDate)?.billDate.value ?? null)
+      : (header.flatMap(({ billDate }) => billDate ?? [])[0] ?? null),
+    billType: seen
+      ? billTypeOf(seen)
+      : header.some(({ billType }) => billType === "final")
+        ? "final"
+        : (header.flatMap(({ billType }) => billType ?? [])[0] ?? null),
     datesCorrected:
       record.corrected?.admitted !== undefined ||
       record.corrected?.discharged !== undefined,
-    pageNumbersSkip: skipsPages(records),
+    pageNumbersSkip: skipsPages(reads),
     gapPages,
-    unreadRows: unreadRows(bill, lines),
-    repeatedPages: repeats(bill),
+    unreadRows: unreadRows(bill, lines, seen),
+    repeatedPages: repeats(
+      bill,
+      pages.map((page) => page.isPhoto),
+    ),
     pagesProven:
       !gapPages.length &&
       isProven(
         records,
+        reads,
+        seen,
         lines,
         totals.gross !== undefined || totals.net !== undefined,
       ),

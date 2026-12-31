@@ -1,10 +1,11 @@
-import { say, wording } from "@bill-check/core";
+import { say, wording, secondLook } from "@bill-check/core";
 import type { MadeUp } from "./made-up-files";
 import {
   atFirstLook,
   billFile,
   change,
   force,
+  openLines,
   goodPhotos,
   label,
   pagesNow,
@@ -51,10 +52,11 @@ for (const [code, sentence] of [
         ),
       ).toBeVisible();
     await expect(page.getByText(say.couldNotRead(2))).toBeVisible();
-    await expect(page.getByText(firstLook.pageNotRead)).toHaveCount(1);
     // Trying again before that day would give the same answer.
     await expect(button(page, firstLook.notChecked.again)).toHaveCount(0);
     expect(takeSent(watch, baseURL!)).toEqual(["sessions"]);
+    await openLines(page);
+    await expect(page.getByText(firstLook.pageNotRead)).toHaveCount(1);
   });
 
 test("S26.2 busy: tried three times in 8 seconds, then the result with Try again, which works", async ({
@@ -274,6 +276,7 @@ test("S26.10 AI is off: a PDF, a good and a poor photo each reach a result", asy
   const pages = await pagesNow(page);
   expect(pages[0]!.results.O1).toEqual({ ok: true, why: null });
   for (const { results } of pages.slice(2)) expect(results.P1!.ok).toBe(true);
-  await expect(page.getByText(firstLook.mixed)).toBeVisible();
+  // Nobody could look at the doubtful rows of the poor photo again.
+  await expect(page.getByText(secondLook.part)).toBeVisible();
   takeSent(watch, baseURL!);
 });

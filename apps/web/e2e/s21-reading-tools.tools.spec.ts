@@ -113,7 +113,9 @@ for (const [name, spoil] of [
       route.fulfill(spoil),
     );
     await page.route("**/api/v1/read", async (route) => {
-      await expect(page.getByRole("status")).toContainText(reading.helps);
+      // The second look comes after it.
+      if (!route.request().postDataJSON().want)
+        await expect(page.getByRole("status")).toContainText(reading.helps);
       await route.continue();
     });
     await force(page, madeUp);

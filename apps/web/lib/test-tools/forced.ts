@@ -1,4 +1,10 @@
-import type { ErrorCode, Ink, PageText } from "@bill-check/core";
+import {
+  ladderSettings,
+  type ErrorCode,
+  type Ink,
+  type Look,
+  type PageText,
+} from "@bill-check/core";
 import { check } from "../check/browser";
 import { placesOf } from "../check/reading";
 import { browserPhone } from "../readers/browser-phone";
@@ -17,6 +23,8 @@ export type MadeUpReading = {
 type Failure = "crash" | "hang" | "no start";
 
 export type Forced = {
+  /** READING_ROUTE, which is a setting in the data of the app. */
+  route?: "device_first" | "ai_first";
   lacks?: "no_wasm" | "low_memory";
   saves?: "data_saver" | "slow_network";
   /** Made-up readers. They answer with these at once, or after some time. */
@@ -34,6 +42,24 @@ export type Forced = {
     | "the rules crash";
   /** What the made-up server says instead of a page, to any request or for some pages of the bill. */
   say?: ErrorCode | Record<number, ErrorCode>;
+  /** The same, only for cut-outs and second looks. */
+  sayOfLooks?: ErrorCode;
+  /** What becomes of each request for an allowance, one after the other. Null, and after the last: the real answer. */
+  sayOfAllowance?: (ErrorCode | null)[];
+  /** What becomes of each request to read, one after the other. "lost": no answer. Null, and after the last: the real one. */
+  answers?: (ErrorCode | "lost" | "late" | null)[];
+  /** What the made-up AI gets wrong, as packages/server/src/stand-in.ts reads it. */
+  misreads?: {
+    file?: string;
+    page: number;
+    line?: number;
+    field: string;
+    value: string | null;
+    looks?: Look[];
+  }[];
+  secondReader?: "same" | "other";
+  /** AI points at the wrong columns of a PDF. */
+  pointsWrong?: boolean;
   /** The made-up AI does not know these pages, or knows them by another name. */
   file?: string;
   /** Everything that was asked of the phone, for the tests. */
@@ -47,7 +73,13 @@ declare global {
 }
 
 /** As packages/server/src/stand-in.ts reads it. */
-type Label = { file?: string; page?: number; half?: 1 | 2; say?: ErrorCode };
+type Label = Pick<Forced, "misreads" | "secondReader" | "pointsWrong"> & {
+  file?: string;
+  page?: number;
+  half?: 1 | 2;
+  say?: ErrorCode;
+  parts?: SentPage["parts"];
+};
 
 const forced = () => window.forced ?? {};
 const log = (line: string) => (window.forced ??= {}).log?.push(line);
@@ -64,6 +96,9 @@ function numberOf({ file, at }: SentPage) {
 }
 
 let sending: SentPage | undefined;
+
+if (typeof window !== "undefined" && window.forced?.route)
+  ladderSettings.route = window.forced.route;
 
 Object.assign(browserPhone, {
   lacks: () => forced().lacks ?? real.lacks(),
@@ -172,24 +207,61 @@ Object.assign(browserPhone, {
   },
 } satisfies Partial<typeof browserPhone>);
 
+/**
+ * The next of a list of answers. A reload sets window.forced once more, so how many are used up is kept outside it.
+ * change() in e2e/bills.ts begins again.
+ */
+function next<T>(name: "answers" | "sayOfAllowance", list: T[] = []) {
+  if (!list.length) return undefined;
+  const place = `forced ${name}`;
+  const used = Number(sessionStorage.getItem(place));
+  sessionStorage.setItem(place, String(used + 1));
+  return list[used];
+}
+
 /** The label that tells the made-up server which made-up page it gets. */
 const realFetch = window.fetch;
 window.fetch = (address, options) => {
   if (typeof address !== "string" || !address.startsWith("/api/v1/"))
     return realFetch(address, options);
-  const { say, file } = forced();
-  const label: Label = {};
+  const { say, sayOfLooks, sayOfAllowance, answers, file } = forced();
+  const { misreads, secondReader, pointsWrong } = forced();
+  const label: Label = { misreads, secondReader, pointsWrong };
+  const { look } = JSON.parse(String(options?.body ?? "{}")) as { look?: Look };
   if (sending) {
     const { file: place, at } = sending;
     const { files } = check.getState();
     label.file = file ?? files.find((one) => one.place === place)?.name;
     label.page = at;
     label.half = sending.half;
+    label.parts = sending.parts;
     if (typeof say === "object") label.say = say[numberOf(sending)];
   }
   if (typeof say === "string") label.say = say;
-  return realFetch(address, {
+  if (sayOfLooks && (look === "check" || look === "again"))
+    label.say = sayOfLooks;
+  const refused =
+    address.endsWith("/allowance") && next("sayOfAllowance", sayOfAllowance);
+  if (refused) label.say = refused;
+  const answer = look && next("answers", answers);
+  if (answer === "late") return never();
+  if (answer && answer !== "lost") label.say = answer;
+  const reply = realFetch(address, {
     ...options,
     headers: { ...options?.headers, "x-made-up": JSON.stringify(label) },
   });
+  // The app never sends a bad request, so the test planned something that cannot be. "weberror" makes it fail.
+  void reply.then(
+    ({ status }) => {
+      if (status === 400 && !label.say)
+        reportError(
+          new Error("The made-up server says: a mistake of the test"),
+        );
+    },
+    () => {},
+  );
+  // It has reached the server, and only its answer is lost.
+  return answer === "lost"
+    ? reply.then(() => Promise.reject(new TypeError("no connection")))
+    : reply;
 };

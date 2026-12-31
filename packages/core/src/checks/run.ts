@@ -1,5 +1,6 @@
 import type { Category } from "../categories";
 import words from "../data/words.json" with { type: "json" };
+import type { Mark } from "../reading";
 import { registry } from "./registry";
 import { rulesFile } from "./rules";
 import { cannot } from "./shared";
@@ -55,36 +56,27 @@ function toFinding(
   rule: Rule,
   version: number,
   lines: Map<string, CheckLine>,
-  raws: Raw[],
+  raw: Raw,
 ): Finding {
-  const ids = [...new Set(raws.flatMap(({ lineIds }) => lineIds))];
-  const of = ids
+  const { group, atStakePaise, perLine, template, values, lineIds } = raw;
+  const of = [...new Set(lineIds)]
     .map((id) => lines.get(id)!)
     .sort((a, b) => a.page - b.page || a.at - b.at);
-  const perLine: Record<string, number> = {};
-  for (const raw of raws)
-    for (const [id, paise] of Object.entries(raw.perLine))
-      perLine[id] = Math.max(perLine[id] ?? 0, paise);
   const soft =
-    raws.some(({ soft }) => soft) ||
-    restsOnCorrection(rule.checkId, of, [...lines.values()]);
+    !!raw.soft || restsOnCorrection(rule.checkId, of, [...lines.values()]);
   return {
-    key: `${rule.checkId} ${raws[0]!.group}`,
+    key: `${rule.checkId} ${group}`,
     checkId: rule.checkId,
     class: soft ? "worth_asking" : rule.class,
     lineIds: of.map(({ id }) => id),
     places: of.map(({ page, serial, at }) => ({ page, serial, at })),
-    atStakePaise: raws.reduce((sum, { atStakePaise }) => sum + atStakePaise, 0),
+    atStakePaise,
     perLine,
     complex: of.some(
       ({ category, text }) =>
         complexGroups.includes(category) || complexWord.test(text),
     ),
-    cases: raws.map(({ template, values, lineIds }) => ({
-      template,
-      values,
-      lineIds,
-    })),
+    cases: [{ template, values, lineIds }],
     rulesVersion: version,
   };
 }
@@ -93,11 +85,25 @@ function toFinding(
  * What a mark is kept under. The key of a point can hold the name of its item, which the family can set right, so it
  * is also kept under the lines of the point.
  */
-export const markKeys = ({ key, checkId, lineIds }: Finding) =>
-  lineIds.length ? [key, `${checkId}@${lineIds.join(",")}`] : [key];
+export const markKeys = ({ key, checkId, lineIds, rowIds }: Finding) =>
+  lineIds.length ? [key, `${checkId}@${(rowIds ?? lineIds).join(",")}`] : [key];
+
+/** The marks without those kept under a row of this page. After a new photo of it, another row can be in its place. */
+export const marksWithoutPage = (
+  marks: Record<string, Mark>,
+  page: number,
+): Record<string, Mark> =>
+  Object.fromEntries(
+    Object.entries(marks).filter(
+      ([key]) =>
+        !(key.split("@")[1] ?? "")
+          .split(",")
+          .some((id) => id.startsWith(`${page}.`)),
+    ),
+  );
 
 /** "Likely error" first, then the larger amount, then the order on the bill. */
-function inOrder(a: Finding, b: Finding) {
+export function inOrder(a: Finding, b: Finding) {
   const [one, two] = [a, b].map(
     ({ places }) => places[0] ?? { page: Infinity, at: 0 },
   );
@@ -109,8 +115,49 @@ function inOrder(a: Finding, b: Finding) {
   );
 }
 
+/** The points of one check about one item or section are shown as one, with a sentence for each case. */
+export function inGroups(findings: Finding[]): Finding[] {
+  const groups = new Map<string, Finding[]>();
+  for (const finding of findings)
+    groups.set(finding.key, [...(groups.get(finding.key) ?? []), finding]);
+  return [...groups.values()].map((all): Finding => {
+    if (all.length === 1) return all[0]!;
+    const perLine: Record<string, number> = {};
+    for (const one of all)
+      for (const [id, paise] of Object.entries(one.perLine))
+        perLine[id] = Math.max(perLine[id] ?? 0, paise);
+    const places = new Map(
+      all.flatMap(({ lineIds, places }) =>
+        lineIds.map((id, i) => [id, places[i]!] as const),
+      ),
+    );
+    const of = [...places].sort(
+      ([, a], [, b]) => a.page - b.page || a.at - b.at,
+    );
+    return {
+      ...all[0]!,
+      // A group is worded like its weakest case.
+      class: all.some((one) => one.class === "worth_asking")
+        ? "worth_asking"
+        : "likely_error",
+      lineIds: of.map(([id]) => id),
+      places: of.map(([, place]) => place),
+      atStakePaise: all.reduce((sum, one) => sum + one.atStakePaise, 0),
+      perLine,
+      complex: all.some(({ complex }) => complex),
+      cases: all.flatMap(({ cases }) => cases),
+    };
+  });
+}
+
 /** Runs every check. The same bill and rules always give the same findings. */
-export function runChecks(
+export function runChecks(...what: Parameters<typeof runEach>): Checked {
+  const { findings, notRun } = runEach(...what);
+  return { findings: inGroups(findings).sort(inOrder), notRun };
+}
+
+/** The same, with each case as a point of its own. */
+export function runEach(
   bill: CheckBill,
   { version, rules }: RulesFile = rulesFile,
   checks: Partial<Record<CheckId, Check>> = registry,
@@ -134,16 +181,13 @@ export function runChecks(
     const result = bill.repeatedPages
       ? cannot("repeated_page")
       : check(bill, rule);
-    const groups = new Map<string, Raw[]>();
     for (const raw of result.found)
-      groups.set(raw.group, [...(groups.get(raw.group) ?? []), raw]);
-    for (const raws of groups.values())
-      findings.push(toFinding(rule, version, lines, raws));
+      findings.push(toFinding(rule, version, lines, raw));
     notRun.push(
       ...result.notRun.map((one) => ({ ...one, checkId: rule.checkId })),
     );
   }
-  return { findings: findings.sort(inOrder), notRun };
+  return { findings, notRun };
 }
 
 /**

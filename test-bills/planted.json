@@ -1,0 +1,196 @@
+{
+  "about": "Misreads planted in the saved readings of made-up photo bills. The bill itself is not changed, so its answer key counts. 'phone' is what the two readers of the phone get wrong: the text they give instead, or null if they miss it. 'ai' is what AI gets wrong, in the looks named, or in all. 'expect' says what must become of the row. Never change an expectation to make a test pass.",
+  "cases": [
+    {
+      "id": "amount-one-reader",
+      "of": "bill-004",
+      "why": "One reader misreads an amount. AI settles it.",
+      "phone": [{ "line": 129, "field": "amount", "tesseract": "53.50" }],
+      "ai": [],
+      "expect": {
+        "settled": [{ "line": 129, "field": "amount", "value": 5850 }],
+        "unconfirmed": []
+      }
+    },
+    {
+      "id": "amount-both-readers",
+      "of": "bill-004",
+      "why": "Both readers make the same mistake. The printed total shows it.",
+      "phone": [
+        {
+          "line": 129,
+          "field": "amount",
+          "paddle": "53.50",
+          "tesseract": "53.50"
+        }
+      ],
+      "ai": [],
+      "expect": {
+        "changed": [
+          { "line": 129, "field": "amount", "value": 5850, "readAs": 5350 }
+        ],
+        "settled": [{ "line": 129, "field": "amount", "value": 5850 }],
+        "unconfirmed": []
+      }
+    },
+    {
+      "id": "amount-too-high-both-readers",
+      "of": "bill-004",
+      "why": "The same, and too high: without the total it would look like a billing error.",
+      "phone": [
+        {
+          "line": 129,
+          "field": "amount",
+          "paddle": "88.50",
+          "tesseract": "88.50"
+        }
+      ],
+      "ai": [],
+      "expect": {
+        "changed": [
+          { "line": 129, "field": "amount", "value": 5850, "readAs": 8850 }
+        ],
+        "settled": [{ "line": 129, "field": "amount", "value": 5850 }],
+        "unconfirmed": []
+      }
+    },
+    {
+      "id": "two-amounts-both-readers",
+      "of": "bill-004",
+      "why": "Two amounts of one group are too high in both readings, so no money rule can tell which. AI looks once more, and reads them right.",
+      "phone": [
+        {
+          "line": 129,
+          "field": "amount",
+          "paddle": "88.50",
+          "tesseract": "88.50"
+        },
+        {
+          "line": 149,
+          "field": "amount",
+          "paddle": "68.50",
+          "tesseract": "68.50"
+        }
+      ],
+      "ai": [],
+      "expect": {
+        "unconfirmed": [
+          { "check": "CAL-01", "line": 129 },
+          { "check": "CAL-01", "line": 149 }
+        ]
+      }
+    },
+    {
+      "id": "quantity-both-readers",
+      "of": "bill-004",
+      "why": "Both readers misread a quantity. One digit would explain it, so it is no point.",
+      "phone": [
+        { "line": 129, "field": "qty", "paddle": "3", "tesseract": "3" }
+      ],
+      "ai": [],
+      "expect": { "unconfirmed": [{ "check": "CAL-01", "line": 129 }] }
+    },
+    {
+      "id": "rate-both-readers",
+      "of": "bill-004",
+      "why": "The same for a rate.",
+      "phone": [
+        {
+          "line": 129,
+          "field": "rate",
+          "paddle": "11.10",
+          "tesseract": "11.10"
+        }
+      ],
+      "ai": [],
+      "expect": { "unconfirmed": [{ "check": "CAL-01", "line": 129 }] }
+    },
+    {
+      "id": "mrp-one-reader-low",
+      "of": "bill-004",
+      "why": "One reader sees an MRP below the rate. AI settles it.",
+      "phone": [{ "line": 129, "field": "mrp", "tesseract": "11.04" }],
+      "ai": [],
+      "expect": {
+        "settled": [{ "line": 129, "field": "mrp", "value": 1404 }],
+        "unconfirmed": []
+      }
+    },
+    {
+      "id": "mrp-all-differ",
+      "of": "bill-004",
+      "why": "Three readings of an MRP, all different, and one is below the rate.",
+      "phone": [{ "line": 129, "field": "mrp", "tesseract": "11.04" }],
+      "ai": [{ "line": 129, "field": "mrp", "value": "14.09" }],
+      "expect": { "unconfirmed": [{ "check": "CON-04", "line": 129 }] }
+    },
+    {
+      "id": "ai-repeats-a-reader",
+      "of": "bill-004",
+      "why": "AI makes the same mistake as one reader. The printed total still shows it.",
+      "phone": [{ "line": 129, "field": "amount", "tesseract": "53.50" }],
+      "ai": [{ "line": 129, "field": "amount", "value": "53.50" }],
+      "expect": {
+        "changed": [
+          { "line": 129, "field": "amount", "value": 5850, "readAs": 5350 }
+        ],
+        "settled": [{ "line": 129, "field": "amount", "value": 5850 }],
+        "unconfirmed": []
+      }
+    },
+    {
+      "id": "all-three-differ",
+      "of": "bill-012",
+      "why": "Three readings of an amount, all different. One multiplies, and the printed total supports it.",
+      "phone": [{ "line": 172, "field": "amount", "tesseract": "53.50" }],
+      "ai": [{ "line": 172, "field": "amount", "value": "56.50" }],
+      "expect": {
+        "settled": [{ "line": 172, "field": "amount", "value": 5850 }],
+        "unconfirmed": []
+      }
+    },
+    {
+      "id": "real-error-one-reader",
+      "of": "bill-036",
+      "why": "The bill charges too much on this line. One reader sees the figure that would be right. The error must still be told.",
+      "phone": [{ "line": 159, "field": "amount", "tesseract": "354.00" }],
+      "ai": [],
+      "expect": {
+        "settled": [{ "line": 159, "field": "amount", "value": 36400 }],
+        "points": [{ "check": "CAL-01", "line": 159 }]
+      }
+    },
+    {
+      "id": "subtotal-both-readers",
+      "of": "bill-004",
+      "why": "Both readers misread a subtotal. The total of the bill shows it.",
+      "phone": [{ "total": "Consumables", "digit": 2, "both": true }],
+      "ai": [],
+      "expect": { "changedTotals": ["subtotal"], "unconfirmed": [] }
+    },
+    {
+      "id": "gross-both-readers",
+      "of": "bill-010",
+      "why": "Both readers misread the total of the bill. What has to be paid shows it.",
+      "phone": [{ "total": "gross", "digit": 2, "both": true }],
+      "ai": [],
+      "expect": { "changedTotals": ["gross"], "unconfirmed": [] }
+    },
+    {
+      "id": "two-misreads-that-cancel",
+      "of": "bill-012",
+      "why": "One reader reads one amount 10 too high and another 10 too low, and the other reader has neither. The known risk that is left: the total fits.",
+      "phone": [
+        {
+          "line": 172,
+          "field": "amount",
+          "paddle": "68.50",
+          "tesseract": null
+        },
+        { "line": 193, "field": "amount", "paddle": "48.50", "tesseract": null }
+      ],
+      "ai": [],
+      "expect": { "risk": true }
+    }
+  ]
+}

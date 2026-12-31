@@ -66,9 +66,17 @@ const keyFolders = {
   "60": "answers",
   more: "more-answers",
   checks: "checks-answers",
+  photos: "photo-answers",
 };
 
-/** What each bill holds. "60" are the first bills, "more" the harder ones, and "checks" those for the checks. */
+/** What the paper of some bills does not show, although their key has it. */
+const notPrinted: Record<string, string[] | string> = JSON.parse(
+  readFileSync(join(folder, "not-printed.json"), "utf8"),
+);
+export const isPrinted = ({ bill }: Answers, field: string) =>
+  !notPrinted[bill]?.includes(field);
+
+/** What each bill holds. "60" are the first bills, "more" the harder ones, "checks" those for the checks, and "photos" more photos. */
 export function answers(set: keyof typeof keyFolders = "60"): Answers[] {
   const keys = join(folder, keyFolders[set]);
   return readdirSync(keys)
@@ -77,11 +85,13 @@ export function answers(set: keyof typeof keyFolders = "60"): Answers[] {
 }
 
 export const answer = (name: string) =>
-  [...answers("60"), ...answers("more")].find(({ bill }) => bill === name)!;
+  [...answers("60"), ...answers("more"), ...answers("photos")].find(
+    ({ bill }) => bill === name,
+  )!;
 
 /** Where a made-up file is. Fails with the command to run if the bills have not been made. */
 export function billPath(name: string) {
-  for (const set of ["bills", "more", "checks"]) {
+  for (const set of ["bills", "more", "checks", "photos"]) {
     const path = join(folder, set, name);
     if (existsSync(path)) return path;
   }

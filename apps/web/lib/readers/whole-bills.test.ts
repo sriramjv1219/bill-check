@@ -22,7 +22,10 @@ import { readPdfText } from "./pdf-text";
 
 type Known = { key: Answers; pages: PageRecord[]; bill: Bill };
 const known = new Map<string, Known>();
-const saved = loadReadings().pages;
+const saved = new Map([
+  ...loadReadings().pages,
+  ...loadReadings("photos").pages,
+]);
 const ok = { ok: true, why: null };
 
 async function pagesOf(key: Answers): Promise<PageRecord[]> {
@@ -66,7 +69,11 @@ async function pagesOf(key: Answers): Promise<PageRecord[]> {
 }
 
 beforeAll(async () => {
-  for (const key of [...answers("60"), ...answers("more")]) {
+  for (const key of [
+    ...answers("60"),
+    ...answers("more"),
+    ...answers("photos"),
+  ]) {
     const pages = await pagesOf(key);
     const bill = toBill(newBill("test"), pages, items);
     known.set(key.bill, { key, pages, bill });

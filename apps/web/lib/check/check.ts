@@ -5,6 +5,7 @@ import {
   type BillRecord,
   type LineEdit,
   type Mark,
+  marksWithoutPage,
   withEdit,
 } from "@bill-check/core";
 import {
@@ -65,6 +66,8 @@ export type State = {
   files: BillFile[];
   /** What was read so far, from "Read my bill" on. */
   reading: ReadingView | null;
+  /** The bill is being read, or its doubtful rows are, also in the moment between two steps. */
+  busy: boolean;
   /** The list that names the items of a bill. It is loaded only when a bill is read. */
   items: Items | null;
   /** The family is changing the hospital or the dates. */
@@ -93,6 +96,7 @@ export const opening: State = {
   notice: null,
   files: [],
   reading: null,
+  busy: false,
   items: null,
   correcting: false,
   adding: false,
@@ -226,6 +230,10 @@ export function createCheck(vault: Vault, browser: Browser) {
       return keep(toSave({ screen: screen as SavedScreen, answers, bill }));
     },
     ask: (name, wrong) => askPassword(name, wrong),
+    items: async () => {
+      await getItems();
+      return state.items!;
+    },
     opened: () => {
       if (state.asking) set({ asking: null });
     },
@@ -512,11 +520,19 @@ export function createCheck(vault: Vault, browser: Browser) {
     set({ items });
   };
 
+  /** Has the doubtful parts looked at once more, while the family sees the first look. */
+  const lookAgain = async () => {
+    const mine = visit;
+    const outcome = await reading.run(undefined, "looks");
+    if (mine === visit && !left && outcome !== null)
+      set({ reading: { ...state.reading!, now: null } });
+  };
+
   /** Reads what is left of the bill, then shows the result. */
   const read = async (byItself = false) => {
     if (reading.isRunning() || !state.reading) return;
     const mine = visit;
-    set({ problem: null });
+    set({ problem: null, busy: true });
     // A result that is open already can be shown while the rest is read. If this fails, it is tried again below.
     getItems().catch(() => {});
     try {
@@ -529,12 +545,22 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (mine !== visit || left) return;
       set({ reading: { ...state.reading!, now: null } });
       await showResult();
+      // A family that went on to the bill check is not taken back by itself.
+      if (
+        mine === visit &&
+        !left &&
+        state.screen === "first_look" &&
+        !state.reading!.bill.firstLookLeft
+      )
+        await lookAgain();
     } catch (error) {
       if (mine !== visit || left) return;
       set({ asking: null, reading: { ...state.reading!, now: null } });
       if (error instanceof Gone) await reportGone();
       else if (error instanceof Updated) set({ updated: true });
       else set({ problem: { field: "failed" } });
+    } finally {
+      if (mine === visit && !left) set({ busy: false });
     }
   };
 
@@ -779,11 +805,14 @@ export function createCheck(vault: Vault, browser: Browser) {
 
     /** "Try again", after AI or the phone could not go on. */
     tryAgain: () =>
-      readAfter(() => {
+      readAfter(async () => {
+        const looks = await reading.forgetFailed();
         const { deviceUnfit } = state.reading!.bill;
         // A download that failed can work now. What this phone lacks does not change.
         const again = deviceUnfit === "load_failed";
         return changeBill({
+          ...looks,
+          firstLookLeft: false,
           noHelp: null,
           deviceUnfit: again ? null : deviceUnfit,
         });
@@ -829,7 +858,12 @@ export function createCheck(vault: Vault, browser: Browser) {
     },
 
     /** "Read the remaining pages". */
-    readRest: () => readAfter(() => reading.takeRest()),
+    readRest: () =>
+      readAfter(async () => {
+        await reading.takeRest();
+        // Their doubtful rows are looked at again too.
+        await changeBill({ firstLookLeft: false });
+      }),
 
     /** "Continue without page 4". The question comes again for the next page that is hard to read. */
     continueWithout: (page: number) => readAfter(() => reading.leaveOut(page)),
@@ -848,12 +882,35 @@ export function createCheck(vault: Vault, browser: Browser) {
         return;
       await readAfter(async () => {
         const view = await reading.begin();
+        const { marks } = view.bill;
         set({ reading: view });
+        // Saved, so that a reload goes on with the first look too.
+        await changeBill(marks ? { marks: marksWithoutPage(marks, page) } : {});
         // The newest photo of a page counts, so one that cannot be erased does no harm.
         await removeFiles(before).catch(() => {});
         if (state.screen !== "first_look")
           await saveAndOpen("reading", state.answers, vault.save, "failed");
       });
+    },
+
+    /** "See the bill check". The first look comes back only with a new reading. */
+    async leaveFirstLook() {
+      const { screen, reading: view } = state;
+      if (saving || changing || left || screen !== "first_look" || view?.now)
+        return;
+      const mine = visit;
+      const next = { firstLookLeft: true };
+      saving = true;
+      try {
+        await changeBill(next);
+      } catch (error) {
+        if (mine !== visit || left) return;
+        if (error instanceof Gone) return await reportGone();
+        // A phone that is full keeps nobody from the result. After a reload it only opens at the first look.
+        set({ reading: { ...view!, bill: { ...view!.bill, ...next } } });
+      } finally {
+        saving = false;
+      }
     },
 
     /** "Change the hospital or dates". Not while the bill is read, because that saves the bill too. */
