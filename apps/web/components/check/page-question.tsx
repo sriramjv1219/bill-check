@@ -2,15 +2,13 @@
 
 import {
   day,
-  openQuestion,
   rupees,
-  say,
-  wording,
   type Items,
   type OneBill,
   type PageQuestion as Question,
   type Place,
 } from "@bill-check/core";
+import { openQuestion, pageProblems, sayPages } from "@bill-check/core/pages";
 import type { ReactNode } from "react";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -24,7 +22,7 @@ import { check, useCheck } from "./use-check";
 // F4: one question about the pages at a time. Which one is open is worked out from what is saved, so it is the same
 // after a reload. No question asks about a figure.
 
-const text = wording.pageProblems;
+const text = pageProblems;
 
 /** The small picture of a photo, or the mark of a PDF. */
 function Thumb({ place }: { place: Place }) {
@@ -88,7 +86,7 @@ function BillChoice({
     >
       {hospital && <span className="font-bold">{hospital}</span>}
       {about && <span>{about}</span>}
-      <span>{say.pageList(...numbers)}</span>
+      <span>{sayPages.pageList(...numbers)}</span>
     </Button>
   );
 }
@@ -123,25 +121,25 @@ function Missing({
   const { printedPages, of, before, after, rows } = question;
   const several = printedPages.length > 1;
   let seen: string | null = null;
-  if (rows) seen = say.rowsGo(rows.last, rows.next);
+  if (rows) seen = sayPages.rowsGo(rows.last, rows.next);
   else if (before?.printed && after?.printed)
-    seen = say.billSaysNext(before.printed, of, after.printed);
+    seen = sayPages.billSaysNext(before.printed, of, after.printed);
   else if (after?.printed)
-    seen = say.billSaysFirst(after.printed, of, ...printedPages);
+    seen = sayPages.billSaysFirst(after.printed, of, ...printedPages);
   else if (before?.printed && of !== null)
-    seen = say.billSaysLast(before.printed, of);
+    seen = sayPages.billSaysLast(before.printed, of);
   return (
     <Frame
       id={`missing ${printedPages.join()} ${before?.number}`}
       heading={
         rows
-          ? say.missingAfter(before!.number)
-          : say.seemsMissing(...printedPages)
+          ? sayPages.missingAfter(before!.number)
+          : sayPages.seemsMissing(...printedPages)
       }
       actions={
         <>
           <Button size="touch" onClick={addPages}>
-            {rows ? text.addThePage : say.addPages(...printedPages)}
+            {rows ? text.addThePage : sayPages.addPages(...printedPages)}
           </Button>
           <Other
             label={several ? text.noPages : text.noPage}
@@ -230,7 +228,7 @@ export function PageQuestion({
       return (
         <Frame
           id={`same ${first} ${second}`}
-          heading={say.looksTheSame(first, second)}
+          heading={sayPages.looksTheSame(first, second)}
           actions={
             <Other
               label={text.different}
@@ -243,7 +241,7 @@ export function PageQuestion({
           <p>{text.whichToKeep}</p>
           <Pair
             pages={question.pages}
-            label={(which) => say.keepPage(question.numbers[which])}
+            label={(which) => sayPages.keepPage(question.numbers[which])}
             onChoose={(keep) =>
               void check.answerPages({ ask: "same_page", keep })
             }
@@ -260,11 +258,39 @@ export function PageQuestion({
           <Pair
             pages={question.pages}
             label={() => text.thisOne}
-            name={(which) => say.pageFirst(question.numbers[which])}
+            name={(which) => sayPages.pageFirst(question.numbers[which])}
             onChoose={(first) =>
               void check.answerPages({ ask: "order", first })
             }
           />
+        </Frame>
+      );
+    case "every_page":
+      return (
+        <Frame
+          id="every_page"
+          heading={text.everyPage}
+          actions={
+            <>
+              <Button
+                size="touch"
+                onClick={() =>
+                  void check.answerPages({ ask: "every_page", answer: "yes" })
+                }
+              >
+                {text.yes}
+              </Button>
+              <Other label={text.no} onClick={addPages} />
+              <Other
+                label={text.notSure}
+                onClick={() =>
+                  check.answerPages({ ask: "every_page", answer: "not_sure" })
+                }
+              />
+            </>
+          }
+        >
+          <p>{text.totalHigher}</p>
         </Frame>
       );
     case "summary_bill":
@@ -292,7 +318,7 @@ export function PageQuestion({
       return (
         <Frame
           id={`not_bill ${question.number}`}
-          heading={say.notABill(question.number)}
+          heading={sayPages.notABill(question.number)}
           actions={
             <>
               <Button
@@ -301,7 +327,7 @@ export function PageQuestion({
                   void check.answerPages({ ask: "not_bill", remove: true })
                 }
               >
-                {say.removePage(question.number)}
+                {sayPages.removePage(question.number)}
               </Button>
               <Other
                 label={text.keepIt}

@@ -1,0 +1,480 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { checkScreen, runChecks, toCheckBill } from "@bill-check/core";
+import { pageProblems, sayPages } from "@bill-check/core/pages";
+import { pageOf, type Cells } from "@bill-check/core/made-up-page";
+import { opening, type State } from "@/lib/check/check";
+import {
+  aiIsOff,
+  noText,
+  openAgain,
+  readingCheck,
+  wholePhoto,
+} from "@/lib/check/made-up-check";
+import { ofAi, part, says } from "@/lib/check/made-up-reading";
+import { madeUpPdf } from "@/lib/check/memory";
+import { CheckScreens } from "./screens";
+
+// F4 S55 to S63: each question about the pages, what each answer does, and a reload, on a made-up phone.
+// F4 Q4, Q6, Q7, Q9, Q12, Q15: assumed. The tests here depend on those choices.
+
+let state: State = opening;
+vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
+afterEach(() => void (state = opening));
+
+const render = (now: State) => {
+  state = now;
+  return renderToStaticMarkup(<CheckScreens />)
+    .replace(/<[^>]+>/g, "|")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"')
+    .replace(/\|+/g, "|");
+};
+
+const headings: Cells = {
+  no: "#",
+  name: "Particulars",
+  qty: "Qty",
+  rate: "Rate",
+  amount: "Amount",
+};
+const names = [
+  "Gauze Swab",
+  "Urine Bag",
+  "Cotton Roll",
+  "Face Mask",
+  "Bandage",
+];
+/** A row that costs ten rupees times its number, so that no two pages are alike by chance. */
+const row = (no: number): Cells => ({
+  no: String(no),
+  name: `${names[no % 5]} ${String.fromCharCode(64 + no)}`,
+  qty: "1",
+  rate: `${10 * no}.00`,
+  amount: `${10 * no}.00`,
+});
+const rows = (...numbers: number[]) => numbers.map(row);
+const total = (rupees: number) => ({
+  name: "Gross Total",
+  amount: `${rupees}.00`,
+});
+
+type Sheet = (Cells | string)[];
+
+/** A check with one photo for each sheet, read by the phone, with the first screen after the reading. */
+async function reading(...sheets: Sheet[]) {
+  return readingWith({}, ...sheets);
+}
+async function readingWith(
+  plan: Parameters<typeof readingCheck>[1],
+  ...sheets: Sheet[]
+) {
+  const files = sheets.map((_, i) => wholePhoto(`sheet${i + 1}.jpg`));
+  const opened = await readingCheck(files, {
+    ...plan,
+    sees: (_, picture) =>
+      pageOf(sheets[Number(/sheet(\d+)/.exec(picture)![1]) - 1]!),
+  });
+  await opened.check.read();
+  return opened;
+}
+type Opened = Awaited<ReturnType<typeof reading>>;
+
+/** The question on the screen. It asks about pages, never about a figure (S55.8). */
+function asked({ state: now }: Pick<Opened, "state">) {
+  expect(now().screen).toBe("page_question");
+  const shown = render(now());
+  expect(shown).not.toMatch(
+    /!|please check|check (this|the) (figure|amount|row|line)/i,
+  );
+  return shown;
+}
+const pagesOf = ({ state: now }: Opened) =>
+  now().reading!.pages.map(({ file }) => file);
+
+const twoBills = [
+  ["Bill No: IP-1000", headings, ...rows(1, 2)],
+  ["Bill No: IP-2222", headings, ...rows(3, 4), total(70)],
+];
+
+describe("two bills", () => {
+  test("S55.2 S56.2 S55.8 S55.9 it is asked before the first look", async () => {
+    const opened = await reading(...twoBills);
+    const shown = asked(opened);
+    expect(shown).toContain(pageProblems.twoBills);
+    expect(shown).toContain(pageProblems.oneAtATime);
+    expect(shown).toContain(pageProblems.oneBill);
+  });
+
+  test("S56.3 S55.6 S55.7 the other bill leaves, and no request carries it or a bill number", async () => {
+    const opened = await reading(...twoBills);
+    const before = opened.sent.length;
+    await opened.check.answerPages({ ask: "two_bills", choose: 1 });
+    expect(opened.state().screen).toBe("first_look");
+    expect(pagesOf(opened)).toHaveLength(1);
+    expect(opened.sent.slice(before)).toEqual([]);
+    expect(JSON.stringify(opened.sent)).not.toMatch(/IP-1000|IP-2222/);
+    expect(render(opened.state())).not.toContain("Cotton Roll");
+  });
+
+  test("S55.3 S55.10 the question is there after a reload, and an answered one is not", async () => {
+    const opened = await reading(...twoBills);
+    opened.check.close();
+    const again = await openAgain(opened);
+    // The reading goes on by itself first, and finds that there is nothing left to read.
+    await vi.waitFor(() => expect(again.state().busy).toBe(false));
+    expect(asked(again)).toContain(pageProblems.twoBills);
+    await again.check.answerPages({ ask: "two_bills", choose: "one" });
+    expect(again.state().screen).not.toBe("page_question");
+    again.check.close();
+    const third = await openAgain(opened);
+    await vi.waitFor(() => expect(third.state().busy).toBe(false));
+    expect(third.state().screen).not.toBe("page_question");
+    expect(third.state().reading!.pages).toHaveLength(2);
+  });
+});
+
+describe("one page twice", () => {
+  const sheet = [headings, ...rows(1, 2, 3)];
+
+  test("S57.2 S57.4 asked, with nothing checked until it is answered, and one copy kept", async () => {
+    const opened = await reading(sheet, sheet);
+    const shown = asked(opened);
+    expect(shown).toContain(sayPages.looksTheSame(1, 2));
+    expect(shown).toContain(sayPages.keepPage(2));
+    expect(shown).toContain(pageProblems.different);
+    await opened.check.answerPages({ ask: "same_page", keep: 1 });
+    expect(opened.state().screen).toBe("first_look");
+    expect(pagesOf(opened)).toHaveLength(1);
+  });
+
+  test("S57.2 'They are different pages' keeps both", async () => {
+    const opened = await reading(sheet, sheet);
+    await opened.check.answerPages({ ask: "same_page", keep: "both" });
+    expect(opened.state().screen).toBe("first_look");
+    expect(pagesOf(opened)).toHaveLength(2);
+  });
+});
+
+describe("a missing page", () => {
+  const first = ["Page 1 of 3", headings, ...rows(1, 2)];
+  const third = ["Page 3 of 3", headings, ...rows(10, 11), total(240)];
+
+  test("S58.3 it is named, and a family without it goes on", async () => {
+    const opened = await reading(first, third);
+    const shown = asked(opened);
+    expect(shown).toContain("page 2");
+    expect(shown).toContain(pageProblems.noPage);
+    await opened.check.answerPages({ ask: "missing" });
+    expect(opened.state().screen).toBe("first_look");
+  });
+
+  test("S58.3 'Add page 2' and back leaves the question open", async () => {
+    const opened = await reading(first, third);
+    await opened.check.addMorePages();
+    expect(opened.state().screen).toBe("upload");
+    await opened.check.back();
+    await vi.waitFor(() => expect(opened.state().busy).toBe(false));
+    expect(asked(opened)).toContain(pageProblems.noPage);
+  });
+});
+
+test("S59.1 numbered pages in the wrong order are sorted without a question", async () => {
+  const opened = await reading(
+    ["Page 2 of 2", headings, ...rows(3, 4), total(100)],
+    ["Page 1 of 2", headings, ...rows(1, 2)],
+  );
+  expect(opened.state().screen).toBe("first_look");
+  expect(pagesOf(opened)).toEqual([2, 1]);
+});
+
+describe("a summary bill", () => {
+  const summary: Sheet = [
+    { name: "Particulars", amount: "Amount" },
+    { name: "Pharmacy Charges", amount: "1200.00" },
+    { name: "Laboratory Charges", amount: "800.00" },
+    { name: "Room Charges", amount: "5000.00" },
+    total(7000),
+  ];
+
+  test("S60.2 explained, and 'Continue without it' goes on", async () => {
+    const opened = await reading(summary);
+    const shown = asked(opened);
+    expect(shown).toContain(pageProblems.summaryHeading);
+    expect(shown).toContain(pageProblems.haveItemised);
+    // F4 Q8: no letter is offered before F6.
+    expect(shown).not.toMatch(/letter/i);
+    await opened.check.answerPages({ ask: "summary_bill" });
+    expect(opened.state().screen).not.toBe("page_question");
+  });
+});
+
+describe("a page that is not a bill", () => {
+  const bill = [headings, ...rows(1, 2), total(30)];
+  const letter = [
+    "Dear family, thank you for choosing our hospital for your care.",
+    "Please visit the outpatient clinic again after one week.",
+  ];
+
+  test("S61.1 S61.2 'Keep it' says that the page has nothing to check", async () => {
+    const opened = await reading(bill, letter);
+    const shown = asked(opened);
+    expect(shown).toContain(sayPages.notABill(2));
+    await opened.check.answerPages({ ask: "not_bill", remove: false });
+    expect(opened.state().screen).toBe("first_look");
+    expect(render(opened.state())).toContain(sayPages.pageKept(2));
+    expect(opened.sent).toEqual([]);
+  });
+
+  test("S61.3 S55.6 'Remove page 2' takes it out, and it was never sent", async () => {
+    const opened = await reading(bill, letter);
+    await opened.check.answerPages({ ask: "not_bill", remove: true });
+    expect(opened.state().screen).toBe("first_look");
+    expect(pagesOf(opened)).toHaveLength(1);
+    expect(opened.sent).toEqual([]);
+  });
+
+  test("S55.9 with no bill page left, the pages can be added again", async () => {
+    const opened = await reading(letter);
+    asked(opened);
+    await opened.check.answerPages({ ask: "not_bill", remove: true });
+    expect(opened.state().screen).toBe("upload");
+  });
+});
+
+describe("is every page here", () => {
+  // Without row numbers, nothing shows that this one page is the whole bill.
+  const unnumbered = (cells: Cells): Cells => ({ ...cells, no: "" });
+  const top = {
+    name: "Particulars",
+    qty: "Qty",
+    rate: "Rate",
+    amount: "Amount",
+  };
+  const list = [top, ...rows(1, 2).map(unnumbered)];
+  const short = [...list, total(500)];
+
+  test("S63.1 asked when the total is higher than the rows", async () => {
+    const opened = await readingWith({ replies: aiIsOff }, short);
+    const shown = asked(opened);
+    expect(shown).toContain(pageProblems.everyPage);
+    expect(shown).toContain(pageProblems.totalHigher);
+    expect(shown).toContain(pageProblems.notSure);
+  });
+
+  test("S63.3 'Yes' checks the total, as worth asking", async () => {
+    const opened = await readingWith({ replies: aiIsOff }, short);
+    await opened.check.answerPages({ ask: "every_page", answer: "yes" });
+    expect(opened.state().screen).toBe("first_look");
+    await opened.check.leaveFirstLook();
+    const shown = render(opened.state());
+    expect(shown).toContain("Worth asking");
+    expect(shown).not.toContain("Likely error");
+  });
+
+  test("S63.4 'I am not sure' goes on, and it is not asked again", async () => {
+    const opened = await readingWith({ replies: aiIsOff }, short);
+    await opened.check.answerPages({ ask: "every_page", answer: "not_sure" });
+    await opened.check.leaveFirstLook();
+    expect(opened.state().screen).not.toBe("page_question");
+  });
+
+  test("S63.5 'No, let me add a page' and back leaves it open", async () => {
+    const opened = await readingWith({ replies: aiIsOff }, short);
+    await opened.check.addMorePages();
+    await opened.check.back();
+    await vi.waitFor(() => expect(opened.state().busy).toBe(false));
+    expect(asked(opened)).toContain(pageProblems.everyPage);
+  });
+
+  test("S63.2 not asked when the readers differ on the total", async () => {
+    const page = (rupees: number) => pageOf([...list, total(rupees)]);
+    const opened = await readingCheck([wholePhoto("sheet1.jpg")], {
+      sees: (reader) => page(reader === "tesseract" ? 900 : 500),
+      replies: aiIsOff,
+    });
+    await opened.check.read();
+    expect(opened.state().screen).toBe("first_look");
+    await opened.check.leaveFirstLook();
+    expect(opened.state().screen).not.toBe("page_question");
+  });
+
+  test("S63.6 with a second look to come, it is asked on the way to the bill check", async () => {
+    const swab = (i: number, amount = 2 * i): Cells => ({
+      name: `Gauze Swab ${String.fromCharCode(64 + i)}`,
+      qty: "2",
+      rate: `${i}.00`,
+      amount: `${amount}.00`,
+    });
+    // The second reader has one amount wrong, so that row is looked at again.
+    const page = (second: number) =>
+      pageOf([
+        top,
+        swab(1),
+        swab(2, second),
+        ...[3, 4, 5, 6, 7, 8].map((i) => swab(i)),
+        total(500),
+      ]);
+    const opened = await readingCheck([wholePhoto("sheet1.jpg")], {
+      sees: (reader) => page(reader === "tesseract" ? 94 : 4),
+      replies: says([ofAi(part(1, 8, { serial: null }))]),
+    });
+    await opened.check.read();
+    // Not before the look has ended.
+    expect(opened.state().screen).toBe("first_look");
+    await vi.waitFor(() => expect(opened.state().reading!.now).toBeNull());
+    await opened.check.leaveFirstLook();
+    expect(asked(opened)).toContain(pageProblems.everyPage);
+  });
+
+  test("S63.2 not asked of a bill that adds up", async () => {
+    const opened = await reading([...list, total(30)]);
+    expect(opened.state().screen).toBe("first_look");
+  });
+});
+
+test("S62.1 a page that nobody could read can be left out, and then nothing asks about every page", async () => {
+  const top = { name: "Particulars", amount: "Amount" };
+  const opened = await readingCheck(
+    [wholePhoto("sheet1.jpg"), wholePhoto("sheet2.jpg")],
+    {
+      sees: (_, picture) =>
+        picture.includes("sheet2")
+          ? noText()
+          : pageOf([top, { name: "Gauze", amount: "10.00" }, total(500)]),
+      replies: says(["UNREADABLE"]),
+    },
+  );
+  await opened.check.read();
+  expect(opened.state().screen).toBe("unreadable");
+  expect(render(opened.state())).toContain("Continue without page 2");
+  await opened.check.continueWithout(2);
+  await opened.check.leaveFirstLook();
+  expect(opened.state().screen).not.toBe("page_question");
+});
+
+test("S55.1 a PDF of one bill brings no question", async () => {
+  const { check, state: now } = await readingCheck([
+    madeUpPdf("a.pdf", "2 pages"),
+  ]);
+  await check.read();
+  expect(now().screen).toBe("first_look");
+});
+
+/** "Add more pages", one more photo, "Read my bill". The sheet is read from the list by its number. */
+async function addSheet({ check }: Opened, number: number) {
+  await check.addMorePages();
+  await check.addFiles([wholePhoto(`sheet${number}.jpg`)]);
+  return check.read();
+}
+
+describe("a page added later", () => {
+  // Row 2 is charged twice as much as its quantity and rate say: a point that stays.
+  const wrong = [headings, row(1), { ...row(2), amount: "40.00" }, total(50)];
+  const next = [headings, ...rows(3, 4)];
+  const sheets: Sheet[] = [wrong, next];
+  const startWith = (
+    seen: (number: number) => ReturnType<typeof pageOf> | "hang",
+    plan: Parameters<typeof readingCheck>[1] = {},
+  ) =>
+    readingCheck([wholePhoto("sheet1.jpg")], {
+      ...plan,
+      sees: (_, picture) => seen(Number(/sheet(\d+)/.exec(picture)![1])),
+    });
+  const read = (number: number) => pageOf(sheets[number - 1]!);
+
+  test("S64.1 the first look offers it", async () => {
+    const opened = await startWith(read, { replies: aiIsOff });
+    await opened.check.read();
+    expect(render(opened.state())).toContain(checkScreen.addPages);
+  });
+
+  test("S64.2 S64.3 the new page is read on the phone, and the result stays meanwhile", async () => {
+    const opened = await startWith(
+      (number) => (number === 2 ? "hang" : read(number)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    const before = render(opened.state());
+    void addSheet(opened, 2);
+    await vi.waitFor(() =>
+      expect(opened.state().reading?.now).toMatchObject({ page: 2 }),
+    );
+    expect(opened.state().screen).toBe("first_look");
+    expect(render(opened.state())).toContain("₹50.00");
+    expect(before).toContain("₹50.00");
+    await opened.check.stopReading();
+  });
+
+  test("S64.4 if the new page cannot be read, the points of the other pages stay", async () => {
+    const opened = await startWith(
+      (number) => (number === 2 ? noText() : read(number)),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    const points = () =>
+      toCheckBill(
+        opened.state().reading!.bill,
+        opened.state().reading!.pages,
+        opened.state().items!,
+      );
+    const before = runChecks(points()!).findings.map(({ key }) => key);
+    expect(before).not.toEqual([]);
+    await addSheet(opened, 2);
+    expect(opened.state().screen).toBe("first_look");
+    expect(runChecks(points()!).findings.map(({ key }) => key)).toEqual(before);
+    expect(opened.state().reading!.pages).toHaveLength(2);
+  });
+
+  test("S64.5 'Yes, every page is here' counts as 'I am not sure' after a page is added", async () => {
+    const list = [
+      { name: "Particulars", amount: "Amount" },
+      { name: "Gauze", amount: "10.00" },
+      total(500),
+    ];
+    const more = [
+      { name: "Particulars", amount: "Amount" },
+      { name: "Cotton", amount: "20.00" },
+    ];
+    const opened = await startWith(
+      (number) => pageOf(number === 1 ? list : more),
+      { replies: aiIsOff },
+    );
+    await opened.check.read();
+    await opened.check.answerPages({ ask: "every_page", answer: "yes" });
+    const byWord = () =>
+      toCheckBill(
+        opened.state().reading!.bill,
+        opened.state().reading!.pages,
+        opened.state().items!,
+      )!.pagesByWord;
+    expect(byWord()).toBe(true);
+    await addSheet(opened, 2);
+    expect(byWord()).toBeUndefined();
+    // And it is not asked a second time.
+    expect(opened.state().screen).toBe("first_look");
+  });
+
+  test("S64.5 the answer about a missing page is dropped, and S64.6 a mark stays", async () => {
+    const opened = await reading(
+      ["Page 1 of 3", ...wrong.slice(0, 3)],
+      ["Page 3 of 3", headings, ...rows(10, 11)],
+    );
+    await opened.check.answerPages({ ask: "missing" });
+    await opened.check.mark(["CAL-01@1.1"], "not_pursuing");
+    await opened.check.addMorePages();
+    await opened.check.addFiles([wholePhoto("sheet1.jpg")]);
+    await opened.check.read();
+    const { bill } = opened.state().reading!;
+    expect(bill.answers?.map(({ ask }) => ask)).not.toContain("missing");
+    expect(bill.marks).toHaveProperty(["CAL-01@1.1"]);
+  });
+
+  test("S58.3 back from adding, without a new page, the result is there again", async () => {
+    const opened = await startWith(read, { replies: aiIsOff });
+    await opened.check.read();
+    await opened.check.addMorePages();
+    await opened.check.back();
+    expect(opened.state().screen).toBe("first_look");
+  });
+});

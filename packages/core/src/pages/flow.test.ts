@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { items } from "../items";
 import { newBill, newPage, type BillRecord, type PageRecord } from "../reading";
 import type { ReadPage } from "../schema";
-import { inBill, marksFor, openQuestion, orderFound, replyTo } from "./flow";
+import { inBill, marksFor } from "./apply";
+import { openQuestion, orderFound, replyTo } from "./flow";
 
 /** A page of a PDF with one row of its own, unless said otherwise. */
 function page(at: number, more: Partial<ReadPage> = {}, name = `Item ${at}`) {

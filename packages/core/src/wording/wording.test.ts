@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { say, wording } from ".";
+import { pageProblems, sayPages } from "./pages";
 import { checkScreen, sayCheck } from "./check";
 import { saySecondLook, sayUnconfirmed, secondLook } from "./second-look";
 import { papers, place, points, whoToAsk } from "./points";
@@ -14,11 +15,11 @@ const sentences = (part: unknown): string[] =>
     : Object.values(part as Record<string, unknown>).flatMap(sentences);
 
 test("no sentence contains a blocked word or an exclamation mark", () => {
-  const numbered = Object.values(say).flatMap((say) => [
+  const numbered = Object.values({ ...say, ...sayPages }).flatMap((say) => [
     (say as (n: number) => string)(1),
     (say as (n: number) => string)(2),
   ]);
-  const all = [...sentences(wording), ...numbered];
+  const all = [...sentences(wording), ...sentences(pageProblems), ...numbered];
   expect(all.length).toBeGreaterThan(0);
   // A label for what the hospital printed itself. It promises nothing.
   const printed: string = wording.firstLook.money.refund;

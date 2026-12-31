@@ -27,11 +27,15 @@ const main = routes.flatMap((route) =>
 const at30 = main.filter(({ repeat }) => repeat === 0.3);
 const rows: [string, Omit<Setup, "seeds">][] = [
   ...main.map((one): [string, Omit<Setup, "seeds">] => ["all pages", one]),
-  // F4 asks about missing pages. The answer is "not sure" here.
-  ...at30.map((one): [string, Omit<Setup, "seeds">] => [
-    "one page missing",
-    { ...one, missing: true },
-  ]),
+  // F4 asks about missing pages, with each answer to "Is every page here?".
+  ...at30.flatMap((one) =>
+    (["yes", "not_sure"] as const).map(
+      (everyPage): [string, Omit<Setup, "seeds">] => [
+        "one page missing",
+        { ...one, missing: true, everyPage },
+      ],
+    ),
+  ),
   // Not in the design: AI is misled by the photo where a reader of the phone was.
   ...at30
     .filter(({ route }) => route === "device_first")

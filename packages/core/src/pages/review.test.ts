@@ -255,3 +255,13 @@ describe("second review of stage 3, two bills", () => {
     );
   });
 });
+
+describe("the fix for a 'Bill No' inside the table", () => {
+  test("S56.1 a later page keeps the number at its head, under the columns of the page before", () => {
+    const pages = photos(
+      ["Bill No: IP-1000", headings, row(1), row(2)],
+      ["Bill No: IP-2222", headings, row(3), row(4)],
+    );
+    expect(pageQuestion(pageViews(bill, pages, items))?.ask).toBe("two_bills");
+  });
+});

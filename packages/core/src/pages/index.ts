@@ -32,4 +32,6 @@ export function pageQuestion(
 export { pageViews } from "./views";
 export { sortedPages } from "./order";
 export * from "./types";
+export { pageProblems, sayPages } from "../wording/pages";
+export * from "./apply";
 export * from "./flow";

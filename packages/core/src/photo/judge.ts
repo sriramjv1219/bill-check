@@ -12,7 +12,12 @@ import type { CheckBill, CheckId, Finding, NotRun } from "../checks/types";
 import { toMoney } from "../device-reading/figures";
 import settings from "../data/reading.json" with { type: "json" };
 import type { Items } from "../items";
-import type { BillRecord, LookTarget, PageRecord } from "../reading";
+import {
+  isCounted,
+  type BillRecord,
+  type LookTarget,
+  type PageRecord,
+} from "../reading";
 import type { TotalName } from "../schema";
 import { doubtsOf, type Evidence } from "./evidence";
 import { guard } from "./guard";
@@ -219,6 +224,8 @@ export function judge(
   /** Only the simulation switches it on. */
   photoTestPassed: boolean = settings.photoTestPassed,
 ): Judged | null {
+  // F4 S64.3: an added page that is not read yet is not judged.
+  records = records.filter((page, i) => isCounted(record, page, i + 1));
   const seen = seeBill(record, records, items);
   const run = (pages: SeenPage[] | null): Version | null => {
     const bill = toCheckBill(record, records, items, pages);

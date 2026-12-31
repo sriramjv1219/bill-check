@@ -4,13 +4,16 @@ import {
   ladderSettings,
   runChecks,
   settings,
+  type BillRecord,
   type Finding,
+  type PageRecord,
   type Look,
   type PageText,
   type ReadPage,
   type ReadRow,
   type TotalName,
 } from "@bill-check/core";
+import { openQuestion, replyTo } from "@bill-check/core/pages";
 import { items } from "@bill-check/core/items";
 import { cutOut, toPage } from "@bill-check/server/stand-in";
 import { open } from "@/lib/check/made-up-reading";
@@ -42,8 +45,13 @@ export type Setup = {
   own?: number;
   /** How often AI repeats what a reader of the phone has wrong, as if the photo misled both. */
   withPhone?: number;
-  /** A page was left out. The family says "not sure" when it is asked whether every page is here. */
+  /** A page was left out. The family does not have it. */
   missing?: boolean;
+  /**
+   * F4: what the family says to "Is every page here?". "No, let me add a page" is not here: with the page added it is
+   * the bill with all its pages. Without an answer it is "I am not sure".
+   */
+  everyPage?: "yes" | "not_sure";
   /** Whether "Likely error" is allowed on photos. In the app it is not, until the photo test is passed. */
   likely?: boolean;
   seeds: number;
@@ -346,6 +354,8 @@ export type Tally = {
   /** Figures of a line that are trusted and wrong, of all that are trusted. */
   trusted: number;
   trustedWrong: number;
+  /** F4: bills that were asked about a missing page, about every page, and about anything else. */
+  asked: { missing: number; everyPage: number; other: number };
 };
 export const emptyTally = (): Tally => ({
   bills: 0,
@@ -361,6 +371,7 @@ export const emptyTally = (): Tally => ({
   pages: 0,
   trusted: 0,
   trustedWrong: 0,
+  asked: { missing: 0, everyPage: 0, other: 0 },
 });
 export function add(a: Tally, b: Tally): Tally {
   const sum = (x: unknown, y: unknown): unknown =>
@@ -492,7 +503,8 @@ async function runOne(
   if ((await bill.start()) !== "done") throw new Error("not read");
   await bill.reading.run(undefined, "looks");
 
-  const { bill: record, pages } = bill.view();
+  const { bill: read_, pages } = bill.view();
+  const { record, asked } = answered(read_, pages, setup);
   const judged = judge(record, pages, items)!;
   const full = billOfKey(key);
   const have = new Set(numbers);
@@ -504,7 +516,7 @@ async function runOne(
   );
   const own = new Map(judged.checkBill.lines.map((line) => [line.id, line]));
   const serialOf = (id: string) => own.get(id)?.serial ?? null;
-  const tally = emptyTally();
+  const tally = { ...emptyTally(), asked };
   const shown = new Set<string>();
   for (const finding of judged.findings) {
     const about = aboutOf(finding, serialOf);
@@ -551,6 +563,38 @@ async function runOne(
     looks,
     pages: numbers.length,
   };
+}
+
+/** The bill after the questions about its pages, as a family without the missing page answers them. */
+function answered(bill: BillRecord, pages: PageRecord[], setup: Setup) {
+  const asked = { missing: 0, everyPage: 0, other: 0 };
+  let record = bill;
+  for (;;) {
+    const question = openQuestion(record, pages, items);
+    if (!question) break;
+    const reply =
+      question.ask === "missing"
+        ? ({ ask: "missing" } as const)
+        : question.ask === "every_page"
+          ? ({
+              ask: "every_page",
+              answer: setup.everyPage ?? "not_sure",
+            } as const)
+          : null;
+    asked[
+      question.ask === "missing"
+        ? "missing"
+        : question.ask === "every_page"
+          ? "everyPage"
+          : "other"
+    ] = 1;
+    if (!reply) break;
+    record = {
+      ...record,
+      ...replyTo(record, pages, items, question, reply).bill,
+    };
+  }
+  return { record, asked };
 }
 
 /** On the phone's route only the photo bills, whose photos were read. With AI first all 60, as if each was photos. */

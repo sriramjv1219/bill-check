@@ -1,5 +1,5 @@
 import type { Header, ReadPage } from "../schema";
-import { toDate } from "./figures";
+import { hasPaise, toDate } from "./figures";
 import { median, type Line, type Piece } from "./lines";
 import type { Layout } from "./rows";
 
@@ -167,6 +167,20 @@ const isOtherField = (start: string, rest: string) =>
 const firstTable = ({ lines, tables }: Layout) =>
   Math.min(...tables.map(({ from, heading }) => from - heading), lines.length);
 
+/**
+ * The lines above the items: all before the column headings or the first amount of money. A table that goes on with
+ * the columns of the page before begins at the first line, so it says nothing about where the head of the page ends.
+ */
+function headOf({ lines, tables }: Layout) {
+  const headed = tables.flatMap(({ from, heading }) =>
+    heading > 0 ? [from - heading] : [],
+  );
+  const money = lines.findIndex(({ pieces }) =>
+    pieces.some(({ text }) => hasPaise(text)),
+  );
+  return Math.min(...headed, money < 0 ? lines.length : money);
+}
+
 /** The lines with the dates of the stay and of the bill, each with the line below it if the date stands there. */
 export function stayLines(layout: Layout) {
   const { lines } = layout;
@@ -225,7 +239,7 @@ export function readHeader(
         const fits = !dateFields.includes(field) || justDate(value) !== null;
         if (field === "billNumber") {
           // F4 S56.4: inside the table it can be the number of a pharmacy slip.
-          if (i >= firstTable(layout)) break;
+          if (i >= headOf(layout)) break;
           const number = value && billNumberIn(value);
           if (number) {
             numbers.add(number.toUpperCase().replace(/\s/g, ""));

@@ -1,10 +1,7 @@
 import {
   inBill,
   marksFor,
-  openQuestion,
-  orderFound,
   renumbered,
-  replyTo,
   stayProblem,
   type PageRecord,
   type Reply,
@@ -547,10 +544,10 @@ export function createCheck(vault: Vault, browser: Browser) {
    */
   const showPages = async () => {
     const { bill, pages } = state.reading!;
-    const order = orderFound(bill, pages, state.items!);
+    const order = pageRules!.orderFound(bill, pages, state.items!);
     if (order) await arrange({ order });
     const view = state.reading!;
-    if (!openQuestion(view.bill, view.pages, state.items!)) {
+    if (!pageRules!.openQuestion(view.bill, view.pages, state.items!)) {
       // F4 S55.9: no page of the bill is left, only none or ones that charge nothing.
       if (hasNoBillPage(view))
         return saveAndOpen("upload", state.answers, vault.save, "failed");
@@ -559,12 +556,18 @@ export function createCheck(vault: Vault, browser: Browser) {
     await saveAndOpen("page_question", state.answers, vault.save, "failed");
   };
 
+  /** Loaded with the item list, so it is here wherever the items are. */
+  let pageRules: typeof import("@bill-check/core/pages") | undefined;
+
   /** Without its item list, the result would put some lines in other groups. So it is waited for. */
   const getItems = async () => {
     if (state.items) return;
     const late = wait(itemsLimit).then(() => null);
-    const items = await Promise.race([loadItems(), late]);
+    // F4: the rules for the pages come with it. Every page of the app holds this file, and they are not needed there.
+    const both = Promise.all([loadItems(), import("@bill-check/core/pages")]);
+    const [items, rules] = (await Promise.race([both, late])) ?? [];
     if (!items) throw new Error("the item list did not load");
+    pageRules = rules;
     set({ items });
   };
 
@@ -587,8 +590,15 @@ export function createCheck(vault: Vault, browser: Browser) {
       const outcome = await reading.run({ byItself });
       if (mine !== visit || left || outcome === null) return;
       set({ asking: null });
-      // Otherwise the family is asked something, on the same screen.
-      if (outcome !== "done") return;
+      // Otherwise the family is asked something, on the screen that shows the reading.
+      if (outcome !== "done") {
+        if (
+          state.screen === "first_look" &&
+          state.reading.now?.stage === "download"
+        )
+          await saveAndOpen("reading", state.answers, vault.save, "failed");
+        return;
+      }
       await getItems();
       if (mine !== visit || left) return;
       set({ reading: { ...state.reading!, now: null } });
@@ -833,6 +843,8 @@ export function createCheck(vault: Vault, browser: Browser) {
       if (saving || removing || left || !begun || state.adding) return;
       if (!state.files.length) return;
       const mine = visit;
+      // F4 S64.3: the result of the pages that were read stays on the screen while the new ones are read.
+      const had = !!state.reading && isAnyRead(state.reading);
       let view: ReadingView;
       saving = true; // a second tap, or a page that is removed now, would not fit what is being saved
       try {
@@ -845,10 +857,11 @@ export function createCheck(vault: Vault, browser: Browser) {
         saving = false;
       }
       if (mine !== visit || left) return;
-      await saveAndOpen("reading", state.answers, vault.save, "failed", {
+      const screen = had ? "first_look" : "reading";
+      await saveAndOpen(screen, state.answers, vault.save, "failed", {
         reading: view,
       });
-      if (mine === visit && state.screen === "reading") await read();
+      if (mine === visit && state.screen === screen) await read();
     },
 
     /** "Try again", after AI or the phone could not go on. */
@@ -918,9 +931,15 @@ export function createCheck(vault: Vault, browser: Browser) {
       readAfter(async () => {
         const { bill, pages } = state.reading!;
         const items = state.items!;
-        const question = openQuestion(bill, pages, items);
+        const question = pageRules!.openQuestion(bill, pages, items);
         if (question?.ask !== reply.ask) return;
-        const answered = replyTo(bill, pages, items, question, reply);
+        const answered = pageRules!.replyTo(
+          bill,
+          pages,
+          items,
+          question,
+          reply,
+        );
         const kept = (page: PageRecord) =>
           page.file === answered.keep?.file && page.at === answered.keep.at;
         const index = pages.findIndex(kept);
@@ -961,7 +980,7 @@ export function createCheck(vault: Vault, browser: Browser) {
 
     /** "See the bill check". The first look comes back only with a new reading. */
     async leaveFirstLook() {
-      const { screen, reading: view } = state;
+      const { screen, reading: view, answers } = state;
       if (saving || changing || left || screen !== "first_look" || view?.now)
         return;
       const mine = visit;
@@ -976,6 +995,12 @@ export function createCheck(vault: Vault, browser: Browser) {
         set({ reading: { ...view!, bill: { ...view!.bill, ...next } } });
       } finally {
         saving = false;
+      }
+      // F4 S63.6: the looks have ended, and now it can be told whether every page has to be asked about.
+      if (mine === visit && !left) {
+        const { bill, pages } = state.reading!;
+        if (pageRules!.openQuestion(bill, pages, state.items!))
+          await saveAndOpen("page_question", answers, vault.save, "failed");
       }
     },
 
@@ -1077,13 +1102,13 @@ export function createCheck(vault: Vault, browser: Browser) {
       const { screen, answers } = state;
       if (saving || (screen !== "moment" && screen !== "upload")) return;
       // F4 S58.3: back from adding a page to a bill that was read, the question or the result is there again.
-      const open =
-        state.reading &&
-        state.items &&
-        openQuestion(state.reading.bill, state.reading.pages, state.items);
-      if (screen === "upload" && open) {
-        await saveAndOpen("reading", answers, vault.save, "failed");
-        return read();
+      if (screen === "upload" && state.reading && isAnyRead(state.reading)) {
+        const { bill, pages } = state.reading;
+        if (state.items && pageRules!.openQuestion(bill, pages, state.items)) {
+          await saveAndOpen("reading", answers, vault.save, "failed");
+          return read();
+        }
+        return saveAndOpen("first_look", answers, vault.save, "failed");
       }
       const previous = screen === "upload" ? "moment" : "consent";
       await saveAndOpen(previous, answers, vault.save, "failed");

@@ -89,6 +89,8 @@ export type PageRecord = {
   hasPieces: boolean;
   canDraw: boolean;
   keptAnyway: boolean;
+  /** F4 S64: added to a bill that had been read. It is part of the checks only once it has been read itself. */
+  added?: true;
   /** What each reader saw, saved as soon as it has finished. */
   paddle: PageText | null;
   tesseract: PageText | null;
@@ -365,6 +367,13 @@ export function statusOf(
   if (step !== "give_up") return null;
   return bill.noHelp && !page.results.O3 ? "not_sent" : "failed";
 }
+
+/**
+ * F4 Q10: assumed. The pages that the checks run on. An added page that was not read, or not yet, changes nothing: the
+ * result of the other pages stays.
+ */
+export const isCounted = (bill: BillRecord, page: PageRecord, number: number) =>
+  !page.added || statusOf(bill, page, number) === "read";
 
 /** What goes on from the pages before this one. Rows of a page that was not read cannot be counted. */
 export function carryTo(pages: PageRecord[], index: number): Carry {

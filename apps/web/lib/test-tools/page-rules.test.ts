@@ -1,15 +1,13 @@
 import {
   newBill,
   newPage,
-  pageQuestion,
-  pageViews,
   runChecks,
-  sortedPages,
   toBill,
   toCheckBill,
   type PageQuestion,
   type PageRecord,
 } from "@bill-check/core";
+import { pageQuestion, pageViews, sortedPages } from "@bill-check/core/pages";
 import { items } from "@bill-check/core/items";
 import { describe, expect, test } from "vitest";
 import { answer, answers, type Answers } from "./bills";

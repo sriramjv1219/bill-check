@@ -6,7 +6,7 @@ Files under `packages/core/src/pages/`, `page-question.tsx` and the setting `row
 
 ## Q1. Are these new sentences right?
 
-Sentences from the approved mockup and design are used as they are. These are new. All are in `packages/core/src/wording/`, so a change is one line there and in `wording.test.ts`.
+Sentences from the approved mockup and design are used as they are. These are new. All are in `packages/core/src/wording/`, most in `pages.ts`, so a change is one line there.
 
 | Where                                        | Sentence                                                                                                             |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -104,9 +104,9 @@ The design says "if no row has a quantity or rate".
 ## Q10. An added page cannot be read. What is the result?
 
 - **Options:** (a) the points of the other pages stay as they were, and the page is named as not read; (b) the bill counts it as a page with a gap, and checks that need every page stop.
-- **Choice:** (a), "the old result stays". A page that was in the bill from the start still counts as (b), as before.
+- **Choice:** (a), "the old result stays". A page that was in the bill from the start still counts as (b), as before. An added page that was only partly read is kept out of the checks in the same way.
 - **What a family would see with (b):** fewer points after adding a page that failed.
-- **Files:** `packages/core/src/pages/view.ts`. **Tests:** `packages/core/src/pages/view.test.ts` (new). **Change:** small.
+- **Files:** `isCounted` in `packages/core/src/reading.ts`. **Tests:** `apps/web/components/check/page-question.test.tsx` (S64.4). **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
 ## Q11. A page is removed. What are the other pages called?
@@ -122,7 +122,7 @@ The design says "if no row has a quantity or rate".
 - **Options:** (a) only when every page and every figure concerned was read surely, and the total is the gross or a section total; (b) whenever a total is higher than the rows and nothing proves the pages, as the design says.
 - **Choice:** (a). A doubtful or unread row can make a complete bill look short. A complete bill with a real error in its total, and nothing to prove its pages, is still asked: that is the case FR4.13 is for. If the figures are doubtful, it is asked only after the second looks.
 - **What a family would see with (b):** the question on complete bills with a doubtful row.
-- **Files and tests:** `packages/core/src/pages/every-page.ts` and its test.
+- **Files and tests:** `packages/core/src/pages/every-page.ts` and its test. "Sure" is decided by judging the bill as it would be after "Yes": it is asked only if that shows a point about a total.
 - **Change:** small.
 - **Status:** assumed, waiting for the founder.
 
@@ -178,6 +178,14 @@ The design says "if no row has a quantity or rate".
 - **What a family would see with (b):** the question a little earlier, also on some complete bills with a doubtful amount.
 - **Files and tests:** `packages/core/src/pages/every-page.ts` and its test.
 - **Change:** medium.
+- **Status:** assumed, waiting for the founder.
+
+## Q19. When can pages be added while doubtful rows are looked at again?
+
+- **Options:** (a) "Add more pages" waits until the second looks have ended, as "See the bill check" does; (b) it works during them.
+- **Choice:** (a). The looks go on undisturbed, and nothing is read twice.
+- **What a family would see with (b):** the button a few seconds earlier.
+- **Files and tests:** `addMorePages` in `apps/web/lib/check/check.ts`, `first-look.tsx`. **Change:** medium.
 - **Status:** assumed, waiting for the founder.
 
 ## Never assumed

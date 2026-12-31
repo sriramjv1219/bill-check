@@ -1,5 +1,5 @@
 import type { Items } from "../items";
-import type { BillRecord, Mark, PageRecord } from "../reading";
+import type { BillRecord, PageRecord } from "../reading";
 import { asksEveryPage } from "./every-page";
 import { pageQuestion, sortedPages } from "./index";
 import {
@@ -12,20 +12,6 @@ import {
 import { pageViews } from "./views";
 
 // What the answers do to the pages of a bill. The app keeps the answers, and these say what follows from them.
-
-/** The pages that are part of the bill, in its order. What the order does not name comes after, as it was added. */
-export function inBill<T extends Place>(
-  pages: T[],
-  { removed = [], order = [] }: Pick<BillRecord, "removed" | "order">,
-): T[] {
-  const rank = (page: Place) => {
-    const at = order.findIndex((one) => isSame(one, page));
-    return at < 0 ? order.length : at;
-  };
-  return pages
-    .filter((page) => !removed.some((one) => isSame(one, page)))
-    .toSorted((a, b) => rank(a) - rank(b));
-}
 
 const placeOf = ({ file, at }: Place): Place => ({ file, at });
 
@@ -144,28 +130,4 @@ export function replyTo(
     else out.keep = question.page;
   }
   return out;
-}
-
-/** The marks, with each row under the number that its page has now. One of a page that is gone goes with it. */
-export function marksFor(
-  marks: Record<string, Mark>,
-  before: Place[],
-  after: Place[],
-): Record<string, Mark> {
-  const numberNow = (number: number) => {
-    const page = before[number - 1];
-    return page ? after.findIndex((one) => isSame(one, page)) + 1 : 0;
-  };
-  return Object.fromEntries(
-    Object.entries(marks).flatMap(([key, mark]) => {
-      const [check, ids] = key.split("@");
-      if (ids === undefined) return [[key, mark]];
-      const own = ids.split(",").map((id) => {
-        const [page, ...rest] = id.split(".");
-        const now = numberNow(Number(page));
-        return now ? [now, ...rest].join(".") : null;
-      });
-      return own.includes(null) ? [] : [[`${check}@${own.join(",")}`, mark]];
-    }),
-  );
 }

@@ -1,4 +1,5 @@
 import {
+  afterAdding,
   inBill,
   isFinished,
   newBill,
@@ -221,17 +222,34 @@ export function createReading({
       const bill = known?.bill ?? newBill(folder);
       const { deviceUnfit, download } = bill;
       const again = deviceUnfit === "load_failed" || canBeFast(bill);
-      const pages = await change(
-        pagesOf(files(), known?.pages ?? [], bill),
-        ({ leftOut }) =>
-          takeRest && leftOut === "stopped" ? { leftOut: null } : null,
-      );
+      // F4 S64: pages that come to a bill that was read. A clearer photo of a page is not one.
+      const isNew = (page: PageRecord) =>
+        !!known &&
+        isAnyRead(known) &&
+        !known.pages.some(
+          (one) => one.file === page.file && one.at === page.at,
+        ) &&
+        !files().find(({ place }) => place === page.file)?.instead;
+      const all = pagesOf(files(), known?.pages ?? [], bill);
+      const answers = all.some(isNew) ? afterAdding(bill) : bill.answers;
+      const pages = await change(all, (page) => {
+        const rest = takeRest && page.leftOut === "stopped";
+        const added = isNew(page);
+        // Only a page that changes is saved again.
+        return rest || added
+          ? {
+              ...(rest && { leftOut: null }),
+              ...(added && { added: true as const }),
+            }
+          : null;
+      });
       const own = renumbered(bill, pages);
       return {
         // A new try: AI may be able to help again, a download that failed can work, and one that was declined is
         // asked about again. What this phone lacks does not change.
         bill: {
           ...own.bill,
+          ...(answers && { answers }),
           // Something can be read again, so the first look opens again.
           firstLookLeft: false,
           noHelp: null,

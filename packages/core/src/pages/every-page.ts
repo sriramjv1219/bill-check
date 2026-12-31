@@ -1,4 +1,3 @@
-import { runChecks } from "../checks/run";
 import type { Items } from "../items";
 import { nextStep, looksToCome } from "../next-step";
 import { billStateOf } from "../photo/after-looks";
@@ -37,12 +36,19 @@ function gapOf(
     [...evidence.unsettled].some((id) => id !== stay)
   )
     return null;
-  // As if the pages were proven: what the two checks allow for is allowed for here.
-  const found = runChecks({
-    ...checkBill,
-    pagesProven: true,
-    pageNumbersSkip: false,
-  }).findings.find(({ checkId }) => totalChecks.includes(checkId));
+  // What "Yes" would show, judged exactly as it would be then. A point is shown only on figures that are sure, so a
+  // total that the readers disagree on asks nothing.
+  const asIf = judge(
+    {
+      ...bill,
+      answers: [...(bill.answers ?? []), { ask: "every_page", answer: "yes" }],
+    },
+    records,
+    items,
+  );
+  const found = asIf?.findings.find(({ checkId }) =>
+    totalChecks.includes(checkId),
+  );
   return found
     ? {
         section: found.checkId === "CAL-02" ? found.key.slice(7) : null,

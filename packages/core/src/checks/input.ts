@@ -13,7 +13,12 @@ import type { SeenPage } from "../photo/types";
 import { seeBill } from "../photo/whole-bill";
 import type { ReadPage, ReadRow, TotalName } from "../schema";
 import type { Items } from "../items";
-import { pageOf, type BillRecord, type PageRecord } from "../reading";
+import {
+  pageOf,
+  type BillRecord,
+  type PageRecord,
+  isCounted,
+} from "../reading";
 import { nameOf } from "./shared";
 import type { CheckBill, CheckLine, Less } from "./types";
 
@@ -387,6 +392,14 @@ export function toCheckBill(
   /** The pages after all decisions, if the bill has photos. */
   seen: SeenPage[] | null = seeBill(record, records, items),
 ): CheckBill | null {
+  const counted = records.map((page, i) => isCounted(record, page, i + 1));
+  if (!counted.every(Boolean))
+    return toCheckBill(
+      record,
+      records.filter((_, i) => counted[i]),
+      items,
+      seen && seen.filter((_, i) => counted[i] ?? true),
+    );
   if (!hasAll(records)) return null;
   const bill = toBill(record, records, items, seen);
   const pages = records.map((page, i) => {
@@ -495,9 +508,11 @@ export function toCheckBill(
       record.corrected?.admitted !== undefined ||
       record.corrected?.discharged !== undefined,
     pageNumbersSkip: skipsPages(record, records, reads),
-    ...(record.answers?.some(
-      (one) => one.ask === "every_page" && one.answer === "yes",
-    ) && { pagesByWord: true }),
+    // F4 S64.5: after a page was added, "Yes" counts as "I am not sure".
+    ...(!records.some(({ added }) => added) &&
+      record.answers?.some(
+        (one) => one.ask === "every_page" && one.answer === "yes",
+      ) && { pagesByWord: true }),
     gapPages,
     unreadRows: unreadRows(bill, lines, seen),
     repeatedPages: repeats(

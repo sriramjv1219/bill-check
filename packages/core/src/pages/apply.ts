@@ -1,0 +1,47 @@
+import type { BillRecord, Mark } from "../reading";
+import { isSame, type Place } from "./types";
+
+// What an answer leaves of the bill. Apart from the rules, so that a page of the app that only keeps the bill does
+// not have to load them.
+
+/** The pages that are part of the bill, in its order. What the order does not name comes after, as it was added. */
+export function inBill<T extends Place>(
+  pages: T[],
+  { removed = [], order = [] }: Pick<BillRecord, "removed" | "order">,
+): T[] {
+  const rank = (page: Place) => {
+    const at = order.findIndex((one) => isSame(one, page));
+    return at < 0 ? order.length : at;
+  };
+  return pages
+    .filter((page) => !removed.some((one) => isSame(one, page)))
+    .toSorted((a, b) => rank(a) - rank(b));
+}
+
+/** F4 S64.5: what was answered about a page that is missing, or about the order, may no longer be true. */
+export const afterAdding = ({ answers }: BillRecord) =>
+  answers?.filter(({ ask }) => ask !== "missing" && ask !== "order");
+
+/** The marks, with each row under the number that its page has now. One of a page that is gone goes with it. */
+export function marksFor(
+  marks: Record<string, Mark>,
+  before: Place[],
+  after: Place[],
+): Record<string, Mark> {
+  const numberNow = (number: number) => {
+    const page = before[number - 1];
+    return page ? after.findIndex((one) => isSame(one, page)) + 1 : 0;
+  };
+  return Object.fromEntries(
+    Object.entries(marks).flatMap(([key, mark]) => {
+      const [check, ids] = key.split("@");
+      if (ids === undefined) return [[key, mark]];
+      const own = ids.split(",").map((id) => {
+        const [page, ...rest] = id.split(".");
+        const now = numberNow(Number(page));
+        return now ? [now, ...rest].join(".") : null;
+      });
+      return own.includes(null) ? [] : [[`${check}@${own.join(",")}`, mark]];
+    }),
+  );
+}

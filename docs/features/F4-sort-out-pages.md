@@ -207,3 +207,9 @@ Kept up to date while building, so a new session can continue from here.
 - `npm run check`: core 982 tests and server 48 tests pass. Web fails: tests that need the missing bills, and tests that are too slow for their time limit on this computer. With long limits: 724 pass, 6 fail, 84 skipped, and 8 test files fail.
 - `npm run e2e`: the whole run stops before any test, because one file (`s25-fallbacks.tools.spec.ts`) needs a missing bill when it loads. The other 39 files are run without it.
   | 2. Test bills | Done. 25 bills, each as PDF and photos: `test-bills/pages.mjs`, checked by `verify-pages.mjs`. 3 review rounds: 9, 5 and 5 findings (and one smaller), all fixed but the smaller one (a last page left out), which unit tests of stage 3 cover. The third round's fixes have had no review of their own |
+  | 3. Finding page problems | Done. Review 1: 7 findings; review 2: 4; all 11 fixed, each with a test that failed first. The fix for the second review's "Bill No" finding broke the number of a later page, which a new test caught. No third review: the whole-branch review of stage 6 covers these |
+  | 4. Asking and answering | Built, with browser-free screen tests in `page-question.test.tsx`. Those tests found that photos could be asked "Is every page here?" about a total the two readers disagreed on; fixed. Review to come |
+  | 5. Adding a page later | Built and tested. Review to come |
+  | 6. Final tests | To do |
+
+**To watch.** The list of harder bills that the phone does not read by itself (S36.5, in `score.test.ts`) may change for `missing-page`, which the phone should now read. This computer has no copy of that bill, so the recorded list was not changed.

@@ -171,43 +171,6 @@ export const wording = {
     },
     back: "Back to my pages",
   },
-  /** F4: the questions about the pages. F4 Q1: assumed, the ones that the mockup does not have. */
-  pageProblems: {
-    twoBills: "We found two bills. Which one should we check?",
-    oneAtATime:
-      "We check one bill at a time. You can check the other one afterwards.",
-    oneBill: "These are one bill",
-    whichToKeep: "Which one should we keep?",
-    different: "They are different pages",
-    canAdd:
-      "You can add it now. If you do not have it, we will check the other pages and tell you what we could not check.",
-    canAddSeveral:
-      "You can add them now. If you do not have them, we will check the other pages and tell you what we could not check.",
-    noPage: "I do not have it",
-    noPages: "I do not have them",
-    addThePage: "Add the page",
-    whichFirst: "Which page comes first?",
-    noNumbers:
-      "These two pages have no page numbers, and we could not tell their order.",
-    thisOne: "This one",
-    summaryHeading: "This looks like a summary bill",
-    summary:
-      "It shows totals for each section, but not the items, quantities or rates. There is not enough here to check line by line.",
-    askForItemised:
-      "Hospitals can give an itemised bill. It lists every charge on its own line. You can ask the billing desk for one.",
-    haveItemised: "I have the itemised bill",
-    without: "Continue without it",
-    notABill:
-      "It may be a prescription or a report. We can only check hospital bills.",
-    keepIt: "Keep it",
-    everyPage: "Is every page of the bill here?",
-    totalHigher:
-      "The total is higher than the lines we found. A page may be missing.",
-    yes: "Yes, every page is here",
-    no: "No, let me add a page",
-    notSure: "I am not sure",
-    addEveryPage: "Add every page of the bill",
-  },
   firstLook: {
     heading: "First look at your bill",
     notChecked: {
@@ -352,7 +315,7 @@ export const wording = {
 } as const;
 
 /** page 4, pages 5 and 6, pages 1, 2 and 7, or pages 9 to 12. */
-function pages(numbers: number[]) {
+export function pages(numbers: number[]) {
   if (numbers.length === 1) return `page ${numbers[0]}`;
   const [first, last] = [numbers[0]!, numbers.at(-1)!];
   const inOneGo = last - first === numbers.length - 1;
@@ -360,7 +323,7 @@ function pages(numbers: number[]) {
     ? `pages ${first} to ${last}`
     : `pages ${numbers.slice(0, -1).join(", ")} and ${last}`;
 }
-const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+export const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -388,31 +351,6 @@ export const say = {
   takeAgain: (page: number) => `Take page ${page} again`,
   withoutPage: (page: number) => `Continue without page ${page}`,
   /** F4: the numbers of pages in a sentence. */
-  pageList: (...numbers: number[]) => capital(pages(numbers)),
-  looksTheSame: (first: number, second: number) =>
-    `Pages ${first} and ${second} look the same`,
-  keepPage: (page: number) => `Keep page ${page}`,
-  pageFirst: (page: number) => `Page ${page} comes first`,
-  seemsMissing: (...numbers: number[]) =>
-    `${capital(pages(numbers))} ${numbers.length === 1 ? "seems" : "seem"} to be missing`,
-  missingAfter: (page: number) =>
-    `A page seems to be missing after page ${page}`,
-  /** What the printed numbers show. "of" is left out if the bill does not print it. */
-  billSaysNext: (page: number, of: number | null, next: number) =>
-    of === null
-      ? `The bill says "Page ${page}", and the next page we have says "Page ${next}".`
-      : `The bill says "Page ${page} of ${of}", and the next page we have is page ${next}.`,
-  billSaysFirst: (page: number, of: number | null, ...missing: number[]) =>
-    `The bill says "Page ${page}${of === null ? "" : ` of ${of}`}", and we do not have ${pages(missing)}.`,
-  billSaysLast: (page: number, of: number) =>
-    `The bill says "Page ${page} of ${of}", and it is the last page we have.`,
-  rowsGo: (last: number, next: number) =>
-    `The rows go from ${last} to ${next}, so some rows are not here.`,
-  addPages: (...numbers: number[]) => `Add ${pages(numbers)}`,
-  notABill: (page: number) => `Page ${page} does not look like a bill`,
-  removePage: (page: number) => `Remove page ${page}`,
-  pageKept: (page: number) =>
-    `Page ${page} was kept. It has nothing on it to check.`,
   /** Nobody could read them. */
   couldNotRead: (...numbers: number[]) =>
     `${capital(pages(numbers))} could not be read, so some checks are not complete.`,
