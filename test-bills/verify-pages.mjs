@@ -1,6 +1,6 @@
 // Checks the keys of the F4 bills against what their PDFs print. It shares no code with pages.mjs or the app, so a
 // mistake in one shows up here. Run:  node test-bills/verify-pages.mjs
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const folder = new URL("./", import.meta.url);
@@ -37,11 +37,66 @@ async function pagesOf(url) {
   return pages;
 }
 
+// What each bill has to bring, written down here once more and not taken from the generator.
+const expected = {
+  complete: {},
+  "missing-numbered": { ask: [{ ask: "missing", printedPage: 2, pages: [] }] },
+  "missing-rows": { ask: [{ ask: "missing", afterPage: 1, pages: [] }] },
+  "missing-silent": { ask: [{ ask: "every_page", pages: [] }] },
+  repeated: { ask: [{ ask: "same_page", pages: [2, 3] }] },
+  "order-numbered": { order: [2, 3, 1] },
+  "order-rows": { order: [3, 1, 2] },
+  "order-unknown": { ask: [{ ask: "order", pages: [1, 2] }] },
+  "two-bills": { ask: [{ ask: "two_bills", pages: [[1, 2, 3], [4]] }] },
+  "two-bills-restart": { ask: [{ ask: "two_bills", pages: [[1, 2, 3], [4]] }] },
+  "three-bills": { ask: [{ ask: "two_bills", pages: [[1], [2], [3]] }] },
+  summary: { ask: [{ ask: "summary_bill", pages: [] }] },
+  "not-a-bill": { ask: [{ ask: "not_bill", pages: [4] }] },
+  "look-order": {},
+  "look-interim-number": {},
+  "look-misread-number": {},
+  "look-receipts": {},
+  "look-same-number": {},
+  "look-no-rate": {},
+  "look-front-summary": {},
+  "look-annexure": {},
+  "look-annexure-unnumbered": {},
+  "look-same-days": {},
+};
+
 const wrong = [];
 const names = readdirSync(keys).filter((name) => name.endsWith("-pdf.json"));
 for (const name of names) {
   const key = JSON.parse(readFileSync(new URL(name, keys), "utf8"));
   const say = (what) => wrong.push(`${key.bill}: ${what}`);
+  const base = name.slice(0, -"-pdf.json".length);
+  const want = expected[base];
+  if (!want) say("a bill that the checker does not know");
+  else if (
+    JSON.stringify([key.ask, key.order]) !==
+    JSON.stringify([want.ask ?? [], want.order])
+  )
+    say("asks or sorts something else than it should");
+  // The photo key says the same as the PDF key, of one photo for each page.
+  const photo = JSON.parse(
+    readFileSync(new URL(`${base}-photo.json`, keys), "utf8"),
+  );
+  const same_ = ({ bill, kind, files, ...rest }) => JSON.stringify(rest);
+  if (same_(photo) !== same_(key)) say("the photo key says something else");
+  const shots = Array.from(
+    { length: key.pages },
+    (_, i) => `${base}-page-${i + 1}.jpg`,
+  );
+  if (
+    `${photo.files}` !== `${shots}` ||
+    !shots.every((file) => existsSync(new URL(`pages/${file}`, folder)))
+  )
+    say("the photos are not all there");
+  if (key.ask[0]?.ask === "two_bills") {
+    const listed = key.ask[0].pages.flat().sort((a, b) => a - b);
+    if (`${listed}` !== `${shots.map((_, i) => i + 1)}`)
+      say("not every page is in one bill");
+  }
   const pages = [];
   for (const file of key.files)
     pages.push(...(await pagesOf(new URL(`pages/${file}`, folder))));

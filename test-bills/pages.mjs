@@ -129,8 +129,8 @@ function makeBill(options) {
   const gross = sum(lines);
   // A tenth and two tenths of the bill, in whole hundreds of rupees.
   const share = (tenths) => Math.round((gross * tenths) / 100000) * 10000;
-  // Receipt numbers are digits only: one with a letter at its end is not read as a receipt.
-  const receipt = `8${(number ?? "9").replace(/\D/g, "")}`;
+  // As on the other made-up bills: "R" and at least three digits, or the app does not take it for a receipt.
+  const receipt = `R${(number ?? "9999").replace(/\D/g, "")}`;
   const receipts = [
     { no: `${receipt}1`, date: admitted, amount: share(1) },
     { no: `${receipt}2`, date: day(admitted, 1), amount: share(2) },
@@ -209,13 +209,9 @@ function pageHtml(page) {
       { size: 9 },
     ),
   );
+  // In one piece: with wider gaps the app no longer takes it for a page number.
   if (page.number)
-    out.push(
-      text(746, 1070, `<span style="word-spacing:6px">${page.number}</span>`, {
-        right: true,
-        size: 16,
-      }),
-    );
+    out.push(text(746, 1070, page.number, { right: true, size: 16 }));
   let y = 84;
   if (page.header) {
     const rows = [

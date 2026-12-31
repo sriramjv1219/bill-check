@@ -86,9 +86,12 @@ export function answers(set: keyof typeof keyFolders = "60"): Answers[] {
 }
 
 export const answer = (name: string) =>
-  [...answers("60"), ...answers("more"), ...answers("photos")].find(
-    ({ bill }) => bill === name,
-  )!;
+  [
+    ...answers("60"),
+    ...answers("more"),
+    ...answers("photos"),
+    ...answers("pages"),
+  ].find(({ bill }) => bill === name)!;
 
 /** Where a made-up file is. Fails with the command to run if the bills have not been made. */
 export function billPath(name: string) {
