@@ -1,3 +1,4 @@
+import type { PageAnswer, Place, Removed } from "./pages/types";
 import settings from "./data/reading.json" with { type: "json" };
 import {
   ladderSettings,
@@ -187,6 +188,10 @@ export type BillRecord = {
   /** Lines that the family set right. */
   edits?: LineEdit[];
   marks?: Record<string, Mark>;
+  /** F4: what the family said about the pages, the pages that are not part of the bill, and their order. */
+  answers?: PageAnswer[];
+  removed?: Removed[];
+  order?: Place[];
 };
 
 export const newBill = (readers: string): BillRecord => ({
@@ -303,7 +308,8 @@ export function isFinished(bill: BillRecord, page: PageRecord, number: number) {
   if (page.leftOut) return true;
   const step = nextFor(bill, page, number);
   return (
-    ["accept", "keep", "give_up"].includes(step.do) || isLookedAtAgain(step)
+    ["accept", "ask_keep", "keep", "give_up"].includes(step.do) ||
+    isLookedAtAgain(step)
   );
 }
 
@@ -348,7 +354,9 @@ export function statusOf(
 ): PageStatus | null {
   const next = nextFor(bill, page, number);
   const step = next.do;
-  if (step === "accept" || isLookedAtAgain(next)) return "read";
+  // F4 S61.2: a page with nothing to check counts as read. The question whether to keep it comes with the others.
+  if (step === "accept" || step === "ask_keep" || isLookedAtAgain(next))
+    return "read";
   if (step === "keep" && isOnlyDoubtful(stateOf(bill, page, number)))
     return "read";
   if (page.leftOut) return page.leftOut === "stopped" ? "stopped" : "skipped";

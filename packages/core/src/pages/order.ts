@@ -44,7 +44,12 @@ export const pageOrder: PageRule = (all, answers) => {
   const pages = all.filter(isBillPage);
   if (pages.some((page) => page.sawNumber || page.lines.some(hasSerial)))
     return null;
-  if (pages.slice(1).some(({ carriesOn }) => carriesOn)) return null;
+  // A section can go on only where the bill has sections.
+  if (
+    pages.some(({ lines }) => lines.some(({ section }) => section)) &&
+    pages.slice(1).some(({ carriesOn }) => carriesOn)
+  )
+    return null;
   const total = pages.find(({ totals }) => totals.gross !== undefined);
   const dated = pages.findIndex(({ hasStayDates }) => hasStayDates);
   if (!total || total.hasStayDates || !total.lines.length || dated < 0)

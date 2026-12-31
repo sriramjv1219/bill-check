@@ -59,9 +59,17 @@ function byRowNumber(pages: PageView[]): Missing[] {
   return pages.slice(1).flatMap((page, i): Missing[] => {
     const before = pages[i]!;
     const [last, next] = [before.lastSerial, page.firstSerial];
+    // Rows that stand on another page are here, only out of order.
+    const elsewhere = () =>
+      pages.some(({ lines }) =>
+        lines.some(
+          ({ serial }) => serial !== null && serial > last! && serial < next!,
+        ),
+      );
     return last !== null &&
       next !== null &&
-      next - last - 1 >= settings.rowsForAPage
+      next - last - 1 >= settings.rowsForAPage &&
+      !elsewhere()
       ? [
           {
             ask: "missing",
@@ -80,8 +88,12 @@ function byRowNumber(pages: PageView[]): Missing[] {
 export const missingPage: PageRule = (all, answers, aside) => {
   if (all.some(({ read }) => !read)) return null;
   const pages = all.filter(isBillPage);
+  // F4 S61.2, Q16: the number of a page that was kept still counts as present.
+  const kept = all.flatMap((page) =>
+    isBillPage(page) ? [] : (page.printed?.page ?? []),
+  );
   const found = pages.some(({ printed }) => printed)
-    ? byPageNumber(pages, aside)
+    ? byPageNumber(pages, [...aside, ...kept])
     : byRowNumber(pages);
   const isAnswered = ({ printedPages, before }: Missing) =>
     answers.some(

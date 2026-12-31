@@ -235,8 +235,11 @@ function subtotalsOf(
     ),
   );
   const found = new Map<string, CheckBill["subtotals"][number]>();
-  for (const { number, page } of pages)
-    for (const { section, amount } of page?.subtotals ?? []) {
+  // F4 S59.4: the heading that stands where each page begins, in the order of the bill.
+  let before: string | null = null;
+  for (const { number, page } of pages) {
+    for (const { section: named, carried, amount } of page?.subtotals ?? []) {
+      const section = carried ? before : named;
       const paise = toMoney(amount);
       if (paise === null) continue;
       const name = section
@@ -250,6 +253,11 @@ function subtotalsOf(
       if (!first || (!holdsRows(first.page) && holdsRows(number)))
         found.set(key, { section: name, paise, page: number });
     }
+    before =
+      page?.lastHeading ??
+      lines.findLast((line) => line.page === number)?.section ??
+      before;
+  }
   return [...found.values()];
 }
 

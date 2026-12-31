@@ -85,8 +85,10 @@ function pdfPage(
       ...parts.flatMap(({ name, label, amount }, i) =>
         total(`p${i}`, name, amount, { part: label }),
       ),
-      ...read.subtotals.flatMap(({ section, amount }, i) =>
-        total(`s${i}`, "subtotal", amount, { of: section }),
+      ...read.subtotals.flatMap(({ section, carried, amount }, i) =>
+        total(`s${i}`, "subtotal", amount, {
+          of: carried ? before : section,
+        }),
       ),
       ...read.receipts.flatMap(({ ref, date, amount }, i) =>
         total(`r${i}`, "receipt", amount, { of: ref, date }),
@@ -99,7 +101,7 @@ function pdfPage(
     billType: exact(read.header?.billType ?? null),
     printedPage: exact(read.printedPage),
     printedPages: exact(read.printedPages),
-    section,
+    section: read.lastHeading ?? section,
     isUnfinished: false,
     removed: [],
   };

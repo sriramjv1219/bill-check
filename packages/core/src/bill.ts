@@ -245,7 +245,8 @@ function linesOf(read: ReadPage, items: Items, before: string | null): Rows {
     else lines.push(fromRow(row, section, items));
     gaps(i + 1);
   }
-  return { lines, unread, section };
+  // F4 S59.4: a heading at the foot of the page heads the rows of the next one.
+  return { lines, unread, section: read.lastHeading ?? section };
 }
 
 type PageTotals = TotalsOnPage<Shown<number>>;

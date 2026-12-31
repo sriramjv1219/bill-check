@@ -187,6 +187,23 @@ export function stayLines({ lines, tables }: Layout) {
   );
 }
 
+/**
+ * The number at the start of what stands beside "Bill No". It has a digit, and what follows it, such as a date and its
+ * label, is no part of it. A label or a date alone is no number.
+ */
+function billNumberIn(value: string): string | null {
+  const found =
+    /^(?:[a-z]{1,6}\.?[\s/:-]{0,2})?[a-z0-9/.-]*\d[a-z0-9/.-]*/i.exec(
+      value,
+    )?.[0];
+  return found &&
+    found.length >= 3 &&
+    !/^(?:date|dt|dated)\b/i.test(found) &&
+    !/^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(found)
+    ? found
+    : null;
+}
+
 export function readHeader(
   layout: Layout,
 ): Pick<ReadPage, "header" | "billNumber" | "printedPage" | "printedPages"> {
@@ -204,11 +221,13 @@ export function readHeader(
         const value = valueOf(rest, line, at, lines[i + 1]);
         // "Admission No" begins like the date of admission. The date itself can come later.
         const fits = !dateFields.includes(field) || justDate(value) !== null;
-        if (value && fits) {
-          if (field === "billNumber")
-            numbers.add(value.toUpperCase().replace(/\s/g, ""));
-          found[field] ??= value;
-        }
+        if (field === "billNumber") {
+          const number = value && billNumberIn(value);
+          if (number) {
+            numbers.add(number.toUpperCase().replace(/\s/g, ""));
+            found[field] ??= number;
+          }
+        } else if (value && fits) found[field] = value;
         break;
       }
   const said = found.billType?.toLowerCase() ?? "";

@@ -331,7 +331,17 @@ describe("S59 the order of the pages", () => {
 
   test.each<[string, PageView[]]>([
     ["they stand right", [wrong[1]!, wrong[0]!]],
-    ["a section goes on", [wrong[0]!, { ...wrong[1]!, carriesOn: true }]],
+    [
+      "a section goes on",
+      [
+        wrong[0]!,
+        {
+          ...wrong[1]!,
+          carriesOn: true,
+          lines: [{ ...line("a", 1), section: "Pharmacy" }],
+        },
+      ],
+    ],
     [
       "the total page has the dates too",
       [{ ...wrong[0]!, hasStayDates: true }, wrong[1]!],

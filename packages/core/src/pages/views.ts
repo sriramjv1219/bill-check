@@ -2,6 +2,7 @@ import { toBill, type Line } from "../bill";
 import { toMoney } from "../device-reading/figures";
 import type { Items } from "../items";
 import {
+  nextFor,
   pageOf,
   photoOf,
   stateOf,
@@ -120,7 +121,12 @@ function viewOf(
   const serials = serialsOf(record, lines, seen);
   const photoRows = photoOf(record)?.rows ?? [];
   const carried =
-    read?.rows[0]?.carried ?? (read ? false : !!photoRows[0]?.carried);
+    // AI marks no row: a first row under no section can go on from the page before.
+    read && record.handledAs === "pdf" && !record.results.O3?.ok
+      ? !!read.rows[0]?.carried
+      : read
+        ? read.rows[0]?.section === null
+        : !!photoRows[0]?.carried;
   return {
     file: record.file,
     at: record.at,
@@ -152,7 +158,13 @@ function viewOf(
         serial !== null && (i === 0 || serial > (serials[i - 1] ?? Infinity)),
     ),
     carriesOn: carried,
-    noMoney: stateOf(bill, record, number).noMoney && !lines.length,
+    // F4 S61.1: only where the app would ask to keep it, and no row was read on it, also not one that AI set aside.
+    noMoney:
+      !lines.length &&
+      !record.photo?.rows.length &&
+      !record.pdf?.page.rows.length &&
+      stateOf(bill, record, number).noMoney &&
+      (record.keptAnyway || nextFor(bill, record, number).do === "ask_keep"),
     kept: record.keptAnyway,
   };
 }
@@ -167,15 +179,12 @@ export function pageViews(
   const { pages } = toBill(bill, records, items, seen);
   return records.map((record, i) => {
     const { lines, status } = pages[i]!;
-    // A page that is asked whether to keep it was read: there is nothing on it to read.
-    const isRead =
-      status === "read" || stateOf(bill, record, i + 1).noMoney === true;
     return viewOf(
       bill,
       record,
       i + 1,
       lines,
-      isRead,
+      status === "read",
       seen?.[i]?.photo ? seen[i]! : null,
     );
   });

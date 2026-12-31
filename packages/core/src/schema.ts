@@ -68,7 +68,14 @@ export type ReadPage = {
   /** Whether a PDF page was complete. Null for a photo. */
   pdfCheck: "passed" | "failed" | null;
   rows: ReadRow[];
-  subtotals: { section: string; amount: string }[];
+  /** The heading that the page ends on, if it has one. Only from the readers of the phone. */
+  lastHeading?: string;
+  subtotals: {
+    /** No heading of its page stands above it, and it names no section. */
+    carried?: true;
+    section: string;
+    amount: string;
+  }[];
   discountPercent: string | null;
   totals: Partial<Record<TotalName, string>>;
   /** Only from the phone: the parts that a total above was made of, such as each of several discounts. */
@@ -123,6 +130,8 @@ export type VotedRow = {
 };
 
 export type VotedTotal = {
+  /** A subtotal under no heading of its own page, for every reader. */
+  carried?: true;
   name: TotalName | "subtotal" | "receipt";
   /** The label, if it is one discount of several or an amount before or after one. */
   part?: string;

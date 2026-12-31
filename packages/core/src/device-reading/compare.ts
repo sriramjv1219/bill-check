@@ -293,7 +293,8 @@ const isAlike = (a: Labelled, b: Labelled) => {
 
 const labelOf = (
   entry: Labelled,
-): Pick<VotedTotal, "name" | "part" | "of" | "date"> => ({
+): Pick<VotedTotal, "name" | "part" | "of" | "date" | "carried"> => ({
+  ...(entry.is === "subtotal" && entry.carried && { carried: true as const }),
   name: entry.is === "total" ? entry.name : entry.is,
   ...(entry.is === "total" && entry.part && { part: entry.part }),
   of:
