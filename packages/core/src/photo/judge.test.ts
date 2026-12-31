@@ -148,6 +148,33 @@ describe("S51.2 one small misread that would explain a point of CAL-01", () => {
     expect(unconfirmed).toHaveLength(left);
     expect(evidence.toConfirm).toEqual([]);
   });
+  test("a look that failed keeps back only the point that waits for it", () => {
+    // The same row also charges more than its MRP, which needs no look.
+    const rows = [{ ...slip, mrp: 100 }, ...others];
+    const before = judged([{ rows }]);
+    const proven = shown([{ rows }]);
+    expect(proven).toHaveLength(1);
+    const [first] = before.evidence.toConfirm;
+    const after = judged([{ rows }], {
+      looks: [
+        {
+          ...first!,
+          look: "again",
+          file: 0,
+          at: 1,
+          around: [],
+          state: "failed",
+          reading: null,
+        },
+      ],
+    });
+    expect(
+      after.findings.map(
+        ({ checkId, class: strength }) => `${checkId} ${strength}`,
+      ),
+    ).toEqual(proven);
+    expect(after.unconfirmed.map(({ checkId }) => checkId)).toEqual(["CAL-01"]);
+  });
   test("S50.1 a look that was only sent answers nothing", () => {
     expect(looked("", "sent").evidence.toConfirm).toHaveLength(1);
   });

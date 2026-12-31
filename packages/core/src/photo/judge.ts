@@ -129,13 +129,17 @@ function asShown(
   };
 }
 
-/** What AI said when it was asked to confirm this row. Null: it was not asked, or it is not back yet. */
+/**
+ * What AI said when it was asked to confirm this row. Null: it was not asked, or it is not back yet. A look that failed
+ * says nothing about the row: then only the point that waits for it is left out.
+ */
 function confirmation({ looks = [] }: BillRecord, row: SeenRow) {
   const look = looks.find(
     ({ why, ids, state }) =>
       why === "confirm" && ids.includes(row.id) && state !== "sent",
   );
   if (!look) return null;
+  if (look.state === "failed") return "missing";
   const read = look.reading?.rows ?? [];
   const at = matchRows([row], read).indexOf(0);
   return at >= 0 &&
