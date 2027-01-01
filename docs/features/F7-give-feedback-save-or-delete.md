@@ -62,6 +62,7 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 - **S77.4** "Do not save, finish" erases everything. Without consent no record exists and no request was sent.
 - **S77.5** The report, the letters and the summary are the same with and without consent.
 - **S77.6** If the copy cannot be saved, "We could not save a copy" offers "Try again" and "Finish without saving".
+- **S77.7** On that screen the code is shown too, with a sentence that says whether a copy may have reached us (Q1).
 
 ## S78. Keep the deletion code
 
@@ -80,6 +81,8 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 - **S79.5** The hospital is saved only as read, and only if it reads as the name of a hospital (Q2). A name the family typed is never saved. The city only from the bill, and only from our list (Q3).
 - **S79.6** The month is the first day of the month of the bill date, or of the discharge date. The nights are a number. No exact date is saved.
 - **S79.7** Item names, printed rows, page pictures, letters and any typed text are never in it.
+- **S79.8** For each line: its number, category, item from our list, quantity, rate, amount, and whether the family corrected it. For each point that was shown: its check, class, line numbers, amount at stake, "will ask" or not, and rating.
+- **S79.9** The answers of "Before you go" go with it: usefulness, recommend, and the next step. "Go to the billing desk", "Send a letter" and "Ask for an itemised bill" are saved as "ask_hospital", "Nothing" as "nothing", and "Not sure" as "other". So is the version of the consent sentences.
 
 ## S80. Save it once, and safely
 
@@ -96,7 +99,7 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 - **S81.2** The code is accepted with or without dashes and spaces, in capitals or not.
 - **S81.3** The right code deletes the record with its lines and points: "Your saved copy is deleted".
 - **S81.4** A wrong code deletes nothing and shows nothing of any record: "That code did not match, so nothing was deleted. Please check it and try again."
-- **S81.5** If the server cannot be reached, it says so and that nothing was deleted.
+- **S81.5** If the server cannot be reached, or too many tries were made in the minute, it says that nothing was deleted and to try again.
 
 ## S82. Remove records in time
 
@@ -104,16 +107,18 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 - **S82.2** Only a request with the job's secret can start it. Running it twice changes nothing.
 - **S82.3** A missed run is caught up by the next one, so that a record is gone by day 85.
 - **S82.4** No role of the public can read or call anything in the database.
+- **S82.5** The daily job also works out monthly rates, only from groups of 10 or more bills. They hold no record and no code.
 
 ## S83. Say what stays
 
 - **S83.1** After a save, "Discard everything?" also says: "The copy you saved stays with us until you delete it with your code."
 - **S83.2** "Finished" says that the copy is deleted within 3 months, or sooner with the code; or that no copy was kept; or, if a save was sent and no answer came, that we could not tell (Q1).
+- **S83.3** If a save is on its way, or got no answer, "Discard everything?" says that we could not tell whether a copy reached us, and shows the code, which is the only way to delete it.
 
 ## S84. Count without names
 
-- **S84.1** With the setting off, which is how it launches, the phone sends nothing and the server counts nothing.
-- **S84.2** With it on, a check is counted once when reading ends and once when its report opens, also after a reload.
+- **S84.1** With the setting off, which is how it launches, the phone sends no counts and the server counts no event and no reason for asking AI.
+- **S84.2** With it on, a check is counted when reading ends, when the rows have been looked at again, and when its report opens: once each, also after a reload. How each page was read and why AI was asked are among the counts.
 - **S84.3** Only names from a fixed list go, each with a number from 0 to 2,500. No text of the bill, no amount and nothing about the phone.
 - **S84.4** A count that fails changes nothing for the family.
 
@@ -134,19 +139,20 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 
 ## Where each requirement is covered
 
-| Requirement                                            | Stories      |
-| ------------------------------------------------------ | ------------ |
-| FR1.4 storage consent only after the report            | S77.1        |
-| FR2.4 keep nothing without consent                     | S77.4        |
-| FR2.5 with consent, structured data only               | S79.1, S80.1 |
-| FR2.6 remove name, UHID, phone, address, policy number | S79.2        |
-| FR2.9 delete records after 3 months                    | S82          |
-| FR2.13 one-time code to delete later                   | S78, S81     |
-| FR2.14 never save the reason for admission or dates    | S79.2, S79.6 |
-| FR12.1 rate each finding                               | S76.1        |
-| FR12.2 what the user plans to do next                  | S76.1        |
-| FR12.3 aggregate feedback from consented sessions only | S77.4, S79   |
-| FR15.3 no user case lookup                             | S81.4, S82.4 |
+| Requirement                                            | Stories           |
+| ------------------------------------------------------ | ----------------- |
+| FR1.4 storage consent only after the report            | S77.1             |
+| FR2.4 keep nothing without consent                     | S77.4             |
+| FR2.5 with consent, structured data only               | S79.1, S80.1      |
+| FR2.6 remove name, UHID, phone, address, policy number | S79.2             |
+| FR2.9 delete records after 3 months                    | S82               |
+| FR2.13 one-time code to delete later                   | S78, S81          |
+| FR2.14 never save the reason for admission or dates    | S79.2, S79.6      |
+| FR12.1 rate each finding                               | S76.1, S79.8      |
+| FR12.2 what the user plans to do next                  | S76.1, S79.9      |
+| FR12.3 aggregate feedback from consented sessions only | S77.4, S79        |
+| FR15.3 no user case lookup                             | S81.4, S82.4      |
+| NFR8 privacy                                           | S79, S80.5, S85.1 |
 
 | Feature plan criterion                                         | Stories           |
 | -------------------------------------------------------------- | ----------------- |

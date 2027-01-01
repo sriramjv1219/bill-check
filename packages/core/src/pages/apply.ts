@@ -23,11 +23,11 @@ export const afterAdding = ({ answers }: BillRecord) =>
   answers?.filter(({ ask }) => ask !== "missing" && ask !== "order");
 
 /** The marks, with each row under the number that its page has now. One of a page that is gone goes with it. */
-export function marksFor(
-  marks: Record<string, Mark>,
+export function marksFor<T = Mark>(
+  marks: Record<string, T>,
   before: Place[],
   after: Place[],
-): Record<string, Mark> {
+): Record<string, T> {
   const numberNow = (number: number) => {
     const page = before[number - 1];
     return page ? after.findIndex((one) => isSame(one, page)) + 1 : 0;

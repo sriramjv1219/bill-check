@@ -8,6 +8,7 @@
     "./items": "./src/items.ts",
     "./pages": "./src/pages/index.ts",
     "./papers": "./src/papers/index.ts",
+    "./record": "./src/record/index.ts",
     "./made-up-page": "./src/device-reading/made-up-page.ts",
     "./made-up-photo": "./src/photo/made-up-photo.ts"
   },

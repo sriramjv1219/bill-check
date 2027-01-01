@@ -1,6 +1,6 @@
 # F7 open questions
 
-Written while the founder was away. Every one is assumed, waiting for the founder. A comment "F7 Q3: assumed" in the code points to its question here. The ones that matter most to families come first. "Size" is how much work another choice is.
+Written while the founder was away. Every one is assumed, waiting for the founder. A comment "F7 Q3: assumed" in the code points to its question here. While a stage is unfinished in "Progress" of the F7 document, its "Built" says what is being built. The ones that matter most to families come first. "Size" is how much work another choice is.
 
 ## Q1. What do we say when a save was sent and no answer came?
 
@@ -8,6 +8,7 @@ The copy may or may not have reached us. "We did not keep a copy" could then be 
 
 - **Built:** "We could not save a copy" also shows the code, with "We could not tell whether a copy reached us. If it did, this code deletes it." Finishing then says "We could not tell whether a copy was saved. If it was, it is deleted within 3 months."
 - **Option:** the mockup's screen as it is. A family would be told "We did not keep a copy" although one may be kept, with no code to delete it.
+- **Also:** "Discard everything?" then says "We could not tell whether a copy reached us. Only this code can delete it:" with the code (S83.3), because discarding erases it.
 - **Option:** delete automatically on finishing. It usually fails for the same reason the save did, and deletes a copy the family agreed to.
 
 **To change:** `copyOf` in `apps/web/lib/check/saving.ts`, `save-copy.tsx`, the wording and the S83.2 tests. Small.
@@ -112,8 +113,8 @@ Status: assumed, waiting for the founder.
 
 ## Q11. What is counted, once the counts are on?
 
-- **Built:** the names of the design's table, at two moments: when reading ends and when the report opens. "Letters downloaded" and "report downloaded" happen after both, so they are not counted.
-- **Option:** a third moment when the family finishes. It sends one more request.
+- **Built:** the names of the design's table, at the design's three moments: when reading ends, when the rows have been looked at again, and when the report opens. "Letters downloaded" and "report downloaded" happen after both, so they are not counted.
+- **Option:** a fourth moment when the family finishes. It sends one more request.
 
 **To change:** `packages/core/src/record/counts.ts`, the events route and the phone. Small.
 
@@ -121,7 +122,7 @@ Status: assumed, waiting for the founder.
 
 ## Q12. Which test database package?
 
-- **Built:** PGlite (`@electric-sql/pglite`), Postgres that runs inside Node, as allowed. It is for tests and `npm run dev` only, and no part of the published site. Records made with `npm run dev` are in memory and are gone when it stops.
+- **Built:** PGlite (`@electric-sql/pglite`), Postgres that runs inside Node, which the F7 instruction of 1 January 2027 allows for tests and local development. It is for tests and `npm run dev` only, and no part of the published site. Records made with `npm run dev` are in memory and are gone when it stops.
 
 - **Facts:** version 0.6.4, licence Apache-2.0, 27 MB unpacked, no packages of its own (from the npm registry on 1 January 2027).
 
@@ -156,6 +157,7 @@ Sentences of the approved mockup and of the design are used as they are and are 
 | Where                                      | Sentence                                                                              |
 | ------------------------------------------ | ------------------------------------------------------------------------------------- |
 | "We could not save a copy", no answer (Q1) | We could not tell whether a copy reached us. If it did, this code deletes it.         |
+| "Discard everything?", no answer (Q1)      | We could not tell whether a copy reached us. Only this code can delete it:            |
 | "Finished", no answer (Q1)                 | We could not tell whether a copy was saved. If it was, it is deleted within 3 months. |
 | While a copy is saved                      | Saving your copy                                                                      |
 | While a copy is deleted                    | Deleting your copy                                                                    |

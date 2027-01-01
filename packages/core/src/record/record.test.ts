@@ -1,0 +1,388 @@
+import { describe, expect, test } from "vitest";
+import { categories } from "../categories";
+import { checkIds } from "../checks/types";
+import { pageOf, type Cells } from "../device-reading/made-up-page";
+import { readPdfPage } from "../device-reading/read-pdf";
+import { firstPage } from "../device-reading/rows";
+import { items } from "../items";
+import { photoOfPage, type MadeUpPage } from "../photo/made-up-photo";
+import { judge } from "../photo/judge";
+import { newBill, newPage, type BillRecord, type PageRecord } from "../reading";
+import catalogue from "../data/catalogue.json" with { type: "json" };
+import cityList from "../data/cities.json" with { type: "json" };
+import {
+  cityOf,
+  codeFrom,
+  inGroups,
+  isReaderVersion,
+  tidyHospital,
+  toCode,
+  toRecord,
+  type Feedback,
+  type SavedRecord,
+} from ".";
+
+// Every name, number and date here is made up. They stand for what must never be kept.
+
+const identifiers = {
+  name: "Meenakshi Sundaram",
+  uhid: "UHID48213377",
+  billNumber: "IPB/26-27/009341",
+  phone: "9840012345",
+  address: "14 Temple Tank Street, Mylapore",
+  policy: "POL-7781-2290-114",
+  admitted: "02-03-2026",
+  discharged: "07-03-2026",
+  reason: "Dengue fever with low platelets",
+  doctor: "Dr Harish Narayan",
+};
+
+const heading: Cells = {
+  no: "No",
+  date: "Date",
+  name: "Particulars",
+  qty: "Qty",
+  rate: "Rate",
+  amount: "Amount",
+};
+const charge = (
+  no: string,
+  name: string,
+  qty: string,
+  rate: string,
+  amount: string,
+): Cells => ({
+  no,
+  date: "03-03-2026",
+  name,
+  qty,
+  rate,
+  amount,
+});
+
+function pdfPage(lines: (Cells | string)[]): PageRecord {
+  return {
+    ...newPage(1, 1, "pdf"),
+    results: { P1: { ok: true, why: null } },
+    pdf: readPdfPage(pageOf(lines), firstPage),
+  };
+}
+
+/** A bill with the same charge twice, so that there is a point, and identifiers all over it. */
+const full = () =>
+  pdfPage([
+    "LANTERN HILL HOSPITAL",
+    `Patient Name: ${identifiers.name}   UHID: ${identifiers.uhid}`,
+    `Bill No: ${identifiers.billNumber}   Phone: ${identifiers.phone}`,
+    `Address: ${identifiers.address}`,
+    `Policy No: ${identifiers.policy}   Consultant: ${identifiers.doctor}`,
+    `Admission Date: ${identifiers.admitted}`,
+    `Discharge Date: ${identifiers.discharged}`,
+    `Diagnosis: ${identifiers.reason}`,
+    heading,
+    charge(
+      "1",
+      `Private Room for ${identifiers.name}`,
+      "1",
+      "5000.00",
+      "5000.00",
+    ),
+    charge("2", "Complete Blood Count", "1", "400.00", "400.00"),
+    charge("3", "Complete Blood Count", "1", "400.00", "400.00"),
+    charge(
+      "4",
+      `Other ${identifiers.uhid} ${identifiers.phone}`,
+      "1",
+      "100.00",
+      "100.00",
+    ),
+    { name: "Gross Total", amount: "5900.00" },
+  ]);
+
+const codeHash = "ab".repeat(32);
+
+const record = (
+  pages: PageRecord[],
+  bill: BillRecord = newBill("r"),
+  feedback: Feedback = {},
+  pdfFiles = [1],
+) => toRecord({ bill, pages, items, feedback, codeHash, pdfFiles })!;
+
+/** Every text anywhere in the record. */
+const texts = (value: unknown): string[] =>
+  typeof value === "string"
+    ? [value]
+    : value && typeof value === "object"
+      ? Object.values(value).flatMap(texts)
+      : [];
+
+const recordKeys = [
+  "code_hash",
+  "consent_version",
+  "rules_version",
+  "reader_version",
+  "source",
+  "hospital",
+  "city",
+  "bill_month",
+  "nights",
+  "pages",
+  "pages_unread",
+  "gross_paise",
+  "usefulness",
+  "nps",
+  "next_step",
+  "lines",
+  "findings",
+];
+const lineKeys = [
+  "line_no",
+  "category",
+  "item_id",
+  "qty_milli",
+  "rate_paise",
+  "amount_paise",
+  "corrected",
+];
+const findingKeys = [
+  "finding_no",
+  "check_id",
+  "class",
+  "line_nos",
+  "will_ask",
+  "at_stake_paise",
+  "rating",
+];
+
+function hasOnlyListedFields(made: SavedRecord) {
+  expect(Object.keys(made)).toEqual(recordKeys);
+  for (const line of made.lines) expect(Object.keys(line)).toEqual(lineKeys);
+  for (const one of made.findings)
+    expect(Object.keys(one)).toEqual(findingKeys);
+}
+
+describe("S79 what a record holds", () => {
+  test("S79.1 only the listed fields, whatever else a bill carries", () => {
+    const page = {
+      ...full(),
+      patient: identifiers.name,
+    } as PageRecord;
+    const bill = {
+      ...newBill("r"),
+      uhid: identifiers.uhid,
+      letters: { query: { text: identifiers.reason, basis: "b" } },
+    } as BillRecord;
+    const made = record([page], bill);
+    hasOnlyListedFields(made);
+    expect(JSON.stringify(made)).not.toContain(identifiers.reason);
+  });
+
+  test("S79.2 S79.6 S79.7 no name, number, address, exact date, reason or printed row", () => {
+    const made = record([full()]);
+    const all = JSON.stringify(made).toLowerCase();
+    for (const value of Object.values(identifiers))
+      for (const part of value.split(/[\s,]+/).filter((one) => one.length > 3))
+        expect(all).not.toContain(part.toLowerCase());
+    expect(all).not.toMatch(
+      /complete blood|private room|particulars|2026-03-0[2-9]|0[2-7]-03-2026/,
+    );
+    // Every text in it is a hash, a version, a word of a fixed list, or the hospital.
+    const allowed = new Set<string>([
+      made.code_hash,
+      made.consent_version,
+      made.rules_version,
+      made.reader_version,
+      made.source,
+      made.hospital!,
+      made.bill_month!,
+      ...categories,
+      ...checkIds,
+      ...catalogue.items.map(({ id }) => id),
+      "likely_error",
+      "worth_asking",
+    ]);
+    expect(texts(made).filter((one) => !allowed.has(one))).toEqual([]);
+    expect(made).toMatchObject({
+      hospital: "lantern hill hospital",
+      bill_month: "2026-03-01",
+      nights: 5,
+      gross_paise: 590000,
+      lines: expect.any(Array),
+    });
+    expect(made.lines).toHaveLength(4);
+    expect(made.findings.length).toBeGreaterThan(0);
+    expect(made.findings[0]!.line_nos).toEqual([2, 3]);
+  });
+
+  test("S79.3 which rules and readers, the source and the unread pages", () => {
+    const unread: PageRecord = { ...newPage(2, 1, "photo"), leftOut: "family" };
+    const made = record([full(), unread], newBill("r"), {}, [1]);
+    expect(made).toMatchObject({ source: "mixed", pages: 2, pages_unread: 1 });
+    expect(made.rules_version).toMatch(/^\d+$/);
+    expect(made.reader_version).toMatch(
+      /^pdfjs-[\d.]+\|none\|none\|read-\d+\|none\|none\|device_first$/,
+    );
+    expect(isReaderVersion(made.reader_version)).toBe(true);
+    const byAi = record([full()], {
+      ...newBill("r"),
+      aiTags: { first: "a", second: "Not A Tag!" },
+    });
+    expect(byAi.reader_version.split("|").slice(4, 6)).toEqual(["a", "none"]);
+  });
+
+  test("S79.4 on a photo, a quantity that the readers differ on is saved empty", () => {
+    const page: MadeUpPage = {
+      rows: [
+        {
+          name: "Dressing pack",
+          qty: 2,
+          rate: 50,
+          amount: 100,
+          tesseract: { qty: 7 },
+        },
+        { name: "Syringe", qty: 3, rate: 10, amount: 30 },
+        { name: "Gauze roll", qty: 1, rate: 40, amount: null },
+        { name: "Cotton", qty: 1, rate: 20, amount: 20 },
+      ],
+    };
+    const made = record(
+      [
+        {
+          ...newPage(1, 1, "photo"),
+          results: { O1: { ok: true, why: null } },
+          photo: photoOfPage(page),
+        },
+      ],
+      newBill("r"),
+      {},
+      [],
+    );
+    expect(made.source).toBe("photo");
+    const [dressing, syringe] = made.lines;
+    expect(dressing).toMatchObject({
+      line_no: 1,
+      qty_milli: null,
+      amount_paise: 10000,
+    });
+    expect(syringe).toMatchObject({
+      line_no: 2,
+      qty_milli: 3000,
+      rate_paise: 1000,
+      amount_paise: 3000,
+    });
+    // A line with no amount is not saved, and the others keep their numbers.
+    expect(made.lines.map(({ line_no }) => line_no)).toEqual([1, 2, 4]);
+  });
+
+  test("S79.5 a hospital that the family typed is never kept", () => {
+    const bill = {
+      ...newBill("r"),
+      corrected: { hospital: identifiers.name + " Hospital" },
+    };
+    expect(record([full()], bill).hospital).toBeNull();
+  });
+
+  test("S79.5 only what reads as a hospital's name", () => {
+    expect(
+      tidyHospital("SRI KUMARAN HOSPITALS (P) LTD., 12 Anna Salai 600002"),
+    ).toBe("sri kumaran hospitals");
+    expect(tidyHospital("Blue Lotus Nursing Home - Phone 9840012345")).toBe(
+      "blue lotus nursing home",
+    );
+    for (const bad of [
+      identifiers.name,
+      "Patient Name: Ravi Hospital",
+      "City Hospital UHID48213377",
+      "accounts@cityhospital.in",
+      "Baby of Lakshmi Memorial Hospital",
+      "a very long name that goes on and on and on and on and on and on hospital",
+      null,
+    ])
+      expect(tidyHospital(bad)).toBeNull();
+  });
+
+  test("S79.5 a city only from our list", () => {
+    expect(cityOf("BANGALORE")).toBe("Bengaluru");
+    expect(cityOf("Navi Mumbai")).toBe("Navi Mumbai");
+    expect(cityOf(identifiers.address)).toBeNull();
+    expect(cityOf("Chennai 600004 Mylapore")).toBeNull();
+    const names = cityList.cities.flat();
+    expect(new Set(names.map((one) => one.toLowerCase())).size).toBe(
+      names.length,
+    );
+  });
+
+  test("S76.1 the answers, and the marks of the points", () => {
+    const pages = [full()];
+    const key = judge(newBill("r"), pages, items)!.findings[0]!;
+    const mark = key.lineIds.length
+      ? `${key.checkId}@${key.lineIds.join()}`
+      : key.key;
+    const made = record(
+      pages,
+      { ...newBill("r"), marks: { [mark]: "ask" } },
+      {
+        ratings: { [mark]: "wrong" },
+        usefulness: 4,
+        recommend: 0,
+        plan: "letter",
+      },
+    );
+    expect(made).toMatchObject({
+      usefulness: 4,
+      nps: 0,
+      next_step: "ask_hospital",
+    });
+    expect(made.findings[0]).toMatchObject({ will_ask: true, rating: "wrong" });
+    const silent = record(pages);
+    expect(silent).toMatchObject({
+      usefulness: null,
+      nps: null,
+      next_step: null,
+    });
+    expect(silent.findings[0]).toMatchObject({ will_ask: null, rating: null });
+  });
+
+  test("S79.1 no record of a bill that cannot be checked", () => {
+    const old = { ...full(), forChecks: undefined };
+    expect(
+      toRecord({
+        bill: newBill("r"),
+        pages: [old],
+        items,
+        feedback: {},
+        codeHash,
+        pdfFiles: [1],
+      }),
+    ).toBeNull();
+    expect(
+      toRecord({
+        bill: newBill("r"),
+        pages: [],
+        items,
+        feedback: {},
+        codeHash,
+        pdfFiles: [],
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("S78 the deletion code", () => {
+  test("S78.1 26 letters and numbers, from 130 random bits, in groups", () => {
+    const code = codeFrom(Uint8Array.from({ length: 26 }, (_, i) => i));
+    expect(code).toHaveLength(26);
+    expect(code).toBe("0123456789ABCDEFGHJKMNPQRS");
+    expect(codeFrom(new Uint8Array(26).fill(255))).toBe("Z".repeat(26));
+    expect(inGroups(code)).toBe("0123-4567-89AB-CDEF-GHJK-MNPQ-RS");
+    expect(() => codeFrom(new Uint8Array(20))).toThrow();
+  });
+
+  test("S81.2 with or without dashes and spaces, in capitals or not", () => {
+    const code = "0123456789ABCDEFGHJKMNPQRS";
+    expect(toCode(" oi23-4567 89ab–cdef-ghjk-mnpq-rs ")).toBe(code);
+    expect(toCode(code.slice(1))).toBeNull();
+    expect(toCode(code.replace("A", "U"))).toBeNull();
+    expect(toCode("")).toBeNull();
+  });
+});

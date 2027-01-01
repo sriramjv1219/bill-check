@@ -315,5 +315,7 @@ test("S25.4 S23.3 too little time: the phone reads what fits, and AI the rest", 
     expect(aiWhy).toEqual(["too_slow"]);
     expect(results).toEqual({ O3: ok });
   }
+  // Closed first, so that a second look cannot be sent after the requests are taken.
+  await page.close();
   takeSent(watch, baseURL!);
 });

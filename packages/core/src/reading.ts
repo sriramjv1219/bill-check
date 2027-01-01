@@ -200,6 +200,8 @@ export type BillRecord = {
   answers?: PageAnswer[];
   removed?: Removed[];
   order?: Place[];
+  /** F7: which AI read for this bill, as the server named it. It is part of the reader versions of a saved record. */
+  aiTags?: { first?: string; second?: string };
 };
 
 export const newBill = (readers: string): BillRecord => ({
