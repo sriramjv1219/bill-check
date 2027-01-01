@@ -2,9 +2,21 @@
 
 Every choice here is "assumed, waiting for the founder" unless it says otherwise. The ones that matter most to families come first. The number of a question never changes, so the order is not by number.
 
+## Q2. Does the summary fill up with points that have no mark?
+
+**Planned:** "Will ask" points come first, then points with no mark, up to five. "Not pursuing" never.
+
+**Why:** the feature plan says the summary takes "Will ask" items first, and the design says up to five findings. A family that marked nothing still gets a useful page.
+
+**Other option:** only "Will ask" points: a family that marked nothing would show an empty page at the counter.
+
+**To change:** `summaryPoints` in `packages/core/src/papers/summary.ts`, S68.2 tests in `papers.test.ts`. Small.
+
+**Status:** assumed, waiting for the founder.
+
 ## Q6. How does a family finish, before ratings and saving exist?
 
-**Built:** "Before you go" shows only whether a paper was downloaded, with "Go to my papers". Its one other button is "Finish and erase the bill", which erases at once and shows "Finished".
+**Planned:** "Before you go" shows only whether a paper was downloaded, with "Go to my papers". Its one other button is "Finish and erase the bill", which erases at once and shows "Finished".
 
 **Why:** ratings and saving are F7, and a question whose answer goes nowhere would waste a tired family's time.
 
@@ -18,7 +30,7 @@ Every choice here is "assumed, waiting for the founder" unless it says otherwise
 
 The mockup asks "Keep my letter" or "Make a new letter" for the query letter only.
 
-**Built:** both letters ask, if the family has changed the words. The request says "The bill details have changed".
+**Planned:** both letters ask, if the family has changed the words. The request says "The bill details have changed".
 
 **Why:** the feature plan says the family is told before an edited letter changes.
 
@@ -30,23 +42,23 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 ## Q3. What gives way when the summary would not fit on one page?
 
-**Built:** first long item names are shortened, then the text gets smaller (never below 9 points), and last the lowest question is left off, with "More points are in the full report."
+**Planned:** first long item names are shortened, then the text gets smaller (never below 9 points), and last the lowest question is left off, with "More points are in the full report."
 
 **Other options:** a second page (breaks the rule of one page), or always fewer than five questions (a family with five short ones would lose some for nothing).
 
-**To change:** the fit steps in `apps/web/lib/papers`, and the length limit in data. Small.
+**To change:** the fit steps in `apps/web/lib/papers`, `packages/core/src/data/papers.json`, S68.3 tests in `papers.test.ts` and `pdf.test.ts` there. Small.
 
 **Status:** assumed, waiting for the founder.
 
 ## Q5. What happens to letters that the PDF font cannot draw, such as Hindi?
 
-**Built:** they show as "?" in the PDF, and the screen says so before the download. The app is in English only.
+**Planned:** they show as "?" in the PDF, and the screen says so before the download. The app is in English only.
 
 **Why:** the builder cannot join the letters of Indian scripts correctly, so a Hindi font would print broken words.
 
 **Other options:** say nothing (words vanish without notice), or add a second font and a text shaper (a much larger download and a new package).
 
-**To change:** one function in `apps/web/lib/papers`. Small to leave silent, large to draw Hindi.
+**To change:** one function in `apps/web/lib/papers`, S72.3 tests beside it. Small to leave silent, large to draw Hindi.
 
 **Status:** assumed, waiting for the founder.
 
@@ -54,11 +66,11 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 Rare: a bill whose pages could not be checked at all, such as one begun before photos were checked.
 
-**Built:** only the itemised bill request.
+**Planned:** only the itemised bill request.
 
 **Other option:** a report with lines and no checks.
 
-**To change:** the button on that screen. Small.
+**To change:** `apps/web/components/check/first-look.tsx` and its S70 screen test. Small.
 
 **Status:** assumed, waiting for the founder.
 
