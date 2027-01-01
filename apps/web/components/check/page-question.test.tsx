@@ -204,6 +204,49 @@ describe("a missing page", () => {
     expect(opened.state().screen).toBe("first_look");
   });
 
+  test("S58.1 with a page that could not be read, it is not called the last page we have (F4 Q17)", async () => {
+    const opened = await readingCheck(
+      [wholePhoto("sheet1.jpg"), wholePhoto("sheet2.jpg")],
+      {
+        replies: aiIsOff,
+        sees: (_, picture) =>
+          picture.includes("sheet1") ? pageOf(first) : noText(),
+      },
+    );
+    await opened.check.read();
+    const shown = asked(opened);
+    expect(shown).toContain(
+      'The bill says "Page 1 of 3". We could not read every page you added. If you added pages 2 and 3, add clearer photos of them.',
+    );
+    expect(shown).not.toContain("last page we have");
+    // The clearer photo takes the place of the page, so it does not stay in the bill beside it.
+    expect(shown).toContain(say.clearerPhoto(2));
+  });
+
+  test("S58.1 a page that the family stopped before is not called unreadable", async () => {
+    const opened = await readingCheck(
+      [wholePhoto("sheet1.jpg"), wholePhoto("sheet2.jpg")],
+      {
+        replies: aiIsOff,
+        sees: (_, picture) =>
+          picture.includes("sheet1") ? pageOf(first) : noText(),
+      },
+    );
+    await opened.check.read();
+    const now = opened.state();
+    const [one, two] = now.reading!.pages;
+    const shown = render({
+      ...now,
+      reading: {
+        ...now.reading!,
+        pages: [one!, { ...two!, leftOut: "stopped" }],
+      },
+    });
+    expect(shown).toContain(say.notRead(2));
+    expect(shown).toContain(wording.firstLook.notChecked.rest);
+    expect(shown).not.toContain("could not read");
+  });
+
   test("S58.3 'Add page 2' and back leaves the question open", async () => {
     const opened = await reading(first, third);
     await opened.check.addMorePages();

@@ -47,8 +47,11 @@ test("S34.4 the PDF and photo readers and the item list are built apart from the
   }
 });
 
+// F4 Q20: the menu and the idle timer of the start page hold the whole check, so it has a higher limit.
+const limitFor = (path: string) => (path === "/" ? 310 : 300);
+
 for (const path of pages)
-  test(`S34.4 ${path} downloads at most 300 KB of JavaScript, no reader and no item list`, async ({
+  test(`S34.4 ${path} downloads at most ${limitFor(path)} KB of JavaScript, no reader and no item list`, async ({
     page,
   }) => {
     const sizes: Promise<number>[] = [];
@@ -61,7 +64,7 @@ for (const path of pages)
     await page.goto(path, { waitUntil: "networkidle" });
     const total = (await Promise.all(sizes)).reduce((a, b) => a + b, 0);
     expect(total).toBeGreaterThan(50_000);
-    expect(total).toBeLessThan(300 * 1024);
+    expect(total).toBeLessThan(limitFor(path) * 1024);
     const all = (await Promise.all(texts)).join("\n");
     for (const [part, word] of Object.entries(parts))
       expect(all.includes(word), part).toBe(false);

@@ -144,7 +144,8 @@ function checkLine(
 
 /**
  * F4 Q16: assumed. The printed numbers that the pages of the bill should have, in their order. A page that was kept
- * although it charges nothing, or removed as a copy or as no bill, has its number all the same.
+ * although it charges nothing, or removed as no bill, has its number all the same. A copy that was removed adds none:
+ * its number is on the page that was kept, and if it is not, the two were not one page (S57.3).
  */
 function numbersDue(
   { removed = [] }: BillRecord,
@@ -159,7 +160,7 @@ function numbersDue(
   const aside = new Set(
     [
       ...removed.flatMap(({ why, printedPage }) =>
-        why !== "other_bill" && printedPage ? [printedPage] : [],
+        why === "not_bill" && printedPage ? [printedPage] : [],
       ),
       ...records.flatMap(({ keptAnyway }, i) =>
         keptAnyway ? (printed[i]?.printedPage ?? []) : [],
@@ -234,6 +235,41 @@ function isProven(
     return true;
   // Whoever took photos can have left one out.
   return !seen && isOneFile(bill, records);
+}
+
+/**
+ * F4 S64.4: while an added page is not read, only the pages that were there before can prove the bill. What was proven
+ * then stays proven, and the added pages that were read prove nothing by themselves: the unread one can hold rows.
+ */
+function isProvenWith(
+  bill: BillRecord,
+  records: PageRecord[],
+  counted: boolean[],
+  printed: (ReadPage | null)[],
+  seen: SeenPage[] | null,
+  lines: CheckLine[],
+  hasTotal: boolean,
+) {
+  const isWaiting = counted.includes(false);
+  const proof = records.flatMap((page, i) =>
+    counted[i] && !(isWaiting && page.added) ? [i] : [],
+  );
+  const own = proof.map((i) => printed[i] ?? null);
+  const photos = seen && proof.map((i) => seen[i]!);
+  return isProven(
+    bill,
+    proof.map((i) => records[i]!),
+    own,
+    photos?.some(({ photo }) => photo) ? photos : null,
+    lines.filter(({ page }) => proof.includes(page - 1)),
+    hasTotal &&
+      (!isWaiting ||
+        own.some(
+          (page) =>
+            toMoney(page?.totals.gross ?? null) !== null ||
+            toMoney(page?.totals.net ?? null) !== null,
+        )),
+  );
 }
 
 /** Rows that are known to be there: nobody could read them, or their numbers are skipped. */
@@ -550,10 +586,11 @@ export function toCheckBill(
     ),
     pagesProven:
       !gapPages.length &&
-      isProven(
+      isProvenWith(
         record,
-        own,
-        reads.filter((_, i) => counted[i]),
+        records,
+        counted,
+        reads,
         seen,
         lines,
         totals.gross !== undefined || totals.net !== undefined,

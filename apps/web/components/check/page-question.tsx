@@ -3,6 +3,8 @@
 import {
   say,
   day,
+  statusOf,
+  wording,
   rupees,
   type Items,
   type OneBill,
@@ -14,6 +16,7 @@ import type { ReactNode } from "react";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import type { ReadingView } from "@/lib/check/reading";
+import { Choose } from "./choose";
 import { PdfIcon, Small } from "./file-list";
 import { Problems } from "./problems";
 import { Reading } from "./reading";
@@ -116,13 +119,28 @@ const addPages = () => void check.addMorePages();
 
 function Missing({
   question,
+  reading: { bill, pages },
 }: {
   question: Extract<Question, { ask: "missing" }>;
+  reading: ReadingView;
 }) {
-  const { printedPages, of, before, after, rows } = question;
+  const { printedPages, of, before, after, rows, unreadPages } = question;
+  // The numbers of the unread pages in the bill, and of those that the family stopped before.
+  const unread = unreadPages.map(
+    ({ file, at }) =>
+      pages.findIndex((page) => page.file === file && page.at === at) + 1,
+  );
+  const stopped = unread.filter(
+    (number) => statusOf(bill, pages[number - 1]!, number) === "stopped",
+  );
   const several = printedPages.length > 1;
   let seen: string | null = null;
+  const shown = before?.printed ?? after?.printed;
   if (rows) seen = sayPages.rowsGo(rows.last, rows.next);
+  // Nobody tried to read these, so they are read before anything is said about them.
+  else if (stopped.length) seen = say.notRead(...stopped);
+  else if (unread.length && shown)
+    seen = sayPages.billSaysUnread(shown, of, ...printedPages);
   else if (before?.printed && after?.printed)
     seen = sayPages.billSaysNext(before.printed, of, after.printed);
   else if (after?.printed)
@@ -139,7 +157,28 @@ function Missing({
       }
       actions={
         <>
-          <Button size="touch" onClick={addPages}>
+          {stopped.length > 0 && (
+            <Button size="touch" onClick={check.readRest}>
+              {wording.firstLook.notChecked.rest}
+            </Button>
+          )}
+          {/* A clearer photo takes the place of the unread page, so that it does not stay beside it. */}
+          {!stopped.length &&
+            unread.map((page, i) => (
+              <Choose
+                key={page}
+                main={i === 0}
+                label={say.clearerPhoto(page)}
+                accept="image/*"
+                onChoose={(files) => void check.retake(page, files)}
+              />
+            ))}
+          <Button
+            size="touch"
+            variant={unread.length ? "outline" : "default"}
+            className={unread.length ? "border-input" : ""}
+            onClick={addPages}
+          >
             {rows ? text.addThePage : sayPages.addPages(...printedPages)}
           </Button>
           <Other
@@ -251,7 +290,7 @@ export function PageQuestion({
       );
     }
     case "missing":
-      return <Missing question={question} />;
+      return <Missing question={question} reading={reading} />;
     case "order":
       return (
         <Frame id="order" heading={text.whichFirst}>

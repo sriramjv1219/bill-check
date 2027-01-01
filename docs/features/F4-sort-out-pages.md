@@ -47,7 +47,7 @@ Each story has criteria (S55.1) that a test names. "Bill" always means a made-up
 - **S55.2** Questions come after the first reading and before the first look (for a bill of PDF text only, before the bill check), one at a time, in this order: two bills, same page twice, missing page, wrong order, summary bill, not a bill, page hard to read, and last "Is every page here?" (which can come later, S63.6). Pages are sorted without a question (S59.1, S59.2) after the removals and before a missing page is looked for. Each problem is a function of its own.
 - **S55.3** An answer is kept on the phone. After a reload the same open question is shown, and an answered one does not come back.
 - **S55.4** A number counts only if it is sure. One reader alone, or two that differ, give no question (A1).
-- **S55.5** A page that was not read because AI was not available or used up is never the subject of a page question, and while any page is not read, no missing page and no order problem is claimed (A8).
+- **S55.5** A page that was not read because AI was not available or used up is never the subject of a page question, and while any page is not read, no order problem is claimed (A8). A missing page is still named if the printed page numbers show it, also if the page that was not read could be that one (Q17). Then, if that page has no page number, the screen says: The bill says "Page 1 of 3". We could not read every page you added. If you added pages 2 and 3, add clearer photos of them. A button under it replaces each such page with a clearer photo. If the family stopped before reading it, the screen says instead that it was not read, and offers "Read the remaining pages".
 - **S55.6** A removed page is in no figure, point, list or mark, and no request for it is sent after the answer. It stays counted in the allowance (A2).
 - **S55.7** The bill number stays on the phone, in the locked storage of the session at most. No request carries it as a field of its own, and no saved record or log holds it. A page sent to be read may show it.
 - **S55.8** Every sentence is a fixed template that passes the blocked-word test. No question asks about a figure.
@@ -70,7 +70,7 @@ Each story has criteria (S55.1) that a test names. "Bill" always means a made-up
 
 ## S58. Be told that a page is missing
 
-- **S58.1** A printed page number is missing if every bill page is read and has a sure number, no number is there twice, and a number before the highest one is absent. The last pages are missing only if every page agrees on "of N". Pages that disagree on N give no question (A5).
+- **S58.1** A printed page number is missing if every bill page that is read has a sure number, no number is there twice, and a number before the highest one is absent. The last pages are missing only if every page agrees on "of N". Pages that disagree on N give no question (A5).
 - **S58.2** If no page shows a printed number at all and every bill page is read, a jump in row numbers with at least 5 numbers absent, from the last row of one page to the first row of the next, names the place: "after page 2" (Q6). Both of those row numbers must be sure. Numbering that starts again in sections gives no question.
 - **S58.3** "Add page 3" goes to "Add every page of the bill", and back from there the question is still open. "I do not have it" goes on; CAL-03, CAL-06 and CAL-02 for a section that touches the gap then say "could not check" (A4, A5).
 
@@ -90,7 +90,7 @@ Each story has criteria (S55.1) that a test names. "Bill" always means a made-up
 ## S61. Remove or keep a page that is not a bill
 
 - **S61.1** A page brings "Page 6 does not look like a bill." with "Remove page 6" and "Keep it" if it has text (on a photo, at least 50 letters) and no money figure at all, or if AI calls it no bill and the phone read no line on it (A7). If the phone read lines, they stay, as F2 decided.
-- **S61.2** A kept page counts as read, the app says "Page 6 was kept. It has nothing on it to check.", and no check is held back by it: a kept or removed page never counts against the page numbers, the page count, or the proof that one PDF holds the whole bill. The sure printed number of a kept page, or of one removed with "Remove page 6", still counts as present, so it is never named as missing. The pages of another bill count for nothing: no numbers, no "of N", no totals (Q16).
+- **S61.2** A kept page counts as read, the app says "Page 6 was kept. It has nothing on it to check.", and no check is held back by it: a kept or removed page never counts against the page numbers, the page count, or the proof that one PDF holds the whole bill. The sure printed number of a kept page, or of one removed with "Remove page 6", still counts as present, so it is never named as missing. A copy that was removed adds no number: if the number it printed is on no page that is left, it is missing. The pages of another bill count for nothing: no numbers, no "of N", no totals (Q16).
 - **S61.3** A page that the phone found to have no money figure is not sent to AI, before or after the answer.
 
 ## S62. Go on without a page that is hard to read
@@ -186,7 +186,7 @@ Each is a question in [F4-open-questions.md](F4-open-questions.md). The ones tha
 | A5  | Repeated and missing pages are named; out-of-order pages are sorted                                       | S57.2, S58.1, S59.1 |
 | A6  | A summary bill is recognised; no Rate column alone is not one                                             | S60                 |
 | A7  | No money figure brings "Remove it or keep it?"                                                            | S61.1               |
-| A8  | A page not read for want of AI is never a page problem                                                    | S55.5               |
+| A8  | A page not read for want of AI is never a page problem (but see Q17)                                      | S55.5               |
 | A9  | An added page is read on the phone first; the result stays                                                | S64.2 to S64.4      |
 
 ## Finished means

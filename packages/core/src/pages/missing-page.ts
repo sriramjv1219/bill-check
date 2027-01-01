@@ -18,12 +18,17 @@ const beside = (page: PageView | undefined) =>
       }
     : null;
 
-/** By the printed page numbers. Each page of the bill has to have a sure one, and they have to agree. */
-function byPageNumber(pages: PageView[], aside: number[]): Missing[] {
+/**
+ * By the printed page numbers. Each page of the bill that was read has to have a sure one, and they have to agree.
+ * F4 Q17: a page that was not read does not stop this, also if it has no number.
+ */
+function byPageNumber(all: PageView[], aside: number[]): Missing[] {
+  if (all.some(({ read, printed }) => read && !printed)) return [];
+  const pages = all.filter(({ printed }) => printed);
   const numbers = pages.flatMap(({ printed }) => printed?.page ?? []);
   const totals = new Set(pages.map(({ printed }) => printed?.of ?? null));
   const [of = null] = totals;
-  if (numbers.length < pages.length || totals.size > 1) return [];
+  if (totals.size > 1) return [];
   if (new Set(numbers).size < numbers.length) return [];
   const here = new Set([...numbers, ...aside]);
   // Without "of 6", nothing shows that there is a page after the highest one.
@@ -49,13 +54,17 @@ function byPageNumber(pages: PageView[], aside: number[]): Missing[] {
       before: beside(before),
       after: beside(after),
       rows: null,
+      unreadPages: all
+        .filter(({ read, printed }) => !read && !printed)
+        .map(({ file, at }) => ({ file, at })),
     };
   });
 }
 
 /** F4 Q6: assumed. By a jump in the row numbers, if no page shows a page number at all. */
 function byRowNumber(pages: PageView[]): Missing[] {
-  if (pages.some(({ sawNumber }) => sawNumber)) return [];
+  // The rows of a jump can be on a page that is not read.
+  if (pages.some(({ sawNumber, read }) => sawNumber || !read)) return [];
   return pages.slice(1).flatMap((page, i): Missing[] => {
     const before = pages[i]!;
     const [last, next] = [before.lastSerial, page.firstSerial];
@@ -78,15 +87,15 @@ function byRowNumber(pages: PageView[]): Missing[] {
             before: beside(before),
             after: beside(page),
             rows: { last, next },
+            unreadPages: [],
           },
         ]
       : [];
   });
 }
 
-/** F4 S58: a page that is not here. F4 Q17: assumed, not while any page is not read: it can be that one. */
+/** F4 S58: a page that is not here. */
 export const missingPage: PageRule = (all, answers, aside) => {
-  if (all.some(({ read }) => !read)) return null;
   const pages = all.filter(isBillPage);
   // F4 S61.2, Q16: the number of a page that was kept still counts as present.
   const kept = all.flatMap((page) =>

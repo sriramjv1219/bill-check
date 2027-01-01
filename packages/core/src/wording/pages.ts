@@ -58,6 +58,9 @@ export const sayPages = {
     `The bill says "Page ${page}${of === null ? "" : ` of ${of}`}", and we do not have ${pages(missing)}.`,
   billSaysLast: (page: number, of: number) =>
     `The bill says "Page ${page} of ${of}", and it is the last page we have.`,
+  /** F4 Q17: in place of the three above, if a page that was added could not be read. */
+  billSaysUnread: (page: number, of: number | null, ...missing: number[]) =>
+    `The bill says "Page ${page}${of === null ? "" : ` of ${of}`}". We could not read every page you added. If you added ${pages(missing)}, add ${missing.length === 1 ? "a clearer photo of it" : "clearer photos of them"}.`,
   rowsGo: (last: number, next: number) =>
     `The rows go from ${last} to ${next}, so some rows are not here.`,
   addPages: (...numbers: number[]) => `Add ${pages(numbers)}`,

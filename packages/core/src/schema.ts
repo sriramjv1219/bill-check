@@ -145,5 +145,5 @@ export type VotedTotal = {
   votes: Vote<number>[];
   clear: boolean;
   /** Only if the second reader saw another label here: what it saw. */
-  other?: Pick<VotedTotal, "name" | "part" | "of" | "date">;
+  other?: Pick<VotedTotal, "name" | "part" | "of" | "date" | "carried">;
 };

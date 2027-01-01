@@ -1,6 +1,6 @@
 # F4 open questions
 
-Written while the founder was away, on 31 December 2026. Each is to be built the way Claude would recommend. If two choices are equally good, the one that asks a family less and claims less is taken. The questions that matter most to families come first. **None of them has been seen by the founder.**
+Written while the founder was away, on 31 December 2026. Each is to be built the way Claude would recommend. If two choices are equally good, the one that asks a family less and claims less is taken. The questions that matter most to families come first. **The founder answered all of them on 1 January 2027.** Q17 and Q20 were decided differently, and are built.
 
 Files under `packages/core/src/pages/`, `page-question.tsx` and the setting `rowsForAPage` are new with F4. "Small" means one setting, sentence or function. "Medium" means one function and several tests. "Large" means more than one part of the app.
 
@@ -29,7 +29,7 @@ Sentences from the approved mockup and design are used as they are. These are ne
 - **Choice:** (a). They name what was seen, and blame nobody.
 - **What a family would see with (b):** only other words.
 - **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q2. When do two different bill numbers mean two bills?
 
@@ -37,7 +37,7 @@ Sentences from the approved mockup and design are used as they are. These are ne
 - **Choice:** (a). A number that is one character apart is usually a misread. It also means that bills numbered one after the other, such as F/1041 and F/1042, are **not** seen as two bills. A page with two different bill numbers on it counts as having none.
 - **What a family would see with (b):** the question for consecutive numbers, and now and then for one bill with a misread number.
 - **Files:** `packages/core/src/pages/two-bills.ts` and its tests. **Tests:** `packages/core/src/pages/two-bills.test.ts` (new). **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q3. Page numbers start again at 1 after a final total. Is that two bills?
 
@@ -45,7 +45,7 @@ Sentences from the approved mockup and design are used as they are. These are ne
 - **Choice:** (a). An annexure with the details often follows the summary and starts again at page 1. With (b) such a complete bill would be asked about.
 - **What a family would see with (b):** the question on bills with an annexure, and on a second bill that has no total.
 - **Files:** `packages/core/src/pages/two-bills.ts`. **Tests:** `packages/core/src/pages/two-bills.test.ts` (new). **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q4. How alike must two pages be to ask which to keep?
 
@@ -55,7 +55,7 @@ Your request says to keep the more careful rule of F5.
 - **Choice:** (a). Two days with the same services stay two pages.
 - **What a family would see with (b):** the question for pages that only look similar.
 - **Files:** `arePhotosOfOnePage` in `packages/core/src/checks/input.ts`. **Tests:** `packages/core/src/pages/same-page.test.ts` (new). **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q5. The family says "They are different pages". How strongly are points worded?
 
@@ -63,7 +63,7 @@ Your request says to keep the more careful rule of F5.
 - **Choice:** (a), as the design says "keeps both". A wrong answer makes repeated charges show, and those are questions.
 - **What a family would see with (b):** softer wording on those points.
 - **Files:** `packages/core/src/checks/input.ts`. **Tests:** `packages/core/src/pages/same-page.test.ts` (new). **Change:** medium.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q6. How far must row numbers jump to mean a missing page?
 
@@ -71,7 +71,7 @@ Your request says to keep the more careful rule of F5.
 - **Choice:** (a). One or two missing numbers are usually a row that was not read, or a line the hospital took out. That row is already "could not check".
 - **What a family would see with (b):** a question about a missing page for one skipped number.
 - **Files:** `rowsForAPage` in `packages/core/src/data/reading.json`. **Tests:** `packages/core/src/pages/missing-page.test.ts` (new). **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q7. When is the family asked about the order?
 
@@ -81,7 +81,7 @@ The design says to ask "only if neither is printed and sections do not continue"
 - **Choice:** (a). With (b) a complete bill, added in order, could be asked. With (a) a bill whose middle pages are mixed up is not noticed, and a section heading that goes on over the pages can then be wrong, as it can be today: a row under the wrong section can give a wrong point about a section total.
 - **What a family would see with (b):** the question on many bills without page numbers.
 - **Files:** `packages/core/src/pages/order.ts`. **Tests:** `packages/core/src/pages/order.test.ts` (new). **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q8. A summary bill: what is offered until F6 writes the letter?
 
@@ -89,7 +89,7 @@ The design says to ask "only if neither is printed and sections do not continue"
 - **Choice:** (a). Your request says not to show a button that leads nowhere.
 - **What a family would see with (b):** "See the request letter", leading to nothing.
 - **Files:** `apps/web/components/check/page-question.tsx`. **Tests:** `packages/core/src/pages/summary.test.ts` (new). **Change:** small, once F6 exists.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q9. What is a summary bill?
 
@@ -99,7 +99,7 @@ The design says "if no row has a quantity or rate".
 - **Choice:** (a). With (b), a complete bill that prints only names and amounts would be called a summary.
 - **What a family would see with (b):** "This looks like a summary bill" on such a bill.
 - **Files:** `packages/core/src/pages/summary.ts`. **Tests:** `packages/core/src/pages/summary.test.ts` (new). **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q10. An added page cannot be read. What is the result?
 
@@ -107,7 +107,7 @@ The design says "if no row has a quantity or rate".
 - **Choice:** (a), "the old result stays". A page that was in the bill from the start still counts as (b), as before. An added page that was only partly read is kept out of the checks in the same way.
 - **What a family would see with (b):** fewer points after adding a page that failed.
 - **Files:** `isCounted` in `packages/core/src/reading.ts`. **Tests:** `apps/web/components/check/page-question.test.tsx` (S64.4). **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q11. A page is removed. What are the other pages called?
 
@@ -115,7 +115,7 @@ The design says "if no row has a quantity or rate".
 - **Choice:** (a), as after removing a file today. Points, marks and corrections stay with their page.
 - **What a family would see with (b):** a bill with pages 1, 3 and 4.
 - **Files:** `placesOf` in `apps/web/lib/check/reading.ts`. **Tests:** `packages/core/src/pages/view.test.ts` (new). **Change:** medium.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q12. When is "Is every page here?" asked?
 
@@ -124,7 +124,7 @@ The design says "if no row has a quantity or rate".
 - **What a family would see with (b):** the question on complete bills with a doubtful row.
 - **Files and tests:** `packages/core/src/pages/every-page.ts` and its test. "Sure" is decided by judging the bill as it would be after "Yes": it is asked only if that shows a point about a total.
 - **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q13. Which bill does a page without a bill number belong to?
 
@@ -133,7 +133,7 @@ The design says "if no row has a quantity or rate".
 - **What a family would see with (b):** almost no question about two bills.
 - **Files and tests:** `packages/core/src/pages/two-bills.ts` and its test.
 - **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q14. An annexure or pharmacy bill has a number of its own. Is it another bill?
 
@@ -142,7 +142,7 @@ The design says "if no row has a quantity or rate".
 - **What a family would see with (b):** no question for annexures, and none for two bills of one stay.
 - **Files and tests:** `packages/core/src/pages/two-bills.ts` and its test.
 - **Change:** medium.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q15. A page with only totals or receipts is there twice. Is that asked?
 
@@ -151,7 +151,7 @@ The design says "if no row has a quantity or rate".
 - **What a family would see with (b):** the question, also on some complete bills with a summary page.
 - **Files and tests:** `packages/core/src/pages/same-page.ts` and its test.
 - **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q16. Do kept or removed pages count when we ask whether every page is here?
 
@@ -160,7 +160,7 @@ The design says "if no row has a quantity or rate".
 - **What a family would see with (b):** a bill with a kept cover letter is not proven complete, and can be asked about.
 - **Files and tests:** `packages/core/src/checks/input.ts` and its tests.
 - **Change:** medium.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q17. One page could not be read. Is a missing page still named?
 
@@ -169,7 +169,7 @@ The design says "if no row has a quantity or rate".
 - **What a family would see with (b):** a question naming a page that is there.
 - **Files and tests:** `packages/core/src/pages/missing-page.ts` and its test.
 - **Change:** small.
-- **Status:** assumed, waiting for the founder.
+- **Status:** decided by the founder, 1 January 2027: (b), name the missing page even when a page is unread. Built for printed page numbers; a jump in row numbers still says nothing while a page is unread. The founder also approved the sentence for this case: "We could not read every page you added…".
 
 ## Q18. A figure is still doubtful. When is "Is every page here?" asked?
 
@@ -178,7 +178,7 @@ The design says "if no row has a quantity or rate".
 - **What a family would see with (b):** the question a little earlier, also on some complete bills with a doubtful amount.
 - **Files and tests:** `packages/core/src/pages/every-page.ts` and its test.
 - **Change:** medium.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q19. When can pages be added while doubtful rows are looked at again?
 
@@ -186,7 +186,7 @@ The design says "if no row has a quantity or rate".
 - **Choice:** (a). The looks go on undisturbed, and nothing is read twice.
 - **What a family would see with (b):** the button a few seconds earlier.
 - **Files and tests:** `addMorePages` in `apps/web/lib/check/check.ts`, `first-look.tsx`. **Change:** medium.
-- **Status:** assumed, waiting for the founder.
+- **Status:** confirmed by the founder, 1 January 2027: (a).
 
 ## Q20. The start page is about 3 KB over its limit (a test fails)
 
@@ -196,7 +196,7 @@ The design says "if no row has a quantity or rate".
 - **Options:** (a) change the menu and the timer to load the check only once one is begun, so the start page is far under the limit again; (b) raise the limit. **Recommended: (a)**, as a change of its own, because it touches how every page starts.
 - **What a family would see:** with 3 KB, nothing to notice.
 - **Change:** large for (a).
-- **Status:** not done. Waiting for the founder.
+- **Status:** decided by the founder, 1 January 2027: raise the limit, for the start page only. Done: 310 KB.
 
 ## Never assumed
 

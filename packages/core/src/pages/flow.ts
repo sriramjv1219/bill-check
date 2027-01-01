@@ -37,9 +37,10 @@ export function openQuestion(
   items: Items,
 ): PageQuestion | null {
   const views = pageViews(bill, records, items);
-  // F4 S61.2, Q16: a page that was removed as a copy or as no bill still has its number. Another bill's has none.
+  // F4 S61.2, Q16: a page that was removed as no bill still has its number. Another bill's has none, and a copy's is on
+  // the page that was kept.
   const aside = (bill.removed ?? []).flatMap(({ why, printedPage }) =>
-    why !== "other_bill" && printedPage ? [printedPage] : [],
+    why === "not_bill" && printedPage ? [printedPage] : [],
   );
   return (
     pageQuestion(views, bill.answers, aside) ??

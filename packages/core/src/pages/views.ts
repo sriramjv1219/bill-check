@@ -122,7 +122,10 @@ function viewOf(
   const photoRows = photoOf(record)?.rows ?? [];
   const carried =
     // AI marks no row: a first row under no section can go on from the page before.
-    read && record.handledAs === "pdf" && !record.results.O3?.ok
+    read &&
+    record.handledAs === "pdf" &&
+    !record.results.O3?.ok &&
+    !record.results.P2?.ok
       ? !!read.rows[0]?.carried
       : read
         ? read.rows[0]?.section === null

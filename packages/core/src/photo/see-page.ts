@@ -1,5 +1,5 @@
 import { toMoney } from "../device-reading/figures";
-import type { Reader, ReadPage, TotalName, Vote } from "../schema";
+import type { Reader, ReadPage, TotalName, Vote, VotedTotal } from "../schema";
 import { pageOf, type PageRecord } from "../reading";
 import {
   isRegional,
@@ -107,6 +107,20 @@ function pdfPage(
   };
 }
 
+/** F4 S59.4: a bare subtotal goes with the heading of the page that now stands before, as a row does. */
+function underHeading(
+  { other, ...total }: VotedTotal,
+  before: string | null,
+): VotedTotal {
+  return {
+    ...total,
+    ...(total.carried && { of: before }),
+    ...(other && {
+      other: other.carried ? { ...other, of: before } : other,
+    }),
+  };
+}
+
 /**
  * A page as all its readings see it. "readings" is what AI saw of it. "before" is the heading that goes on from the page
  * before. "isKnown" tells whether a name is in our list, so that it is English.
@@ -154,7 +168,14 @@ export function seePage(
     photo: true,
     rows,
     gaps,
-    totals: totalsOfPhoto(phone, looks, number),
+    totals: totalsOfPhoto(
+      phone && {
+        ...phone,
+        totals: phone.totals.map((one) => underHeading(one, before)),
+      },
+      looks,
+      number,
+    ),
     percent: resolve(
       [
         ...(phone?.notes ?? []).map(({ reader, discountPercent }) => ({

@@ -89,6 +89,8 @@ export type PageQuestion =
       after: { number: number; printed: number | null } | null;
       /** Only from row numbers: the last one before the gap and the first after it. */
       rows: { last: number; next: number } | null;
+      /** The pages with no page number that were not read. One of them can be a page that seems to be missing. */
+      unreadPages: Place[];
     }
   | { ask: "order"; pages: [Place, Place]; numbers: [number, number] }
   | { ask: "summary_bill" }

@@ -229,10 +229,6 @@ describe("S58 a missing page", () => {
       [numbered(1, 1), numbered(2, 2)],
     ],
     ["a page without a number", [numbered(1, 1, 3), page(2)]],
-    [
-      "a page not read",
-      [numbered(1, 1, 3), { ...numbered(2, 3, 3), read: false }],
-    ],
     ["two pages with one number", [numbered(1, 1, 3), numbered(2, 1, 3)]],
     ["totals of pages that disagree", [numbered(1, 1, 3), numbered(2, 3, 4)]],
     ["a number above the count", [numbered(1, 3, 2)]],
@@ -243,6 +239,22 @@ describe("S58 a missing page", () => {
     ],
   ])("S58.3 no question with %s (F4 Q17)", (_, pages, aside) => {
     expect(ask(pages, [], aside)).toBeNull();
+  });
+
+  const unread = (at: number) => page(at, { read: false });
+
+  test("S58.1 a page that is not read does not hide a missing number (F4 Q17)", () => {
+    expect(
+      pageQuestion([numbered(1, 1, 3), { ...numbered(2, 3, 3), read: false }]),
+    ).toMatchObject({ printedPages: [2] });
+    // Its own number could not be read either.
+    expect(
+      pageQuestion([numbered(1, 1, 3), unread(2), numbered(3, 3, 3)]),
+    ).toMatchObject({ printedPages: [2], of: 3 });
+    expect(ask([numbered(1, 1), numbered(2, 2), unread(3)])).toBeNull();
+    expect(ask([unread(1), unread(2)])).toBeNull();
+    // Row numbers say nothing then: the rows can be on that page.
+    expect(ask([rows(1, 1, 20), rows(2, 26, 30), unread(3)])).toBeNull();
   });
 
   test("S58.2 five or more row numbers are absent between two pages (F4 Q6)", () => {
