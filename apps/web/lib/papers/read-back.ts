@@ -4,7 +4,11 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 /** The text of each page. Runs of space are one space, so that a line break in the PDF does not matter. */
 export async function readBack(pdf: Uint8Array): Promise<string[]> {
-  const task = getDocument({ data: pdf.slice(), verbosity: 0 });
+  const task = getDocument({
+    // A copy that is no Buffer: pdf.js refuses one, and takes what it is given.
+    data: new Uint8Array(pdf),
+    verbosity: 0,
+  });
   const document = await task.promise;
   const pages: string[] = [];
   for (let number = 1; number <= document.numPages; number++) {
