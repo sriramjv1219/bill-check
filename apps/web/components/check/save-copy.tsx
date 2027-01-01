@@ -64,7 +64,7 @@ export function SaveCopy({
         heading={failure.heading}
         selectOnLoad
         step={5}
-        onBack={back}
+        onBack={saving ? undefined : back}
         actions={
           <>
             <p role="status" className="empty:hidden">

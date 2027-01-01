@@ -180,7 +180,7 @@ Status: assumed, waiting for the founder.
 
 The design names the counts of routes, reasons, times and reader problems, and only describes the others.
 
-- **Built:** `pages_read`, `pages_failed`, `lines_read`, `lines_corrected`, `rows_agreed`, `rows_differed`, `rows_settled`, `issues_not_confirmed`, `every_page_yes`, `every_page_not_sure`, `every_page_added`, `will_ask`, `two_bills`, and `found_` with the check and its class. Pages and rows are counted when reading ends and after the second look; lines, findings and answers when the report opens, which is also when a paper is downloaded. "Rows settled" is the number of rows that a second look read.
+- **Built:** `pages_read`, `pages_failed`, `lines_read`, `lines_corrected`, `rows_agreed`, `rows_differed`, `rows_settled`, `issues_not_confirmed`, `every_page_yes`, `every_page_not_sure`, `every_page_added`, `will_ask`, `two_bills`, and `found_` with the check and its class. Whether pages were read, and the time and troubles of the phone, are counted when reading ends; how each page was read, why AI was asked, and the rows after the second look; a page read in part counts as read; lines, findings and answers when the report opens, which is also when a paper is downloaded. "Rows settled" is the number of rows that a second look read.
 - **Not counted:** letters downloaded and report downloaded (Q11).
 - **Not built for the live site:** the store that adds the counts up. It comes with the store of F8. Development and tests add them up in memory.
 

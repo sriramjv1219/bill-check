@@ -176,8 +176,8 @@ Kept up to date while building, so a new session can continue from here.
 | 2. The record     | Done    |
 | 3. Database, API  | Done    |
 | 4. Screens        | Done    |
-| 5. Counts         | Running |
-| 6. Final tests    | -       |
+| 5. Counts         | Done    |
+| 6. Final tests    | Running |
 
 ### Stage 0: the starting point, before any F7 code
 
@@ -193,3 +193,4 @@ Kept up to date while building, so a new session can continue from here.
 - **Stage 2, round 1:** six findings, each fixed with a test that failed first (hospital name, numbers read as charges, unclear bill date, pages read in part, a quantity too large for the database), one note for F8 (the city comes from the hospital), and two small ones.
 - **Stage 3, and round 2 of stage 2:** four findings and three small ones. Fixed with a test that failed first: more ways that a number of a person is labelled, charges such as "Mobile X-Ray" no longer dropped, line numbers past the count of lines, a refused request no longer using up a try, "Shri" hospitals kept, and the daily job says how many rows it removed and added. Recorded, not fixed: a steady flood of well-formed requests can still use up the minute (Q10).
 - **Stage 4:** seven findings and three small ones. Fixed: more ways a number of a person is printed, and medicines marked "IP" or "MR" no longer dropped; a database that failed no longer counts as "nothing kept"; after a deletion the box is not still ticked and no old answer shows; another tab that finishes says what became of the copy; the failed screen takes the focus; an old error message goes once a try works. Recorded, not changed: "nothing was deleted" when no answer came (Q1). Found by the browser tests and fixed: the delete screen opened on its last answer, the menu's new link put the check page over its 300 KB limit, and the new sentences and counting code loaded on every page.
+- **Stage 5, and round 2 of stage 4:** nine findings. Fixed with a test that failed first: IP, OP and MR numbers at the start of a row caught again; "← Back" hidden while a save is tried again; counts at the right moments, also after "Stop and see what we have", and with the looks at parts of pages; a count store that does not answer holds up no reading; counting never puts back a screen the family left. Recorded, not changed: the events route has no limit of its own, which matters only once a live store exists.

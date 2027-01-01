@@ -538,6 +538,33 @@ describe("the review of stage 4", () => {
   });
 });
 
+describe("the last review", () => {
+  test("S79.2 numbers of a patient at the start of a row, and other ways to label one", () => {
+    for (const label of [
+      "IP 4821",
+      "OP 2345",
+      "MR 1234",
+      "IP/2026/004821",
+      "IP: 2026/004821",
+      "IP-4821 Room Rent",
+      "IP-24-000123",
+      "OP/24/00012",
+      "MR24-1234",
+      "Patient ID: A1234",
+      "Regn No 5567",
+      "UHIDNO 12345",
+    ])
+      expect(namesAPerson(label), label).toBe(true);
+    expect(namesAPerson("OP 2D Echo")).toBe(false);
+  });
+
+  test("S79.5 a later Shri or Sri, also where the name begins with one", () => {
+    expect(tidyHospital("Shri Lantern Hospital Shri Ramesh Kumar")).toBeNull();
+    expect(tidyHospital("Lantern Hospital Sri Ramesh")).toBeNull();
+    expect(tidyHospital("Sri Lantern Hospital")).toBe("sri lantern hospital");
+  });
+});
+
 describe("S78 the deletion code", () => {
   test("S78.1 26 letters and numbers, from 130 random bits, in groups", () => {
     const code = codeFrom(Uint8Array.from({ length: 26 }, (_, i) => i));

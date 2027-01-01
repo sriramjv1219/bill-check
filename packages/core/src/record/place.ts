@@ -11,23 +11,27 @@ const notOfAName =
   /(?<![\p{L}])(patient|name|uhid|uh id|mrn|ip no|op no|mr|mrs|ms|miss|master|pt|smt|kumari|dear|doctor|consultant|baby of|s\/o|w\/o|d\/o|c\/o|age|yrs|years|male|female|date|doa|dod|dob|ward|icu|record|claim|bill|invoice|receipt|address|road|phone|ph|mob|mobile|email|policy|gstin|diagnosis|fever|disease|admitted)(?![\p{L}])/u;
 /** Words of a row that gives a number of a person or their papers, whatever stands in its amount column. */
 const alwaysOfAPerson =
-  /(?<![\p{L}])(uhid|uh id|mrn|gstin|aadhaa?r|policy (no|number)|patient (no|nos|number|name))(?![\p{L}])/u;
+  /(?<![\p{L}])(uhid|uhidno|uh id|mrn|gstin|aadhaa?r|policy (no|number)|patient (no|nos|number|name))(?![\p{L}])/u;
 /**
  * These also name charges, such as "Mobile X-Ray", "Registration Charges" or "Bed Pan". They tell of a person only
  * where a number or the word for one follows. A few tell of one also where nothing follows.
  */
 const ofAPersonWithANumber =
-  /(?<![\p{L}])(phone|mobile|mob|ph|contact|pan|card|policy|claim|tpa|member|account|a c|pin ?code|reg|registration|bill|invoice|receipt|admission|mrd|ipd|patient id|id)( ?(no|nos|number|id)(?![\p{L}])| ?\d{3})/u;
+  /(?<![\p{L}])(phone|mobile|mob|ph|contact|pan|card|policy|claim|tpa|member|account|a c|pin ?code|reg|regn|registration|bill|invoice|receipt|admission|mrd|ipd|patient id|id)( ?(no|nos|number|id)(?![\p{L}])| ?\d{3})/u;
 /** A phone number can begin with the code of the country, and a policy or an account with letters. */
 const ofAPhone = /(?<![\p{L}])(phone|mobile|mob|ph|contact) ?91 ?\d{3}/u;
 const ofAPolicy =
-  /(?<![\p{L}])(policy|claim|tpa|member|account|a c) ?\p{L}{1,4} ?\d{4}/u;
+  /(?<![\p{L}])(policy|claim|tpa|member|account|a c|patient id) ?\p{L}{1,4} ?\d{4}/u;
 /**
  * On bills "IP" also marks a medicine of the Indian Pharmacopoeia, and "MR" one that is released slowly, each with its
  * strength. So only a word for a number, or a long one with no unit, tells of a person.
  */
 const ofAPatient =
   /(?<![\p{L}])(mr|ip|op)( ?(no|nos|number|id)(?![\p{L}])| ?\d{5,}(?![\p{N}]| ?(mg|ml|mcg|gm|g|iu)(?![\p{L}])))/u;
+/** A row that begins with one of these marks and a number is not a medicine: a medicine's name stands before it. */
+const beginsWithAPatient = /^(mr|ip|op|ipd) ?\d{2}/u;
+const ofALongNumber =
+  /(?<![\p{L}])(mr|ip|op)( \d{1,4})+ ?\d{5,}(?![\p{N}]| ?(mg|ml|mcg|gm|g|iu)(?![\p{L}]))/u;
 const ofAPersonAtTheEnd = /(?<![\p{L}])(mobile|phone|patient id)$/u;
 
 const rules = [
@@ -36,6 +40,8 @@ const rules = [
   ofAPhone,
   ofAPolicy,
   ofAPatient,
+  beginsWithAPatient,
+  ofALongNumber,
   ofAPersonAtTheEnd,
 ];
 
@@ -65,11 +71,11 @@ export function tidyHospital(name: string | null): string | null {
     .find((one) => saysHospital.test(one));
   // Any digit: a date, a number or an age can stand beside the name.
   if (!part || /\p{N}/u.test(part) || /@|www\./.test(part)) return null;
-  // "Shri" opens the names of many hospitals. Anywhere later it more likely opens the name of a person.
-  if (
-    notOfAName.test(part) ||
-    part.trim().search(/(?<![\p{L}])shri(?![\p{L}])/u) > 0
-  )
+  // "Shri" and "Sri" open the names of many hospitals. Anywhere later they more likely open the name of a person.
+  const later = [
+    ...part.trim().matchAll(/(?<![\p{L}])(shri|sri|shree)(?![\p{L}])/gu),
+  ];
+  if (notOfAName.test(part) || later.some(({ index }) => index > 0))
     return null;
   const tidy = part
     .replace(/\(p\)/g, " ")

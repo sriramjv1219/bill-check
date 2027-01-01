@@ -9,7 +9,10 @@ import { Refusal } from "./errors";
 
 // F7 S84: anonymous counts, added up for each day.
 
-/** Where counts are added up. The live one comes with the store of F8. */
+/**
+ * Where counts are added up. The live one comes with the store of F8. A store keeps daily totals, and of a session only
+ * which stages it has sent, never its numbers.
+ */
 export type CountStore = {
   /** Does nothing if this session has sent this stage before. */
   add: (

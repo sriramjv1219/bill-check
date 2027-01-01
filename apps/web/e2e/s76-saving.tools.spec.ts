@@ -473,6 +473,8 @@ test("S85.2 a save that fails takes the focus to what is said, and a try again s
   await expect(page.getByText(save.saving)).toBeVisible();
   await expect(heading(page)).toHaveText(failed.heading);
   await expect(button(page, failed.again)).toBeDisabled();
+  // Leaving now would save an older screen over what the answer brings.
+  await expect(page.getByRole("button", { name: wording.back })).toBeHidden();
   await answer();
   await expect(button(page, failed.again)).toBeEnabled();
   takeSent(watch, baseURL!);

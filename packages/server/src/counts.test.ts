@@ -94,6 +94,21 @@ describe("S84 count without names", () => {
     });
   });
 
+  test("S84.4 a store that never answers holds up no reading", async () => {
+    const never = () => new Promise<void>(() => {});
+    const ai = { tag: "made-up", read: async () => ({}) as never };
+    const at = server({ ai, counts: { add: never, call: never } });
+    const body = {
+      look: "first",
+      kind: "image",
+      jpeg: "/9j/2Q==",
+      why: "too_doubtful",
+      firstForPage: true,
+    };
+    const reply = await handleRead(post(body, await tokenFrom(at)), at);
+    expect(reply.status).toBe(200);
+  });
+
   test("S84.4 a store that fails fails no request", async () => {
     const broken = async () => {
       throw new Error("down");

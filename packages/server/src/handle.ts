@@ -49,6 +49,13 @@ export type Server = {
   cronSecret?: string;
 };
 
+/** Counting never fails a request, and holds it up for half a second at most. */
+const briefly = (counting: Promise<void>) =>
+  Promise.race([
+    counting.catch(() => {}),
+    new Promise<void>((done) => setTimeout(done, 500)),
+  ]);
+
 /** Without AI there is no use in asking again soon. */
 const anHour = 3600;
 
@@ -108,9 +115,9 @@ export const handleRead = route(
     checkToken(request, server);
     const asked = toReadRequest(await bodyOf(request));
     // F7 S84.2: why AI was asked. A count that fails changes nothing.
-    await server.counts
-      ?.call(`call_why_${asked.why ?? "unknown"}`, dayInIndia(server.now()))
-      .catch(() => {});
+    const name = `call_why_${asked.why ?? "unknown"}`;
+    if (server.counts)
+      await briefly(server.counts.call(name, dayInIndia(server.now())));
     const page = await ai.read(asked, request);
     // With two AIs, the second one takes every "check".
     const isSecond =
@@ -130,9 +137,9 @@ export const handleEvents = route(
     );
     const session = sessionOf(bearer(request));
     // Counting never fails the family's request.
-    await counts
-      .add(session, stage, numbers, dayInIndia(server.now()))
-      .catch(() => {});
+    await briefly(
+      counts.add(session, stage, numbers, dayInIndia(server.now())),
+    );
     return {};
   },
 );

@@ -109,17 +109,15 @@ export function countsOf(
   };
   const looks = record.looks ?? [];
 
+  // A page that was read in part gave lines, so it counts as read.
+  const isRead = (page: PageRecord, i: number) =>
+    ["read", "partly"].includes(statusOf(record, page, i + 1) ?? "");
+
   if (stage === "read") {
     add("bill_read");
-    pages.forEach((page, i) => {
-      const read = statusOf(record, page, i + 1) === "read";
-      add(read ? "pages_read" : "pages_failed");
-      const looked = looks.some(
-        ({ file, at }) => file === page.file && at === page.at,
-      );
-      add(`route_${read ? routeOf(page, looked) : "not_read"}`);
-      for (const why of new Set<Why>(page.aiWhy)) add(`why_${why}`);
-    });
+    pages.forEach((page, i) =>
+      add(isRead(page, i) ? "pages_read" : "pages_failed"),
+    );
     if (record.photoPages) add(`device_time_${timeOf(record.deviceMs)}`);
     if (record.deviceUnfit) add(`device_${record.deviceUnfit}`);
     else if (record.timeouts) add("device_timed_out");
@@ -129,6 +127,16 @@ export function countsOf(
   const judged = judge(record, pages, items);
 
   if (stage === "looked_again") {
+    // How a page was read is known only now, when its parts have been looked at.
+    pages.forEach((page, i) => {
+      const looked =
+        !!page.crops?.length ||
+        looks.some(({ file, at }) => file === page.file && at === page.at);
+      add(`route_${isRead(page, i) ? routeOf(page, looked) : "not_read"}`);
+      for (const why of new Set<Why>(page.aiWhy)) add(`why_${why}`);
+    });
+    for (const crop of pages.flatMap(({ crops }) => crops ?? []))
+      if (crop.page) add("rows_settled", crop.ids.length);
     for (const page of judged?.evidence.pages.values() ?? []) {
       add("rows_agreed", page.rows - page.doubtful);
       add("rows_differed", page.doubtful);

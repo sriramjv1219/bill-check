@@ -58,8 +58,9 @@ describe("S84 count without names", () => {
   test("S84.1 the counts are off", () => expect(countsAreOn).toBe(false));
 
   test("S84.2 reading, the second look and the report have their own counts", () => {
-    const { read, report } = counted([pdf]);
-    expect(read).toEqual({ bill_read: 1, pages_read: 1, route_pdf_rules: 1 });
+    const { read, looked_again, report } = counted([pdf]);
+    expect(read).toEqual({ bill_read: 1, pages_read: 1 });
+    expect(looked_again).toMatchObject({ route_pdf_rules: 1 });
     expect(report).toMatchObject({ report_opened: 1, lines_read: 3 });
     const found = Object.keys(report!).filter((name) =>
       name.startsWith("found_"),
@@ -83,17 +84,42 @@ describe("S84 count without names", () => {
     const page: PageRecord = { ...photo, aiWhy: ["too_doubtful"] };
     const first = countsOf("read", bill, [page], items);
     expect(first).toMatchObject({
-      why_too_doubtful: 1,
       device_time_1_to_2m: 1,
       device_timed_out: 1,
     });
     expect(
       countsOf("looked_again", bill, [{ ...page, leftOut: "stopped" }], items),
-    ).toMatchObject({ ai_limit_met: 1, family_stopped_waiting: 1 });
+    ).toMatchObject({
+      ai_limit_met: 1,
+      family_stopped_waiting: 1,
+      why_too_doubtful: 1,
+    });
     expect(countsOf("report", bill, [pdf], items)).toMatchObject({
       every_page_yes: 1,
       will_ask: 1,
     });
+  });
+
+  test("S84.2 a photo page with cut-outs that AI read, and one that was read in part", () => {
+    const crop = {
+      want: "rows" as const,
+      why: "rows_disagree" as const,
+      ids: ["a", "b"],
+      around: [],
+      page: pdf.pdf!.page!,
+    };
+    const page: PageRecord = { ...photo, crops: [crop] };
+    expect(
+      countsOf("looked_again", newBill("made-up"), [page], items),
+    ).toMatchObject({ route_device_ai_rows: 1, rows_settled: 2 });
+    const partly: PageRecord = {
+      ...photo,
+      results: { O1: { ok: true, why: null }, O3: { ok: false, why: null } },
+      leftOut: "family",
+    };
+    expect(
+      countsOf("read", newBill("made-up"), [partly], items),
+    ).not.toHaveProperty("pages_read", 0);
   });
 
   test("S84.3 every name is on the list, and no count holds text or money", () => {
