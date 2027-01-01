@@ -169,15 +169,15 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage             | State |
-| ----------------- | ----- |
-| 0. Starting point | Done  |
-| 1. This document  | Done  |
-| 2. The record     | -     |
-| 3. Database, API  | -     |
-| 4. Screens        | -     |
-| 5. Counts         | -     |
-| 6. Final tests    | -     |
+| Stage             | State   |
+| ----------------- | ------- |
+| 0. Starting point | Done    |
+| 1. This document  | Done    |
+| 2. The record     | Done    |
+| 3. Database, API  | Running |
+| 4. Screens        | -       |
+| 5. Counts         | -       |
+| 6. Final tests    | -       |
 
 ### Stage 0: the starting point, before any F7 code
 
@@ -186,3 +186,8 @@ Kept up to date while building, so a new session can continue from here.
 - **"S25.4 too little time" and "S27.6 the 4 minutes".** A fault in the tests. With the clock held, each let a fixed 60 seconds pass after the last page question, which took about 31 real seconds, although the result is on the screen after about 3. The rest was the second looks of a ten-page photo bill. Now the clock moves only until the result shows. Both take 21 to 28 seconds of their 60, with four workers and each run twice. No limit changed.
 - **Seen on the way, not fixed:** on a ten-page photo bill each reply to a second look blocks the page for about half a second, sometimes three. This is the app's own work and was there before F7.
 - **"S35.1 five made-up pages".** Not a fault in the app or the test's logic. Ten real reader runs take about 97 seconds on this Mac against the test's wait of 110. It passes on a quiet computer and fails on a busy one. Left as it is, because the only change that would help is a looser limit.
+
+### Reviews
+
+- **Stages 0 and 1:** eight findings and four small ones. Fixed: counts at three moments, criteria S77.7, S79.8, S79.9, S82.5 and S83.3, the discard case that lost the only code, a browser test race, and wording. One was wrong: it held that the test database package had no approval, but the F7 instruction allows it. The race has no test that fails first, because it cannot be made to happen on demand.
+- **Stage 2, round 1:** six findings, each fixed with a test that failed first (hospital name, numbers read as charges, unclear bill date, pages read in part, a quantity too large for the database), one note for F8 (the city comes from the hospital), and two small ones.

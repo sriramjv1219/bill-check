@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
     adapterPath: require.resolve("./scripts/security-adapter.mjs"),
   }),
   transpilePackages: ["@bill-check/core", "@bill-check/server"],
+  // The database of local development and tests. It loads its own files, so it is not bundled.
+  serverExternalPackages: ["@electric-sql/pglite"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

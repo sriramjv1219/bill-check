@@ -209,7 +209,8 @@ describe("S79 what a record holds", () => {
       gross_paise: 590000,
       lines: expect.any(Array),
     });
-    expect(made.lines).toHaveLength(4);
+    // The fourth row names a UHID, so it is left out, whatever its amount is.
+    expect(made.lines).toHaveLength(3);
     expect(made.findings.length).toBeGreaterThan(0);
     expect(made.findings[0]!.line_nos).toEqual([2, 3]);
   });
@@ -365,6 +366,96 @@ describe("S79 what a record holds", () => {
         pdfFiles: [],
       }),
     ).toBeNull();
+  });
+});
+
+describe("the review of stage 2", () => {
+  test("S79.2 S79.5 no person, doctor, reason, date or number rides on a hospital's name", () => {
+    for (const bad of [
+      "Meenakshi Sundaram Medical ICU",
+      "Meenakshi Sundaram Medical",
+      "Consultant: Dr Harish Narayan Medical Oncology",
+      "Smt Meenakshi Sundaram Medical College Ward",
+      "Meenakshi Sundaram (45 Yrs Female) Medical Ward",
+      "Dengue Fever Medical Management",
+      "Lantern Hospital DOA 02/03/26 DOD 07/03/26",
+      "Lantern Hospital Ph 98 40 01 23 45",
+      "Lantern Hospital UH ID AB 12 34 56",
+      "Lantern Hospital Consultant Dr Harish",
+    ])
+      expect(tidyHospital(bad), bad).toBeNull();
+    for (const good of [
+      "Lantern Medical Centre",
+      "Lantern Institute of Medical Sciences",
+      "Sri Lantern Health Care",
+      "Dr. Lantern Eye Hospital",
+    ])
+      expect(tidyHospital(good), good).not.toBeNull();
+  });
+
+  test("S79.2 a number that names a person, read as a charge, is not saved", () => {
+    const row = (name: string, amount: string): Cells => ({ name, amount });
+    const page = pdfPage([
+      "LANTERN HILL HOSPITAL",
+      heading,
+      charge("1", "Complete Blood Count", "1", "400.00", "400.00"),
+      row("UHID", "48213377"),
+      row("Patient Mobile", "9840012345"),
+      row("Patient Mobile", "9840012345"),
+      row("Policy No", "7781229"),
+      { name: "Gross Total", amount: "400.00" },
+    ]);
+    const made = record([page]);
+    expect(JSON.stringify(made)).not.toMatch(/48213377|9840012345|7781229/);
+    expect(made.lines).toMatchObject([{ line_no: 1, amount_paise: 40000 }]);
+  });
+
+  test("S79.6 a bill date that the readers differ on gives no month", () => {
+    const page: PageRecord = {
+      ...newPage(1, 1, "photo"),
+      results: { O1: { ok: true, why: null } },
+      photo: photoOfPage({
+        rows: [{ name: "Syringe", qty: 3, rate: 10, amount: 30 }],
+      }),
+    };
+    page.photo!.headers = page.photo!.headers.map((one, i) => ({
+      ...one,
+      page: {
+        ...one.page,
+        header: {
+          hospital: null,
+          city: null,
+          admitted: null,
+          discharged: "2026-03-07",
+          billDate: i ? "2026-03-07" : "2026-08-07",
+          billType: "final",
+        },
+      },
+    }));
+    expect(record([page], newBill("r"), {}, []).bill_month).toBe("2026-03-01");
+  });
+
+  test("S79.3 a page read only in part, or not yet, is not a read page", () => {
+    const partly: PageRecord = {
+      ...newPage(2, 1, "photo"),
+      results: { O1: { ok: true, why: null }, O3: { ok: false, why: null } },
+      photo: photoOfPage({
+        rows: [{ name: "Syringe", qty: 3, rate: 10, amount: 30 }],
+        gaps: [1],
+      }),
+    };
+    const waiting: PageRecord = { ...newPage(3, 1, "photo"), added: true };
+    expect(record([full(), partly, waiting]).pages_unread).toBe(2);
+  });
+
+  test("S80.1 a quantity too large for the database is saved empty", () => {
+    const page = pdfPage([
+      "LANTERN HILL HOSPITAL",
+      heading,
+      charge("1", "Syringe", "25,00,000", "1.00", "25,00,000.00"),
+      { name: "Gross Total", amount: "25,00,000.00" },
+    ]);
+    expect(record([page]).lines[0]!.qty_milli).toBeNull();
   });
 });
 

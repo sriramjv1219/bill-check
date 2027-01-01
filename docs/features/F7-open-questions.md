@@ -17,11 +17,12 @@ Status: assumed, waiting for the founder.
 
 ## Q2. Which hospital name is saved?
 
-- **Built:** only the name as it was read for certain, and only if it holds a word such as hospital, clinic, nursing home, medical or institute. It is cut at the first comma or line, set in small letters, without "Pvt Ltd" or punctuation. It is left empty if it holds three or more digits in a row, or a word such as patient, UHID, name, bill, phone or address. If the family changed the name, it is left empty.
-- **Option:** save it as read. A family could have a patient's name or an address saved.
-- **Option:** never save a hospital. Nothing could be compared by hospital.
+- **Built:** only the name as it was read for certain, and only if it holds hospital, clinic, nursing home, medical centre, medical college, medical institute, institute, medicity or health care. "Medical" alone is not enough. It is cut at the first comma or line, set in small letters, without "Pvt Ltd" or punctuation. It is left empty if it holds any digit, or a word such as patient, UHID, doctor, consultant, ward, date, age, bill, phone or address. If the family changed the name, it is left empty.
+- **What is still possible:** a person's name printed on the same line as a real hospital name, with none of those words, is kept with it. No rule can tell them apart.
+- **Option:** only hospitals from a list we keep. Nothing else could get in, but most hospitals would be empty until the list is long. Medium.
+- **Option:** never save the hospital. Small.
 
-**To change:** `tidyHospital` in `packages/core/src/record/place.ts` and its tests. Small.
+**To change:** `tidyHospital` in `packages/core/src/record/place.ts`. Small.
 
 Status: assumed, waiting for the founder.
 
@@ -33,6 +34,8 @@ The phone's own readers do not read a city. Only the reading by AI can name one.
 - **Option:** teach the phone's readers to read a city from the address. Then a city is saved more often, and more of the address is looked at.
 
 **A family would see:** nothing different.
+
+- **For F8:** the AI must be asked for the hospital's city only, never the patient's.
 
 **To change:** the list: small. Reading it on the phone: medium, with new tests for the readers.
 
@@ -107,7 +110,7 @@ We store no address of a visitor (an accepted risk), and a record must not be li
 
 **A family would see:** at a very busy moment, "We could not save a copy", and "Try again" works a minute later.
 
-**To change:** `limits` in `packages/server/src/records.ts`. Small.
+**To change:** `packages/server/src/limits.json`. Small.
 
 Status: assumed, waiting for the founder.
 
@@ -147,6 +150,18 @@ Status: assumed, waiting for the founder.
 - **Option:** set the schedule by hand in Vercel.
 
 **To change:** one file. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q16. What about a number that the reader took for a charge?
+
+A phone, UHID or policy number that stands under the amount column can be read as money. It would then be saved as an amount.
+
+- **Built:** a row whose text names a person's number (UHID, phone, mobile, policy, account, Aadhaar, claim and the like) is left out of the record, with any point about it. The bill check on the phone is not changed.
+- **Not covered:** such a number under a text that names none of these.
+- **Option:** also leave out any amount over a ceiling, such as ₹1 crore. Small.
+
+**To change:** `namesAPerson` in `packages/core/src/record/place.ts`. Small.
 
 Status: assumed, waiting for the founder.
 

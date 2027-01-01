@@ -28,7 +28,8 @@
       "dependsOn": ["^test"],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/test-bills/**/*.{json,py,mjs,gz}"
+        "$TURBO_ROOT$/test-bills/**/*.{json,py,mjs,gz}",
+        "$TURBO_ROOT$/supabase/**"
       ]
     },
     "e2e": {

@@ -2,7 +2,9 @@ import { toBill, type Line } from "../bill";
 import type { Items } from "../items";
 import { markOf } from "../papers/points";
 import { rulesFile } from "../checks/rules";
-import { judge } from "../photo/judge";
+import { judge, type Judged } from "../photo/judge";
+import { pageFor } from "../photo/stay";
+import { isTrusted } from "../photo/votes";
 import type { SeenPage, SeenRow } from "../photo/types";
 import {
   asCounted,
@@ -11,7 +13,7 @@ import {
   type BillRecord,
   type PageRecord,
 } from "../reading";
-import { cityOf, tidyHospital } from "./place";
+import { cityOf, namesAPerson, tidyHospital } from "./place";
 import { readerVersion, type ReadersUsed } from "./reader-version";
 import {
   consentVersion,
@@ -47,13 +49,21 @@ export type RecordFrom = {
   pdfFiles: number[];
 };
 
-const unread = ["failed", "not_sent", "stopped", "skipped"];
+/** The most that the database takes for a quantity. */
+const mostQuantity = 2_147_483_647;
 
 const count = (value: number | null | undefined, most: number) =>
   Number.isInteger(value) && value! >= 0 && value! <= most ? value! : null;
 
 const money = (value: number | null) =>
   Number.isSafeInteger(value) ? value : null;
+
+/** On a photo, the date of the bill counts only if two readings bear it out. */
+function clearBillDate({ seen, checkBill }: Judged) {
+  if (!seen) return checkBill.billDate;
+  const figure = pageFor(seen, (page) => page.billDate)?.billDate;
+  return isTrusted(figure) ? figure!.value : null;
+}
 
 /** The first day of the month of a date, so that the exact date is never kept. */
 const monthOf = (date: string | null) =>
@@ -106,12 +116,19 @@ export function toRecord(from: RecordFrom): SavedRecord | null {
 
   /** The number of each line in the record, by its page and its place on the page. */
   const numbers = new Map<string, number>();
+  /** Rows that give a number of a person, which is no money. Neither they nor a point about them is saved. */
+  const leftOut = new Set<string>();
   const lines: SavedLine[] = [];
   let number = 0;
   for (const page of bill.pages) {
     const seen: SeenPage | undefined = judged.seen?.[page.number - 1];
     for (const [i, line] of page.lines.entries()) {
-      numbers.set(`${page.number}.${i + 1}`, ++number);
+      number++;
+      if (namesAPerson(line.text)) {
+        leftOut.add(`${page.number}.${i + 1}`);
+        continue;
+      }
+      numbers.set(`${page.number}.${i + 1}`, number);
       const saved = toLine(
         line,
         number,
@@ -121,7 +138,11 @@ export function toRecord(from: RecordFrom): SavedRecord | null {
     }
   }
 
-  const findings = judged.findings.map((finding, i) => ({
+  const shown = judged.findings.filter(
+    ({ places }) =>
+      !places.some(({ page, at }) => leftOut.has(`${page}.${at}`)),
+  );
+  const findings = shown.map((finding, i) => ({
     finding_no: i + 1,
     check_id: finding.checkId,
     class: finding.class,
@@ -148,15 +169,14 @@ export function toRecord(from: RecordFrom): SavedRecord | null {
         ? tidyHospital(hospital.value)
         : null,
     city: cityOfBill(counted),
-    // F7 Q6: assumed. As the bill check shows it, and only the month.
+    // F7 Q6: assumed. Only a date that is clear, and only its month.
     bill_month: monthOf(
-      judged.checkBill.billDate ??
-        (discharged?.clear ? discharged.value : null),
+      clearBillDate(judged) ?? (discharged?.clear ? discharged.value : null),
     ),
     nights: isStayClear ? count(bill.nights, 3650) : null,
     pages: pages.length,
-    pages_unread: pages.filter((page, i) =>
-      unread.includes(statusOf(record, page, i + 1) ?? ""),
+    pages_unread: pages.filter(
+      (page, i) => statusOf(record, page, i + 1) !== "read",
     ).length,
     gross_paise: money(bill.total?.value ?? null),
     usefulness: count(feedback.usefulness, 5) || null,
@@ -182,7 +202,7 @@ function toLine(
     line_no: number,
     category: line.category,
     item_id: line.itemId,
-    qty_milli: clearFigure(row, "qty", line.qtyMilli),
+    qty_milli: count(clearFigure(row, "qty", line.qtyMilli), mostQuantity),
     rate_paise: clearFigure(row, "rate", line.ratePaise),
     amount_paise: amount,
     corrected: !!line.corrected,

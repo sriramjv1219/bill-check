@@ -15,6 +15,7 @@ const status: Record<ErrorCode, number> = {
   COST_LIMIT: 429,
   NO_LOOKS_LEFT: 429,
   BUSY: 503,
+  SAVE_FAILED: 502,
 };
 
 export class Refusal extends Error {
