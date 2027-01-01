@@ -147,7 +147,7 @@ test("S27.6 the 4 minutes go on from the time that was used", async ({
   await expect(heading(page)).toHaveText(reading.heading);
   await pass(page, 170);
   // F4: the pages are asked about before AI is asked about what is doubtful.
-  await keepAllPages(page, "same_page", 10_000, () => pass(page, 60));
+  await keepAllPages(page, "same_page", 10_000, true);
   const byPhone = (await pagesNow(page)).filter(({ results }) => results.O1);
   expect(byPhone.length).toBeLessThanOrEqual(6);
   expect(takeSent(watch, baseURL!).length).toBeGreaterThanOrEqual(2 + 3);

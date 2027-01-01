@@ -1,0 +1,167 @@
+# F7 open questions
+
+Written while the founder was away. Every one is assumed, waiting for the founder. A comment "F7 Q3: assumed" in the code points to its question here. The ones that matter most to families come first. "Size" is how much work another choice is.
+
+## Q1. What do we say when a save was sent and no answer came?
+
+The copy may or may not have reached us. "We did not keep a copy" could then be untrue.
+
+- **Built:** "We could not save a copy" also shows the code, with "We could not tell whether a copy reached us. If it did, this code deletes it." Finishing then says "We could not tell whether a copy was saved. If it was, it is deleted within 3 months."
+- **Option:** the mockup's screen as it is. A family would be told "We did not keep a copy" although one may be kept, with no code to delete it.
+- **Option:** delete automatically on finishing. It usually fails for the same reason the save did, and deletes a copy the family agreed to.
+
+**To change:** `copyOf` in `apps/web/lib/check/saving.ts`, `save-copy.tsx`, the wording and the S83.2 tests. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q2. Which hospital name is saved?
+
+- **Built:** only the name as it was read for certain, and only if it holds a word such as hospital, clinic, nursing home, medical or institute. It is cut at the first comma or line, set in small letters, without "Pvt Ltd" or punctuation. It is left empty if it holds three or more digits in a row, or a word such as patient, UHID, name, bill, phone or address. If the family changed the name, it is left empty.
+- **Option:** save it as read. A family could have a patient's name or an address saved.
+- **Option:** never save a hospital. Nothing could be compared by hospital.
+
+**To change:** `tidyHospital` in `packages/core/src/record/place.ts` and its tests. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q3. Where does the city come from?
+
+The phone's own readers do not read a city. Only the reading by AI can name one.
+
+- **Built:** the city is saved only if a page that AI read names one that is in our list, `packages/core/src/data/cities.json`. A bill read only on the phone has no city. The list is mine: 100 or so large cities. It should be checked.
+- **Option:** teach the phone's readers to read a city from the address. Then a city is saved more often, and more of the address is looked at.
+
+**A family would see:** nothing different.
+
+**To change:** the list: small. Reading it on the phone: medium, with new tests for the readers.
+
+Status: assumed, waiting for the founder.
+
+## Q4. What does the site do while there is no database to save to?
+
+- **Built:** saving is offered only where the server has somewhere to save: the test build and `npm run dev`. The published site shows "Before you go" as F6 left it, and has no "Delete my saved data". So no family is asked to save something that cannot be saved.
+- **Option:** show the screens everywhere. "Save a copy" on the published site would always fail.
+
+**To change:** `SAVING` in `apps/web/next.config.ts`, one line, and the live server in `apps/web/app/api/v1/server.ts`. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q5. What happens to the code if the family leaves the code screen idle?
+
+After 30 idle minutes the bill is erased, and the code with it. "Your session has ended" does not mention the copy.
+
+- **Built:** as the design says. The copy is deleted within 3 months.
+- **Option:** add a sentence to "Your session has ended" that the saved copy stays. It cannot give the code back.
+
+**To change:** one field in what the next page is told, and one sentence. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q6. Month, nights and total: what if the family changed the dates?
+
+- **Built:** as shown on the bill check, which includes dates the family set right, and only if clear. Only the month and the number of nights go, never a date. The total is saved as shown, as the design says for amounts.
+- **Option:** only dates that were read, never typed ones. Fewer records would have a month.
+
+**A family would see:** nothing different.
+
+**To change:** `toRecord` in `packages/core/src/record/build.ts`. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q7. Is the tick for saving remembered after a reload?
+
+- **Built:** no. It is ticked again by the family. Ratings and the other answers are remembered.
+- **Option:** remember it.
+
+**To change:** one field in `save-copy.tsx`. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q8. "Nothing from that bill remains with us": is that true enough?
+
+Monthly totals of items, made only from groups of 10 or more bills, stay after a record is deleted. They name no bill.
+
+- **Built:** the sentence of the mockup, as it is.
+- **Option:** "Your saved copy is deleted. Totals of 10 or more bills stay." For the legal check.
+
+**To change:** one sentence. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q9. Who can save or ask to save again?
+
+- **Built:** a bill that has "I am done with this bill" can be saved: one that could be checked. A bill that could not be checked, or a summary bill, has no such button (F6 Q8), and is not saved.
+- **Option:** offer saving there too. It would keep a record with no points.
+
+**To change:** medium: those screens would need a way to "Before you go".
+
+Status: assumed, waiting for the founder.
+
+## Q10. How are attempts limited without remembering who asks?
+
+We store no address of a visitor (an accepted risk), and a record must not be linked to a session.
+
+- **Built:** each running copy of the server takes at most 60 saves and 30 deletions a minute, together for everyone, counted in its memory. A code has 130 random bits, so guessing one is hopeless whatever the limit. The limit only slows a flood.
+- **Option:** a real limit for the whole site, at the host's firewall or with the counters of F8.
+
+**A family would see:** at a very busy moment, "We could not save a copy", and "Try again" works a minute later.
+
+**To change:** `limits` in `packages/server/src/records.ts`. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q11. What is counted, once the counts are on?
+
+- **Built:** the names of the design's table, at two moments: when reading ends and when the report opens. "Letters downloaded" and "report downloaded" happen after both, so they are not counted.
+- **Option:** a third moment when the family finishes. It sends one more request.
+
+**To change:** `packages/core/src/record/counts.ts`, the events route and the phone. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q12. Which test database package?
+
+- **Built:** PGlite (`@electric-sql/pglite`), Postgres that runs inside Node, as allowed. It is for tests and `npm run dev` only, and no part of the published site. Records made with `npm run dev` are in memory and are gone when it stops.
+
+- **Facts:** version 0.6.4, licence Apache-2.0, 27 MB unpacked, no packages of its own (from the npm registry on 1 January 2027).
+
+**To change:** `apps/web/app/api/v1/local-records.ts` and the test helper. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q13. What is needed for Supabase on the live site?
+
+Not built, because it needs an account, keys and a way to call it.
+
+- A Supabase project in Mumbai, and the migration in `supabase/migrations` run on it.
+- A class with the three functions of `RecordStore` (`packages/server/src/records.ts`), calling `save_bill`, `delete_bill` and `daily_job`. Either the Supabase library (a new package, your yes needed) or a plain request to its REST address (no package, but a new place that data is sent to, your yes needed).
+- Protected settings for the live site only: the project's address, its service key, a secret for sessions and `CRON_SECRET` for the daily job.
+- `SAVING` switched on for the live site (Q4), and the database test run against Supabase itself.
+
+Status: assumed, waiting for the founder.
+
+## Q14. Is the schedule of the daily job set in the repository?
+
+- **Built:** `apps/web/vercel.json` asks Vercel to call the job once a day at 20:00 UTC, which is 1:30 am in India. It takes effect only when the site is published with it. Without the secret, the job refuses.
+- **Option:** set the schedule by hand in Vercel.
+
+**To change:** one file. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q15. Are these new sentences right?
+
+Sentences of the approved mockup and of the design are used as they are and are not listed.
+
+| Where                                      | Sentence                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| "We could not save a copy", no answer (Q1) | We could not tell whether a copy reached us. If it did, this code deletes it.         |
+| "Finished", no answer (Q1)                 | We could not tell whether a copy was saved. If it was, it is deleted within 3 months. |
+| While a copy is saved                      | Saving your copy                                                                      |
+| While a copy is deleted                    | Deleting your copy                                                                    |
+| "Delete my saved data", server not reached | We could not reach our server, so nothing was deleted. Please try again.              |
+| The name of the code, above it             | Your deletion code                                                                    |
+
+**To change:** `packages/core/src/wording/saving.ts` and the tests that quote it. Small.
+
+Status: assumed, waiting for the founder.

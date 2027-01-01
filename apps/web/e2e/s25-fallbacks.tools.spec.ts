@@ -307,7 +307,7 @@ test("S25.4 S23.3 too little time: the phone reads what fits, and AI the rest", 
   const sent = takeSent(watch, baseURL!);
   expect(sent.filter((line) => line === "read")).toHaveLength(4);
   // F4: the pages are asked about before AI is asked about what is doubtful. That is sent after the answers.
-  await keepAllPages(page, "same_page", 10_000, () => pass(page, 60));
+  await keepAllPages(page, "same_page", 10_000, true);
   const pages = await pagesNow(page);
   const byPhone = pages.filter(({ results }) => results.O1);
   expect(byPhone).toHaveLength(6);
