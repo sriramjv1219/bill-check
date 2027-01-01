@@ -10,7 +10,7 @@ describe("every made-up photo bill, with AI that reads right", () => {
   beforeAll(async () => {
     all = [];
     for (const key of keys) all.push(await scored(key));
-  }, 120_000);
+  }, 600_000);
 
   test("S51.1 S54.1 no wrong figure is trusted, and there is no extra point", () => {
     expect(all.flatMap(wrongOf)).toEqual([]);

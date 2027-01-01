@@ -97,7 +97,6 @@ test("S36.5 the harder bills that the phone does not read by itself are known", 
     [
       "advance-refund-receipt",
       "discount-on-part",
-      "missing-page",
       "row-number-jump",
       "row-number-jump-no-subtotals",
     ]

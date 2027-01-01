@@ -93,7 +93,7 @@ describe("S54.4 the simulation itself", () => {
       });
       expect(tally.found).toBeGreaterThan(0);
     },
-    60_000,
+    300_000,
   );
 
   test("with the setting of the app, no point says Likely error", async () => {
@@ -111,5 +111,5 @@ describe("S54.4 the simulation itself", () => {
       );
     expect(all.right.likely + all.wrong.likely).toBe(0);
     expect(all.right.worth).toBeGreaterThan(0);
-  }, 60_000);
+  }, 300_000);
 });

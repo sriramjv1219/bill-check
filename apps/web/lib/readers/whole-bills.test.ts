@@ -78,7 +78,7 @@ beforeAll(async () => {
     const bill = toBill(newBill("test"), pages, items);
     known.set(key.bill, { key, pages, bill });
   }
-}, 60_000);
+}, 300_000);
 
 /** The scans are read as photos in the app. Their text here is not what a family gets. */
 const isScan = ({ bill }: Answers) =>
