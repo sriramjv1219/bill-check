@@ -24,7 +24,12 @@ const shorten = (text: string, length: number) =>
  * F6 S68.3, Q3: assumed. How the summary is made smaller, if it does not fit one page: long names of the hospital and of items are shortened,
  * and then questions are left off from the bottom. The PDF tries smaller text in between.
  */
-export type Fit = { nameLength?: number; points?: number };
+export type Fit = {
+  nameLength?: number;
+  points?: number;
+  /** A point of many rows says its first sentence, and then only which rows. */
+  firstCase?: boolean;
+};
 
 export function toSummary(input: PaperInput, fit: Fit = {}): Paper {
   const words = paperWords.summary;
@@ -53,7 +58,9 @@ export function toSummary(input: PaperInput, fit: Fit = {}): Paper {
       ? {
           is: "numbered",
           items: shown.map((finding) => ({
-            text: short(`${textOf(finding)} ${asksOf(finding).join(" ")}`),
+            text: short(
+              `${textOf(fit.firstCase ? { ...finding, cases: finding.cases.slice(0, 1) } : finding)} ${asksOf(finding).join(" ")}`,
+            ),
             ...(finding.atStakePaise !== 0 && {
               after: sayPapers.amount(rupees(finding.atStakePaise)),
             }),

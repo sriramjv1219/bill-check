@@ -16,5 +16,14 @@ export function summaryFits(): { fit: Fit; size: number }[] {
       size,
     })),
     { fit: { nameLength: paperLimits.summaryShortestName, points: 1 }, size },
+    // One point of very many rows: its first sentence, and the rows.
+    {
+      fit: {
+        nameLength: paperLimits.summaryShortestName,
+        points: 1,
+        firstCase: true,
+      },
+      size,
+    },
   ];
 }

@@ -2,30 +2,36 @@
 // so that a new release during the visit cannot take them away.
 
 import { siteAnswers, Updated } from "@/lib/check/updated";
+import { siteCookies } from "@/lib/readers/site-cookies";
 import type { Maker } from "./make";
 
 /** Long enough for a slow phone, and short enough that nobody waits for a hanging connection. */
 const limit = 30_000;
 
 const font = async (name: string) => {
-  const signal = AbortSignal.timeout(limit);
-  const answer = await fetch(`/papers/${name}.ttf`, { signal });
+  const answer = await fetch(`/papers/${name}.ttf`, {
+    signal: AbortSignal.timeout(limit),
+    credentials: siteCookies,
+  });
+  // Only a file that is not there any more means that the app was updated. Anything else can be tried again.
+  if (answer.status === 404) throw new Updated();
   if (!answer.ok) throw new Error(`the font ${name} did not load.`);
   return new Uint8Array(await answer.arrayBuffer());
 };
 
-async function load(): Promise<Maker> {
-  try {
-    const [{ createMaker }, regular, bold] = await Promise.all([
-      import("./make"),
-      font("regular"),
-      font("bold"),
-    ]);
-    return createMaker({ regular, bold });
-  } catch (error) {
-    // If our site can be reached, the file is gone: a newer version was published.
+/** A script of the builder that does not load is gone, if our site can be reached. */
+const builder = () =>
+  import("./make").catch(async (error) => {
     throw (await siteAnswers()) ? new Updated() : error;
-  }
+  });
+
+async function load(): Promise<Maker> {
+  const [{ createMaker }, regular, bold] = await Promise.all([
+    builder(),
+    font("regular"),
+    font("bold"),
+  ]);
+  return createMaker({ regular, bold });
 }
 
 let loading: Promise<Maker> | undefined;

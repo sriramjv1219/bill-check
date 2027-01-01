@@ -30,14 +30,22 @@ export function createMaker(fonts: Fonts) {
     normal: binary(fonts.regular),
     bold: binary(fonts.bold),
   };
-  const canDraw = (character: string) =>
-    /\s/.test(character) || known.has(character.codePointAt(0)!);
+  // Q5: assumed. The font has the letters of Indian scripts, and the builder cannot join them, so a word of them would
+  // print broken. Above U+FFFF the builder drops a character without a word.
+  const needsJoining =
+    /[\u0600-\u08ff\u0900-\u0dff\u0e00-\u0fff\u1000-\u109f\ua8e0-\ua8ff]/;
+  const canDraw = (character: string) => {
+    const code = character.codePointAt(0)!;
+    if (/\s/.test(character)) return true;
+    return code <= 0xffff && !needsJoining.test(character) && known.has(code);
+  };
 
   /** Q5: assumed. What the font cannot draw is shown as "?", never left out without a word. */
   const drawable = (text: string) =>
-    Array.from(text.normalize("NFC"), (one) => (canDraw(one) ? one : "?")).join(
-      "",
-    );
+    // The font has no tab.
+    Array.from(text.normalize("NFC").replaceAll("\t", "    "), (one) =>
+      canDraw(one) ? one : "?",
+    ).join("");
 
   function render({ blocks }: Paper, size: number) {
     const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });

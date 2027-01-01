@@ -78,6 +78,31 @@ describe("F6 S72 the PDFs", () => {
     }
   });
 
+  test("Q5 S72.3 Hindi, a tab and rare signs are never printed broken or lost", async () => {
+    expect(maker.canDraw("नमस्ते")).toBe(false);
+    expect(maker.canDraw("A\u{1d7d8}B")).toBe(false);
+    expect(maker.canDraw("a\tb")).toBe(true);
+    const own = "Ward नम five\tA\u{1d7d8}B";
+    const pages = await readBack(
+      maker.pdf(paperOf("query", samples.oneFinding, own)),
+    );
+    expect(holds(pages, "Ward ?? five A?B")).toBe(true);
+  });
+
+  test("B2 S68.3 the summary is made also of one point of very many rows", async () => {
+    const result = samples.oneFinding.result!;
+    const [first] = result.findings;
+    const many = {
+      ...first!,
+      cases: Array.from({ length: 200 }, () => first!.cases[0]!),
+    };
+    const input = {
+      ...samples.oneFinding,
+      result: { ...result, findings: [many] },
+    };
+    expect((await readBack(maker.summary(input))).length).toBe(1);
+  });
+
   test("Q5 S72.3 what the font cannot draw is a question mark", async () => {
     expect(maker.canDraw("नमस्ते 病院")).toBe(false);
     const pages = await readBack(
