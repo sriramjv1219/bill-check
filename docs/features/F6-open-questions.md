@@ -74,6 +74,18 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 **Status:** assumed, waiting for the founder.
 
+## Q9. What shows when a family has unmarked every point of a letter they had changed?
+
+**Planned:** "No questions chosen yet", as in the mockup. Their words are kept, and come back once a point is marked, with "Your points have changed".
+
+**Why:** a letter with questions that the family has since unmarked should not be downloaded by mistake.
+
+**Other option:** keep showing their letter, with "Keep my letter" or "Make a new letter".
+
+**To change:** `apps/web/components/check/letter.tsx` and its S69.2 screen test. Small.
+
+**Status:** assumed, waiting for the founder.
+
 ## Q7. Which PDF library and font?
 
 **Status:** filled in at stage 4.

@@ -70,7 +70,7 @@ Sources: the feature plan (F6), the approved mockup, the version 4 design (mainl
 ## S69. Get the query letter
 
 - **S69.1** It holds only the "Will ask" points, as numbered questions, each with the paper that would help, and ends with the approved closing line.
-- **S69.2** With none marked, and no words of the family's own, the screen says "No questions chosen yet" and nothing can be downloaded. It leads to choosing, or back to the papers if there are no points. A letter in the family's own words is still shown, with the question of S71.4.
+- **S69.2** With none marked, the screen says "No questions chosen yet" and nothing can be downloaded, also if the family had changed the letter. It leads to choosing, or back to the papers if there are no points. Their words are kept, and are there again once a point is marked (Q9).
 - **S69.3** It is addressed to the billing department and the hospital, with blank lines for patient name, hospital number and bill number, and for the family's name, phone and date.
 
 ## S70. Ask for an itemised bill
@@ -89,7 +89,7 @@ Sources: the feature plan (F6), the approved mockup, the version 4 design (mainl
 
 ## S72. Download a paper
 
-- **S72.1** Each paper is a PDF made on the phone, with ₹ shown. The PDF builder and the font are no part of any page. They are loaded in the background once the family has agreed, so that a release during the visit does not take them away, from our own site, and work under the security policy. If they are gone, the screen says that the app was updated.
+- **S72.1** Each paper is a PDF made on the phone, with ₹ shown. The PDF builder and the font are no part of any page. They are loaded in the background once the family has agreed, so that a release during the visit does not take them away, from our own site, and work under the security policy. If a file of the builder is gone, the screen says "The app was updated. Tap to reload.", the tap reloads, and the bill is kept.
 - **S72.2** The text of each PDF reads back as the words on the screen, and a letter ends with its disclaimer. The one exception is a summary that had to be made smaller to fit its page (Q3).
 - **S72.3** Characters that the font cannot draw are shown as "?", and the screen says so before the download (Q5).
 - **S72.4** If the PDF cannot be made, the screen says so, and it can be tried again.
