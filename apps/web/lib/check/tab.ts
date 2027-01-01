@@ -11,7 +11,7 @@ export type TabNote = {
 
 /**
  * Why everything was erased: the family chose it, 30 minutes passed, the clock went back, or they finished. The last has
- * a form of its own after a death (F6 Q10).
+ * a form of its own after a death (F6 S74.2).
  */
 export type Why =
   "discarded" | "idle" | "clock" | "finished" | "finished_after_death";

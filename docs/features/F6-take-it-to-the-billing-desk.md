@@ -158,12 +158,12 @@ Sources: the feature plan (F6), the approved mockup, the version 4 design (mainl
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage             | State                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------- |
-| 0. Starting point | Branch `f6-billing-desk` from main (39af67e). `npm run check` on main: passes. Browser tests: running |
-| 1. This document  | Done. 3 review rounds: 12, 2 and 2 findings, all fixed                                                |
-| 2. Test material  | Not started                                                                                           |
-| 3. Paper contents | Not started                                                                                           |
-| 4. The PDF        | Not started                                                                                           |
-| 5. Screens        | Not started                                                                                           |
-| 6. Final tests    | Not started                                                                                           |
+| Stage             | State                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| 0. Starting point | Done. The 2 failing F4 browser tests were a test fault (the clock was held while AI help was due); fixed |
+| 1. This document  | Done. 3 review rounds: 12, 2 and 2 findings, all fixed                                                   |
+| 2. Test material  | Done. Review: 6 findings, 6 fixed                                                                        |
+| 3. Paper contents | Done. Reviews: 8 findings, then 1, all fixed; third round clean                                          |
+| 4. The PDF        | Done. Reviews: 7 findings (6 fixed, 1 was allowed by the founder), then 1, fixed                         |
+| 5. Screens        | Built. Under review                                                                                      |
+| 6. Final tests    | Not started                                                                                              |
