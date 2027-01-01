@@ -88,7 +88,19 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 ## Q7. Which PDF library and font?
 
-**Status:** filled in at stage 4.
+**Built:** jsPDF 4.2.1 (MIT) makes the PDFs on the phone. The font is Noto Sans, regular and bold, from `@expo-google-fonts/noto-sans` 0.4.2 (package MIT, font SIL OFL 1.1). It has the ₹ sign. Both are served from our own site and send nothing anywhere. The security policy is unchanged.
+
+**Size:** each font file is about 630 KB, so a family downloads about 1.3 MB of font, once, after agreeing. It is no part of any page. The copy of the licence is served beside the font.
+
+**Rejected:** pdf-lib (needs a second package, `@pdf-lib/fontkit`, not maintained since 2022); pdfmake 0.3 (larger); the Liberation Sans that ships with pdf.js (it has no ₹ sign); a smaller cut of the font (needs one more tool).
+
+**Noted:** jsPDF names optional packages (html2canvas, dompurify, canvg) for features we do not use. They are installed with it, and their code is loaded only if those features are called.
+
+**A family would see:** nothing different with another library. With a smaller font, a faster first download.
+
+**To change:** `apps/web/lib/papers/make.ts` and `apps/web/scripts/copy-papers.mjs`. Medium.
+
+**Status:** assumed, waiting for the founder.
 
 ## Q1. Are the new sentences right?
 

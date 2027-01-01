@@ -11,15 +11,17 @@
     "typecheck": "NEXT_TELEMETRY_DISABLED=1 next typegen && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "readers": "node scripts/copy-readers.mjs"
+    "readers": "node scripts/copy-readers.mjs && node scripts/copy-papers.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "@bill-check/core": "*",
     "@bill-check/server": "*",
+    "@expo-google-fonts/noto-sans": "0.4.2",
     "@tesseract.js-data/eng": "1.0.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "jspdf": "4.2.1",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
     "onnxruntime-web": "1.31.1",
