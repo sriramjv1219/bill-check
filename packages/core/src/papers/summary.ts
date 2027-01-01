@@ -3,7 +3,7 @@ import type { Finding } from "../checks/types";
 import { rupees } from "../show";
 import { paperWords, sayPapers } from "../wording/papers";
 import { blanks, line, stayOf } from "./parts";
-import { asksOf, markOf, textOf } from "./points";
+import { asksOf, markOf, sentencesOf, textOf } from "./points";
 import type { Block, Paper, PaperInput } from "./types";
 
 /** "Will ask" first, then those with no mark. A "Not pursuing" point is never on the summary. */
@@ -30,6 +30,14 @@ export type Fit = {
   /** A point of many rows says its first sentence, and then only which rows. */
   firstCase?: boolean;
 };
+
+/** The first sentence of a point, and only how many other rows it is about. */
+function firstOf(finding: Finding) {
+  const named = finding.cases[0]!.lineIds;
+  const rest = finding.lineIds.filter((id) => !named.includes(id)).length;
+  const [first] = sentencesOf(finding);
+  return rest ? `${first} ${sayPapers.sameMore(rest)}` : first!;
+}
 
 export function toSummary(input: PaperInput, fit: Fit = {}): Paper {
   const words = paperWords.summary;
@@ -59,7 +67,7 @@ export function toSummary(input: PaperInput, fit: Fit = {}): Paper {
           is: "numbered",
           items: shown.map((finding) => ({
             text: short(
-              `${textOf(fit.firstCase ? { ...finding, cases: finding.cases.slice(0, 1) } : finding)} ${asksOf(finding).join(" ")}`,
+              `${fit.firstCase ? firstOf(finding) : textOf(finding)} ${asksOf(finding).join(" ")}`,
             ),
             ...(finding.atStakePaise !== 0 && {
               after: sayPapers.amount(rupees(finding.atStakePaise)),

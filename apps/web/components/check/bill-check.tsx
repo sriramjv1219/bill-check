@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import {
   amountInQuestion,
   checkScreen as words,
+  paperWords,
   restOf,
   rupees,
   sayCheck,
@@ -128,6 +129,17 @@ export function BillCheck({
       }
       selectOnLoad
       step={3}
+      actions={
+        <Button
+          size="touch"
+          disabled={isHeld}
+          onClick={() =>
+            void check.openPaper(findings.length ? "choose" : "papers")
+          }
+        >
+          {findings.length ? paperWords.choose.open : paperWords.choose.done}
+        </Button>
+      }
     >
       {problem}
       <Held when={isHeld}>{notRead}</Held>

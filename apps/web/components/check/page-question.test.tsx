@@ -7,6 +7,7 @@ import {
   statusOf,
   toCheckBill,
   wording,
+  paperWords,
 } from "@bill-check/core";
 import { items } from "@bill-check/core/items";
 import { pageProblems, sayPages } from "@bill-check/core/pages";
@@ -280,8 +281,12 @@ describe("a summary bill", () => {
     const shown = asked(opened);
     expect(shown).toContain(pageProblems.summaryHeading);
     expect(shown).toContain(pageProblems.haveItemised);
-    // F4 Q8: no letter is offered before F6.
-    expect(shown).not.toMatch(/letter/i);
+    // F6 S70.4, in place of F4 Q8: the letter that asks for an itemised bill is offered.
+    expect(shown).toContain(paperWords.letter.request);
+    await opened.check.openPaper("item");
+    expect(opened.state().screen).toBe("item");
+    await opened.check.leaveLetter();
+    expect(opened.state().screen).toBe("page_question");
     await opened.check.answerPages({ ask: "summary_bill" });
     expect(opened.state().screen).not.toBe("page_question");
   });

@@ -8,6 +8,7 @@ import { Ended } from "./ended";
 import { FirstLook } from "./first-look";
 import { Moment } from "./moment";
 import { NothingRead } from "./nothing-read";
+import { PaperScreens } from "./paper-screens";
 import { PageQuestion } from "./page-question-lazy";
 import { Password } from "./password";
 import { Reading } from "./reading";
@@ -45,6 +46,14 @@ export function CheckScreens() {
       return <NothingRead />;
     case "first_look":
       return <FirstLook reading={reading!} items={items} />;
+    case "choose":
+    case "papers":
+    case "summary":
+    case "report":
+    case "query":
+    case "item":
+    case "leaving":
+      return <PaperScreens screen={screen} reading={reading!} items={items} />;
     case "ended":
       return <Ended />;
   }

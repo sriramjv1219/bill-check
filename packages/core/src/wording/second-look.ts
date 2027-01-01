@@ -31,8 +31,8 @@ export const secondLook = {
   // F5 Q1: approved by the founder on 30 December 2026.
   someFromPhotos:
     'Some pages of this bill were read from photos. Points from those pages say "Worth asking".',
-  // The approved sentence goes on with ", the letters and the summary". F6 brings that back.
-  leftOut: "These are left out of the points above.",
+  leftOut:
+    "These are left out of the points above, the letters and the summary.",
   workedOut: "Worked out from the other figures",
   readTwice: "One row here was read twice, so it is counted once.",
 };

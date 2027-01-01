@@ -92,9 +92,15 @@ describe("F6 S72 the PDFs", () => {
   test("B2 S68.3 the summary is made also of one point of very many rows", async () => {
     const result = samples.oneFinding.result!;
     const [first] = result.findings;
+    const rows = Array.from({ length: 400 }, (_, i) => i + 1);
     const many = {
       ...first!,
-      cases: Array.from({ length: 200 }, () => first!.cases[0]!),
+      lineIds: rows.map((row) => `1.${row}`),
+      places: rows.map((row) => ({ page: 1, serial: row, at: row })),
+      cases: rows.map((row) => ({
+        ...first!.cases[0]!,
+        lineIds: [`1.${row}`],
+      })),
     };
     const input = {
       ...samples.oneFinding,

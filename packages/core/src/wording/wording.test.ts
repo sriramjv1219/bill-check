@@ -82,7 +82,7 @@ test("S52.3 no sentence about a photo bill contains a blocked word or an exclama
   );
 });
 
-test("S53.1 S53.2 S53.3 S53.7 S52.4 S52.5 the first look of photos has exactly the approved sentences", () => {
+test("S53.1 S53.2 S53.3 S53.7 S52.4 S52.5 (F6 S75) the first look of photos has exactly the approved sentences", () => {
   expect(secondLook).toEqual({
     reading: "Reading some rows again",
     mayChange: "This may change. You do not need to do anything.",
@@ -109,7 +109,8 @@ test("S53.1 S53.2 S53.3 S53.7 S52.4 S52.5 the first look of photos has exactly t
     // F5 Q1: approved by the founder on 30 December 2026, down to the end.
     someFromPhotos:
       'Some pages of this bill were read from photos. Points from those pages say "Worth asking".',
-    leftOut: "These are left out of the points above.",
+    leftOut:
+      "These are left out of the points above, the letters and the summary.",
     workedOut: "Worked out from the other figures",
     readTwice: "One row here was read twice, so it is counted once.",
   });
@@ -448,7 +449,7 @@ test("S23.5 S26.1 S26.2 S29.1 S29.2 S29.4 what was not read has exactly the appr
 test("S30.2 S30.3 the correction of the hospital and dates has exactly the approved sentences", () => {
   expect(wording.stay).toEqual({
     heading: "Change the hospital or dates",
-    text: "A hospital name you type is never saved by us.",
+    text: "Your change is used in the report and letters. A hospital name you type is never saved by us.",
     hospital: "Hospital",
     admitted: "Admitted",
     discharged: "Discharged",

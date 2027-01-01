@@ -241,7 +241,7 @@ export const wording = {
   },
   stay: {
     heading: "Change the hospital or dates",
-    text: "A hospital name you type is never saved by us.",
+    text: "Your change is used in the report and letters. A hospital name you type is never saved by us.",
     hospital: "Hospital",
     admitted: "Admitted",
     discharged: "Discharged",

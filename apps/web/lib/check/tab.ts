@@ -9,10 +9,20 @@ export type TabNote = {
   seen: number;
 };
 
-/** Why everything was erased: the family chose it, 30 minutes passed, or the clock went back. */
-export type Why = "discarded" | "idle" | "clock";
+/**
+ * Why everything was erased: the family chose it, 30 minutes passed, the clock went back, or they finished. The last has
+ * a form of its own after a death (F6 Q10).
+ */
+export type Why =
+  "discarded" | "idle" | "clock" | "finished" | "finished_after_death";
 
-const reasons: unknown[] = ["discarded", "idle", "clock"] satisfies Why[];
+const reasons: unknown[] = [
+  "discarded",
+  "idle",
+  "clock",
+  "finished",
+  "finished_after_death",
+] satisfies Why[];
 
 /** What the next page has to say, and maybe to finish. It holds no answers, so it can stay until the next page has said it. */
 export type Leaving = {

@@ -156,6 +156,8 @@ export const sayPapers = {
     `Rules version ${rules}. Item list version ${items}.`,
   word: (word: string) =>
     `You may want to change the word "${word}". A neutral question is easier for staff to answer.`,
+  /** For a point of so many rows that they cannot all be named on one page. */
+  sameMore: (rows: number) => `The same applies to ${rows} more rows.`,
   failed: (page: number) => `Page ${page} could not be read.`,
   partly: (page: number) => `Only part of page ${page} was read.`,
   notSent: (page: number) =>
