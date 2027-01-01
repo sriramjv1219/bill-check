@@ -49,4 +49,6 @@ export type PaperInput = {
   /** Pages that the family kept although they are no bill. */
   kept: number[];
   readBy: ReadBy;
+  /** On photos, how the second looks ended where they did not: as the heading of the bill check says. */
+  looks: "failed" | "open" | null;
 };

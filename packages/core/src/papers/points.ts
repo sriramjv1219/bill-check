@@ -19,10 +19,13 @@ export const asksOf = ({ cases }: Finding) => [
   ...new Set(cases.map(({ template }) => points[template as Template].ask)),
 ];
 
-/** The rows of a grouped point that the sentence above does not speak of, or null. */
-export function restOf({ places, lineIds, cases }: Finding) {
+/** The rows of a grouped point that the sentences above do not speak of, or null. */
+export function restOf(
+  { places, lineIds, cases }: Finding,
+  said = cases.slice(0, 1),
+) {
   const rest = places.filter(
-    (_, i) => !cases[0]!.lineIds.includes(lineIds[i]!),
+    (_, i) => !said.some((one) => one.lineIds.includes(lineIds[i]!)),
   );
   return rest.length
     ? sayCheck.same(
@@ -42,6 +45,6 @@ export const markOf = (
 
 /** Everything that a point says: each case, and the rows that are not named in them. */
 export const textOf = (finding: Finding) =>
-  [...sentencesOf(finding), (finding.cases.length > 1 && restOf(finding)) || ""]
+  [...sentencesOf(finding), restOf(finding, finding.cases) ?? ""]
     .filter(Boolean)
     .join(" ");

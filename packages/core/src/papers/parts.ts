@@ -7,10 +7,13 @@ const words = paperWords.text;
 /** A line for the family to write on, by hand. */
 export const line = "____________________";
 
-/** The dates of the stay, or a blank line if either is not known. */
+/** The dates of the stay. What is not known is a blank line. */
 export const stayOf = ({ admitted, discharged }: PaperInput) =>
-  admitted && discharged
-    ? sayPapers.stay(day(admitted), day(discharged))
+  admitted || discharged
+    ? sayPapers.stay(
+        admitted ? day(admitted) : line,
+        discharged ? day(discharged) : line,
+      )
     : line;
 
 /** F6 S68.1, S69.3: never asked for, and never filled in. */

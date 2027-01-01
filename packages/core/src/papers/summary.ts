@@ -29,7 +29,7 @@ export type Fit = { nameLength?: number; points?: number };
 export function toSummary(input: PaperInput, fit: Fit = {}): Paper {
   const words = paperWords.summary;
   const all = summaryPoints(input);
-  const shown = all.slice(0, fit.points ?? all.length);
+  const shown = all.slice(0, Math.max(1, fit.points ?? all.length));
   const names =
     fit.nameLength === undefined
       ? []

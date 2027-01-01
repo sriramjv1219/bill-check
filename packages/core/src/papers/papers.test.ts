@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { say } from "../wording";
+import { checkScreen } from "../wording/check";
 import { paperWords, sayPapers } from "../wording/papers";
+import { secondLook } from "../wording/second-look";
+import { restOf, textOf } from "./points";
 import { samples } from "./samples";
 import {
   accusingWord,
@@ -229,4 +233,107 @@ test("S71.3 an accusing word that a family types is found", () => {
   expect(accusingWord("This looks like Fraud to me")).toBe("Fraud");
   expect(accusingWord("We were overcharged")).toBe("overcharged");
   expect(accusingWord("Could you please check this?")).toBeNull();
+});
+
+describe("findings of the review of stage 3", () => {
+  const result = samples.oneFinding.result!;
+
+  test("B1 S67.2 a grouped point names each row once", () => {
+    const [first] = samples.manyFindings.result!.findings;
+    const all = samples.manyFindings.result!.findings.slice(0, 3);
+    const grouped = {
+      ...first!,
+      lineIds: all.flatMap(({ lineIds }) => lineIds),
+      places: all.flatMap(({ places }) => places),
+      cases: all.flatMap(({ cases }) => cases),
+    };
+    expect(textOf(grouped)).not.toContain("same applies");
+    expect(restOf(grouped)).toContain("2 more");
+  });
+
+  test("B1 S67.1 says that the check of the photos did not finish", () => {
+    const text = words(toReport({ ...samples.noFindings, looks: "failed" }));
+    expect(text).toContain(secondLook.notFinished);
+    expect(text).not.toContain(checkScreen.none);
+    expect(words(toReport({ ...samples.noFindings, looks: "open" }))).toContain(
+      checkScreen.nonePart,
+    );
+  });
+
+  test("B1 S67.4 a check that left out some rows is still listed as run", () => {
+    const withNotRun = (lineIds: string[]) =>
+      words(
+        toReport({
+          ...samples.oneFinding,
+          result: {
+            ...result,
+            notRun: [
+              {
+                checkId: "CAL-01",
+                reason: "figure_not_read",
+                pages: [1],
+                lineIds,
+              },
+            ],
+          },
+        }),
+      )
+        .split(paperWords.report.notDone)[0]!
+        .split(paperWords.report.ran)[1]!;
+    const name = checkScreen.checkNames["CAL-01"];
+    const ids = result.checkBill.lines.map(({ id }) => id);
+    expect(withNotRun(ids.slice(0, 1))).toContain(name);
+    expect(withNotRun(ids)).not.toContain(name);
+    expect(withNotRun([])).toContain(name);
+  });
+
+  test("B1 S67.3 names a missing page beside a page that failed", () => {
+    const text = words(
+      toReport({
+        ...samples.missingPage,
+        unread: [{ page: 2, why: "failed" }],
+      }),
+    );
+    expect(text).toContain(paperWords.report.missing);
+  });
+
+  test("B1 S67.2 every line has its section, and each unread row its place", () => {
+    const [page] = result.bill.pages;
+    const bill = {
+      ...result.bill,
+      pages: [
+        {
+          ...page!,
+          unread: [
+            { after: 1, reason: "other" as const },
+            { after: 2, reason: "language" as const },
+          ],
+          readTwice: [1],
+        },
+        { ...page!, number: 2, lines: [], unread: [], hasTotals: true },
+      ],
+    };
+    const text = words(
+      toReport({ ...samples.oneFinding, result: { ...result, bill } }),
+    );
+    for (const part of [
+      "Pharmacy",
+      say.unreadAfter(1),
+      say.regionalAfter(2),
+      secondLook.readTwice,
+      say.totalsOnly(2),
+    ])
+      expect(text).toContain(part);
+  });
+
+  test("B1 S67.6 a date that is known is not dropped with one that is not", () => {
+    const input = { ...samples.oneFinding, discharged: null };
+    expect(words(toReport(input))).toContain("1 Mar 2026 to ____");
+    expect(words(toSummary(input))).toContain("1 Mar 2026 to ____");
+  });
+
+  test("S68.4 the summary never leaves off its last point", () => {
+    const text = words(toSummary(samples.manyFindings, { points: 0 }));
+    expect(text).not.toContain(paperWords.summary.none);
+  });
 });

@@ -116,6 +116,7 @@ function sample(
     },
     marks: {},
     readBy: "phone",
+    looks: null,
     ...changes,
   };
 }
@@ -146,6 +147,7 @@ const nothing: PaperInput = {
   unread: [{ page: 1, why: "failed" }],
   kept: [],
   readBy: "phone",
+  looks: null,
 };
 
 export const samples = {

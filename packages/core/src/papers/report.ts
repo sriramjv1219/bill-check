@@ -1,4 +1,5 @@
 import { amountInQuestion } from "../checks/run";
+import type { CheckId } from "../checks/types";
 import { rulesFile } from "../checks/rules";
 import catalogue from "../data/catalogue.json" with { type: "json" };
 import { day, rupees } from "../show";
@@ -6,11 +7,11 @@ import { say } from "../wording";
 import { checkScreen } from "../wording/check";
 import { paperWords, sayPapers } from "../wording/papers";
 import { papers as paperFor, whoToAsk } from "../wording/points";
-import { sayUnconfirmed } from "../wording/second-look";
+import { sayUnconfirmed, secondLook } from "../wording/second-look";
 import { lineBlocks } from "./lines";
 import { moneyBlocks } from "./money";
 import { notCheckedItems } from "./not-checked";
-import { line } from "./parts";
+import { line, stayOf } from "./parts";
 import { asksOf, markOf, textOf } from "./points";
 import type { Block, Paper, PaperInput, UnreadPage } from "./types";
 
@@ -26,11 +27,12 @@ const why: Record<UnreadPage["why"], (page: number) => string> = {
 
 /** F6 S67.3: every page that was not read, a missing page, and the total. */
 function notReadOf({ result, unread, kept }: PaperInput): string[] {
+  // The printed numbers skip one only for a page that is not there at all. A page that failed has none.
   const missing =
     !!result &&
     (result.checkBill.pageNumbersSkip ||
-      result.notRun.some(({ reason }) => reason === "missing_page")) &&
-    !unread.length;
+      (!unread.length &&
+        result.notRun.some(({ reason }) => reason === "missing_page")));
   return [
     ...unread.map(({ page, why: reason }) => why[reason](page)),
     ...(missing ? [words.missing] : []),
@@ -41,16 +43,33 @@ function notReadOf({ result, unread, kept }: PaperInput): string[] {
   ];
 }
 
-function headingOf({ result }: PaperInput) {
+function headingOf({ result, looks }: PaperInput) {
   const findings = result?.findings ?? [];
   if (findings.length) return null;
+  if (looks === "failed") return secondLook.notFinished;
   const part =
     !result ||
+    looks === "open" ||
     result.checkBill.gapPages.length > 0 ||
     result.checkBill.unreadRows.length > 0 ||
     result.checkBill.repeatedPages ||
     result.checkBill.pageNumbersSkip;
   return part ? checkScreen.nonePart : checkScreen.none;
+}
+
+/** False for a check that could not run at all: as a whole, or on any row. One that left out only some did run. */
+function couldRun(
+  checkId: CheckId,
+  { notRun, checkBill }: NonNullable<PaperInput["result"]>,
+) {
+  const own = notRun.filter((one) => one.checkId === checkId);
+  const left = new Set(own.flatMap(({ lineIds }) => lineIds));
+  return (
+    !own.some(
+      ({ lineIds, pages, section }) =>
+        !lineIds.length && !pages.length && !section,
+    ) && !(left.size && checkBill.lines.every(({ id }) => left.has(id)))
+  );
 }
 
 export function toReport(input: PaperInput): Paper {
@@ -69,7 +88,7 @@ export function toReport(input: PaperInput): Paper {
   text(
     admitted && discharged
       ? say.stay(day(admitted), day(discharged), nights)
-      : `${paperWords.text.stay}: ${line}`,
+      : `${paperWords.text.stay}: ${stayOf(input)}`,
   );
   const amount = result
     ? amountInQuestion(findings, result.checkBill.lines)
@@ -115,6 +134,7 @@ export function toReport(input: PaperInput): Paper {
         };
       }),
     });
+  else if (input.looks === "failed") text(`${headingOf(input)}.`);
   else text(`${headingOf(input)}. ${checkScreen.notConfirm}`);
 
   part(3);
@@ -126,8 +146,7 @@ export function toReport(input: PaperInput): Paper {
     ? rulesFile.rules
         .filter(
           ({ checkId, setting }) =>
-            setting === "live" &&
-            !result.notRun.some((one) => one.checkId === checkId),
+            setting === "live" && couldRun(checkId, result),
         )
         .map(({ checkId }) => checkScreen.checkNames[checkId])
     : [];
