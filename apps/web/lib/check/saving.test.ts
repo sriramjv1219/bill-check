@@ -3,7 +3,7 @@ import type { SavedRecord } from "@bill-check/core/record";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { readingCheck, wholePhoto } from "./made-up-check";
 import { readSaved } from "./saved";
-import { deleteCopy, hashOf, saveCopy } from "./saving";
+import { deleteCopy, hashOf, saveCopy, sendCounts } from "./saving";
 
 // F7: what the phone sends to save and to delete, against a made-up server.
 
@@ -130,6 +130,26 @@ describe("save a copy", () => {
     expect(opened.state().problem).toBeNull();
   });
 
+  test("S78.1 S83.2 a confirmed save shows its code, also if the phone cannot note it", async () => {
+    const opened = await onLeaving();
+    await opened.check.openPaper("save");
+    const { update } = opened.store;
+    server({});
+    const answer = fetch;
+    // The phone fills up while the copy is on its way.
+    vi.stubGlobal("fetch", async (address: string, init: RequestInit) => {
+      if (address.endsWith("/records"))
+        opened.store.update = () => Promise.reject(new Error("full"));
+      return answer(address, init);
+    });
+    expect(await save(opened)).toBe(true);
+    expect(copyOf(opened)!.state).toBe("saved");
+    expect(opened.state().problem).toEqual({ field: "failed" });
+    opened.store.update = update;
+    await opened.check.finish();
+    expect(opened.tab.leaving()?.copy).toBe("saved");
+  });
+
   test("S83.2 another tab that finishes does not say that no copy was kept", async () => {
     server({});
     const opened = await onLeaving();
@@ -248,4 +268,20 @@ describe("delete a copy", () => {
     // S78.5: noted as deleted, so that no second copy is offered for this check.
     expect(copyOf(opened)!.state).toBe("deleted");
   });
+});
+
+test("S84.4 counts refused for an old session are sent once more, with a new one", async () => {
+  const sent = server({
+    events: { status: 401, body: { error: { code: "BAD_TOKEN" } } },
+  });
+  await sendCounts("old-token", "report", { report_opened: 1 });
+  // Once more and no further, although the new session is refused too.
+  expect(sent.map(({ route, token }) => [route, token])).toEqual([
+    ["events", "Bearer old-token"],
+    ["sessions", undefined],
+    ["events", "Bearer made-up-token"],
+  ]);
+  const others = server({ events: refusal });
+  await sendCounts("old-token", "report", { report_opened: 1 });
+  expect(others).toHaveLength(1);
 });

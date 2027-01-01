@@ -7,6 +7,7 @@ import {
 } from "@bill-check/core";
 import { savingWords } from "@bill-check/core/saving-words";
 import { paperWords } from "@bill-check/core/papers";
+import { mostFindings, mostLines } from "@bill-check/core/record-types";
 import { items } from "@bill-check/core/items";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -99,6 +100,27 @@ describe("before you go", () => {
     );
     expect(text(html)).not.toContain(savingWords.leaving.rate);
     expect(text(html)).toContain(savingWords.leaving.usefulness);
+  });
+
+  test("S80.1 a bill too large for a record is not asked about", () => {
+    vi.stubEnv("SAVING", "on");
+    const many = <T,>(length: number, one: T) =>
+      Array.from({ length }, () => one);
+    for (const result of [
+      {
+        findings,
+        checkBill: {
+          ...checkBill,
+          lines: many(mostLines + 1, checkBill.lines[0]),
+        },
+      },
+      { findings: many(mostFindings + 1, findings[0]), checkBill },
+    ]) {
+      const large = { result, marks: {} } as unknown as PaperInput;
+      const html = text(show(<Leaving input={large} bill={newBill("r")} />));
+      expect(html).toContain(paperWords.leaving.finish);
+      expect(html).not.toContain(savingWords.leaving.optional);
+    }
   });
 
   test("S85.3 where nothing can be saved, it is as F6 left it", () => {

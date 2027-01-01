@@ -2,6 +2,7 @@
 
 import { type BillRecord, type PaperInput } from "@bill-check/core";
 import { savingWords } from "@bill-check/core/saving-words";
+import { fitsARecord } from "@bill-check/core/record-types";
 import { paperWords } from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -21,11 +22,14 @@ export function Leaving({
   bill: BillRecord;
 }) {
   const { downloaded } = bill;
+  const { result } = input;
   // F7 Q4, Q9: assumed.
   // S78.5: and not for a check whose copy was deleted.
   const offers =
     process.env.SAVING === "on" &&
-    !!input.result &&
+    !!result &&
+    // And not for a bill that is too large to be saved.
+    fitsARecord(result.checkBill.lines.length, result.findings.length) &&
     bill.copy?.state !== "deleted";
   return (
     <Screen

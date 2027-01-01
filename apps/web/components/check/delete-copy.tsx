@@ -43,6 +43,9 @@ export function DeleteCopy() {
   const hasCheck = !["opening", "consent", "declined", "ended"].includes(
     screen,
   );
+  // Also back to the check if the Menu there opened this. Asked only after a tap or an answer, so in the browser.
+  const toCheck = () => hasCheck || location.hash === "#check";
+  const back = () => router.push(toCheck() ? "/check" : "/");
 
   const remove = async (event: FormEvent) => {
     event.preventDefault();
@@ -65,13 +68,8 @@ export function DeleteCopy() {
         heading={words.done}
         selectOnLoad
         actions={
-          <Button
-            size="touch"
-            onClick={() =>
-              hasCheck ? router.push("/check") : router.push("/")
-            }
-          >
-            {hasCheck ? words.backToCheck : words.backToStart}
+          <Button size="touch" onClick={back}>
+            {toCheck() ? words.backToCheck : words.backToStart}
           </Button>
         }
       >
@@ -84,7 +82,7 @@ export function DeleteCopy() {
     <Screen
       heading={words.open}
       selectOnLoad
-      onBack={() => router.push(hasCheck ? "/check" : "/")}
+      onBack={back}
       actions={
         <>
           <p role="status" className="empty:hidden">

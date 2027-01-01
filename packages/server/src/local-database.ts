@@ -6,10 +6,13 @@ import { sqlStore } from "./sql-store";
 // A database of our own migrations inside Node, for tests and local development. It is in memory, so it is gone when
 // the process ends. The live site never loads this file.
 
-/** The roles of Supabase, with its open defaults, so that what the migration takes away is really tried. */
+/**
+ * The roles of Supabase, with its defaults, so that what the migration takes away and what it has to grant are really
+ * tried. A new project gives its server role no access to a new table (Supabase changelog 45329).
+ */
 const likeSupabase = `
   create role anon; create role authenticated; create role service_role bypassrls;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`;
 
 export async function localDatabase(migrations: string) {

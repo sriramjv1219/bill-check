@@ -553,6 +553,16 @@ test("S78.4 a phone that refuses to copy is told to write the code down", async 
   takeSent(watch, baseURL!);
 });
 
+test("S81.1 from the Menu on Consent, Back returns there", async ({ page }) => {
+  await page.goto("/check");
+  await expect(heading(page)).toHaveText(wording.consent.heading);
+  await button(page, wording.menu.title).click();
+  await button(page, remove.open).click();
+  await expect(heading(page)).toHaveText(remove.open);
+  await page.getByRole("button", { name: wording.back }).click();
+  await expect(heading(page)).toHaveText(wording.consent.heading);
+});
+
 test("S81.1 S85.1 opened by itself, the delete screen goes back to Start and sends nothing", async ({
   page,
 }) => {

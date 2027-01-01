@@ -1301,6 +1301,11 @@ export function createCheck(vault: Vault, browser: Browser) {
     async noteCopy(copy: BillRecord["copy"]) {
       if (left || !state.reading) return false;
       const mine = visit;
+      // The server has this copy, so its code is shown, whatever becomes of the note on this phone.
+      if (copy?.state === "saved") {
+        const bill = { ...state.reading.bill, copy };
+        set({ reading: { ...state.reading, bill } });
+      }
       try {
         await changeBill({ copy });
         if (mine === visit && unsaved && state.problem === unsaved)

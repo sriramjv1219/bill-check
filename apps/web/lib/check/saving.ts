@@ -25,7 +25,11 @@ const saidBefore: ErrorCode[] = [
 ];
 
 /** The server said no in one of those ways. Any other failure leaves open what happened. */
-class Refused extends Error {}
+class Refused extends Error {
+  constructor(readonly code: ErrorCode) {
+    super();
+  }
+}
 
 async function send(route: string, body: unknown, token?: string) {
   const response = await fetch(`/api/v1/${route}`, {
@@ -41,7 +45,7 @@ async function send(route: string, body: unknown, token?: string) {
   const reply = (await response.json()) as unknown;
   if (!response.ok) {
     const code = (reply as Partial<ErrorReply> | null)?.error?.code;
-    throw code && saidBefore.includes(code) ? new Refused() : new Error();
+    throw code && saidBefore.includes(code) ? new Refused(code) : new Error();
   }
   return reply;
 }
@@ -105,7 +109,9 @@ export async function saveCopy(check: Check, items: Items): Promise<boolean> {
     sent = true;
     const { status } = (await send("records", record, token)) as SaveReply;
     if (status !== "saved" && status !== "already_saved") return false;
-    return await check.noteCopy({ code, state: "saved" });
+    // It is saved, also if the phone cannot note that. Then the check says that something went wrong.
+    await check.noteCopy({ code, state: "saved" });
+    return true;
   } catch (error) {
     // A clear no to this try. It says nothing about an earlier one.
     if (sent && error instanceof Refused)
@@ -135,15 +141,23 @@ export async function deleteCopy(typed: string): Promise<Deleted> {
 
 /**
  * F7 S84: sends the counts of one stage. It is tried once, and a count that fails changes nothing for the family.
- * "known" is the session of the bill, so that the server can tell a stage that it has had before.
+ * "known" is the session of the bill, so that the server can tell a stage that it has had before. A session ends after
+ * some hours. Then nothing was counted, and a new one is used.
  */
 export async function sendCounts(
   known: string | null,
   stage: CountStage,
   counts: Counts,
 ) {
+  const body = { stage, counts };
   try {
-    await send("events", { stage, counts }, known ?? (await session()));
+    try {
+      await send("events", body, known ?? (await session()));
+    } catch (error) {
+      const isOld = error instanceof Refused && error.code === "BAD_TOKEN";
+      if (!known || !isOld) throw error;
+      await send("events", body, await session());
+    }
   } catch {
     // Nothing is counted.
   }

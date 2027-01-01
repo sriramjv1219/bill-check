@@ -83,3 +83,7 @@ export const consentVersion = "1";
 
 export const mostLines = 2500;
 export const mostFindings = 500;
+
+/** Whether a store takes a record of this size. A family is not asked to save a bill that it cannot. */
+export const fitsARecord = (lines: number, findings: number) =>
+  lines <= mostLines && findings <= mostFindings;

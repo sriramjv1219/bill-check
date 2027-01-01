@@ -17,8 +17,7 @@ import { cityOf, namesAPerson, tidyHospital } from "./place";
 import { readerVersion, type ReadersUsed } from "./reader-version";
 import {
   consentVersion,
-  mostFindings,
-  mostLines,
+  fitsARecord,
   nextStepOf,
   type Plan,
   type Rating,
@@ -155,7 +154,7 @@ export function toRecord(from: RecordFrom): SavedRecord | null {
     at_stake_paise: money(finding.atStakePaise),
     rating: markOf(feedback.ratings ?? {}, finding) ?? null,
   }));
-  if (lines.length > mostLines || findings.length > mostFindings) return null;
+  if (!fitsARecord(lines.length, findings.length)) return null;
 
   const { hospital, admitted, discharged } = bill;
   const isStayClear = !!admitted?.clear && !!discharged?.clear;

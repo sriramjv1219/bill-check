@@ -53,7 +53,7 @@ export function Menu() {
               {menu.howThisWorks.title}
             </Choice>
             {process.env.SAVING === "on" && path !== "/delete" && (
-              <DeleteChoice close={close} />
+              <DeleteChoice close={close} fromCheck={path === "/check"} />
             )}
             <Choice onClick={() => setBox("discard")}>{discard.action}</Choice>
           </>
@@ -77,13 +77,20 @@ export function Menu() {
 }
 
 /** Within the app, so that an open check stays as it is. */
-function DeleteChoice({ close }: { close: () => void }) {
+function DeleteChoice({
+  close,
+  fromCheck,
+}: {
+  close: () => void;
+  fromCheck: boolean;
+}) {
   const router = useRouter();
   return (
     <Choice
       onClick={() => {
         close();
-        router.push("/delete");
+        // F7 S81.1: "Back" returns there, also from Consent, where there may be no check yet.
+        router.push(fromCheck ? "/delete#check" : "/delete");
       }}
     >
       {savingShortWords.open}

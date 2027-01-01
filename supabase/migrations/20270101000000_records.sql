@@ -81,4 +81,7 @@ revoke all on all functions in schema public from public, anon, authenticated;
 alter default privileges in schema public revoke all on tables from anon, authenticated;
 alter default privileges in schema public revoke all on functions from anon, authenticated;
 alter default privileges revoke execute on functions from public;
+-- The functions run with the caller's rights, and a new project gives the server role none on a new table. No record is
+-- ever changed, so there is no update.
+grant select, insert, delete on bills, bill_lines, bill_findings, monthly_rates to service_role;
 grant execute on function save_bill(jsonb), delete_bill(text), daily_job(date) to service_role;
