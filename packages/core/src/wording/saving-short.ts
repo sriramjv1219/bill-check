@@ -6,13 +6,9 @@ export const savingShortWords = {
   finished: {
     saved:
       "The copy without names is deleted within 3 months, or sooner with your code.",
-    unsure:
-      "We could not tell whether a copy was saved. If it was, it is deleted within 3 months.",
   },
   discard: {
     saved:
       "The copy you saved stays with us until you delete it with your code.",
-    unsure:
-      "We could not tell whether a copy reached us. Only this code can delete it:",
   },
 };

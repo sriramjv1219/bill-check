@@ -121,11 +121,13 @@ describe("save a copy", () => {
     expect(text(html)).not.toContain(words.tick);
   });
 
-  test("S77.7 a copy that may have arrived: the failure, with its code", () => {
+  // F7 Q1: the founder chose the mockup's screen, on 1 January 2027.
+  test("S77.7 a save with no answer shows the mockup's screen, with no code", () => {
     const html = save({ code, state: "sent" });
     expect(html).toContain(savingWords.failed.heading);
-    expect(html).toContain(savingWords.failed.unsure);
-    expect(html).toContain("0123-4567-89AB-CDEF-GHJK-MNPQ-RS");
+    expect(html).toContain(savingWords.failed.text);
+    expect(html).not.toContain("0123-4567");
+    expect(text(html)).not.toContain("could not tell");
   });
 
   test("S78.1 S78.5 a saved copy: the code, and no question", () => {
@@ -137,11 +139,10 @@ describe("save a copy", () => {
 });
 
 test("S83.2 'Finished' says what became of the copy", () => {
-  const said = (copy?: "saved" | "unsure") =>
+  const said = (copy?: "saved") =>
     text(show(<Finished afterDeath={false} copy={copy} />));
   expect(said()).toContain(paperWords.finished.noCopy);
   expect(said("saved")).toContain(savingWords.finished.saved);
-  expect(said("unsure")).toContain(savingWords.finished.unsure);
   expect(said("saved")).not.toContain(paperWords.finished.noCopy);
 });
 

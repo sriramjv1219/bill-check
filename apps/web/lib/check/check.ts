@@ -342,11 +342,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     eraseFor(until, id);
 
   /** F7 S83.2: what "Finished" has to say about a copy of this check. */
-  const copyLeft = (): CopyLeft | undefined => {
-    const sent = state.reading?.bill.copy?.state;
-    if (sent === "saved") return "saved";
-    return sent === "sent" ? "unsure" : undefined;
-  };
+  const copyLeft = (): CopyLeft | undefined =>
+    state.reading?.bill.copy?.state === "saved" ? "saved" : undefined;
 
   /**
    * Leaves the check for good. Work stops and the key is forgotten at once. Then everything is erased, for

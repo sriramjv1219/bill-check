@@ -62,7 +62,7 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 - **S77.4** "Do not save, finish" erases everything. Without consent no record exists and no request was sent.
 - **S77.5** The report, the letters and the summary are the same with and without consent.
 - **S77.6** If the copy cannot be saved, "We could not save a copy" offers "Try again" and "Finish without saving".
-- **S77.7** If a copy may have reached us, that screen shows the code too, and says so (Q1). After a clear "no" it shows neither.
+- **S77.7** A save that got no answer counts as not saved: the screen is the one of the mockup, with no code, also after a reload (Q1).
 
 ## S78. Keep the deletion code
 
@@ -112,8 +112,8 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 ## S83. Say what stays
 
 - **S83.1** After a save, "Discard everything?" also says: "The copy you saved stays with us until you delete it with your code."
-- **S83.2** "Finished" says that the copy is deleted within 3 months, or sooner with the code; or that no copy was kept; or, if a save was sent and no answer came, that we could not tell (Q1).
-- **S83.3** If a save is on its way, or got no answer, "Discard everything?" says that we could not tell whether a copy reached us, and shows the code, which is the only way to delete it.
+- **S83.2** "Finished" says that the copy is deleted within 3 months, or sooner with the code; otherwise, also after a save with no answer, that no copy was kept (Q1).
+- **S83.3** While a save is on its way, or after one with no answer, "Discard everything?" says nothing about a copy (Q1).
 
 ## S84. Count without names
 

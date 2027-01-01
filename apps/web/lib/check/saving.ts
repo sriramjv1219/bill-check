@@ -70,7 +70,7 @@ export async function saveCopy(check: Check, items: Items): Promise<boolean> {
   const code =
     bill.copy?.code ??
     codeFrom(crypto.getRandomValues(new Uint8Array(codeLength)));
-  // F7 Q1: assumed. "sent" stays if any try got no answer, because that copy may have arrived.
+  // "sent" stays if any try got no answer, so that a reload shows the failed screen again (S77.7).
   const before = bill.copy?.state ?? "made";
   if (!(await check.noteCopy({ code, state: before }))) return false;
   let sent = false;

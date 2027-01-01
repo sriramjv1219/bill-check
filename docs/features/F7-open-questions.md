@@ -1,6 +1,6 @@
 # F7 open questions
 
-Written while the founder was away. Every one is assumed, waiting for the founder. A comment "F7 Q3: assumed" in the code points to its question here. The ones that matter most to families come first, so the numbers are not in order. "Size" is how much work another choice is.
+Written while the founder was away. Each one says at its end whether the founder has answered it. All were answered on 1 January 2027. A comment "F7 Q3: assumed" in the code points to its question here. The ones that matter most to families come first, so the numbers are not in order. "Size" is how much work another choice is.
 
 ## Q1. What do we say when a save was sent and no answer came?
 
@@ -16,7 +16,11 @@ The copy may or may not have reached us. "We did not keep a copy" could then be 
 
 **To change:** `copyOf` in `apps/web/lib/check/saving.ts`, `save-copy.tsx`, the wording and the S83.2 tests. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "For now, we should show Mockup's screen as it is."
+
+So a save with no answer is treated as not saved: "We could not save a copy" as in the mockup, with no code, and no "we could not tell" sentence on "Finished" or "Discard everything?". Known and accepted with it: a copy may have reached us, and the family then has no code for it. It is deleted within 3 months.
+
+Status: answered and built.
 
 ## Q18. What if "Discard everything" is pressed in another tab?
 
@@ -26,7 +30,9 @@ The code of a copy is kept, locked, in the tab that saved it. Another tab cannot
 - **Option:** every discard says "A copy that you saved stays with us until you delete it with your code." also where nothing was saved. One sentence, shown to every family. Small.
 - **Option:** tabs tell each other that a copy exists, without the code. Medium.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Leave it as built".
+
+Status: answered; nothing to change.
 
 ## Q2. Which hospital name is saved?
 
@@ -37,7 +43,9 @@ Status: assumed, waiting for the founder.
 
 **To change:** `tidyHospital` in `packages/core/src/record/place.ts`. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep as built".
+
+Status: answered; nothing to change.
 
 ## Q4. What does the site do while there is no database to save to?
 
@@ -46,7 +54,9 @@ Status: assumed, waiting for the founder.
 
 **To change:** `SAVING` in `apps/web/next.config.ts`, one line, and the live server in `apps/web/app/api/v1/server.ts`. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep them hidden".
+
+Status: answered; nothing to change.
 
 ## Q16. What about a number that the reader took for a charge?
 
@@ -58,7 +68,9 @@ A phone, UHID or policy number that stands under the amount column can be read a
 
 **To change:** `namesAPerson` in `packages/core/src/record/place.ts`. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep as built". No ceiling on amounts.
+
+Status: answered; nothing to change.
 
 ## Q3. Where does the city come from?
 
@@ -73,7 +85,9 @@ The phone's own readers do not read a city. Only the reading by AI can name one.
 
 **To change:** the list: small. Reading it on the phone: medium, with new tests for the readers.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep as built".
+
+Status: answered; nothing to change.
 
 ## Q8. "Nothing from that bill remains with us": is that true enough?
 
@@ -84,7 +98,9 @@ Monthly totals of items, made only from groups of 10 or more bills, stay after a
 
 **To change:** one sentence. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep the mockup's sentence". The totals are a point for the legal check.
+
+Status: answered; nothing to change.
 
 ## Q5. What happens to the code if the family leaves the code screen idle?
 
@@ -95,7 +111,9 @@ After 30 idle minutes the bill is erased, and the code with it. "Your session ha
 
 **To change:** one field in what the next page is told, and one sentence. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep as built".
+
+Status: answered; nothing to change.
 
 ## Q9. Who can save or ask to save again?
 
@@ -104,7 +122,9 @@ Status: assumed, waiting for the founder.
 
 **To change:** medium: those screens would need a way to "Before you go".
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep as built".
+
+Status: answered; nothing to change.
 
 ## Q6. Month, nights and total: what if the family changed the dates?
 
@@ -115,7 +135,9 @@ Status: assumed, waiting for the founder.
 
 **To change:** `toRecord` in `packages/core/src/record/build.ts`. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "The corrected dates".
+
+Status: answered; nothing to change.
 
 ## Q7. Is the tick for saving remembered after a reload?
 
@@ -124,7 +146,9 @@ Status: assumed, waiting for the founder.
 
 **To change:** one field in `save-copy.tsx`. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Tick again".
+
+Status: answered; nothing to change.
 
 ## Q15. Are these new sentences right?
 
@@ -142,7 +166,9 @@ Sentences of the approved mockup and of the design are used as they are and are 
 
 **To change:** `packages/core/src/wording/saving.ts` and the tests that quote it. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Approve all four": "Saving your copy", "Deleting your copy", "Your deletion code" and "We could not reach our server, so nothing was deleted. Please try again." The three "we could not tell" sentences go with the answer to Q1.
+
+Status: answered; nothing more to change than Q1.
 
 ## Q10. How are attempts limited without remembering who asks?
 
@@ -153,7 +179,9 @@ Status: assumed, waiting for the founder.
 
 **To change:** `packages/server/src/limits.json`. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep as built".
+
+Status: answered; nothing to change.
 
 ## Q13. What is needed for Supabase on the live site?
 
@@ -164,7 +192,9 @@ Not built, because it needs an account, keys and a way to call it.
 - Protected settings for the live site only: the project's address, its service key, a secret for sessions and `CRON_SECRET` for the daily job.
 - `SAVING` switched on for the live site (Q4), and the database test run against Supabase itself.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** Supabase is to be used on the live site. Whether through its library or by plain requests is still to be decided, before it is built.
+
+Status: partly answered; nothing of it is built in F7.
 
 ## Q14. Is the schedule of the daily job set in the repository?
 
@@ -175,7 +205,9 @@ Status: assumed, waiting for the founder.
 
 **To change:** one file. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Switch to schedules". Use Vercel's newer `schedules` setting, kept in the repository. It is untried until the site is deployed.
+
+Status: answered and built.
 
 ## Q11. What is counted, once the counts are on?
 
@@ -184,7 +216,9 @@ Status: assumed, waiting for the founder.
 
 **To change:** `packages/core/src/record/counts.ts`, the events route and the phone. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep three moments".
+
+Status: answered; nothing to change.
 
 ## Q17. What are the counts called that the design does not name?
 
@@ -196,7 +230,9 @@ The design names the counts of routes, reasons, times and reader problems, and o
 
 **To change:** `packages/core/src/record/counts.ts`. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep them".
+
+Status: answered; nothing to change.
 
 ## Q12. Which test database package?
 
@@ -206,4 +242,6 @@ Status: assumed, waiting for the founder.
 
 **To change:** `apps/web/app/api/v1/local-records.ts` and the test helper. Small.
 
-Status: assumed, waiting for the founder.
+**The founder's answer, 1 January 2027:** "Keep PGlite".
+
+Status: answered; nothing to change.

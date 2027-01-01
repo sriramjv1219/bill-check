@@ -112,14 +112,8 @@ export function SaveCopy({
         }
       >
         <Problems />
+        {/* F7 Q1: as in the mockup, also when no answer came. The founder chose this, knowing that a copy may have arrived. */}
         <p>{failure.text}</p>
-        {/* F7 Q1: assumed. */}
-        {bill.copy?.state === "sent" && (
-          <>
-            <p>{failure.unsure}</p>
-            <DeletionCode code={bill.copy.code} />
-          </>
-        )}
       </Screen>
     );
 

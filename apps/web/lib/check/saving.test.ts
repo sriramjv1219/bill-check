@@ -180,7 +180,7 @@ describe("save a copy", () => {
   test("S83.2 finishing tells the next page what became of the copy", async () => {
     for (const [reply, copy] of [
       [{ body: { status: "saved" } }, "saved"],
-      ["no answer", "unsure"],
+      ["no answer", undefined],
       [refusal, undefined],
     ] as const) {
       server({ records: reply });

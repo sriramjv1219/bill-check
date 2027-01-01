@@ -47,8 +47,6 @@ export const savingWords = {
     text: "Your report is safe, and nothing is lost. Trying again will not create two copies.",
     again: "Try again",
     finish: "Finish without saving",
-    unsure:
-      "We could not tell whether a copy reached us. If it did, this code deletes it.",
   },
   code: {
     heading: "Keep this deletion code",

@@ -16,8 +16,8 @@ export type TabNote = {
 export type Why =
   "discarded" | "idle" | "clock" | "finished" | "finished_after_death";
 
-/** "unsure": it was sent, and no answer came. */
-export type CopyLeft = "saved" | "unsure";
+/** F7 Q1: a copy that got no answer counts as not saved. */
+export type CopyLeft = "saved";
 
 const reasons: unknown[] = [
   "discarded",

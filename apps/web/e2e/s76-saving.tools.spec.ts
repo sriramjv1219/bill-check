@@ -107,7 +107,7 @@ const reportOf = async (page: Page) => {
   );
 };
 
-test("S76.1 S76.2 S76.3 the optional questions stay on the phone, also after a reload", async ({
+test("S76.1 S76.2 S76.3 S77.1 the optional questions stay on the phone, also after a reload", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -252,23 +252,20 @@ test("S77.6 S77.7 S78.2 S83.3 no answer: the code is shown, and one code is used
   await tick(page);
   await button(page, save.save).click();
   await expect(heading(page)).toHaveText(failed.heading);
-  await expect(page.getByText(failed.unsure)).toBeVisible();
+  await expect(page.getByText(failed.text)).toBeVisible();
+  await expect(page.getByText(/^([0-9A-Z]{4}-){6}/)).toHaveCount(0);
   await checkScreenOf(page, "6-could-not-save");
-  const code = await page.getByText(/^([0-9A-Z]{4}-){6}/).innerText();
   await page.reload();
   await expect(heading(page)).toHaveText(failed.heading);
-  await expect(page.getByText(code)).toBeVisible();
   await button(page, wording.menu.title).click();
   await button(page, wording.discard.action).click();
-  await expect(page.getByText(savingWords.discard.unsure)).toBeVisible();
-  await expect(page.getByRole("dialog").getByText(code)).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText("copy");
   await shot(page, "7-discard-no-answer");
   await button(page, wording.discard.keep).click();
 
   await page.unroute("**/api/v1/records");
   await button(page, failed.again).click();
   await expect(heading(page)).toHaveText(codeScreen.heading);
-  await expect(page.getByText(code)).toBeVisible();
   const [first, second] = bodies.map((body) => JSON.parse(body).code_hash);
   expect(second).toBe(first);
   takeSent(watch, baseURL!);
@@ -288,13 +285,12 @@ test("S77.6 S83.2 a clear no keeps nothing, and finishing says so", async ({
   await button(page, save.save).click();
   await expect(heading(page)).toHaveText(failed.heading);
   await expect(page.getByText(failed.text)).toBeVisible();
-  await expect(page.getByText(failed.unsure)).toBeHidden();
   await button(page, failed.finish).click();
   await expect(page.getByText(finished.noCopy)).toBeVisible();
   takeSent(watch, baseURL!);
 });
 
-test("S83.2 no answer, then finishing: we could not tell", async ({
+test("S83.2 no answer, then finishing: no copy is said to be kept", async ({
   page,
   watch,
   baseURL,
@@ -305,7 +301,7 @@ test("S83.2 no answer, then finishing: we could not tell", async ({
   await tick(page);
   await button(page, save.save).click();
   await button(page, failed.finish).click();
-  await expect(page.getByText(savingWords.finished.unsure)).toBeVisible();
+  await expect(page.getByText(finished.noCopy)).toBeVisible();
   takeSent(watch, baseURL!);
 });
 
@@ -326,7 +322,7 @@ test("S85.4 discarding while a save is on its way stays discarded", async ({
   await expect(page.getByText(save.saving)).toBeVisible();
   await button(page, wording.menu.title).click();
   await button(page, wording.discard.action).click();
-  await expect(page.getByText(savingWords.discard.unsure)).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText("copy");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: wording.discard.action, exact: true })
@@ -425,7 +421,7 @@ test("S85.2 the new screens at 200% zoom and with the keyboard", async ({
   takeSent(watch, baseURL!);
 });
 
-test("S77.2 S77.4 after a copy is deleted, nothing is still ticked", async ({
+test("S78.5 after a copy is deleted, no second one is offered", async ({
   page,
   watch,
   baseURL,
@@ -439,8 +435,11 @@ test("S77.2 S77.4 after a copy is deleted, nothing is still ticked", async ({
   await button(page, remove.action).click();
   await expect(heading(page)).toHaveText(remove.done);
   await button(page, remove.backToCheck).click();
-  await expect(heading(page)).toHaveText(save.heading);
-  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await expect(heading(page)).toHaveText(remove.done);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await checkScreenOf(page, "12-deleted-from-this-check");
+  await button(page, leaving.finish).click();
+  await expect(page.getByText(finished.noCopy)).toBeVisible();
   takeSent(watch, baseURL!);
 });
 
@@ -536,4 +535,28 @@ test("S77.5 S79.1 a photo bill: the report is the same, and a copy of it is save
   await page.evaluate(() => window.testTools!.check.openPaper("papers"));
   expect(await reportOf(page)).toBe(before);
   takeSent(watch, baseURL!);
+});
+
+test("S78.4 a phone that refuses to copy is told to write the code down", async ({
+  page,
+  watch,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  await toSave(page);
+  await saved(page);
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("no"));
+  });
+  await button(page, codeScreen.copy).click();
+  await expect(page.getByText(codeScreen.notCopied)).toBeVisible();
+  takeSent(watch, baseURL!);
+});
+
+test("S81.1 S85.1 opened by itself, the delete screen goes back to Start and sends nothing", async ({
+  page,
+}) => {
+  await page.goto("/delete");
+  await page.getByRole("button", { name: wording.back }).click();
+  await expect(heading(page)).toHaveText(wording.start.heading);
 });

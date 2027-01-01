@@ -3,7 +3,6 @@
 import { useLayoutEffect, useState } from "react";
 import { savingShortWords, wording } from "@bill-check/core";
 import { usePathname, useRouter } from "next/navigation";
-import { DeletionCode } from "./check/deletion-code";
 import { check, useCheck } from "./check/use-check";
 import { DialogBox } from "./dialog-box";
 import { Button } from "./ui/button";
@@ -47,12 +46,6 @@ export function Menu() {
       <DialogBox open={open && !warning} onClose={close} {...boxes[box]}>
         {box === "discard" && copy?.state === "saved" && (
           <p>{savingShortWords.discard.saved}</p>
-        )}
-        {box === "discard" && copy?.state === "sent" && (
-          <>
-            <p>{savingShortWords.discard.unsure}</p>
-            <DeletionCode code={copy.code} />
-          </>
         )}
         {box === "menu" && (
           <>
