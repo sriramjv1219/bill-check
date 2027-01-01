@@ -5,6 +5,7 @@ import {
   type ErrorCode,
   type ErrorReply,
   type ReadPage,
+  type ReadReply,
   type ReadRequest,
   type SessionReply,
 } from "@bill-check/core";
@@ -120,6 +121,8 @@ export function createAi(phone: Phone, signal: AbortSignal) {
       token: string,
       request: ReadRequest,
       about: SentPage,
+      /** F7: which AI answered, for the reader versions of a saved record. */
+      heard: (ai: ReadReply["ai"]) => Promise<void> = async () => {},
     ): Promise<ReadPage> {
       const reply = await patiently(
         () => once("read", request, token, settings.readReplySeconds, about),
@@ -127,6 +130,8 @@ export function createAi(phone: Phone, signal: AbortSignal) {
       );
       const page = toReadPage((reply as { page?: unknown } | null)?.page);
       if (!page) throw new Refused("BAD_READING");
+      const { ai } = reply as Partial<ReadReply>;
+      if (ai) await heard(ai);
       return page;
     },
   };

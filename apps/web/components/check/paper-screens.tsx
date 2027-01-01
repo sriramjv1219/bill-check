@@ -12,12 +12,13 @@ import { Letter } from "./letter";
 import { PaperView } from "./paper-view";
 import { Papers } from "./papers";
 import { Problems } from "./problems";
+import { SaveCopy } from "./save-copy";
 import { check, useCheck } from "./use-check";
 
 /** F6: the screens from "Choose what to ask" to "Before you go". */
 export function PaperScreens({
   screen,
-  reading: { bill, pages },
+  reading,
   items,
 }: {
   screen: PaperScreen;
@@ -26,12 +27,19 @@ export function PaperScreens({
   items: Items | null;
 }) {
   const { answers } = useCheck();
+  const { bill, pages } = reading;
   const moment = answers.moment!;
   // Typing in a letter changes the saved record, and nothing of the bill. The checks are not run again for that.
   const checked = JSON.stringify({
     ...bill,
     letters: undefined,
     downloaded: undefined,
+    ratings: undefined,
+    usefulness: undefined,
+    recommend: undefined,
+    plan: undefined,
+    copy: undefined,
+    aiTags: undefined,
   });
   const made = useMemo(
     () => items && toPaperInput(JSON.parse(checked), pages, items, moment),
@@ -64,6 +72,8 @@ export function PaperScreens({
         />
       );
     case "leaving":
-      return <Leaving downloaded={!!bill.downloaded} />;
+      return <Leaving input={input} bill={bill} />;
+    case "save":
+      return <SaveCopy reading={reading} items={items!} />;
   }
 }

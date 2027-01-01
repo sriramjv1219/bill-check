@@ -1,0 +1,103 @@
+"use client";
+
+import { useId, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { savingWords } from "@bill-check/core";
+import { toCode } from "@bill-check/core/record-code";
+import { Screen } from "@/components/screen";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { deleteCopy, type Deleted } from "@/lib/check/saving";
+import { check, useCheck } from "./use-check";
+
+const words = savingWords.delete;
+const formId = "delete-copy";
+
+/** F7 S81: "Delete my saved data". It needs the code, and no check. */
+export function DeleteCopy() {
+  const { screen } = useCheck();
+  const router = useRouter();
+  const id = useId();
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<Deleted>();
+  // Whether there is a check to go back to.
+  const hasCheck = !["opening", "consent", "declined", "ended"].includes(
+    screen,
+  );
+
+  const remove = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setOutcome(undefined);
+    const result = await deleteCopy(typed);
+    // The copy of the open check is gone, so nothing says any more that it stays.
+    if (result === "done") await check.forgetCopy(toCode(typed)!);
+    setOutcome(result);
+    setBusy(false);
+  };
+
+  if (outcome === "done")
+    return (
+      <Screen
+        key="done"
+        heading={words.done}
+        selectOnLoad
+        actions={
+          <Button
+            size="touch"
+            onClick={() =>
+              hasCheck ? router.push("/check") : router.push("/")
+            }
+          >
+            {hasCheck ? words.backToCheck : words.backToStart}
+          </Button>
+        }
+      >
+        {/* F7 Q8: assumed. The sentence of the mockup. */}
+        <p>{words.nothing}</p>
+      </Screen>
+    );
+
+  return (
+    <Screen
+      heading={words.open}
+      selectOnLoad
+      onBack={() => router.back()}
+      actions={
+        <>
+          <p role="status" className="empty:hidden">
+            {busy && words.deleting}
+          </p>
+          <Button size="touch" type="submit" form={formId} disabled={busy}>
+            {words.action}
+          </Button>
+        </>
+      }
+    >
+      <p>{words.text}</p>
+      <form id={formId} onSubmit={remove} className="grid gap-1.5">
+        <label htmlFor={id} className="font-semibold">
+          {words.label}
+        </label>
+        <Input
+          id={id}
+          className="min-h-12 border-input font-mono"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder={words.hint}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          {...(outcome && { "aria-describedby": `${id}-message` })}
+        />
+        {outcome && (
+          <p id={`${id}-message`} role="alert" className="font-semibold">
+            {words[outcome]}
+          </p>
+        )}
+      </form>
+    </Screen>
+  );
+}

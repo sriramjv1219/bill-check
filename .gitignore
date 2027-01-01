@@ -37,3 +37,6 @@ apps/web/public/readers/
 test-bills/pages/
 # F6: the font of the papers, copied from its package when the site is built
 apps/web/public/papers/
+
+# F7: screenshots for the founder
+screenshots/

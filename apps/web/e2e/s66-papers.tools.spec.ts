@@ -1,7 +1,7 @@
 import { paperWords, sayPapers } from "@bill-check/core/papers";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { checkScreen, runChecks, wording } from "@bill-check/core";
+import { checkScreen, runChecks, savingWords, wording } from "@bill-check/core";
 
 import { holds, readBack } from "../lib/papers/read-back";
 import { billOfKey } from "../lib/test-tools/check-bills";
@@ -153,7 +153,9 @@ test("S74.1 S74.2 before you go: the reminder, then the bill is erased", async (
   await download(page, `${papers.download} ${names.summary}`);
   await button(page, papers.finish).click();
   await expect(page.getByText(leaving.downloaded)).toBeVisible();
-  await button(page, leaving.finish).click();
+  // F7: where a copy can be saved, "Continue" leads to that question, and "Do not save, finish" erases.
+  await button(page, savingWords.leaving.next).click();
+  await button(page, savingWords.save.skip).click();
   await expect(heading(page)).toHaveText(finished.heading);
   await expect(page.getByText(finished.hope)).toBeVisible();
   await checkScreenOf(page);

@@ -45,6 +45,7 @@ export {
   type Checked,
 } from "./checks/run";
 export { rulesFile } from "./checks/rules";
+export { savingWords } from "./wording/saving";
 export { checkScreen, sayCheck } from "./wording/check";
 export {
   saySecondLook,

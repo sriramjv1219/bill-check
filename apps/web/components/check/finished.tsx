@@ -1,11 +1,20 @@
+import { savingWords } from "@bill-check/core";
 import { paperWords } from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
+import type { CopyLeft } from "@/lib/check/tab";
 
 const words = paperWords.finished;
 
 /** F6 S74.2: after "Finish and erase the bill". */
-export function Finished({ afterDeath }: { afterDeath: boolean }) {
+export function Finished({
+  afterDeath,
+  copy,
+}: {
+  afterDeath: boolean;
+  /** F7 S83.2: what became of the copy, if one was sent. */
+  copy?: CopyLeft;
+}) {
   return (
     <Screen
       heading={words.heading}
@@ -18,7 +27,7 @@ export function Finished({ afterDeath }: { afterDeath: boolean }) {
       }
     >
       <p>{words.papers}</p>
-      <p>{words.noCopy}</p>
+      <p>{copy ? savingWords.finished[copy] : words.noCopy}</p>
       <p>{afterDeath ? words.strength : words.hope}</p>
     </Screen>
   );
