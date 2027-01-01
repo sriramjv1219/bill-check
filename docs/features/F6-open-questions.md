@@ -1,6 +1,6 @@
 # F6 open questions
 
-Every choice here is "assumed, waiting for the founder" unless it says otherwise. The ones that matter most to families come first. The number of a question never changes, so the order is not by number.
+The founder answered every question on 2027-01-01: each stays as built, and the new sentences of Q1 are approved. A comment "F6 Q3: assumed" in the code points to its question here. The ones that matter most to families come first. The number of a question never changes, so the order is not by number.
 
 ## Q2. Does the summary fill up with points that have no mark?
 
@@ -12,7 +12,7 @@ Every choice here is "assumed, waiting for the founder" unless it says otherwise
 
 **To change:** `summaryPoints` in `packages/core/src/papers/summary.ts`, S68.2 tests in `papers.test.ts`. Small.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.
 
 ## Q6. How does a family finish, before ratings and saving exist?
 
@@ -24,7 +24,7 @@ Every choice here is "assumed, waiting for the founder" unless it says otherwise
 
 **To change:** `leaving.tsx`, the wording, S74 tests. Small.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.
 
 ## Q4. Is the itemised bill request also kept when the hospital or dates change?
 
@@ -38,7 +38,7 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 **To change:** the function that says what a letter was made from (`packages/core/src/papers/letters.ts`), S71.4 tests. Small.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.
 
 ## Q3. What gives way when the summary would not fit on one page?
 
@@ -48,7 +48,7 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 **To change:** the fit steps in `apps/web/lib/papers`, `packages/core/src/data/papers.json`, S68.3 tests in `papers.test.ts` and `pdf.test.ts` there. Small.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.
 
 ## Q5. What happens to letters that the PDF font cannot draw, such as Hindi?
 
@@ -60,7 +60,7 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 **To change:** one function in `apps/web/lib/papers`, S72.3 tests beside it. Small to leave silent, large to draw Hindi.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.
 
 ## Q8. What papers does a bill get that could not be checked?
 
@@ -70,9 +70,11 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 **Other option:** a report with lines and no checks.
 
+Such a bill also has no "I am done with this bill" button. The family erases it from the Menu.
+
 **To change:** `apps/web/components/check/first-look.tsx` and the test "S70.2 a bill that no check can run on" in `bill-check.test.tsx`. Small.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.
 
 ## Q9. What shows when a family has unmarked every point of a letter they had changed?
 
@@ -84,7 +86,7 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 **To change:** `apps/web/components/check/letter.tsx` and its S69.2 screen test. Small.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.
 
 ## Q7. Which PDF library and font?
 
@@ -100,7 +102,7 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 **To change:** `apps/web/lib/papers/make.ts` and `apps/web/scripts/copy-papers.mjs`. Medium.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.
 
 ## Q10. The PDF library has code we do not use, which the security tests caught
 
@@ -114,11 +116,64 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 **To change:** `strip-jspdf.cjs` and one rule in `next.config.ts`. Small.
 
-Status: assumed, waiting for the founder.
+Status: approved by the founder on 2027-01-01: keep as built.
+
+## Q11. What do the papers say when the hospital name or a date was not read clearly?
+
+**Question.** The bill check shows such a value with "not clear". What should the report, summary and letters show?
+
+- **Built:** a blank line for the hospital, and no stay dates, to fill in by hand. This claims less. Correcting a wrong value on the bill check makes it appear. A value that is right but marked "not clear" stays blank, also if the family saves the form unchanged, and is filled in by hand.
+- Another option: print the value as it was read, with or without "not clear".
+- Another option: saving the form unchanged confirms the value. This changes how F3 keeps corrections, and could change which points a bill gets, so I did not do it.
+
+**A family would see:** with the other option, a hospital name or date that may be wrong, in a letter sent to the hospital.
+
+**To change:** `sure` in `apps/web/lib/papers/input.ts` and its test "F6 Q11". Small.
+
+Status: approved by the founder on 2027-01-01: keep as built.
+
+## Q12. What are the next steps when there is no point to ask about?
+
+**Question.** The mockup's next steps speak of up to five questions and of sending the query letter. A bill with no point has neither.
+
+- **Built:** the papers screen leaves the box out, and part 6 of the report says "No points to ask about".
+- Another option: a new sentence of your choice for this case.
+
+**A family would see:** with your sentence, some advice instead of nothing.
+
+**To change:** `papers.tsx` and part 6 in `report.ts`, and the test "F6 Q12". Small.
+
+Status: approved by the founder on 2027-01-01: keep as built.
+
+## Q13. What do we say when the total was not read, and nobody knows which page it was on?
+
+**Question.** With any unread page and no total, the bill check (approved in F3) says "The page with the bill's own total was not read", also if the total was on a page that was read but not recognised.
+
+- **Built:** the papers say the same as the screen.
+- Another option: say only "The bill's own total was not read" unless the last page is the one that was not read, on the screen and in the papers.
+
+**A family would see:** a sentence that claims a little less.
+
+**To change:** `money.tsx`, `money.ts` and `report.ts`. Small.
+
+Status: approved by the founder on 2027-01-01: keep as built.
+
+## Q14. Should a letter that was changed by hand be held back when its points change?
+
+**Question.** A family changes the query letter, then marks a point "Not pursuing". Their text is kept and still names that point.
+
+- **Built:** the screen says that the points have changed, and offers to start again from them. The family's own text can still be downloaded.
+- Another option: no download until they choose to keep their text or start again.
+
+**A family would see:** with the other option, one more tap, and no way to send an old point by oversight.
+
+**To change:** `letter.tsx` and the S71.4 tests. Medium.
+
+Status: approved by the founder on 2027-01-01: keep as built.
 
 ## Q1. Are the new sentences right?
 
-All are drafts. Sentences of the approved mockup and of the design are used as they are and are not listed.
+Sentences of the approved mockup and of the design are used as they are and are not listed.
 
 | Where                                     | Sentence                                                                                                                                                                                                                  |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -136,4 +191,4 @@ All are drafts. Sentences of the approved mockup and of the design are used as t
 
 **To change:** `packages/core/src/wording/papers.ts` and the tests that quote it. Small.
 
-**Status:** assumed, waiting for the founder.
+**Status:** approved by the founder on 2027-01-01: keep as built.

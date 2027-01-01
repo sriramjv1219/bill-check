@@ -49,7 +49,7 @@ Sources: the feature plan (F6), the approved mockup, the version 4 design (mainl
 - **S66.2** "What would you like to ask about?" shows every point with its class, title, amount and first sentence, with "Will ask" and "Not pursuing". Nothing is chosen in advance. It says how many are marked "Will ask".
 - **S66.3** A mark is the same mark as on the screen of the point (F3), and stays after a reload, a correction and an added page.
 - **S66.4** "← Back" goes to the bill check. A reload returns to the same screen. While an added page is read, neither button of S66.1 can be tapped.
-- **S66.5** "Your papers for the hospital" and part 6 of the report say what to do next for the moment the family chose: still in hospital, at discharge, or already paid, in the words of the mockup.
+- **S66.5** "Your papers for the hospital" and part 6 of the report say what to do next for the moment the family chose: still in hospital, at discharge, or already paid, in the words of the mockup. With no point to ask about, the box is left out and the report says "No points to ask about" (Q12).
 
 ## S67. Get the full report
 
@@ -158,12 +158,17 @@ Sources: the feature plan (F6), the approved mockup, the version 4 design (mainl
 
 Kept up to date while building, so a new session can continue from here.
 
-| Stage             | State                                                                                                    |
-| ----------------- | -------------------------------------------------------------------------------------------------------- |
-| 0. Starting point | Done. The 2 failing F4 browser tests were a test fault (the clock was held while AI help was due); fixed |
-| 1. This document  | Done. 3 review rounds: 12, 2 and 2 findings, all fixed                                                   |
-| 2. Test material  | Done. Review: 6 findings, 6 fixed                                                                        |
-| 3. Paper contents | Done. Reviews: 8 findings, then 1, all fixed; third round clean                                          |
-| 4. The PDF        | Done. Reviews: 7 findings (6 fixed, 1 was allowed by the founder), then 1, fixed                         |
-| 5. Screens        | Built. Under review                                                                                      |
-| 6. Final tests    | Not started                                                                                              |
+| Stage             | State                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 0. Starting point | Done. The 2 failing F4 browser tests were a test fault (the clock was held while AI help was due); fixed                     |
+| 1. This document  | Done. 3 review rounds: 12, 2 and 2 findings, all fixed                                                                       |
+| 2. Test material  | Done. Review: 6 findings, 6 fixed                                                                                            |
+| 3. Paper contents | Done. Reviews: 8 findings, then 1, all fixed; third round clean                                                              |
+| 4. The PDF        | Done. Reviews: 7 findings (6 fixed, 1 was allowed by the founder), then 1, fixed                                             |
+| 5. Screens        | Done. Reviews: 9 findings, all fixed, then 3 minor, fixed; third round found 3 small remainders: 1 fixed, 2 left (see below) |
+| 6. Final tests    | Papers from PDF and photo bills, with AI help and without, pass. Whole-branch review: 7 findings                             |
+
+Left from the third screen review, both rare:
+
+- "Go to my papers" on Start, with no signal, opens the browser's own offline page. The check is kept.
+- If the item list fails to load again after a reload, the result says "We have not checked it for possible errors yet", as it did before F6.
