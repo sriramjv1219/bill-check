@@ -92,6 +92,8 @@ export async function keepAllPages(
   page: Page,
   question: "two_bills" | "same_page",
   timeout = 10_000,
+  /** For a test that holds the clock: lets it run once the last question is answered, so that AI can be asked. */
+  afterwards?: () => Promise<unknown>,
 ) {
   const { asks, answer } = {
     two_bills: {
@@ -107,6 +109,7 @@ export async function keepAllPages(
     await button(page, answer).click();
     await expect(heading(page)).not.toHaveText(now, { timeout });
   }
+  await afterwards?.();
   await atFirstLook(page, timeout);
 }
 

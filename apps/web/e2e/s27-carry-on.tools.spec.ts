@@ -137,6 +137,7 @@ test("S27.6 the 4 minutes go on from the time that was used", async ({
   watch,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
   await page.clock.install();
   await force(page, { readings, readerTakes: 38_000 });
   await readBill(page, [...photos, ...photos, ...photos]);
@@ -145,7 +146,8 @@ test("S27.6 the 4 minutes go on from the time that was used", async ({
   await page.reload();
   await expect(heading(page)).toHaveText(reading.heading);
   await pass(page, 170);
-  await keepAllPages(page, "same_page");
+  // F4: the pages are asked about before AI is asked about what is doubtful.
+  await keepAllPages(page, "same_page", 10_000, () => pass(page, 60));
   const byPhone = (await pagesNow(page)).filter(({ results }) => results.O1);
   expect(byPhone.length).toBeLessThanOrEqual(6);
   expect(takeSent(watch, baseURL!).length).toBeGreaterThanOrEqual(2 + 3);

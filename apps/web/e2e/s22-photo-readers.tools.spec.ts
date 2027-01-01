@@ -1,7 +1,6 @@
 import { rupees } from "@bill-check/core";
 import {
   answer,
-  atFirstLook,
   billFile,
   force,
   keepAllPages,

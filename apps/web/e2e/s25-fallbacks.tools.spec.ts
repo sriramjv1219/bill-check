@@ -303,7 +303,11 @@ test("S25.4 S23.3 too little time: the phone reads what fits, and AI the rest", 
   // Four of the six are added a second time, so that there are ten.
   await readBill(page, [...photos, ...photos.slice(0, 4)]);
   await pass(page, 260);
-  await keepAllPages(page, "same_page");
+  // When the time is up: AI was asked for the four pages that did not fit, and for nothing else.
+  const sent = takeSent(watch, baseURL!);
+  expect(sent.filter((line) => line === "read")).toHaveLength(4);
+  // F4: the pages are asked about before AI is asked about what is doubtful. That is sent after the answers.
+  await keepAllPages(page, "same_page", 10_000, () => pass(page, 60));
   const pages = await pagesNow(page);
   const byPhone = pages.filter(({ results }) => results.O1);
   expect(byPhone).toHaveLength(6);
@@ -311,6 +315,5 @@ test("S25.4 S23.3 too little time: the phone reads what fits, and AI the rest", 
     expect(aiWhy).toEqual(["too_slow"]);
     expect(results).toEqual({ O3: ok });
   }
-  const sent = takeSent(watch, baseURL!);
-  expect(sent.filter((line) => line === "read")).toHaveLength(4);
+  takeSent(watch, baseURL!);
 });
