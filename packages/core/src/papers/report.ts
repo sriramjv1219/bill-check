@@ -1,0 +1,162 @@
+import { amountInQuestion } from "../checks/run";
+import { rulesFile } from "../checks/rules";
+import catalogue from "../data/catalogue.json" with { type: "json" };
+import { day, rupees } from "../show";
+import { say } from "../wording";
+import { checkScreen } from "../wording/check";
+import { paperWords, sayPapers } from "../wording/papers";
+import { papers as paperFor, whoToAsk } from "../wording/points";
+import { sayUnconfirmed } from "../wording/second-look";
+import { lineBlocks } from "./lines";
+import { moneyBlocks } from "./money";
+import { notCheckedItems } from "./not-checked";
+import { line } from "./parts";
+import { asksOf, markOf, textOf } from "./points";
+import type { Block, Paper, PaperInput, UnreadPage } from "./types";
+
+const words = paperWords.report;
+
+const why: Record<UnreadPage["why"], (page: number) => string> = {
+  failed: sayPapers.failed,
+  partly: sayPapers.partly,
+  not_sent: sayPapers.notSent,
+  stopped: sayPapers.stopped,
+  skipped: sayPapers.skipped,
+};
+
+/** F6 S67.3: every page that was not read, a missing page, and the total. */
+function notReadOf({ result, unread, kept }: PaperInput): string[] {
+  const missing =
+    !!result &&
+    (result.checkBill.pageNumbersSkip ||
+      result.notRun.some(({ reason }) => reason === "missing_page")) &&
+    !unread.length;
+  return [
+    ...unread.map(({ page, why: reason }) => why[reason](page)),
+    ...(missing ? [words.missing] : []),
+    ...(result && !result.bill.total
+      ? [unread.length ? words.totalPageNotRead : words.totalNotRead]
+      : []),
+    ...kept.map(say.pageKept),
+  ];
+}
+
+function headingOf({ result }: PaperInput) {
+  const findings = result?.findings ?? [];
+  if (findings.length) return null;
+  const part =
+    !result ||
+    result.checkBill.gapPages.length > 0 ||
+    result.checkBill.unreadRows.length > 0 ||
+    result.checkBill.repeatedPages ||
+    result.checkBill.pageNumbersSkip;
+  return part ? checkScreen.nonePart : checkScreen.none;
+}
+
+export function toReport(input: PaperInput): Paper {
+  const { result, marks, hospital, admitted, discharged, nights } = input;
+  const findings = result?.findings ?? [];
+  const blocks: Block[] = [{ is: "title", text: paperWords.names.report }];
+  const part = (i: number) => {
+    if (i) blocks.push({ is: "rule" });
+    blocks.push({ is: "heading", text: words.parts[i]! });
+  };
+  const text = (text: string, more?: Partial<Extract<Block, { is: "text" }>>) =>
+    blocks.push({ is: "text", text, ...more });
+
+  part(0);
+  text(hospital ?? `${paperWords.text.hospital}: ${line}`);
+  text(
+    admitted && discharged
+      ? say.stay(day(admitted), day(discharged), nights)
+      : `${paperWords.text.stay}: ${line}`,
+  );
+  const amount = result
+    ? amountInQuestion(findings, result.checkBill.lines)
+    : 0;
+  text(
+    headingOf(input) ??
+      sayPapers.totals(findings.length, amount > 0 ? rupees(amount) : null),
+  );
+  // Before the list of pages, which can be long: the limits are always on page 1.
+  text(`${words.limitsHeading} ${words.limits}`, { strong: true });
+  for (const sentence of notReadOf(input)) text(sentence);
+
+  part(1);
+  if (result) blocks.push(...moneyBlocks(result.bill));
+
+  part(2);
+  if (findings.length)
+    blocks.push({
+      is: "numbered",
+      items: findings.map((finding) => {
+        const mark = markOf(marks, finding);
+        const tags = [
+          checkScreen.classes[finding.class],
+          finding.complex && checkScreen.complex,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        const markWords =
+          mark === "ask"
+            ? ` ${checkScreen.willAsk}.`
+            : mark
+              ? ` ${checkScreen.notPursuing}.`
+              : "";
+        return {
+          text: `${tags}. ${textOf(finding)} ${asksOf(finding).join(" ")}${markWords}`,
+          after: [
+            sayPapers.evidence(
+              finding.atStakePaise === 0 ? null : rupees(finding.atStakePaise),
+              paperFor[finding.checkId],
+            ),
+            finding.complex ? whoToAsk.complex : whoToAsk.hospital,
+          ].join(" "),
+        };
+      }),
+    });
+  else text(`${headingOf(input)}. ${checkScreen.notConfirm}`);
+
+  part(3);
+  if (result) blocks.push(...lineBlocks(result.bill));
+
+  part(4);
+  const notRun = result ? notCheckedItems(result.notRun, result.checkBill) : [];
+  const ran = result
+    ? rulesFile.rules
+        .filter(
+          ({ checkId, setting }) =>
+            setting === "live" &&
+            !result.notRun.some((one) => one.checkId === checkId),
+        )
+        .map(({ checkId }) => checkScreen.checkNames[checkId])
+    : [];
+  if (ran.length) {
+    text(words.ran, { strong: true });
+    blocks.push({ is: "list", items: ran });
+  }
+  const open = [
+    ...notReadOf(input),
+    ...notRun.map(({ checks, reason, detail }) =>
+      [`${checks}: ${reason}`, detail].filter(Boolean).join(" "),
+    ),
+    ...new Set((result?.unconfirmed ?? []).map(sayUnconfirmed)),
+  ];
+  if (open.length) {
+    text(words.notDone, { strong: true });
+    blocks.push({ is: "list", items: open });
+  }
+
+  part(5);
+  text(paperWords.papers.next[input.moment]);
+
+  part(6);
+  text(
+    [
+      sayPapers.versions(rulesFile.version, catalogue.version),
+      words.readBy[input.readBy],
+      words.made,
+    ].join(" "),
+  );
+  return { kind: "report", blocks };
+}

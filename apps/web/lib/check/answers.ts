@@ -1,8 +1,9 @@
+import type { Moment } from "@bill-check/core";
 // What a family answers before adding a bill, and the rules for a complete answer.
 export type Relationship = "self" | "minor" | "adult" | "passed";
 
 /** Where things are with the bill: still in hospital, at discharge, or already paid. */
-export type Moment = "stay" | "discharge" | "paid";
+export type { Moment };
 
 export type Answers = {
   relationship: Relationship | null;

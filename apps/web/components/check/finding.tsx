@@ -5,6 +5,9 @@ import {
   checkScreen as words,
   papers,
   markKeys,
+  markOf,
+  sentencesOf,
+  titleOf,
   place,
   points,
   quantity,
@@ -28,22 +31,7 @@ import { Row } from "./overview";
 import { Problems } from "./problems";
 import { check } from "./use-check";
 
-export const titleOf = (finding: Finding, { lines }: CheckBill) =>
-  lines.find(({ id }) => id === finding.lineIds[0])?.text ??
-  words.totalTitles[finding.checkId]!;
-
-export const sentencesOf = ({ cases }: Finding) =>
-  cases.map(({ template, values }) =>
-    points[template as Template].what(values),
-  );
-
-export const markOf = (
-  marks: Record<string, Mark>,
-  finding: Finding,
-): Mark | undefined =>
-  markKeys(finding)
-    .map((key) => marks[key])
-    .find(Boolean);
+export { markOf, sentencesOf, titleOf };
 
 /** The class in words, never as a colour alone. */
 export function Tags({ finding }: { finding: Finding }) {

@@ -86,3 +86,6 @@ export { renumbered } from "./photo/renumber";
 export * from "./pages/apply";
 export type * from "./pages/types";
 export type { Reply } from "./pages/flow";
+export * from "./papers";
+export { paperWords, sayPapers } from "./wording/papers";
+export type { Moment } from "./wording/moments";

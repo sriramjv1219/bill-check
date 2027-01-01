@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import {
   amountInQuestion,
   checkScreen as words,
-  place,
+  restOf,
   rupees,
   sayCheck,
   saySecondLook,
@@ -26,19 +26,6 @@ import { NotCheckedList, notCheckedItems } from "./not-checked-list";
 import { Overview, Row } from "./overview";
 import { LooksFailed, UnconfirmedList, unconfirmedItems } from "./second-look";
 import { check } from "./use-check";
-
-/** The rows of a grouped point that the sentence above does not speak of, or null. */
-function restOf({ places, lineIds, cases }: Finding) {
-  const rest = places.filter(
-    (_, i) => !cases[0]!.lineIds.includes(lineIds[i]!),
-  );
-  return rest.length
-    ? sayCheck.same(
-        rest.length,
-        rest.map(({ page, serial, at }) => place(page, serial, at)).join("; "),
-      )
-    : null;
-}
 
 /** A part that opens on a tap. */
 function Fold({ title, children }: { title: string; children: ReactNode }) {
