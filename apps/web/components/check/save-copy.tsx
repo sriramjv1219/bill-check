@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { type Items } from "@bill-check/core";
 import { savingWords } from "@bill-check/core/saving-words";
+import { paperWords } from "@bill-check/core/papers";
 import { inGroups } from "@bill-check/core/record-code";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,25 @@ export function SaveCopy({
   if (bill.copy?.state === "saved") return <Code code={bill.copy.code} />;
 
   const finish = () => void check.finish();
+
+  // S78.5: no second copy is offered once this one was deleted.
+  if (bill.copy?.state === "deleted")
+    return (
+      <Screen
+        key="deleted"
+        heading={savingWords.delete.done}
+        selectOnLoad
+        step={5}
+        actions={
+          <Button size="touch" onClick={finish}>
+            {paperWords.leaving.finish}
+          </Button>
+        }
+      >
+        <Problems />
+        <p>{savingWords.delete.nothing}</p>
+      </Screen>
+    );
   const back = () => void check.openPaper("leaving");
 
   // A try again stays on this screen until it is answered.

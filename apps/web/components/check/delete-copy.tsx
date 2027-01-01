@@ -84,7 +84,7 @@ export function DeleteCopy() {
     <Screen
       heading={words.open}
       selectOnLoad
-      onBack={() => router.back()}
+      onBack={() => router.push(hasCheck ? "/check" : "/")}
       actions={
         <>
           <p role="status" className="empty:hidden">

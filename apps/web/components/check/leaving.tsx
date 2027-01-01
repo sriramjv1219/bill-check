@@ -22,7 +22,11 @@ export function Leaving({
 }) {
   const { downloaded } = bill;
   // F7 Q4, Q9: assumed.
-  const offers = process.env.SAVING === "on" && !!input.result;
+  // S78.5: and not for a check whose copy was deleted.
+  const offers =
+    process.env.SAVING === "on" &&
+    !!input.result &&
+    bill.copy?.state !== "deleted";
   return (
     <Screen
       heading={words.heading}

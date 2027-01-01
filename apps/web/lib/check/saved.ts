@@ -168,7 +168,7 @@ const isFeedback = ({
   (copy === undefined ||
     (typeof copy?.code === "string" &&
       toCode(copy.code) === copy.code &&
-      ["made", "sent", "saved"].includes(copy.state)));
+      ["made", "sent", "saved", "deleted"].includes(copy.state)));
 
 const isBill = (bill: BillRecord) =>
   isFeedback(bill) &&

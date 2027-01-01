@@ -214,7 +214,7 @@ export type BillRecord = {
    * F7 S78.2: the deletion code of this check, kept here before anything is sent, and what became of the copy. "sent":
    * no answer has said whether it arrived.
    */
-  copy?: { code: string; state: "made" | "sent" | "saved" };
+  copy?: { code: string; state: "made" | "sent" | "saved" | "deleted" };
 };
 
 export const newBill = (readers: string): BillRecord => ({

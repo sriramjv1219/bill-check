@@ -1322,8 +1322,9 @@ export function createCheck(vault: Vault, browser: Browser) {
 
     /** F7 S81: the copy of this code was deleted. */
     async forgetCopy(code: string) {
+      // S78.5: noted as deleted, so that no second copy is offered for this check.
       if (state.reading?.bill.copy?.code === code)
-        await this.noteCopy(undefined);
+        await this.noteCopy({ code, state: "deleted" });
     },
 
     /** F6 S72.1: a part of the app is gone from our site. */

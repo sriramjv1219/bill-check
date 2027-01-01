@@ -7,7 +7,9 @@ import type {
 } from "@bill-check/core";
 import type { CountStage, Counts } from "@bill-check/core/record-counts";
 import { codeFrom, codeLength, toCode } from "@bill-check/core/record-code";
+import { siteCookies } from "@/lib/readers/site-cookies";
 import type { Check } from "./check";
+import { siteAnswers } from "./updated";
 
 // F7: saving a copy without names, deleting it, and the anonymous counts. These are the only requests this makes. A
 // copy is sent only if the family pressed "Save a copy" or "Delete", and counts only if they are switched on.
@@ -34,7 +36,7 @@ async function send(route: string, body: unknown, token?: string) {
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(limit),
-    credentials: "omit",
+    credentials: siteCookies,
   });
   const reply = (await response.json()) as unknown;
   if (!response.ok) {
@@ -74,7 +76,13 @@ export async function saveCopy(check: Check, items: Items): Promise<boolean> {
   let sent = false;
   try {
     // Loaded only now, so that no screen downloads it before a family asks to save (S85.3).
-    const { toRecord } = await import("@bill-check/core/record");
+    const { toRecord } = await import("@bill-check/core/record").catch(
+      // If our site can be reached, the file is gone: a newer version was published, and no try again can work.
+      async (error: unknown) => {
+        if (await siteAnswers()) check.appUpdated();
+        throw error;
+      },
+    );
     const token = await session();
     const record = toRecord({
       bill: check.getState().reading!.bill,

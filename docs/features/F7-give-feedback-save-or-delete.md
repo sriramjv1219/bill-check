@@ -62,7 +62,7 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 - **S77.4** "Do not save, finish" erases everything. Without consent no record exists and no request was sent.
 - **S77.5** The report, the letters and the summary are the same with and without consent.
 - **S77.6** If the copy cannot be saved, "We could not save a copy" offers "Try again" and "Finish without saving".
-- **S77.7** On that screen the code is shown too, with a sentence that says whether a copy may have reached us (Q1).
+- **S77.7** If a copy may have reached us, that screen shows the code too, and says so (Q1). After a clear "no" it shows neither.
 
 ## S78. Keep the deletion code
 
@@ -70,7 +70,7 @@ Only where a copy can be saved (Q4). Elsewhere everything is as F6 left it.
 - **S78.2** One code is made for a check, kept locked on the phone before anything is sent, and used for every try.
 - **S78.3** Only its SHA-256 is sent, both to save and to delete.
 - **S78.4** "Copy the code" copies it and says "Code copied.", or asks to write it down.
-- **S78.5** A reload shows the same code. After a save no second one is offered for that check.
+- **S78.5** A reload shows the same code. After a save no second one is offered for that check, also not after the copy was deleted.
 
 ## S79. What a record holds
 

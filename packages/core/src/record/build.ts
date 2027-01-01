@@ -67,7 +67,9 @@ function clearBillDate({ seen, checkBill }: Judged) {
 
 /** The first day of the month of a date, so that the exact date is never kept. */
 const monthOf = (date: string | null) =>
-  date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date.slice(0, 7)}-01` : null;
+  date && /^(19|20)\d{2}-\d{2}-\d{2}$/.test(date)
+    ? `${date.slice(0, 7)}-01`
+    : null;
 
 /** On a photo, a quantity or rate that two readings do not bear out is saved empty. */
 function clearFigure(

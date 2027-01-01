@@ -18,6 +18,16 @@ The copy may or may not have reached us. "We did not keep a copy" could then be 
 
 Status: assumed, waiting for the founder.
 
+## Q18. What if "Discard everything" is pressed in another tab?
+
+The code of a copy is kept, locked, in the tab that saved it. Another tab cannot read it.
+
+- **Built:** "Discard everything?" speaks of a saved copy only in the tab that saved it. Pressed in another tab, it erases that code too, with no word about it. The copy is still deleted within 3 months.
+- **Option:** every discard says "A copy that you saved stays with us until you delete it with your code." also where nothing was saved. One sentence, shown to every family. Small.
+- **Option:** tabs tell each other that a copy exists, without the code. Medium.
+
+Status: assumed, waiting for the founder.
+
 ## Q2. Which hospital name is saved?
 
 - **Built:** only the name as it was read for certain, and only if it holds hospital, clinic, nursing home, medical centre, medical college, medical institute, institute, medicity or health care. "Medical" alone is not enough. It is cut at the first comma or line, set in small letters, without "Pvt Ltd" or punctuation. It is left empty if it holds any digit, or a word such as patient, Pt, Smt, Kumari, UHID, doctor, consultant, ward, date, age, bill, phone or address. If the family changed the name, it is left empty.

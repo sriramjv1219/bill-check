@@ -565,6 +565,160 @@ describe("the last review", () => {
   });
 });
 
+describe("the review of the whole branch", () => {
+  test("S79.2 other names for a person's numbers", () => {
+    for (const label of [
+      "Tel No 9840012345",
+      "Telephone: 044 2498 1234",
+      "Cell No",
+      "WhatsApp 98400 12345",
+      "Helpline 1800 123 4567",
+      "Emergency No",
+      "UMR No",
+      "UMR 482133",
+      "CR No 5567",
+      "Hosp No",
+      "Hospital Number 4821",
+      "ABHA No",
+      "ABHA ID",
+      "Passport No",
+      "Insurance No",
+    ])
+      expect(namesAPerson(label), label).toBe(true);
+    for (const charge of [
+      "Telephone Charges",
+      "Cell Count",
+      "Emergency Room Charges",
+      "Insurance Processing Fee",
+      "Hospital Charges 500",
+      "Tab Metoprolol CR 200",
+    ])
+      expect(namesAPerson(charge), charge).toBe(false);
+  });
+});
+
+describe("a year that no store takes", () => {
+  test("S79.6 a year that was misread leaves the month empty, and the record can still be saved", () => {
+    const stay = { admitted: "0025-03-02", discharged: "0025-03-07" };
+    const made = toRecord({
+      bill: { ...newBill("r"), corrected: stay },
+      pages: [
+        {
+          ...newPage(1, 1, "photo"),
+          results: { O1: { ok: true, why: null } },
+          photo: photoOfPage({
+            rows: [{ name: "Syringe", qty: 3, rate: 10, amount: 30 }],
+          }),
+        },
+      ],
+      items,
+      feedback: {},
+      codeHash: "0".repeat(64),
+      pdfFiles: [],
+    })!;
+    expect(made.bill_month).toBeNull();
+  });
+});
+
+describe("what the review found thinly tested", () => {
+  const onPhoto = (feedback: Feedback = {}) => {
+    const page: PageRecord = {
+      ...newPage(1, 1, "photo"),
+      results: { O1: { ok: true, why: null } },
+      photo: photoOfPage({
+        rows: [{ name: "Syringe", qty: 3, rate: 10, amount: 30 }],
+      }),
+    };
+    return toRecord({
+      bill: newBill("r"),
+      pages: [page],
+      items,
+      feedback,
+      codeHash: "0".repeat(64),
+      pdfFiles: [],
+    })!;
+  };
+
+  /** A page as AI read it, with this city at its top. Only such a page gives a city (F7 Q3). */
+  const readByAi = (city: string) =>
+    toRecord({
+      bill: newBill("r"),
+      pages: [
+        {
+          ...newPage(1, 1, "photo"),
+          results: { O3: { ok: true, why: null } },
+          ai: {
+            ...readPdfPage(
+              pageOf([
+                "LANTERN HILL HOSPITAL",
+                {
+                  no: "No",
+                  name: "Particulars",
+                  qty: "Qty",
+                  rate: "Rate",
+                  amount: "Amount",
+                },
+                {
+                  no: "1",
+                  name: "Syringe",
+                  qty: "3",
+                  rate: "10.00",
+                  amount: "30.00",
+                },
+              ]),
+              firstPage,
+            ).page!,
+            header: {
+              hospital: null,
+              city,
+              admitted: null,
+              discharged: null,
+              billDate: null,
+              billType: null,
+            },
+          },
+        },
+      ],
+      items,
+      feedback: {},
+      codeHash: "0".repeat(64),
+      pdfFiles: [],
+    })!;
+
+  test("S79.5 a city of our list reaches the record, and an address does not", () => {
+    const [[city]] = cityList.cities as [string[]];
+    expect(readByAi(city!).city).toBe(city);
+    expect(readByAi("14 Temple Tank Street").city).toBeNull();
+  });
+
+  test("S79.9 each answer about what comes next is saved as the design says", () => {
+    const saved = (
+      ["desk", "letter", "itemised", "nothing", "unsure"] as const
+    ).map((plan) => onPhoto({ plan }).next_step);
+    expect(saved).toEqual([
+      "ask_hospital",
+      "ask_hospital",
+      "ask_hospital",
+      "nothing",
+      "other",
+    ]);
+  });
+
+  test("S79.8 a line holds its item, its group and its figures", () => {
+    expect(onPhoto().lines).toEqual([
+      {
+        line_no: 1,
+        category: "admin_other",
+        item_id: null,
+        qty_milli: 3000,
+        rate_paise: 1000,
+        amount_paise: 3000,
+        corrected: false,
+      },
+    ]);
+  });
+});
+
 describe("S78 the deletion code", () => {
   test("S78.1 26 letters and numbers, from 130 random bits, in groups", () => {
     const code = codeFrom(Uint8Array.from({ length: 26 }, (_, i) => i));

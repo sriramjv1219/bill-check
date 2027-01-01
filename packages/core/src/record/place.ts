@@ -17,9 +17,13 @@ const alwaysOfAPerson =
  * where a number or the word for one follows. A few tell of one also where nothing follows.
  */
 const ofAPersonWithANumber =
-  /(?<![\p{L}])(phone|mobile|mob|ph|contact|pan|card|policy|claim|tpa|member|account|a c|pin ?code|reg|regn|registration|bill|invoice|receipt|admission|mrd|ipd|patient id|id)( ?(no|nos|number|id)(?![\p{L}])| ?\d{3})/u;
+  /(?<![\p{L}])(phone|mobile|mob|ph|contact|pan|card|policy|claim|tpa|member|account|a c|pin ?code|reg|regn|registration|bill|invoice|receipt|admission|mrd|ipd|patient id|id|tel|telephone|whatsapp|helpline|umr|abha|passport)( ?(no|nos|number|id)(?![\p{L}])| ?\d{3})/u;
+/** These stand in many charges, also beside a number, so only the word for a number tells of a person. */
+const ofAPersonWithTheWord =
+  /(?<![\p{L}])(cell|cr|hosp|hospital|emergency|insurance) ?(no|nos|number|id)(?![\p{L}])/u;
 /** A phone number can begin with the code of the country, and a policy or an account with letters. */
-const ofAPhone = /(?<![\p{L}])(phone|mobile|mob|ph|contact) ?91 ?\d{3}/u;
+const ofAPhone =
+  /(?<![\p{L}])(phone|mobile|mob|ph|contact|tel|telephone|whatsapp) ?91 ?\d{3}/u;
 const ofAPolicy =
   /(?<![\p{L}])(policy|claim|tpa|member|account|a c|patient id) ?\p{L}{1,4} ?\d{4}/u;
 /**
@@ -38,6 +42,7 @@ const rules = [
   alwaysOfAPerson,
   ofAPersonWithANumber,
   ofAPhone,
+  ofAPersonWithTheWord,
   ofAPolicy,
   ofAPatient,
   beginsWithAPatient,

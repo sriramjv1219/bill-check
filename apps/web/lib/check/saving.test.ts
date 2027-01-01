@@ -203,6 +203,22 @@ describe("save a copy", () => {
   });
 });
 
+describe("after a newer version of the app", () => {
+  test("S77.6 a part of the app that is gone is said, and not tried for ever", async () => {
+    server({});
+    const opened = await onLeaving();
+    await opened.check.openPaper("save");
+    vi.resetModules();
+    vi.doMock("@bill-check/core/record", () => {
+      throw new Error("the file is gone");
+    });
+    vi.stubGlobal("fetch", async () => new Response("", { status: 200 }));
+    expect(await save(opened)).toBe(false);
+    expect(opened.state().updated).toBe(true);
+    vi.doUnmock("@bill-check/core/record");
+  });
+});
+
 describe("delete a copy", () => {
   const code = "0123456789ABCDEFGHJKMNPQRS";
 
@@ -229,6 +245,7 @@ describe("delete a copy", () => {
     await opened.check.forgetCopy(code);
     expect(copyOf(opened)).toBeDefined();
     await opened.check.forgetCopy(copyOf(opened)!.code);
-    expect(copyOf(opened)).toBeUndefined();
+    // S78.5: noted as deleted, so that no second copy is offered for this check.
+    expect(copyOf(opened)!.state).toBe("deleted");
   });
 });
