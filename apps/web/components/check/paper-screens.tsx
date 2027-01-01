@@ -40,6 +40,7 @@ export function PaperScreens({
     plan: undefined,
     copy: undefined,
     aiTags: undefined,
+    counted: undefined,
   });
   const made = useMemo(
     () => items && toPaperInput(JSON.parse(checked), pages, items, moment),

@@ -2,10 +2,10 @@ import {
   markKeys,
   newBill,
   runChecks,
-  savingWords,
   type BillRecord,
   type PaperInput,
 } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 import { paperWords } from "@bill-check/core/papers";
 import { items } from "@bill-check/core/items";
 import { renderToStaticMarkup } from "react-dom/server";

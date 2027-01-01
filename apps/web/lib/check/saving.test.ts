@@ -43,7 +43,10 @@ type Opened = Awaited<ReturnType<typeof onLeaving>>;
 const copyOf = (opened: Opened) => opened.state().reading!.bill.copy;
 const save = (opened: Opened) => saveCopy(opened.check, items);
 
-const refusal = { status: 502, body: { error: { code: "SAVE_FAILED" } } };
+/** The server said no before it asked its database. */
+const refusal = { status: 503, body: { error: { code: "BUSY" } } };
+/** The database failed, perhaps after it had stored the copy. */
+const saveFailed = { status: 502, body: { error: { code: "SAVE_FAILED" } } };
 
 describe("save a copy", () => {
   test("S76.1 S76.3 S78.2 the answers are kept on the phone, and go with the copy", async () => {
@@ -105,6 +108,35 @@ describe("save a copy", () => {
     server({ records: { body: { status: "?" } } });
     expect(await save(opened)).toBe(false);
     expect(copyOf(opened)!.state).toBe("sent");
+  });
+
+  test("S77.6 S83.2 a database that failed may have stored the copy", async () => {
+    server({ records: saveFailed });
+    const opened = await onLeaving();
+    await opened.check.openPaper("save");
+    expect(await save(opened)).toBe(false);
+    expect(copyOf(opened)!.state).toBe("sent");
+  });
+
+  test("S71.2 the message of a code that could not be kept goes once it can", async () => {
+    server({});
+    const opened = await onLeaving();
+    await opened.check.openPaper("save");
+    const { update } = opened.store;
+    opened.store.update = () => Promise.reject(new Error("full"));
+    await save(opened);
+    opened.store.update = update;
+    expect(await save(opened)).toBe(true);
+    expect(opened.state().problem).toBeNull();
+  });
+
+  test("S83.2 another tab that finishes does not say that no copy was kept", async () => {
+    server({});
+    const opened = await onLeaving();
+    await opened.check.openPaper("save");
+    await save(opened);
+    await opened.check.heard("finished", 1);
+    expect(opened.tab.leaving()?.copy).toBe("saved");
   });
 
   test("S78.2 nothing is sent if the code cannot be kept on the phone first", async () => {

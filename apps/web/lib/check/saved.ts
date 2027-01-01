@@ -1,4 +1,10 @@
-import type { BillRecord, LineEdit, PageRecord } from "@bill-check/core";
+import type { CountStage } from "@bill-check/core/record-counts";
+import {
+  countStages,
+  type BillRecord,
+  type LineEdit,
+  type PageRecord,
+} from "@bill-check/core";
 import { toCode } from "@bill-check/core/record-code";
 import { plans, ratings } from "@bill-check/core/record-types";
 import { firstProblem, type Answers } from "./answers";
@@ -139,14 +145,19 @@ const isScore = (value: unknown, least: number, most: number) =>
     (value as number) >= least &&
     (value as number) <= most);
 
-/** F7: the answers of "Before you go", and the copy. */
+const isList = (value: unknown, each: (one: unknown) => boolean) =>
+  value === undefined || (Array.isArray(value) && value.every(each));
+
+/** F7: the answers of "Before you go", the copy, and what was counted. */
 const isFeedback = ({
   ratings: rated,
   usefulness,
   recommend,
   plan,
   copy,
+  counted,
 }: BillRecord) =>
+  isList(counted, (one) => countStages.includes(one as CountStage)) &&
   (rated === undefined ||
     (typeof rated === "object" &&
       rated !== null &&
@@ -158,9 +169,6 @@ const isFeedback = ({
     (typeof copy?.code === "string" &&
       toCode(copy.code) === copy.code &&
       ["made", "sent", "saved"].includes(copy.state)));
-
-const isList = (value: unknown, each: (one: unknown) => boolean) =>
-  value === undefined || (Array.isArray(value) && value.every(each));
 
 const isBill = (bill: BillRecord) =>
   isFeedback(bill) &&

@@ -17,8 +17,27 @@ const alwaysOfAPerson =
  * where a number or the word for one follows. A few tell of one also where nothing follows.
  */
 const ofAPersonWithANumber =
-  /(?<![\p{L}])(phone|mobile|mob|ph|contact|pan|card|policy|claim|tpa|member|account|a c|pin ?code|reg|registration|bill|invoice|receipt|admission|mrd|mr|ip|op|ipd|patient id|id)( (no|nos|number|id)(?![\p{L}])| ?\d{3})/u;
+  /(?<![\p{L}])(phone|mobile|mob|ph|contact|pan|card|policy|claim|tpa|member|account|a c|pin ?code|reg|registration|bill|invoice|receipt|admission|mrd|ipd|patient id|id)( ?(no|nos|number|id)(?![\p{L}])| ?\d{3})/u;
+/** A phone number can begin with the code of the country, and a policy or an account with letters. */
+const ofAPhone = /(?<![\p{L}])(phone|mobile|mob|ph|contact) ?91 ?\d{3}/u;
+const ofAPolicy =
+  /(?<![\p{L}])(policy|claim|tpa|member|account|a c) ?\p{L}{1,4} ?\d{4}/u;
+/**
+ * On bills "IP" also marks a medicine of the Indian Pharmacopoeia, and "MR" one that is released slowly, each with its
+ * strength. So only a word for a number, or a long one with no unit, tells of a person.
+ */
+const ofAPatient =
+  /(?<![\p{L}])(mr|ip|op)( ?(no|nos|number|id)(?![\p{L}])| ?\d{5,}(?![\p{N}]| ?(mg|ml|mcg|gm|g|iu)(?![\p{L}])))/u;
 const ofAPersonAtTheEnd = /(?<![\p{L}])(mobile|phone|patient id)$/u;
+
+const rules = [
+  alwaysOfAPerson,
+  ofAPersonWithANumber,
+  ofAPhone,
+  ofAPolicy,
+  ofAPatient,
+  ofAPersonAtTheEnd,
+];
 
 // F7 Q16: assumed.
 export function namesAPerson(text: string) {
@@ -28,9 +47,7 @@ export function namesAPerson(text: string) {
     .replace(/(?<=(?<![\p{L}])\p{L})\.(?=\p{L}(?![\p{L}]))/gu, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-  return [alwaysOfAPerson, ofAPersonWithANumber, ofAPersonAtTheEnd].some(
-    (rule) => rule.test(plain),
-  );
+  return rules.some((rule) => rule.test(plain));
 }
 
 const company = /(?<![\p{L}])(\(p\)|pvt|private|limited|ltd|llp)(?![\p{L}])/gu;
@@ -48,7 +65,12 @@ export function tidyHospital(name: string | null): string | null {
     .find((one) => saysHospital.test(one));
   // Any digit: a date, a number or an age can stand beside the name.
   if (!part || /\p{N}/u.test(part) || /@|www\./.test(part)) return null;
-  if (notOfAName.test(part)) return null;
+  // "Shri" opens the names of many hospitals. Anywhere later it more likely opens the name of a person.
+  if (
+    notOfAName.test(part) ||
+    part.trim().search(/(?<![\p{L}])shri(?![\p{L}])/u) > 0
+  )
+    return null;
   const tidy = part
     .replace(/\(p\)/g, " ")
     .replace(/[^\p{L}\p{M}\p{N}&]+/gu, " ")

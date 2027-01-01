@@ -4,11 +4,11 @@ import { useId } from "react";
 import {
   markKeys,
   markOf,
-  savingWords,
   titleOf,
   type BillRecord,
   type PaperInput,
 } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 import { plans, ratings, type Plan } from "@bill-check/core/record-types";
 import { Button } from "@/components/ui/button";
 import { check } from "./use-check";

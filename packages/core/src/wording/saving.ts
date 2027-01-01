@@ -1,6 +1,8 @@
 // The words of "Before you go", of saving a copy and of deleting it. Those of the approved mockup and design are used
 // as they are. The rest are drafts: see Q15 in docs/features/F7-open-questions.md.
 
+import { savingShortWords } from "./saving-short";
+
 export const savingWords = {
   leaving: {
     optional:
@@ -58,20 +60,10 @@ export const savingWords = {
     how: 'To use it, open Bill Check and choose "Delete my saved data".',
     finish: "I have kept the code, finish",
   },
-  finished: {
-    saved:
-      "The copy without names is deleted within 3 months, or sooner with your code.",
-    unsure:
-      "We could not tell whether a copy was saved. If it was, it is deleted within 3 months.",
-  },
-  discard: {
-    saved:
-      "The copy you saved stays with us until you delete it with your code.",
-    unsure:
-      "We could not tell whether a copy reached us. Only this code can delete it:",
-  },
+  finished: savingShortWords.finished,
+  discard: savingShortWords.discard,
   delete: {
-    open: "Delete my saved data",
+    open: savingShortWords.open,
     text: "Enter the code we gave you when you saved.",
     label: "Deletion code",
     hint: "26 letters and numbers",

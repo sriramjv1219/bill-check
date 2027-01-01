@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { savingWords, wording } from "@bill-check/core";
+import { savingShortWords, wording } from "@bill-check/core";
 import { Begin } from "@/components/check/begin";
 import { Notice } from "@/components/check/notice";
 import { Screen } from "@/components/screen";
@@ -24,7 +24,7 @@ export default function Start() {
           href="/delete"
           className="inline-flex min-h-12 items-center self-start underline underline-offset-4"
         >
-          {savingWords.delete.open}
+          {savingShortWords.open}
         </Link>
       )}
     </Screen>

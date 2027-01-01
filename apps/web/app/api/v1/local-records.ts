@@ -1,4 +1,5 @@
-import { createLimits } from "@bill-check/server";
+import { countsAreOn } from "@bill-check/core/record-counts";
+import { createLimits, memoryCounts } from "@bill-check/server";
 import { localDatabase } from "@bill-check/server/local-database";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
@@ -15,6 +16,7 @@ async function open(isTest: boolean) {
   );
   return {
     records: store,
+    counts: countsAreOn ? memoryCounts() : null,
     // The tests in a browser save far more often than one family would.
     limits: createLimits(isTest ? { save: 10_000, remove: 10_000 } : undefined),
     secret: randomBytes(32).toString("hex"),

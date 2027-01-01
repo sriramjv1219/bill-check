@@ -1,13 +1,12 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { savingWords, wording } from "@bill-check/core";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { savingShortWords, wording } from "@bill-check/core";
+import { usePathname, useRouter } from "next/navigation";
 import { DeletionCode } from "./check/deletion-code";
 import { check, useCheck } from "./check/use-check";
 import { DialogBox } from "./dialog-box";
-import { Button, buttonVariants } from "./ui/button";
+import { Button } from "./ui/button";
 
 const { menu, discard, close: closeWord } = wording;
 
@@ -47,11 +46,11 @@ export function Menu() {
       </Button>
       <DialogBox open={open && !warning} onClose={close} {...boxes[box]}>
         {box === "discard" && copy?.state === "saved" && (
-          <p>{savingWords.discard.saved}</p>
+          <p>{savingShortWords.discard.saved}</p>
         )}
         {box === "discard" && copy?.state === "sent" && (
           <>
-            <p>{savingWords.discard.unsure}</p>
+            <p>{savingShortWords.discard.unsure}</p>
             <DeletionCode code={copy.code} />
           </>
         )}
@@ -61,17 +60,7 @@ export function Menu() {
               {menu.howThisWorks.title}
             </Choice>
             {process.env.SAVING === "on" && path !== "/delete" && (
-              // Within the app, so that an open check stays as it is.
-              <Link
-                href="/delete"
-                onClick={close}
-                className={buttonVariants({
-                  variant: "outline",
-                  size: "touch",
-                })}
-              >
-                {savingWords.delete.open}
-              </Link>
+              <DeleteChoice close={close} />
             )}
             <Choice onClick={() => setBox("discard")}>{discard.action}</Choice>
           </>
@@ -91,6 +80,21 @@ export function Menu() {
         )}
       </DialogBox>
     </>
+  );
+}
+
+/** Within the app, so that an open check stays as it is. */
+function DeleteChoice({ close }: { close: () => void }) {
+  const router = useRouter();
+  return (
+    <Choice
+      onClick={() => {
+        close();
+        router.push("/delete");
+      }}
+    >
+      {savingShortWords.open}
+    </Choice>
   );
 }
 

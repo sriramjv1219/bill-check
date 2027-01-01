@@ -1,14 +1,28 @@
-import type { DeleteReply, Items, SaveReply } from "@bill-check/core";
-import { toRecord } from "@bill-check/core/record";
+import type {
+  DeleteReply,
+  ErrorCode,
+  ErrorReply,
+  Items,
+  SaveReply,
+} from "@bill-check/core";
+import type { CountStage, Counts } from "@bill-check/core/record-counts";
 import { codeFrom, codeLength, toCode } from "@bill-check/core/record-code";
 import type { Check } from "./check";
 
-// F7: saving a copy without names, and deleting it. These are the only requests this makes. Nothing is sent unless
-// the family pressed "Save a copy" or "Delete".
+// F7: saving a copy without names, deleting it, and the anonymous counts. These are the only requests this makes. A
+// copy is sent only if the family pressed "Save a copy" or "Delete", and counts only if they are switched on.
 
 const limit = 15_000;
 
-/** The server said no, so nothing was stored or deleted. Without this, no answer says what happened. */
+/** What the server says before it asks its database. Nothing was stored or deleted then. */
+const saidBefore: ErrorCode[] = [
+  "BAD_REQUEST",
+  "BAD_TOKEN",
+  "BUSY",
+  "PAGE_TOO_LARGE",
+];
+
+/** The server said no in one of those ways. Any other failure leaves open what happened. */
 class Refused extends Error {}
 
 async function send(route: string, body: unknown, token?: string) {
@@ -23,7 +37,10 @@ async function send(route: string, body: unknown, token?: string) {
     credentials: "omit",
   });
   const reply = (await response.json()) as unknown;
-  if (!response.ok) throw new Refused();
+  if (!response.ok) {
+    const code = (reply as Partial<ErrorReply> | null)?.error?.code;
+    throw code && saidBefore.includes(code) ? new Refused() : new Error();
+  }
   return reply;
 }
 
@@ -56,6 +73,8 @@ export async function saveCopy(check: Check, items: Items): Promise<boolean> {
   if (!(await check.noteCopy({ code, state: before }))) return false;
   let sent = false;
   try {
+    // Loaded only now, so that no screen downloads it before a family asks to save (S85.3).
+    const { toRecord } = await import("@bill-check/core/record");
     const token = await session();
     const record = toRecord({
       bill: check.getState().reading!.bill,
@@ -103,5 +122,21 @@ export async function deleteCopy(typed: string): Promise<Deleted> {
     return deleted ? "done" : "wrong";
   } catch {
     return "unreachable";
+  }
+}
+
+/**
+ * F7 S84: sends the counts of one stage. It is tried once, and a count that fails changes nothing for the family.
+ * "known" is the session of the bill, so that the server can tell a stage that it has had before.
+ */
+export async function sendCounts(
+  known: string | null,
+  stage: CountStage,
+  counts: Counts,
+) {
+  try {
+    await send("events", { stage, counts }, known ?? (await session()));
+  } catch {
+    // Nothing is counted.
   }
 }

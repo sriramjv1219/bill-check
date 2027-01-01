@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { savingWords, type Items } from "@bill-check/core";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { type Items } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 import { inGroups } from "@bill-check/core/record-code";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -32,10 +33,19 @@ export function SaveCopy({
   const [failed, setFailed] = useState(false);
   const tick = useRef<HTMLElement>(null);
   const message = useId();
+  // The app keeps a page as it was when a family leaves it. After a copy was deleted from another page, nothing is
+  // still ticked here.
+  useLayoutEffect(
+    () => () => {
+      setAgreed(false);
+      setUnticked(false);
+      setFailed(false);
+    },
+    [],
+  );
 
   const save = async () => {
     setSaving(true);
-    setFailed(false);
     const saved = await saveCopy(check, items);
     setSaving(false);
     setFailed(!saved);
@@ -46,19 +56,36 @@ export function SaveCopy({
   const finish = () => void check.finish();
   const back = () => void check.openPaper("leaving");
 
-  if (!saving && (failed || bill.copy?.state === "sent"))
+  // A try again stays on this screen until it is answered.
+  if (failed || (!saving && bill.copy?.state === "sent"))
     return (
       <Screen
+        key="failed"
         heading={failure.heading}
         selectOnLoad
         step={5}
         onBack={back}
         actions={
           <>
-            <Button size="touch" onClick={() => void save()}>
+            <p role="status" className="empty:hidden">
+              {saving && words.saving}
+            </p>
+            <Button
+              size="touch"
+              disabled={saving}
+              onClick={() => {
+                setFailed(true);
+                void save();
+              }}
+            >
               {failure.again}
             </Button>
-            <Button size="touch" variant="outline" onClick={finish}>
+            <Button
+              size="touch"
+              variant="outline"
+              disabled={saving}
+              onClick={finish}
+            >
               {failure.finish}
             </Button>
           </>
@@ -78,6 +105,7 @@ export function SaveCopy({
 
   return (
     <Screen
+      key="question"
       heading={words.heading}
       selectOnLoad
       step={5}
@@ -149,6 +177,7 @@ function Code({ code }: { code: string }) {
   const [copied, setCopied] = useState<boolean>();
   return (
     <Screen
+      key="code"
       heading={codeWords.heading}
       selectOnLoad
       step={5}

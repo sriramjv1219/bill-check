@@ -1,8 +1,14 @@
 "use client";
 
-import { useId, useLayoutEffect, useState, type FormEvent } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
-import { savingWords } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 import { toCode } from "@bill-check/core/record-code";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -22,9 +28,13 @@ export function DeleteCopy() {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Deleted>();
   // The app keeps a page as it was when a family leaves it. The next visit starts empty, with no code on the screen.
+  // It goes up when the family leaves, so that an answer that comes after is not shown on the next visit.
+  const visit = useRef(0);
   useLayoutEffect(
     () => () => {
+      visit.current++;
       setTyped("");
+      setBusy(false);
       setOutcome(undefined);
     },
     [],
@@ -39,9 +49,11 @@ export function DeleteCopy() {
     if (busy) return;
     setBusy(true);
     setOutcome(undefined);
+    const mine = visit.current;
     const result = await deleteCopy(typed);
     // The copy of the open check is gone, so nothing says any more that it stays.
     if (result === "done") await check.forgetCopy(toCode(typed)!);
+    if (mine !== visit.current) return;
     setOutcome(result);
     setBusy(false);
   };

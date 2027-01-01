@@ -1,5 +1,6 @@
 import type { Page, Request } from "@playwright/test";
-import { checkScreen, runChecks, savingWords, wording } from "@bill-check/core";
+import { checkScreen, runChecks, wording } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 import { paperWords } from "@bill-check/core/papers";
 import { inGroups, toCode } from "@bill-check/core/record-code";
 import { readFile } from "node:fs/promises";
@@ -7,7 +8,15 @@ import { join } from "node:path";
 import { readBack } from "../lib/papers/read-back";
 import { answers } from "../lib/test-tools/bills";
 import { billOfKey } from "../lib/test-tools/check-bills";
-import { billFile, readBill, takeSent } from "./bills";
+import {
+  atFirstLook,
+  billFile,
+  force,
+  openCheck,
+  readBill,
+  readingsOf,
+  takeSent,
+} from "./bills";
 import { fitsAndIsAccessible, isLargeEnough } from "./screen-checks";
 import { button, expect, heading, openUpload, test } from "./support";
 
@@ -27,8 +36,11 @@ const {
   delete: remove,
 } = savingWords;
 
-async function toPapers(page: Page) {
-  await readBill(page, [billFile(key.files[0]!)]);
+async function toPapers(page: Page, files = [key.files[0]!]) {
+  await readBill(page, files.map(billFile));
+  // A bill with a photo opens its first look, and the bill check is behind a button there.
+  await atFirstLook(page, 60_000);
+  await openCheck(page);
   await button(page, choose.open).click({ timeout: 15_000 });
   await page.getByRole("button", { name: checkScreen.willAsk }).first().click();
   await button(page, choose.done).click();
@@ -269,7 +281,7 @@ test("S77.6 S83.2 a clear no keeps nothing, and finishing says so", async ({
 }) => {
   test.setTimeout(60_000);
   await page.route("**/api/v1/records", (route) =>
-    route.fulfill({ status: 502, json: { error: { code: "SAVE_FAILED" } } }),
+    route.fulfill({ status: 503, json: { error: { code: "BUSY" } } }),
   );
   await toSave(page);
   await tick(page);
@@ -369,12 +381,12 @@ test("S81.1 S81.5 from the Menu an open check stays, and an unreachable server d
 }) => {
   await openUpload(page);
   await button(page, wording.menu.title).click();
-  await page.getByRole("link", { name: remove.open }).last().click();
+  await button(page, remove.open).click();
   await expect(heading(page)).toHaveText(remove.open);
   await page.getByRole("button", { name: wording.back }).click();
   await expect(heading(page)).toHaveText(wording.upload.heading);
   await button(page, wording.menu.title).click();
-  await page.getByRole("link", { name: remove.open }).last().click();
+  await button(page, remove.open).click();
   await page.route("**/api/v1/sessions", (route) => route.abort());
   await page.getByLabel(remove.label).fill("0".repeat(26));
   await button(page, remove.action).click();
@@ -410,5 +422,116 @@ test("S85.2 the new screens at 200% zoom and with the keyboard", async ({
   await page.getByLabel(remove.label).press("Enter");
   await expect(page.getByText(remove.wrong)).toBeVisible();
   await fitsAndIsAccessible(page);
+  takeSent(watch, baseURL!);
+});
+
+test("S77.2 S77.4 after a copy is deleted, nothing is still ticked", async ({
+  page,
+  watch,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  await toSave(page);
+  const code = await saved(page);
+  await button(page, wording.menu.title).click();
+  await button(page, remove.open).click();
+  await page.getByLabel(remove.label).fill(code);
+  await button(page, remove.action).click();
+  await expect(heading(page)).toHaveText(remove.done);
+  await button(page, remove.backToCheck).click();
+  await expect(heading(page)).toHaveText(save.heading);
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  takeSent(watch, baseURL!);
+});
+
+test("S85.2 a save that fails takes the focus to what is said, and a try again stays there", async ({
+  page,
+  watch,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  // The saves that the server has, each waiting for its answer.
+  const waiting: (() => void)[] = [];
+  await page.route("**/api/v1/records", async (route) => {
+    await new Promise<void>((done) => waiting.push(done));
+    await route.abort();
+  });
+  const answer = async () => {
+    await expect.poll(() => waiting.length).toBeGreaterThan(0);
+    waiting.shift()!();
+  };
+  await toSave(page);
+  await tick(page);
+  await button(page, save.save).click();
+  await expect(page.getByText(save.saving)).toBeVisible();
+  await answer();
+  await expect(heading(page)).toHaveText(failed.heading);
+  await expect(heading(page)).toBeFocused();
+  await page.reload();
+  await expect(heading(page)).toHaveText(failed.heading);
+  await button(page, failed.again).click();
+  await expect(page.getByText(save.saving)).toBeVisible();
+  await expect(heading(page)).toHaveText(failed.heading);
+  await expect(button(page, failed.again)).toBeDisabled();
+  await answer();
+  await expect(button(page, failed.again)).toBeEnabled();
+  takeSent(watch, baseURL!);
+});
+
+test("S81.4 an answer that comes after the family left is not shown on the next visit", async ({
+  page,
+  watch,
+  baseURL,
+}) => {
+  await openUpload(page);
+  let answer = () => {};
+  let answered = false;
+  await page.route("**/api/v1/records/delete", async (route) => {
+    await new Promise<void>((done) => (answer = done));
+    await route.continue();
+    answered = true;
+  });
+  const open = async () => {
+    await button(page, wording.menu.title).click();
+    await button(page, remove.open).click();
+    await expect(heading(page)).toHaveText(remove.open);
+  };
+  await open();
+  await page.getByLabel(remove.label).fill("0".repeat(26));
+  const reply = page.waitForResponse("**/api/v1/records/delete");
+  await button(page, remove.action).click();
+  await expect(page.getByText(remove.deleting)).toBeVisible();
+  await page.getByRole("button", { name: wording.back }).click();
+  await expect(heading(page)).toHaveText(wording.upload.heading);
+  answer();
+  await reply;
+  expect(answered).toBe(true);
+  await open();
+  await expect(page.getByLabel(remove.label)).toHaveValue("");
+  await expect(page.getByText(remove.wrong)).toBeHidden();
+  await expect(button(page, remove.action)).toBeEnabled();
+  takeSent(watch, baseURL!);
+});
+
+const photoKey = answers("60").find(
+  (one) => one.kind !== "pdf" && runChecks(billOfKey(one)).findings.length > 0,
+)!;
+
+test("S77.5 S79.1 a photo bill: the report is the same, and a copy of it is saved", async ({
+  page,
+  watch,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  // The phone is given what its readers would see, which saves a minute and shows the same.
+  const photos = photoKey.files.map(billFile);
+  await force(page, { readings: readingsOf(photos) });
+  await toPapers(page, photoKey.files);
+  const before = await reportOf(page);
+  await toLeaving(page);
+  await button(page, ask.next).click();
+  await saved(page);
+  await page.evaluate(() => window.testTools!.check.openPaper("papers"));
+  expect(await reportOf(page)).toBe(before);
   takeSent(watch, baseURL!);
 });

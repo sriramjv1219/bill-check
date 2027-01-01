@@ -174,9 +174,9 @@ Kept up to date while building, so a new session can continue from here.
 | 0. Starting point | Done    |
 | 1. This document  | Done    |
 | 2. The record     | Done    |
-| 3. Database, API  | Running |
-| 4. Screens        | -       |
-| 5. Counts         | -       |
+| 3. Database, API  | Done    |
+| 4. Screens        | Done    |
+| 5. Counts         | Running |
 | 6. Final tests    | -       |
 
 ### Stage 0: the starting point, before any F7 code
@@ -192,3 +192,4 @@ Kept up to date while building, so a new session can continue from here.
 - **Stages 0 and 1:** eight findings and four small ones. Fixed: counts at three moments, criteria S77.7, S79.8, S79.9, S82.5 and S83.3, the discard case that lost the only code, a browser test race, and wording. One was wrong: it held that the test database package had no approval, but the F7 instruction allows it. The race has no test that fails first, because it cannot be made to happen on demand.
 - **Stage 2, round 1:** six findings, each fixed with a test that failed first (hospital name, numbers read as charges, unclear bill date, pages read in part, a quantity too large for the database), one note for F8 (the city comes from the hospital), and two small ones.
 - **Stage 3, and round 2 of stage 2:** four findings and three small ones. Fixed with a test that failed first: more ways that a number of a person is labelled, charges such as "Mobile X-Ray" no longer dropped, line numbers past the count of lines, a refused request no longer using up a try, "Shri" hospitals kept, and the daily job says how many rows it removed and added. Recorded, not fixed: a steady flood of well-formed requests can still use up the minute (Q10).
+- **Stage 4:** seven findings and three small ones. Fixed: more ways a number of a person is printed, and medicines marked "IP" or "MR" no longer dropped; a database that failed no longer counts as "nothing kept"; after a deletion the box is not still ticked and no old answer shows; another tab that finishes says what became of the copy; the failed screen takes the focus; an old error message goes once a try works. Recorded, not changed: "nothing was deleted" when no answer came (Q1). Found by the browser tests and fixed: the delete screen opened on its last answer, the menu's new link put the check page over its 300 KB limit, and the new sentences and counting code loaded on every page.

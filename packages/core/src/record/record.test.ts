@@ -506,6 +506,38 @@ describe("the review of stage 3", () => {
   });
 });
 
+describe("the review of stage 4", () => {
+  test("S79.2 more ways that a number of a person is printed", () => {
+    for (const label of [
+      "IPNO: 48213",
+      "OPNO 48213",
+      "IPDNO 5521",
+      "Mobile: +91 98400 12345",
+      "Claim: HDF48213377",
+      "Policy: P/1234/5678",
+      "Account: XX481233",
+      "MR 482133",
+    ])
+      expect(namesAPerson(label), label).toBe(true);
+  });
+
+  test("S79.8 medicines marked IP or MR are ordinary charges", () => {
+    for (const medicine of [
+      "Sodium Chloride Inj IP 500ml",
+      "Paracetamol Tab IP 500 mg",
+      "Ringer Lactate IP 500 ml",
+      "Aceclofenac MR 200",
+      "Metformin MR 1000",
+    ])
+      expect(namesAPerson(medicine), medicine).toBe(false);
+  });
+
+  test("S79.5 a name after the name of the hospital is not kept", () => {
+    expect(tidyHospital("Lantern Hospital Shri Ramesh Kumar")).toBeNull();
+    expect(tidyHospital("Shri Lantern Hospital")).toBe("shri lantern hospital");
+  });
+});
+
 describe("S78 the deletion code", () => {
   test("S78.1 26 letters and numbers, from 130 random bits, in groups", () => {
     const code = codeFrom(Uint8Array.from({ length: 26 }, (_, i) => i));

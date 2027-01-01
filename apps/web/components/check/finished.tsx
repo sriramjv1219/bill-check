@@ -1,4 +1,4 @@
-import { savingWords } from "@bill-check/core";
+import { savingShortWords } from "@bill-check/core";
 import { paperWords } from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export function Finished({
       }
     >
       <p>{words.papers}</p>
-      <p>{copy ? savingWords.finished[copy] : words.noCopy}</p>
+      <p>{copy ? savingShortWords.finished[copy] : words.noCopy}</p>
       <p>{afterDeath ? words.strength : words.hope}</p>
     </Screen>
   );

@@ -18,7 +18,8 @@ import {
 } from "./requests";
 import type { Limits } from "./limits";
 import { toCodeHash, toSavedRecord, type RecordStore } from "./records";
-import { isToken, newToken } from "./token";
+import { isToken, newToken, sessionOf } from "./token";
+import { toCounts, type CountStore } from "./counts";
 
 // The routes for AI help and for saved records. Everything about a request stays in its own function, so two pages never mix, and
 // nothing of a page is kept or logged.
@@ -42,6 +43,8 @@ export type Server = {
   /** F7: absent or null where there is nowhere to keep records. Then every route of records says so. */
   records?: RecordStore | null;
   limits?: Limits;
+  /** F7: absent or null while the anonymous counts are off. Then nothing is counted. */
+  counts?: CountStore | null;
   /** F7: what the scheduler sends to start the daily job. Without it the job cannot be started. */
   cronSecret?: string;
 };
@@ -84,7 +87,7 @@ function checkToken(request: Request, { secret, now }: Server) {
 }
 
 export const handleSession = route(
-  ({ ai, records }) => ai ?? records ?? null,
+  ({ ai, records, counts }) => ai ?? records ?? counts ?? null,
   async (_, { secret, now }): Promise<SessionReply> => newToken(secret, now()),
 );
 
@@ -104,12 +107,33 @@ export const handleRead = route(
   async (request, server, ai): Promise<ReadReply> => {
     checkToken(request, server);
     const asked = toReadRequest(await bodyOf(request));
+    // F7 S84.2: why AI was asked. A count that fails changes nothing.
+    await server.counts
+      ?.call(`call_why_${asked.why ?? "unknown"}`, dayInIndia(server.now()))
+      .catch(() => {});
     const page = await ai.read(asked, request);
     // With two AIs, the second one takes every "check".
     const isSecond =
       asked.look === "check" && server.secondReader?.(request) === "other";
     const slot = isSecond ? "second" : "first";
     return { page, ai: { slot, tag: ai.tag } };
+  },
+);
+
+/** F7 S84: takes the counts of one stage. */
+export const handleEvents = route(
+  ({ counts }) => counts ?? null,
+  async (request, server, counts) => {
+    checkToken(request, server);
+    const { stage, counts: numbers } = toCounts(
+      await bodyOf(request, 8 * 1024),
+    );
+    const session = sessionOf(bearer(request));
+    // Counting never fails the family's request.
+    await counts
+      .add(session, stage, numbers, dayInIndia(server.now()))
+      .catch(() => {});
+    return {};
   },
 );
 

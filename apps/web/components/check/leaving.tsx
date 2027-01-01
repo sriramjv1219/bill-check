@@ -1,10 +1,7 @@
 "use client";
 
-import {
-  savingWords,
-  type BillRecord,
-  type PaperInput,
-} from "@bill-check/core";
+import { type BillRecord, type PaperInput } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 import { paperWords } from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";

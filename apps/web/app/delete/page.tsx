@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { savingWords } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 import { DeleteCopy } from "@/components/check/delete-copy";
 
 export const metadata: Metadata = { title: savingWords.delete.open };

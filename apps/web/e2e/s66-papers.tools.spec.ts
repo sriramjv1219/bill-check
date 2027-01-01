@@ -1,7 +1,8 @@
 import { paperWords, sayPapers } from "@bill-check/core/papers";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { checkScreen, runChecks, savingWords, wording } from "@bill-check/core";
+import { checkScreen, runChecks, wording } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 
 import { holds, readBack } from "../lib/papers/read-back";
 import { billOfKey } from "../lib/test-tools/check-bills";

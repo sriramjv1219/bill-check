@@ -11,6 +11,9 @@ The copy may or may not have reached us. "We did not keep a copy" could then be 
 - **Also:** "Discard everything?" then says "We could not tell whether a copy reached us. Only this code can delete it:" with the code (S83.3), because discarding erases it.
 - **Option:** delete automatically on finishing. It usually fails for the same reason the save did, and deletes a copy the family agreed to.
 
+- **The same when our database fails**, because it may have stored the copy first. "Finish" and "Discard" then say that we could not tell.
+- **Deleting has the same doubt.** If no answer comes, the screen says "nothing was deleted", although the copy may be gone; a second try then says that the code did not match. That sentence is what S81.5 asks for. Another is: "We could not reach our server. Please try again." Small.
+
 **To change:** `copyOf` in `apps/web/lib/check/saving.ts`, `save-copy.tsx`, the wording and the S83.2 tests. Small.
 
 Status: assumed, waiting for the founder.
@@ -162,6 +165,18 @@ A phone, UHID or policy number that stands under the amount column can be read a
 - **Option:** also leave out any amount over a ceiling, such as ₹1 crore. Small.
 
 **To change:** `namesAPerson` in `packages/core/src/record/place.ts`. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q17. What are the counts called that the design does not name?
+
+The design names the counts of routes, reasons, times and reader problems, and only describes the others.
+
+- **Built:** `pages_read`, `pages_failed`, `lines_read`, `lines_corrected`, `rows_agreed`, `rows_differed`, `rows_settled`, `issues_not_confirmed`, `every_page_yes`, `every_page_not_sure`, `every_page_added`, `will_ask`, `two_bills`, and `found_` with the check and its class. Pages and rows are counted when reading ends and after the second look; lines, findings and answers when the report opens, which is also when a paper is downloaded. "Rows settled" is the number of rows that a second look read.
+- **Not counted:** letters downloaded and report downloaded (Q11).
+- **Not built for the live site:** the store that adds the counts up. It comes with the store of F8. Development and tests add them up in memory.
+
+**To change:** `packages/core/src/record/counts.ts`. Small.
 
 Status: assumed, waiting for the founder.
 

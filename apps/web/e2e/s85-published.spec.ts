@@ -1,4 +1,5 @@
-import { savingWords, wording } from "@bill-check/core";
+import { wording } from "@bill-check/core";
+import { savingWords } from "@bill-check/core/saving-words";
 import { button, expect, heading, test } from "./support";
 
 // F7 Q4: assumed. The published site has nowhere to save a copy yet, so it offers none. This runs on both builds,
