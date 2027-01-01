@@ -166,9 +166,16 @@ Kept up to date while building, so a new session can continue from here.
 | 3. Paper contents | Done. Reviews: 8 findings, then 1, all fixed; third round clean                                                              |
 | 4. The PDF        | Done. Reviews: 7 findings (6 fixed, 1 was allowed by the founder), then 1, fixed                                             |
 | 5. Screens        | Done. Reviews: 9 findings, all fixed, then 3 minor, fixed; third round found 3 small remainders: 1 fixed, 2 left (see below) |
-| 6. Final tests    | Papers from PDF and photo bills, with AI help and without, pass. Whole-branch review: 7 findings                             |
+| 6. Final tests    | Done. Whole-branch review: 7 findings, 6 fixed and 1 recorded as Q13; then 1 minor, recorded in Q11. Founder answered Q1-Q14 |
 
 Left from the third screen review, both rare:
 
 - "Go to my papers" on Start, with no signal, opens the browser's own offline page. The check is kept.
 - If the item list fails to load again after a reload, the result says "We have not checked it for possible errors yet", as it did before F6.
+
+Final tests: `npm run check` passes. The last full browser run had 1191 passed, 4 failed and 15 skipped. Two failures were a new test that moved the clock too early, fixed and passed three times over. The other two:
+
+- "S25.4 too little time" passes alone (44 s of its 60 s) and timed out in the full run.
+- "S35.1 five made-up pages" times out here, and on `main` without F6.
+
+Not tested: a real phone, messaging-app browsers, the postponed phone tests and the 20-photo test.
