@@ -1,3 +1,4 @@
+import { paperWords } from "@bill-check/core/papers";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
@@ -8,6 +9,7 @@ import {
   toCheckBill,
   wording,
 } from "@bill-check/core";
+
 import { items } from "@bill-check/core/items";
 import { pageProblems, sayPages } from "@bill-check/core/pages";
 import { pageOf, type Cells } from "@bill-check/core/made-up-page";
@@ -28,6 +30,8 @@ import { CheckScreens } from "./screens";
 
 let state: State = opening;
 // The screens are loaded when they are first needed. Here they are there at once.
+// Loaded later in the app (F6 S75.2). Here they are there at once.
+vi.mock("./later", () => import("./later-screens"));
 vi.mock("./page-question-lazy", () => import("./page-question"));
 vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
 afterEach(() => void (state = opening));
@@ -280,8 +284,18 @@ describe("a summary bill", () => {
     const shown = asked(opened);
     expect(shown).toContain(pageProblems.summaryHeading);
     expect(shown).toContain(pageProblems.haveItemised);
-    // F4 Q8: no letter is offered before F6.
-    expect(shown).not.toMatch(/letter/i);
+    // F6 S70.4, in place of F4 Q8: the letter that asks for an itemised bill is offered.
+    expect(shown).toContain(paperWords.letter.request);
+    await opened.check.openPaper("item");
+    expect(opened.state().screen).toBe("item");
+    // S74.3: the question is still open, so there are no papers to go to, and no way round the question.
+    expect(opened.check.hasPapers()).toBe(false);
+    await opened.check.goToPapers();
+    await opened.check.leavePapers();
+    expect(opened.state().screen).toBe("page_question");
+    await opened.check.openPaper("item");
+    await opened.check.leaveLetter();
+    expect(opened.state().screen).toBe("page_question");
     await opened.check.answerPages({ ask: "summary_bill" });
     expect(opened.state().screen).not.toBe("page_question");
   });

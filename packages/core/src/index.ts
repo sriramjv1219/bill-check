@@ -86,3 +86,10 @@ export { renumbered } from "./photo/renumber";
 export * from "./pages/apply";
 export type * from "./pages/types";
 export type { Reply } from "./pages/flow";
+// What the papers say is apart, at "@bill-check/core/papers", so that no page carries it. Here only what the
+// screens of the bill check share with them.
+export type * from "./papers/types";
+export * from "./papers/points";
+export { notCheckedItems } from "./papers/not-checked";
+export { paperLinks } from "./wording/paper-links";
+export type { Moment } from "./wording/moments";

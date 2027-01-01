@@ -6,6 +6,7 @@ import {
   billFile,
   change,
   force,
+  keepAllPages,
   goodPhotos,
   pagesNow,
   readBill,
@@ -165,7 +166,8 @@ test("S21.5 the download is offered for a scanned PDF too, and reads it", async 
   await readBill(page, [billFile("scan-with-hidden-text.pdf")]);
   await expect(page.getByText(reading.download.text)).toBeVisible();
   await button(page, reading.download.agree).click();
-  await atFirstLook(page);
+  // The made-up readers see the same on both pages.
+  await keepAllPages(page, "same_page");
   expect((await pagesNow(page))[0]!.results.O1).toBeDefined();
   takeSent(watch, baseURL!);
 });

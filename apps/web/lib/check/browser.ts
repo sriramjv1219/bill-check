@@ -1,3 +1,4 @@
+import { loadLaterScreens } from "./load-screens";
 import { browserPhone } from "../readers/browser-phone";
 import { createCheck } from "./check";
 import { indexedDbStore } from "./indexed-db";
@@ -25,6 +26,10 @@ export const check = createCheck(vault, {
       // Both are fetched early, so they are there if the signal is lost later. Tried again when the bill is read.
       loadItems().catch(() => {});
       loadPageRules().catch(() => {});
+      // With them the builder of the papers and its font, so that a new release cannot take them away (S72.1).
+      loadLaterScreens()
+        .then(({ loadMaker }) => loadMaker())
+        .catch(() => {});
     },
   },
   loadItems,

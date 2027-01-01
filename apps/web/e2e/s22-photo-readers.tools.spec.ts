@@ -1,9 +1,9 @@
 import { rupees } from "@bill-check/core";
 import {
   answer,
-  atFirstLook,
   billFile,
   force,
+  keepAllPages,
   logOf,
   openLines,
   readBill,
@@ -30,7 +30,8 @@ test("S22.1 S22.2 a good photo, a poor one, a ruled table and a sideways page ar
   test.setTimeout(150_000);
   await force(page, {});
   await readBill(page, names.map(billFile));
-  await atFirstLook(page, 140_000);
+  // The photos are of different bills.
+  await keepAllPages(page, "two_bills", 140_000);
 
   const log = (await logOf(page)).filter((line) => !line.startsWith("send"));
   // Both at once. The page on its side is read once more by the second reader, the right way up.

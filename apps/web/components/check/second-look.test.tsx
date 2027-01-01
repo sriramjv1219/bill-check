@@ -31,6 +31,8 @@ import { CheckScreens } from "./screens";
 // made-up photos as the real readers of the phone saw them.
 
 let state: State = opening;
+// Loaded later in the app (F6 S75.2). Here they are there at once.
+vi.mock("./later", () => import("./later-screens"));
 vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
 
 const plain = (html: string) =>

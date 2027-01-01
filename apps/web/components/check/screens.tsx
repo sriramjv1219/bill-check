@@ -1,17 +1,17 @@
 "use client";
 
+import { FirstLook, PaperScreens } from "./later";
+import { NothingRead } from "./nothing-read";
+import { Password } from "./password";
+import { Unreadable } from "./unreadable";
 import { Screen } from "@/components/screen";
 import { hardPages } from "@/lib/check/reading";
 import { Consent } from "./consent";
 import { Declined } from "./declined";
 import { Ended } from "./ended";
-import { FirstLook } from "./first-look";
 import { Moment } from "./moment";
-import { NothingRead } from "./nothing-read";
 import { PageQuestion } from "./page-question-lazy";
-import { Password } from "./password";
 import { Reading } from "./reading";
-import { Unreadable } from "./unreadable";
 import { Upload } from "./upload";
 import { useCheck } from "./use-check";
 
@@ -45,6 +45,14 @@ export function CheckScreens() {
       return <NothingRead />;
     case "first_look":
       return <FirstLook reading={reading!} items={items} />;
+    case "choose":
+    case "papers":
+    case "summary":
+    case "report":
+    case "query":
+    case "item":
+    case "leaving":
+      return <PaperScreens screen={screen} reading={reading!} items={items} />;
     case "ended":
       return <Ended />;
   }

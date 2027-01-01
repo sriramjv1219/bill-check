@@ -25,6 +25,8 @@ export const wording = {
     before: "Step 1 of 5: Before you start",
     upload: "Step 2 of 5: Add the bill",
     check: "Step 3 of 5: Check",
+    ask: "Step 4 of 5: Ask",
+    finish: "Step 5 of 5: Finish",
   },
   start: {
     heading: "Understand a hospital bill, one line at a time",
@@ -241,7 +243,7 @@ export const wording = {
   },
   stay: {
     heading: "Change the hospital or dates",
-    text: "A hospital name you type is never saved by us.",
+    text: "Your change is used in the report and letters. A hospital name you type is never saved by us.",
     hospital: "Hospital",
     admitted: "Admitted",
     discharged: "Discharged",

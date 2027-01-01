@@ -39,6 +39,11 @@ const nextConfig: NextConfig = {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
       },
+      "*.min.js": {
+        condition: { path: "**/jspdf/dist/jspdf.es.min.js" },
+        loaders: ["./scripts/strip-jspdf.cjs"],
+        as: "*.js",
+      },
     },
   },
   // Not in development: its tools need inline scripts and eval. The policy is tested on the built site.

@@ -13,7 +13,24 @@ export type SavedScreen =
   | "page_question"
   | "unreadable"
   | "nothing_read"
-  | "first_look";
+  | "first_look"
+  | PaperScreen;
+
+/** F6: the screens of the papers. A reload returns to the same one. */
+export type PaperScreen =
+  "choose" | "papers" | "summary" | "report" | "query" | "item" | "leaving";
+
+const paperScreens: PaperScreen[] = [
+  "choose",
+  "papers",
+  "summary",
+  "report",
+  "query",
+  "item",
+  "leaving",
+];
+export const isPaperScreen = (screen: string): screen is PaperScreen =>
+  (paperScreens as string[]).includes(screen);
 
 /** Goes up when an older app could not understand what this one saves, or the other way round. */
 const version = 3;
@@ -38,6 +55,7 @@ const withBill: SavedScreen[] = [
   "unreadable",
   "nothing_read",
   "first_look",
+  ...paperScreens,
 ];
 /** The screens from "Read my bill" on. */
 export const isAfterUpload = (screen: string) =>
@@ -100,6 +118,11 @@ const isPlace = (value: unknown) => {
 const isAnswer = (value: unknown) =>
   typeof (value as { ask?: unknown } | null)?.ask === "string";
 
+const isLetter = (value: unknown) => {
+  const letter = value as { text?: unknown; basis?: unknown } | null;
+  return typeof letter?.text === "string" && typeof letter.basis === "string";
+};
+
 const isList = (value: unknown, each: (one: unknown) => boolean) =>
   value === undefined || (Array.isArray(value) && value.every(each));
 
@@ -109,6 +132,11 @@ const isBill = (bill: BillRecord) =>
   isList(bill.answers, isAnswer) &&
   (bill.edits === undefined ||
     (Array.isArray(bill.edits) && bill.edits.every(isEdit))) &&
+  (bill.letters === undefined ||
+    (typeof bill.letters === "object" &&
+      bill.letters !== null &&
+      Object.values(bill.letters).every(isLetter))) &&
+  (bill.downloaded === undefined || typeof bill.downloaded === "boolean") &&
   (bill.marks === undefined ||
     (typeof bill.marks === "object" &&
       bill.marks !== null &&

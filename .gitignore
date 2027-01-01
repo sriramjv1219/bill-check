@@ -35,3 +35,5 @@ __pycache__/
 # the photo readers' files: copied from their packages when the site is built
 apps/web/public/readers/
 test-bills/pages/
+# F6: the font of the papers, copied from its package when the site is built
+apps/web/public/papers/

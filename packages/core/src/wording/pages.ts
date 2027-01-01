@@ -25,7 +25,7 @@ export const pageProblems = {
   summary:
     "It shows totals for each section, but not the items, quantities or rates. There is not enough here to check line by line.",
   askForItemised:
-    "Hospitals can give an itemised bill. It lists every charge on its own line. You can ask the billing desk for one.",
+    "Hospitals can give an itemised bill. It lists every charge on its own line. We have a short letter you can use to ask for one.",
   haveItemised: "I have the itemised bill",
   without: "Continue without it",
   notABill:

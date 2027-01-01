@@ -31,7 +31,7 @@ const parts = {
   "the item list": "pantoprazole-40mg-inj",
 };
 
-test("S34.4 the PDF and photo readers and the item list are built apart from the pages", ({}, {
+test("S34.4 S75.2 the PDF and photo readers and the item list are built apart from the pages", ({}, {
   annotations,
 }) => {
   const folder = ".next/static/chunks";

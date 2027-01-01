@@ -21,6 +21,7 @@ import {
   type Line,
   type NoHelp,
   type PageStatus,
+  paperLinks,
 } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -275,7 +276,16 @@ export function FirstLook({
       heading={words.heading}
       selectOnLoad
       step={3}
-      actions={again || (now && readingActions(reading))}
+      actions={
+        again ||
+        (now && readingActions(reading)) ||
+        // F6 Q8: a bill that cannot be checked gets the request letter, and no other paper.
+        (bill && !canCheck(pages) && (
+          <Button size="touch" onClick={() => void check.openPaper("item")}>
+            {paperLinks.request}
+          </Button>
+        ))
+      }
     >
       {problems}
       {now ? (

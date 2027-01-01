@@ -36,14 +36,16 @@ export async function readingCheck(
   /** The clock of the check. It stands still unless a test moves it. */
   const clock = { time: 0 };
   const now = () => clock.time;
+  /** The page that the family is on, and the pages that the check sent them to. */
+  const where = { path: "/check", gone: [] as string[] };
   const openTab = () => {
     const check = createCheck(createVault(store, tab, now), {
       tab,
       phone: made.phone,
       opener: madeUpOpener,
       loadItems,
-      go: () => {},
-      path: () => "/check",
+      go: (path) => void where.gone.push(path),
+      path: () => where.path,
       now,
       wait: () => new Promise(() => {}),
       trail: { read: () => null, write: () => {} },
@@ -57,7 +59,7 @@ export async function readingCheck(
   await check.agree();
   await check.choose("discharge");
   await check.addFiles(files);
-  return { ...made, check, state, store, tab, clock, openTab };
+  return { ...made, check, state, store, tab, clock, openTab, where };
 }
 /** A photo whose picture has an end, so that it does not count as cut off. */
 export const wholePhoto = (name: string) =>

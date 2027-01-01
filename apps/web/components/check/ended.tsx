@@ -3,11 +3,14 @@
 import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
+import { Finished } from "./later";
 import { useCheck } from "./use-check";
 
 export function Ended() {
   const { ended } = useCheck();
   const { heading, again, ...reasons } = wording.ended;
+  if (ended === "finished" || ended === "finished_after_death")
+    return <Finished afterDeath={ended === "finished_after_death"} />;
   return (
     <Screen
       heading={heading}

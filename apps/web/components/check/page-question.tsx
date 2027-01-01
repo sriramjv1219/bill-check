@@ -10,6 +10,7 @@ import {
   type OneBill,
   type PageQuestion as Question,
   type Place,
+  paperLinks,
 } from "@bill-check/core";
 import { openQuestion, pageProblems, sayPages } from "@bill-check/core/pages";
 import type { ReactNode } from "react";
@@ -352,6 +353,15 @@ export function PageQuestion({
         >
           <p>{text.summary}</p>
           <p>{text.askForItemised}</p>
+          {/* F6 S70.4: a summary bill offers the letter that asks for an itemised one. */}
+          <Button
+            size="touch"
+            variant="outline"
+            className="border-input"
+            onClick={() => void check.openPaper("item")}
+          >
+            {paperLinks.request}
+          </Button>
         </Frame>
       );
     case "not_bill":

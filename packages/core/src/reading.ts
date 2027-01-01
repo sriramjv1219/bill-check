@@ -164,6 +164,8 @@ export const sourceOf = ({ results }: PageRecord): PageSource =>
 /** "Will ask" or "Not pursuing", by the key of a point. */
 export type Mark = "ask" | "not_pursuing";
 
+export type OwnLetter = { text: string; basis: string };
+
 export type BillRecord = {
   /** The readers this bill began with. */
   readers: string;
@@ -190,6 +192,10 @@ export type BillRecord = {
   /** Lines that the family set right. */
   edits?: LineEdit[];
   marks?: Record<string, Mark>;
+  /** F6 S71: the letters that the family changed, with what each was made from. Never sent anywhere. */
+  letters?: Partial<Record<"query" | "item", OwnLetter>>;
+  /** F6 S74.1: at least one paper was downloaded. */
+  downloaded?: boolean;
   /** F4: what the family said about the pages, the pages that are not part of the bill, and their order. */
   answers?: PageAnswer[];
   removed?: Removed[];

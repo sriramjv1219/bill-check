@@ -1,4 +1,6 @@
 import {
+  isCounted,
+  canCheck,
   statusOf,
   afterRemoving,
   withPlace,
@@ -11,6 +13,7 @@ import {
   type Items,
   type Stay,
   type BillRecord,
+  type OwnLetter,
   type LineEdit,
   type Mark,
   marksWithoutPage,
@@ -46,6 +49,8 @@ import {
 } from "./reading";
 import {
   isAfterUpload,
+  isPaperScreen,
+  type PaperScreen,
   readPages,
   readSaved,
   toSave,
@@ -96,7 +101,7 @@ export type State = {
   /** The check will be erased in 5 minutes if nothing happens. */
   warning: boolean;
   /** Why the session ended, for the ended screen. */
-  ended: "idle" | "clock";
+  ended: Exclude<Why, "discarded">;
 };
 
 export const opening: State = {
@@ -512,7 +517,8 @@ export function createCheck(vault: Vault, browser: Browser) {
   /** Opens the screen that fits what was read. A result that is already open stays, and only changes. */
   const showResult = async () => {
     const view = state.reading!;
-    if (state.screen === "first_look") return;
+    // F6: after a reload on a screen of the papers, the family stays there.
+    if (state.screen === "first_look" || isPaperScreen(state.screen)) return;
     const screen = hardPages(view).length
       ? "unreadable"
       : isAnyRead(view)
@@ -552,6 +558,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     const order = pageRules!.orderFound(bill, pages, state.items!);
     if (order) await arrange({ order });
     const view = state.reading!;
+    // F6: the papers, and the request letter from a summary bill, stay open.
+    if (isPaperScreen(state.screen)) return;
     if (!pageRules!.openQuestion(view.bill, view.pages, state.items!)) {
       // F4 S55.9: no page of the bill is left, only none or ones that charge nothing.
       if (hasNoBillPage(view))
@@ -574,6 +582,18 @@ export function createCheck(vault: Vault, browser: Browser) {
     if (!items) throw new Error("the item list did not load");
     pageRules = rules;
     set({ items });
+  };
+
+  /** The screen that a letter was opened from, and that is behind all papers of this bill. */
+  const behindLetter = (view: ReadingView, items: Items | null) => {
+    if (!isAnyRead(view)) return "nothing_read" as const;
+    if (items && pageRules!.openQuestion(view.bill, view.pages, items))
+      return "page_question" as const;
+    // F6 Q8: a bill that cannot be checked has only the request, which its first look offers.
+    const counted = view.pages.filter((page, i) =>
+      isCounted(view.bill, page, i + 1),
+    );
+    return canCheck(counted) ? ("papers" as const) : ("first_look" as const);
   };
 
   /** Has the doubtful parts looked at once more, while the family sees the first look. */
@@ -677,13 +697,35 @@ export function createCheck(vault: Vault, browser: Browser) {
   // The message of a save of this kind that failed. It goes once one works.
   let unsaved: State["problem"] = null;
 
+  /** Changes something that no reading depends on, and shows it before it is saved. */
+  const keepQuietly = async (
+    changes: Partial<BillRecord>,
+    view: ReadingView,
+    screen: State["screen"],
+    answers: Answers,
+  ) => {
+    const mine = visit;
+    const bill = { ...view.bill, ...changes };
+    set({ reading: { ...view, bill } });
+    try {
+      await keep(toSave({ screen: screen as SavedScreen, answers, bill }));
+      if (mine === visit && unsaved && state.problem === unsaved)
+        set({ problem: null });
+    } catch (error) {
+      if (mine !== visit || left) return;
+      if (error instanceof Gone) return await reportGone();
+      unsaved = { field: "failed" };
+      set({ problem: unsaved });
+    }
+  };
+
   /** Changes what the family set on the result, while it is open and nothing is being read. */
   const keepOnResult = async (
     changes: (bill: BillRecord) => Partial<BillRecord>,
   ) => {
     const { screen, reading: view } = state;
-    if (saving || changing || left || screen !== "first_look" || view?.now)
-      return false;
+    const onResult = screen === "first_look" || screen === "choose";
+    if (saving || changing || left || !onResult || view?.now) return false;
     const mine = visit;
     saving = true;
     // A message about the reading stays, with its "Try again".
@@ -1075,6 +1117,89 @@ export function createCheck(vault: Vault, browser: Browser) {
           else delete next[key];
         return { marks: next };
       }),
+
+    /** F6: opens a screen of the papers. Not while a page is read, because the result can still change. */
+    async openPaper(screen: PaperScreen) {
+      const from = state.screen;
+      const allowed =
+        from === "first_look" ||
+        from === "page_question" ||
+        from === "nothing_read" ||
+        isPaperScreen(from);
+      if (saving || changing || left || !allowed || state.reading?.now) return;
+      await saveAndOpen(screen, state.answers, vault.save, "failed");
+    },
+
+    /** F6 S70.2: "← Back" from a letter that was opened from a question, or when nothing was read. */
+    async leaveLetter() {
+      const { reading: view, items, answers } = state;
+      if (saving || left || !view) return;
+      await saveAndOpen(
+        behindLetter(view, items),
+        answers,
+        vault.save,
+        "failed",
+      );
+    },
+
+    /** F6: "← Back" from the papers to the result. */
+    async leavePapers() {
+      if (saving || left) return;
+      // A question about the pages that is still open is asked again, also if the papers were reached meanwhile.
+      const { reading: view, items } = state;
+      const asks = !!view && behindLetter(view, items) === "page_question";
+      await saveAndOpen(
+        asks ? "page_question" : "first_look",
+        state.answers,
+        vault.save,
+        "failed",
+      );
+      // The item list did not load after a reload. The result needs it, so it is asked for again.
+      if (!state.items) await readAfter(() => {});
+    },
+
+    /** Whether the bill check has been reached, so that there are papers to go to. */
+    hasPapers: () =>
+      !!state.reading && behindLetter(state.reading, state.items) === "papers",
+
+    /** F6 S74.3: from the idle warning, which can be on any page. */
+    async goToPapers() {
+      if (!this.hasPapers()) return;
+      await this.openPaper("papers");
+      if (state.screen === "papers" && path() !== "/check") go("/check");
+    },
+
+    /**
+     * F6 S71: keeps the family's own words, or with null forgets them. The screen changes at once, so that no letter
+     * typed is lost while it is saved.
+     */
+    async saveLetter(kind: "query" | "item", own: OwnLetter | null) {
+      const { reading: view, screen, answers } = state;
+      if (left || !view || screen !== kind) return;
+      const letters = { ...view.bill.letters };
+      if (own) letters[kind] = own;
+      else delete letters[kind];
+      await keepQuietly({ letters }, view, screen, answers);
+    },
+
+    /** F6 S74.1: a paper was downloaded. */
+    async noteDownload() {
+      const { reading: view, screen, answers } = state;
+      // Also if the family has gone back meanwhile: the file is saved.
+      if (left || !view || view.bill.downloaded) return;
+      await keepQuietly({ downloaded: true }, view, screen, answers);
+    },
+
+    /** F6 S74.2: "Finish and erase the bill". */
+    finish: () =>
+      leave(
+        state.answers.relationship === "passed"
+          ? "finished_after_death"
+          : "finished",
+      ),
+
+    /** F6 S72.1: a part of the app is gone from our site. */
+    appUpdated: () => set({ updated: true }),
 
     /** "Add more pages". The result stays until the bill is read again. */
     async addMorePages() {

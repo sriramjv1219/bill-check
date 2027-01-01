@@ -3,15 +3,8 @@
   "configurations": [
     {
       "name": "web",
-      "runtimeExecutable": "/Users/administrator/.nvm/versions/node/v24.19.0/bin/node",
-      "runtimeArgs": [
-        "/Users/administrator/.nvm/versions/node/v24.19.0/lib/node_modules/npm/bin/npm-cli.js",
-        "run",
-        "dev"
-      ],
-      "env": {
-        "PATH": "/Users/administrator/.nvm/versions/node/v24.19.0/bin:/usr/local/bin:/usr/bin:/bin"
-      },
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
       "port": 3000
     }
   ]

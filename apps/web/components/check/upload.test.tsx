@@ -6,6 +6,8 @@ import { madeUpFile } from "@/lib/check/memory";
 import { CheckScreens } from "./screens";
 
 let state: State = opening;
+// Loaded later in the app (F6 S75.2). Here they are there at once.
+vi.mock("./later", () => import("./later-screens"));
 vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
 
 const { upload } = wording;

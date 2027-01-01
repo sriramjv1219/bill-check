@@ -14,7 +14,8 @@
         ".next/**",
         "!.next/cache/**",
         "!.next/dev/**",
-        "public/readers/**"
+        "public/readers/**",
+        "public/papers/**"
       ]
     },
     "lint": {
@@ -36,7 +37,12 @@
     },
     "build:test": {
       "dependsOn": ["build"],
-      "outputs": [".next-test/**", "!.next-test/cache/**", "public/readers/**"]
+      "outputs": [
+        ".next-test/**",
+        "!.next-test/cache/**",
+        "public/readers/**",
+        "public/papers/**"
+      ]
     }
   }
 }
