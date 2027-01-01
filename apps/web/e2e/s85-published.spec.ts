@@ -15,6 +15,6 @@ test("S85.3 the published site offers no saving and has no delete screen", async
   ).toHaveCount(0);
   await button(page, wording.menu.title).click();
   await expect(page.getByText(savingWords.delete.open)).toHaveCount(0);
-  await page.goto("/delete").catch(() => {});
-  await expect(page.getByLabel(savingWords.delete.label)).toHaveCount(0);
+  // Asked for beside the page, so that the "not found" answer is not a console error.
+  expect((await page.request.get("/delete")).status()).toBe(404);
 });

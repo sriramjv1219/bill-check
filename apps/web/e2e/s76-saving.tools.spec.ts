@@ -149,6 +149,14 @@ test("S77.2 S77.3 S77.4 without consent nothing is sent and nothing is kept", as
   await checkScreenOf(page, "2-may-we-keep-a-copy");
   await button(page, save.save).click();
   await expect(page.getByText(save.tick)).toBeVisible();
+  // In view, and not behind the buttons at the bottom.
+  const message = (await page.getByText(save.tick).boundingBox())!;
+  const bar = (await page.locator("footer").last().boundingBox())!;
+  expect(message.y).toBeGreaterThan(0);
+  expect(message.y + message.height).toBeLessThanOrEqual(bar.y);
+  await page.screenshot({
+    path: `${process.env.SHOTS || test.info().outputDir}/${test.info().project.name.split(",")[0]}-2b-please-tick-as-seen.png`,
+  });
   await checkScreenOf(page, "2b-please-tick");
   await button(page, save.skip).click();
   await expect(heading(page)).toHaveText(finished.heading);
@@ -345,8 +353,9 @@ test("S81.1 S81.2 S81.3 S81.4 the code deletes the copy, and only the right one"
   await checkScreenOf(page, "10-deleted");
   await button(page, remove.backToStart).click();
   await expect(heading(page)).toHaveText(wording.start.heading);
-  // It is gone.
+  // It is gone. The screen starts empty again, with no code left on it.
   await page.getByRole("link", { name: remove.open }).click();
+  await expect(field).toHaveValue("");
   await field.fill(code);
   await button(page, remove.action).click();
   await expect(page.getByText(remove.wrong)).toBeVisible();

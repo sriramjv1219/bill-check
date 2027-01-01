@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useLayoutEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { savingWords } from "@bill-check/core";
 import { toCode } from "@bill-check/core/record-code";
@@ -21,6 +21,14 @@ export function DeleteCopy() {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Deleted>();
+  // The app keeps a page as it was when a family leaves it. The next visit starts empty, with no code on the screen.
+  useLayoutEffect(
+    () => () => {
+      setTyped("");
+      setOutcome(undefined);
+    },
+    [],
+  );
   // Whether there is a check to go back to.
   const hasCheck = !["opening", "consent", "declined", "ended"].includes(
     screen,
