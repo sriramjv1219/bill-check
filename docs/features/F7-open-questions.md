@@ -1,6 +1,6 @@
 # F7 open questions
 
-Written while the founder was away. Every one is assumed, waiting for the founder. A comment "F7 Q3: assumed" in the code points to its question here. While a stage is unfinished in "Progress" of the F7 document, its "Built" says what is being built. The ones that matter most to families come first. "Size" is how much work another choice is.
+Written while the founder was away. Every one is assumed, waiting for the founder. A comment "F7 Q3: assumed" in the code points to its question here. The ones that matter most to families come first, so the numbers are not in order. "Size" is how much work another choice is.
 
 ## Q1. What do we say when a save was sent and no answer came?
 
@@ -29,6 +29,27 @@ Status: assumed, waiting for the founder.
 
 Status: assumed, waiting for the founder.
 
+## Q4. What does the site do while there is no database to save to?
+
+- **Built:** saving is offered only where the server has somewhere to save: the test build and `npm run dev`. The published site shows "Before you go" as F6 left it, and has no "Delete my saved data". So no family is asked to save something that cannot be saved.
+- **Option:** show the screens everywhere. "Save a copy" on the published site would always fail.
+
+**To change:** `SAVING` in `apps/web/next.config.ts`, one line, and the live server in `apps/web/app/api/v1/server.ts`. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q16. What about a number that the reader took for a charge?
+
+A phone, UHID or policy number that stands under the amount column can be read as money. It would then be saved as an amount.
+
+- **Built:** a row whose text names a person's number (UHID, phone, mobile, policy, account, Aadhaar, claim and the like) is left out of the record, with any point about it. The bill check on the phone is not changed.
+- **Not covered:** such a number under a text that names none of these.
+- **Option:** also leave out any amount over a ceiling, such as ₹1 crore. Small.
+
+**To change:** `namesAPerson` in `packages/core/src/record/place.ts`. Small.
+
+Status: assumed, waiting for the founder.
+
 ## Q3. Where does the city come from?
 
 The phone's own readers do not read a city. Only the reading by AI can name one.
@@ -44,12 +65,14 @@ The phone's own readers do not read a city. Only the reading by AI can name one.
 
 Status: assumed, waiting for the founder.
 
-## Q4. What does the site do while there is no database to save to?
+## Q8. "Nothing from that bill remains with us": is that true enough?
 
-- **Built:** saving is offered only where the server has somewhere to save: the test build and `npm run dev`. The published site shows "Before you go" as F6 left it, and has no "Delete my saved data". So no family is asked to save something that cannot be saved.
-- **Option:** show the screens everywhere. "Save a copy" on the published site would always fail.
+Monthly totals of items, made only from groups of 10 or more bills, stay after a record is deleted. They name no bill.
 
-**To change:** `SAVING` in `apps/web/next.config.ts`, one line, and the live server in `apps/web/app/api/v1/server.ts`. Small.
+- **Built:** the sentence of the mockup, as it is.
+- **Option:** "Your saved copy is deleted. Totals of 10 or more bills stay." For the legal check.
+
+**To change:** one sentence. Small.
 
 Status: assumed, waiting for the founder.
 
@@ -61,6 +84,15 @@ After 30 idle minutes the bill is erased, and the code with it. "Your session ha
 - **Option:** add a sentence to "Your session has ended" that the saved copy stays. It cannot give the code back.
 
 **To change:** one field in what the next page is told, and one sentence. Small.
+
+Status: assumed, waiting for the founder.
+
+## Q9. Who can save or ask to save again?
+
+- **Built:** a bill that has "I am done with this bill" can be saved: one that could be checked. A bill that could not be checked, or a summary bill, has no such button (F6 Q8), and is not saved.
+- **Option:** offer saving there too. It would keep a record with no points.
+
+**To change:** medium: those screens would need a way to "Before you go".
 
 Status: assumed, waiting for the founder.
 
@@ -84,23 +116,21 @@ Status: assumed, waiting for the founder.
 
 Status: assumed, waiting for the founder.
 
-## Q8. "Nothing from that bill remains with us": is that true enough?
+## Q15. Are these new sentences right?
 
-Monthly totals of items, made only from groups of 10 or more bills, stay after a record is deleted. They name no bill.
+Sentences of the approved mockup and of the design are used as they are and are not listed.
 
-- **Built:** the sentence of the mockup, as it is.
-- **Option:** "Your saved copy is deleted. Totals of 10 or more bills stay." For the legal check.
+| Where                                      | Sentence                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| "We could not save a copy", no answer (Q1) | We could not tell whether a copy reached us. If it did, this code deletes it.         |
+| "Discard everything?", no answer (Q1)      | We could not tell whether a copy reached us. Only this code can delete it:            |
+| "Finished", no answer (Q1)                 | We could not tell whether a copy was saved. If it was, it is deleted within 3 months. |
+| While a copy is saved                      | Saving your copy                                                                      |
+| While a copy is deleted                    | Deleting your copy                                                                    |
+| "Delete my saved data", server not reached | We could not reach our server, so nothing was deleted. Please try again.              |
+| The name of the code, above it             | Your deletion code                                                                    |
 
-**To change:** one sentence. Small.
-
-Status: assumed, waiting for the founder.
-
-## Q9. Who can save or ask to save again?
-
-- **Built:** a bill that has "I am done with this bill" can be saved: one that could be checked. A bill that could not be checked, or a summary bill, has no such button (F6 Q8), and is not saved.
-- **Option:** offer saving there too. It would keep a record with no points.
-
-**To change:** medium: those screens would need a way to "Before you go".
+**To change:** `packages/core/src/wording/saving.ts` and the tests that quote it. Small.
 
 Status: assumed, waiting for the founder.
 
@@ -112,25 +142,6 @@ Status: assumed, waiting for the founder.
 - **Option:** no deletion limit. Deleting can then never be blocked this way. Small.
 
 **To change:** `packages/server/src/limits.json`. Small.
-
-Status: assumed, waiting for the founder.
-
-## Q11. What is counted, once the counts are on?
-
-- **Built:** the names of the design's table, at the design's three moments: when reading ends, when the rows have been looked at again, and when the report opens. "Letters downloaded" and "report downloaded" happen after both, so they are not counted.
-- **Option:** a fourth moment when the family finishes. It sends one more request.
-
-**To change:** `packages/core/src/record/counts.ts`, the events route and the phone. Small.
-
-Status: assumed, waiting for the founder.
-
-## Q12. Which test database package?
-
-- **Built:** PGlite (`@electric-sql/pglite`), Postgres that runs inside Node, which the F7 instruction of 1 January 2027 allows for tests and local development. It is for tests and `npm run dev` only, and no part of the published site. Records made with `npm run dev` are in memory and are gone when it stops.
-
-- **Facts:** version 0.6.4, licence Apache-2.0, 27 MB unpacked, no packages of its own (from the npm registry on 1 January 2027).
-
-**To change:** `apps/web/app/api/v1/local-records.ts` and the test helper. Small.
 
 Status: assumed, waiting for the founder.
 
@@ -156,15 +167,12 @@ Status: assumed, waiting for the founder.
 
 Status: assumed, waiting for the founder.
 
-## Q16. What about a number that the reader took for a charge?
+## Q11. What is counted, once the counts are on?
 
-A phone, UHID or policy number that stands under the amount column can be read as money. It would then be saved as an amount.
+- **Built:** the names of the design's table, at the design's three moments: when reading ends, when the rows have been looked at again, and when the report opens. "Letters downloaded" and "report downloaded" happen after both, so they are not counted.
+- **Option:** a fourth moment when the family finishes. It sends one more request.
 
-- **Built:** a row whose text names a person's number (UHID, phone, mobile, policy, account, Aadhaar, claim and the like) is left out of the record, with any point about it. The bill check on the phone is not changed.
-- **Not covered:** such a number under a text that names none of these.
-- **Option:** also leave out any amount over a ceiling, such as ₹1 crore. Small.
-
-**To change:** `namesAPerson` in `packages/core/src/record/place.ts`. Small.
+**To change:** `packages/core/src/record/counts.ts`, the events route and the phone. Small.
 
 Status: assumed, waiting for the founder.
 
@@ -180,20 +188,12 @@ The design names the counts of routes, reasons, times and reader problems, and o
 
 Status: assumed, waiting for the founder.
 
-## Q15. Are these new sentences right?
+## Q12. Which test database package?
 
-Sentences of the approved mockup and of the design are used as they are and are not listed.
+- **Built:** PGlite (`@electric-sql/pglite`), Postgres that runs inside Node, which the F7 instruction of 1 January 2027 allows for tests and local development. It is for tests and `npm run dev` only, and no part of the published site. Records made with `npm run dev` are in memory and are gone when it stops.
 
-| Where                                      | Sentence                                                                              |
-| ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| "We could not save a copy", no answer (Q1) | We could not tell whether a copy reached us. If it did, this code deletes it.         |
-| "Discard everything?", no answer (Q1)      | We could not tell whether a copy reached us. Only this code can delete it:            |
-| "Finished", no answer (Q1)                 | We could not tell whether a copy was saved. If it was, it is deleted within 3 months. |
-| While a copy is saved                      | Saving your copy                                                                      |
-| While a copy is deleted                    | Deleting your copy                                                                    |
-| "Delete my saved data", server not reached | We could not reach our server, so nothing was deleted. Please try again.              |
-| The name of the code, above it             | Your deletion code                                                                    |
+- **Facts:** version 0.6.4, licence Apache-2.0, 27 MB unpacked, no packages of its own (from the npm registry on 1 January 2027).
 
-**To change:** `packages/core/src/wording/saving.ts` and the tests that quote it. Small.
+**To change:** `apps/web/app/api/v1/local-records.ts` and the test helper. Small.
 
 Status: assumed, waiting for the founder.
