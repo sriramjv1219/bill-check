@@ -347,6 +347,82 @@ describe("S81 delete my saved data", () => {
   });
 });
 
+describe("save, look, delete and look again", () => {
+  test("S79.2 S80.1 S81.3 what the database holds for a bill full of a family's details, before and after", async () => {
+    const code = "made-up-code-of-this-family";
+    // Made up, every one.
+    const details = [
+      "Meenakshi",
+      "Sundaram",
+      "UHID48213377",
+      "48213377",
+      "9840012345",
+      "Mylapore",
+      "POL-7781",
+      "Dengue",
+      "2026-03-02",
+      "02-03-2026",
+      "07-03-2026",
+    ];
+    const page: PageRecord = {
+      ...newPage(1, 1, "pdf"),
+      results: { P1: { ok: true, why: null } },
+      pdf: readPdfPage(
+        pageOf([
+          "LANTERN HILL HOSPITAL",
+          "Patient Name: Meenakshi Sundaram",
+          "UHID: UHID48213377",
+          "Mobile: 9840012345",
+          "14 Temple Tank Street, Mylapore",
+          "Policy No: POL-7781-2290",
+          "Diagnosis: Dengue fever",
+          "Admission Date: 02-03-2026",
+          "Discharge Date: 07-03-2026",
+          {
+            no: "No",
+            date: "Date",
+            name: "Particulars",
+            qty: "Qty",
+            rate: "Rate",
+            amount: "Amount",
+          },
+          {
+            no: "1",
+            date: "03-03-2026",
+            name: "Complete Blood Count",
+            qty: "1",
+            rate: "400.00",
+            amount: "400.00",
+          },
+          { name: "Gross Total", amount: "400.00" },
+        ]),
+        firstPage,
+      ),
+    };
+    const record = toRecord({
+      bill: newBill("r"),
+      pages: [page],
+      items,
+      feedback: {},
+      codeHash: hash(code),
+      pdfFiles: [1],
+    })!;
+    await save(record);
+    const held = async () =>
+      JSON.stringify([
+        await rows("select * from bills"),
+        await rows("select * from bill_lines"),
+        await rows("select * from bill_findings"),
+      ]);
+    const before = await held();
+    expect(await counts()).toMatchObject({ bills: 1, lines: 1 });
+    for (const detail of [...details, code])
+      expect(before.toLowerCase(), detail).not.toContain(detail.toLowerCase());
+    expect(await jsonOf(await remove(hash(code)))).toEqual({ deleted: true });
+    expect(await held()).toBe("[[],[],[]]");
+  });
+});
+
 describe("S82 remove records in time", () => {
   test("S82.1 S82.2 the job removes a record 84 days old, and running it twice changes nothing", async () => {
     // Saved on 10 March. 1 June is 83 days later, and 2 June is 84.
