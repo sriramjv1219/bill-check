@@ -8,6 +8,7 @@ import {
   atFirstLook,
   billFile,
   force,
+  keepAllPages,
   goodPhotos,
   pagesNow,
   pass,
@@ -302,7 +303,7 @@ test("S25.4 S23.3 too little time: the phone reads what fits, and AI the rest", 
   // Four of the six are added a second time, so that there are ten.
   await readBill(page, [...photos, ...photos.slice(0, 4)]);
   await pass(page, 260);
-  await atFirstLook(page);
+  await keepAllPages(page, "same_page");
   const pages = await pagesNow(page);
   const byPhone = pages.filter(({ results }) => results.O1);
   expect(byPhone).toHaveLength(6);

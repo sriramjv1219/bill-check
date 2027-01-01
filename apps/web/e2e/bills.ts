@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { checkScreen, secondLook, wording } from "@bill-check/core";
+import { pageProblems } from "@bill-check/core/pages";
 import { answer, billPath } from "../lib/test-tools/bills";
 import type { Forced, MadeUpReading } from "../lib/test-tools/forced";
 import { loadReadings } from "../lib/test-tools/readings";
@@ -81,6 +82,32 @@ export async function atFirstLook(page: Page, timeout = 10_000) {
   const busy = () =>
     page.evaluate(() => window.testTools?.check.getState().busy ?? false);
   await expect.poll(busy, { timeout }).toBe(false);
+}
+
+/**
+ * For tests that add one photo twice, or photos of different bills: every page question about that is answered so
+ * that all pages stay. The question itself has to come. Then the result is shown.
+ */
+export async function keepAllPages(
+  page: Page,
+  question: "two_bills" | "same_page",
+  timeout = 10_000,
+) {
+  const { asks, answer } = {
+    two_bills: {
+      asks: pageProblems.twoBills,
+      answer: pageProblems.oneBill,
+    },
+    same_page: { asks: "look the same", answer: pageProblems.different },
+  }[question];
+  await expect(heading(page)).toContainText(asks, { timeout });
+  for (let i = 0; i < 20; i++) {
+    const now = (await heading(page).textContent()) ?? "";
+    if (!now.includes(asks)) break;
+    await button(page, answer).click();
+    await expect(heading(page)).not.toHaveText(now, { timeout });
+  }
+  await atFirstLook(page, timeout);
 }
 
 /** From the first look, "Bill check". From there, every line. */

@@ -5,6 +5,7 @@ import {
   atFirstLook,
   billFile,
   force,
+  keepAllPages,
   goodPhotos,
   label,
   logOf,
@@ -144,7 +145,7 @@ test("S27.6 the 4 minutes go on from the time that was used", async ({
   await page.reload();
   await expect(heading(page)).toHaveText(reading.heading);
   await pass(page, 170);
-  await atFirstLook(page);
+  await keepAllPages(page, "same_page");
   const byPhone = (await pagesNow(page)).filter(({ results }) => results.O1);
   expect(byPhone.length).toBeLessThanOrEqual(6);
   expect(takeSent(watch, baseURL!).length).toBeGreaterThanOrEqual(2 + 3);
