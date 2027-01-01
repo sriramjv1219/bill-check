@@ -1,3 +1,4 @@
+import type { PageAnswer, Place, Removed } from "./pages/types";
 import settings from "./data/reading.json" with { type: "json" };
 import {
   ladderSettings,
@@ -88,6 +89,8 @@ export type PageRecord = {
   hasPieces: boolean;
   canDraw: boolean;
   keptAnyway: boolean;
+  /** F4 S64: added to a bill that had been read. It is part of the checks only once it has been read itself. */
+  added?: true;
   /** What each reader saw, saved as soon as it has finished. */
   paddle: PageText | null;
   tesseract: PageText | null;
@@ -187,6 +190,10 @@ export type BillRecord = {
   /** Lines that the family set right. */
   edits?: LineEdit[];
   marks?: Record<string, Mark>;
+  /** F4: what the family said about the pages, the pages that are not part of the bill, and their order. */
+  answers?: PageAnswer[];
+  removed?: Removed[];
+  order?: Place[];
 };
 
 export const newBill = (readers: string): BillRecord => ({
@@ -303,7 +310,8 @@ export function isFinished(bill: BillRecord, page: PageRecord, number: number) {
   if (page.leftOut) return true;
   const step = nextFor(bill, page, number);
   return (
-    ["accept", "keep", "give_up"].includes(step.do) || isLookedAtAgain(step)
+    ["accept", "ask_keep", "keep", "give_up"].includes(step.do) ||
+    isLookedAtAgain(step)
   );
 }
 
@@ -348,7 +356,9 @@ export function statusOf(
 ): PageStatus | null {
   const next = nextFor(bill, page, number);
   const step = next.do;
-  if (step === "accept" || isLookedAtAgain(next)) return "read";
+  // F4 S61.2: a page with nothing to check counts as read. The question whether to keep it comes with the others.
+  if (step === "accept" || step === "ask_keep" || isLookedAtAgain(next))
+    return "read";
   if (step === "keep" && isOnlyDoubtful(stateOf(bill, page, number)))
     return "read";
   if (page.leftOut) return page.leftOut === "stopped" ? "stopped" : "skipped";
@@ -357,6 +367,32 @@ export function statusOf(
   if (step !== "give_up") return null;
   return bill.noHelp && !page.results.O3 ? "not_sent" : "failed";
 }
+
+/**
+ * F4 Q10: assumed. The pages that the checks run on. An added page that was not read, or not yet, changes nothing: the
+ * result of the other pages stays.
+ */
+export const isCounted = (bill: BillRecord, page: PageRecord, number: number) =>
+  !page.added || statusOf(bill, page, number) === "read";
+
+/**
+ * The same pages, with nothing on the ones that do not count yet. Each page keeps its place, so that a line, a point
+ * and a mark keep their number.
+ */
+export const asCounted = (
+  bill: BillRecord,
+  records: PageRecord[],
+): PageRecord[] =>
+  records.map((page, i) =>
+    isCounted(bill, page, i + 1)
+      ? page
+      : {
+          ...newPage(page.file, page.at, "pdf"),
+          added: true,
+          hasPieces: false,
+          canDraw: false,
+        },
+  );
 
 /** What goes on from the pages before this one. Rows of a page that was not read cannot be counted. */
 export function carryTo(pages: PageRecord[], index: number): Carry {
@@ -404,3 +440,12 @@ export const photoOf = ({ results, photo }: PageRecord) =>
 /** Whether any row of the page was seen. */
 export const hasRows = (page: PageRecord) =>
   (pageOf(page) ?? photoOf(page) ?? { rows: [] }).rows.length > 0;
+
+/**
+ * The pages as what is doubtful on them is worked out. An added page with rows counts here before it is read to the
+ * end: left out, it would have no doubts, so it would count as read, and then have them again.
+ */
+export const asDoubted = (records: PageRecord[]): PageRecord[] =>
+  records.map((page) =>
+    page.added && hasRows(page) ? { ...page, added: undefined } : page,
+  );

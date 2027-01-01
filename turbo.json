@@ -25,7 +25,10 @@
     },
     "test": {
       "dependsOn": ["^test"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/test-bills/**/*.{json,py,gz}"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/test-bills/**/*.{json,py,mjs,gz}"
+      ]
     },
     "e2e": {
       "dependsOn": ["build", "build:test"],

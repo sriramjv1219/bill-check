@@ -25,8 +25,10 @@ export type PdfReading = {
 /** P1: reads a page of a PDF from its own text. The figures are copied, never changed. */
 export function readPdfPage(text: PageText, carry: Carry): PdfReading {
   const layout = layOut(text, carry);
-  const { entries, ...after } = readEntries(layout, carry);
-  return finishPdfPage(layout, entries, { ...carry, ...after });
+  const { entries, lastHeading, ...after } = readEntries(layout, carry);
+  const reading = finishPdfPage(layout, entries, { ...carry, ...after });
+  if (lastHeading) reading.page.lastHeading = lastHeading;
+  return reading;
 }
 
 /** What stands above the first row, so that the next pages know it when it is printed again. */

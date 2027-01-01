@@ -13,7 +13,13 @@ import type { SeenPage } from "../photo/types";
 import { seeBill } from "../photo/whole-bill";
 import type { ReadPage, ReadRow, TotalName } from "../schema";
 import type { Items } from "../items";
-import { pageOf, type BillRecord, type PageRecord } from "../reading";
+import {
+  pageOf,
+  type BillRecord,
+  type PageRecord,
+  asCounted,
+  isCounted,
+} from "../reading";
 import { nameOf } from "./shared";
 import type { CheckBill, CheckLine, Less } from "./types";
 
@@ -136,37 +142,84 @@ function checkLine(
   };
 }
 
-/** A printed page number that is out of step shows that a page is missing, whatever else looks whole. */
-const skipsPages = (pages: (ReadPage | null)[]) =>
-  pages.some(
-    (page, i) =>
-      (page?.printedPage && page.printedPage !== i + 1) ||
-      (page?.printedPages && page.printedPages !== pages.length),
+/**
+ * F4 Q16: assumed. The printed numbers that the pages of the bill should have, in their order. A page that was kept
+ * although it charges nothing, or removed as no bill, has its number all the same. A copy that was removed adds none:
+ * its number is on the page that was kept, and if it is not, the two were not one page (S57.3).
+ */
+function numbersDue(
+  { removed = [] }: BillRecord,
+  records: PageRecord[],
+  printed: (ReadPage | null)[],
+): { due: number[]; all: number } {
+  const own = new Set(
+    records.flatMap(({ keptAnyway }, i) =>
+      keptAnyway ? [] : (printed[i]?.printedPage ?? []),
+    ),
   );
+  const aside = new Set(
+    [
+      ...removed.flatMap(({ why, printedPage }) =>
+        why === "not_bill" && printedPage ? [printedPage] : [],
+      ),
+      ...records.flatMap(({ keptAnyway }, i) =>
+        keptAnyway ? (printed[i]?.printedPage ?? []) : [],
+      ),
+    ].filter((number) => !own.has(number)),
+  );
+  const all =
+    records.filter(({ keptAnyway }) => !keptAnyway).length + aside.size;
+  const due = Array.from({ length: all + aside.size }, (_, i) => i + 1).filter(
+    (number) => !aside.has(number),
+  );
+  return { due, all };
+}
+
+/** A printed page number that is out of step shows that a page is missing, whatever else looks whole. */
+function skipsPages(
+  bill: BillRecord,
+  records: PageRecord[],
+  printed: (ReadPage | null)[],
+) {
+  const { due, all } = numbersDue(bill, records, printed);
+  return printed
+    .filter((_, i) => !records[i]!.keptAnyway)
+    .some(
+      (page, i) =>
+        (page?.printedPage && page.printedPage !== due[i]) ||
+        (page?.printedPages && page.printedPages !== all),
+    );
+}
+
+/** Every page of the one PDF file is in the bill, or was taken out of it by an answer. */
+function isOneFile({ removed = [] }: BillRecord, records: PageRecord[]) {
+  const file = records[0]?.file;
+  if (!records.every((page) => page.file === file)) return false;
+  const here = [...records, ...removed.filter((one) => one.file === file)]
+    .map(({ at }) => at)
+    .sort((a, b) => a - b);
+  return here.every((at, i) => at === i + 1);
+}
 
 /**
  * Whether every page of the bill is proven to be here: printed page numbers with none missing, row numbers unbroken
  * from 1, or one whole PDF file that holds the final total.
  */
 function isProven(
+  bill: BillRecord,
   records: PageRecord[],
   printed: (ReadPage | null)[],
   seen: SeenPage[] | null,
   lines: CheckLine[],
   hasTotal: boolean,
 ) {
-  if (skipsPages(printed)) return false;
-  const of = printed[0]?.printedPages;
-  const numbers = new Set(printed.map((page) => page?.printedPage));
+  if (skipsPages(bill, records, printed)) return false;
+  const { all } = numbersDue(bill, records, printed);
+  const own = printed.filter((_, i) => !records[i]!.keptAnyway);
+  // They are in step, so each has its own number.
   if (
-    of === records.length &&
-    numbers.size === of &&
-    printed.every(
-      (page) =>
-        page?.printedPages === of &&
-        !!page.printedPage &&
-        page.printedPage <= of,
-    )
+    own.length > 0 &&
+    own.every((page) => page?.printedPages === all && !!page.printedPage)
   )
     return true;
   if (!hasTotal) return false;
@@ -181,9 +234,42 @@ function isProven(
   )
     return true;
   // Whoever took photos can have left one out.
-  if (seen) return false;
-  const file = records[0]?.file;
-  return records.every((page, i) => page.file === file && page.at === i + 1);
+  return !seen && isOneFile(bill, records);
+}
+
+/**
+ * F4 S64.4: while an added page is not read, only the pages that were there before can prove the bill. What was proven
+ * then stays proven, and the added pages that were read prove nothing by themselves: the unread one can hold rows.
+ */
+function isProvenWith(
+  bill: BillRecord,
+  records: PageRecord[],
+  counted: boolean[],
+  printed: (ReadPage | null)[],
+  seen: SeenPage[] | null,
+  lines: CheckLine[],
+  hasTotal: boolean,
+) {
+  const isWaiting = counted.includes(false);
+  const proof = records.flatMap((page, i) =>
+    counted[i] && !(isWaiting && page.added) ? [i] : [],
+  );
+  const own = proof.map((i) => printed[i] ?? null);
+  const photos = seen && proof.map((i) => seen[i]!);
+  return isProven(
+    bill,
+    proof.map((i) => records[i]!),
+    own,
+    photos?.some(({ photo }) => photo) ? photos : null,
+    lines.filter(({ page }) => proof.includes(page - 1)),
+    hasTotal &&
+      (!isWaiting ||
+        own.some(
+          (page) =>
+            toMoney(page?.totals.gross ?? null) !== null ||
+            toMoney(page?.totals.net ?? null) !== null,
+        )),
+  );
 }
 
 /** Rows that are known to be there: nobody could read them, or their numbers are skipped. */
@@ -235,8 +321,11 @@ function subtotalsOf(
     ),
   );
   const found = new Map<string, CheckBill["subtotals"][number]>();
-  for (const { number, page } of pages)
-    for (const { section, amount } of page?.subtotals ?? []) {
+  // F4 S59.4: the heading that stands where each page begins, in the order of the bill.
+  let before: string | null = null;
+  for (const { number, page } of pages) {
+    for (const { section: named, carried, amount } of page?.subtotals ?? []) {
+      const section = carried ? before : named;
       const paise = toMoney(amount);
       if (paise === null) continue;
       const name = section
@@ -250,25 +339,59 @@ function subtotalsOf(
       if (!first || (!holdsRows(first.page) && holdsRows(number)))
         found.set(key, { section: name, paise, page: number });
     }
+    before =
+      page?.lastHeading ??
+      lines.findLast((line) => line.page === number)?.section ??
+      before;
+  }
   return [...found.values()];
 }
 
 /**
  * Whether two pages have the same rows: a page that is here twice would be counted twice. The rows are compared as they
- * were read, so that setting one copy right does not hide the other.
+ * were read, so that setting one copy right does not hide the other. Two photos of one page are never read exactly
+ * alike, so most of their rows have to be the same.
+ * F5 Q21: answered by the founder on 30 December 2026. F4 asks the family about it. Until then nothing is checked, as
+ * with two pages that are alike.
  */
-function repeats({ pages }: Bill, isPhoto: boolean[]) {
-  const all = pages
-    .filter(({ lines }) => lines.length > 0)
-    .map(({ lines }) =>
-      JSON.stringify(
-        lines.map((line) => {
-          const { text, qtyMilli, amountPaise } = line.corrected ?? line;
-          return [line.serial, text, line.printed?.from, qtyMilli, amountPaise];
-        }),
-      ),
+function repeats(
+  { pages }: Bill,
+  records: PageRecord[],
+  isPhoto: boolean[],
+  answers: BillRecord["answers"] = [],
+) {
+  const rows = pages.map(({ lines }) =>
+    JSON.stringify(
+      lines.map((line) => {
+        const { text, qtyMilli, amountPaise } = line.corrected ?? line;
+        return [line.serial, text, line.printed?.from, qtyMilli, amountPaise];
+      }),
+    ),
+  );
+  // F4 S57.2: "They are different pages" is taken at its word.
+  const isDifferent = (i: number, j: number) =>
+    answers.some(
+      (answer) =>
+        answer.ask === "same_page" &&
+        answer.answer === "different" &&
+        [i, j].every((k) =>
+          answer.pages.some(
+            ({ file, at }) =>
+              file === records[k]!.file && at === records[k]!.at,
+          ),
+        ),
     );
-  return new Set(all).size < all.length || hasPhotoTwice(pages, isPhoto);
+  return pages.some((page, i) =>
+    pages.some(
+      (other, j) =>
+        j > i &&
+        page.lines.length > 0 &&
+        !isDifferent(i, j) &&
+        (rows[i] === rows[j] ||
+          ((isPhoto[i] || isPhoto[j]) &&
+            arePhotosOfOnePage(page.lines, other.lines))),
+    ),
+  );
 }
 
 /** So much of two pages has to be the same, and so alike have two names to be. */
@@ -294,7 +417,7 @@ function sameLine(one: Line, other: Line) {
   };
 }
 
-function arePhotosOfOnePage(page: Line[], other: Line[]) {
+export function arePhotosOfOnePage(page: Line[], other: Line[]) {
   const left = [...other];
   const alone: Line[] = [];
   let same = 0;
@@ -320,20 +443,6 @@ function arePhotosOfOnePage(page: Line[], other: Line[]) {
   );
 }
 
-/**
- * Two photos of one page are never read exactly alike, so most of their rows have to be the same.
- * F5 Q21: answered by the founder on 30 December 2026. F4 asks the family about it. Until then nothing is checked, as with two pages that are alike.
- */
-const hasPhotoTwice = (pages: Bill["pages"], isPhoto: boolean[]) =>
-  pages.some((page, i) =>
-    pages.some(
-      (other, j) =>
-        j > i &&
-        (isPhoto[i] || isPhoto[j]) &&
-        arePhotosOfOnePage(page.lines, other.lines),
-    ),
-  );
-
 /** Null if the bill cannot be checked. */
 export function toCheckBill(
   record: BillRecord,
@@ -342,7 +451,11 @@ export function toCheckBill(
   /** The pages after all decisions, if the bill has photos. */
   seen: SeenPage[] | null = seeBill(record, records, items),
 ): CheckBill | null {
-  if (!hasAll(records)) return null;
+  // F4 S64.3: an added page that is not read yet is left out. It keeps its number.
+  const counted = records.map((page, i) => isCounted(record, page, i + 1));
+  records = asCounted(record, records);
+  const own = records.filter((_, i) => counted[i]);
+  if (!hasAll(own)) return null;
   const bill = toBill(record, records, items, seen);
   const pages = records.map((page, i) => {
     const photo = seen?.[i]?.photo ? seen[i] : null;
@@ -376,7 +489,7 @@ export function toCheckBill(
   );
   const [percent] = percents;
   const gapPages = bill.pages
-    .filter(({ status }) => status !== "read")
+    .filter(({ status, number }) => counted[number - 1] && status !== "read")
     .map(({ number }) => number);
   const totals = Object.fromEntries(
     Object.entries(bill.totals).map(([name, { value }]) => [name, value]),
@@ -449,17 +562,34 @@ export function toCheckBill(
     datesCorrected:
       record.corrected?.admitted !== undefined ||
       record.corrected?.discharged !== undefined,
-    pageNumbersSkip: skipsPages(reads),
+    pageNumbersSkip: skipsPages(
+      record,
+      own,
+      reads.filter((_, i) => counted[i]),
+    ),
+    // F4 S64.5: after a page was added, "Yes" counts as "I am not sure".
+    ...(!records.some(({ added }) => added) &&
+      record.answers?.some(
+        (one) => one.ask === "every_page" && one.answer === "yes",
+      ) && { pagesByWord: true }),
     gapPages,
-    unreadRows: unreadRows(bill, lines, seen),
+    unreadRows: unreadRows(
+      { ...bill, pages: bill.pages.filter((_, i) => counted[i]) },
+      lines,
+      seen,
+    ),
     repeatedPages: repeats(
       bill,
+      records,
       pages.map((page) => page.isPhoto),
+      record.answers,
     ),
     pagesProven:
       !gapPages.length &&
-      isProven(
+      isProvenWith(
+        record,
         records,
+        counted,
         reads,
         seen,
         lines,

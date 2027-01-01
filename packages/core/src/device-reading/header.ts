@@ -1,5 +1,5 @@
 import type { Header, ReadPage } from "../schema";
-import { toDate } from "./figures";
+import { hasPaise, toDate } from "./figures";
 import { median, type Line, type Piece } from "./lines";
 import type { Layout } from "./rows";
 
@@ -19,7 +19,11 @@ const labels: [Field, RegExp][] = [
   ],
   ["billDate", /^(?:bill date|invoice date|date of bill)\b[\s.:-]*/i],
   ["billType", /^(?:bill type|type of bill)\b[\s.:-]*/i],
-  ["billNumber", /^(?:bill|invoice) (?:no|number|#)\b[\s.:-]*/i],
+  // A photo reader can join the two words: "BillNo".
+  [
+    "billNumber",
+    /^(?:(?:interim|final) )?(?:bill|invoice) ?(?:no|number|#)(?![a-z])[\s.:-]*/i,
+  ],
 ];
 
 const dateFields: Field[] = ["admitted", "discharged", "billDate"];
@@ -135,7 +139,7 @@ function pageNumber(lines: Line[]) {
     if (top > 12 && bottom < 88) continue;
     for (const { text } of pieces) {
       const found =
-        /^page\s*(?:no\.?)?\s*:?\s*(\d{1,3})(?:\s*(?:of|\/)\s*(\d{1,3}))?$/i.exec(
+        /^page\s*(?:no\.?)?\s*:?\s*(\d{1,3})(?:\s*(?:of|0f|\/)\s*(\d{1,3}))?$/i.exec(
           text,
         ) ?? /^(\d{1,3})\s*(?:of|\/)\s*(\d{1,3})$/i.exec(text);
       if (found)
@@ -159,12 +163,28 @@ const isOtherField = (start: string, rest: string) =>
   !saysDate.test(rest) &&
   /#|[a-z]{2}/i.test(rest);
 
-/** The lines with the dates of the stay and of the bill, each with the line below it if the date stands there. */
-export function stayLines({ lines, tables }: Layout) {
-  const table = Math.min(
-    ...tables.map(({ from, heading }) => from - heading),
-    lines.length,
+/** Where the first table of items begins, with its column headings. */
+const firstTable = ({ lines, tables }: Layout) =>
+  Math.min(...tables.map(({ from, heading }) => from - heading), lines.length);
+
+/**
+ * The lines above the items: all before the column headings or the first amount of money. A table that goes on with
+ * the columns of the page before begins at the first line, so it says nothing about where the head of the page ends.
+ */
+function headOf({ lines, tables }: Layout) {
+  const headed = tables.flatMap(({ from, heading }) =>
+    heading > 0 ? [from - heading] : [],
   );
+  const money = lines.findIndex(({ pieces }) =>
+    pieces.some(({ text }) => hasPaise(text)),
+  );
+  return Math.min(...headed, money < 0 ? lines.length : money);
+}
+
+/** The lines with the dates of the stay and of the bill, each with the line below it if the date stands there. */
+export function stayLines(layout: Layout) {
+  const { lines } = layout;
+  const table = firstTable(layout);
   return lines.flatMap((line, i) =>
     line.pieces.flatMap(({ text }, at) =>
       labels.flatMap(([field, label]): { field: Field; lines: Line[] }[] => {
@@ -183,21 +203,49 @@ export function stayLines({ lines, tables }: Layout) {
   );
 }
 
+/**
+ * The number at the start of what stands beside "Bill No". It has a digit, and what follows it, such as a date and its
+ * label, is no part of it. A label or a date alone is no number.
+ */
+function billNumberIn(value: string): string | null {
+  const found =
+    /^(?:[a-z]{1,6}\.?[\s/:-]{0,2})?[a-z0-9/.-]*\d[a-z0-9/.-]*/i.exec(
+      value,
+    )?.[0];
+  return found &&
+    found.length >= 3 &&
+    !/^(?:date|dt|dated)\b/i.test(found) &&
+    !/^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(found)
+    ? found
+    : null;
+}
+
 export function readHeader(
   layout: Layout,
 ): Pick<ReadPage, "header" | "billNumber" | "printedPage" | "printedPages"> {
   const { lines } = layout;
   const found: Partial<Record<Field, string>> = {};
+  /** Every bill number on the page. */
+  const numbers = new Set<string>();
   for (const [i, line] of lines.entries())
     for (const [at, { text }] of line.pieces.entries())
       for (const [field, label] of labels) {
         const start = label.exec(text)?.[0];
-        if (start === undefined || found[field]) continue;
+        if (start === undefined || (found[field] && field !== "billNumber"))
+          continue;
         const rest = text.slice(start.length).trim();
         const value = valueOf(rest, line, at, lines[i + 1]);
         // "Admission No" begins like the date of admission. The date itself can come later.
         const fits = !dateFields.includes(field) || justDate(value) !== null;
-        if (value && fits) found[field] = value;
+        if (field === "billNumber") {
+          // F4 S56.4: inside the table it can be the number of a pharmacy slip.
+          if (i >= headOf(layout)) break;
+          const number = value && billNumberIn(value);
+          if (number) {
+            numbers.add(number.toUpperCase().replace(/\s/g, ""));
+            found[field] ??= number;
+          }
+        } else if (value && fits) found[field] = value;
         break;
       }
   const said = found.billType?.toLowerCase() ?? "";
@@ -219,7 +267,8 @@ export function readHeader(
   const known = Object.values(header).some(Boolean);
   return {
     header: known ? header : null,
-    billNumber: found.billNumber ?? null,
+    // F4 S56.4: a page with an interim and a final number says neither.
+    billNumber: numbers.size === 1 ? found.billNumber! : null,
     ...pageNumber(lines),
   };
 }

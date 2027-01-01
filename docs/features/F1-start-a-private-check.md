@@ -313,7 +313,7 @@ These apply to every story, as well as its own criteria:
 | ------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Phone         | Works at 360 pixels wide with no sideways scrolling, and on desktop                                                        |
 | Accessibility | No automated WCAG 2.2 AA failures, usable by keyboard alone, text at least 16 pixels, buttons at least 44                  |
-| Size          | No page downloads more than 300 KB of JavaScript                                                                           |
+| Size          | No page downloads more than 300 KB of JavaScript (`/`: 310 KB)                                                             |
 | Wording       | All sentences are in one file, and none contains a blocked word                                                            |
 | Tests         | Every acceptance criterion has a test. At least 80% of lines in each workspace are tested, and `npm test` fails below that |
 | Whole project | `/verify` passes, and you have seen the result in the browser                                                              |

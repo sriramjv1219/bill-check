@@ -171,10 +171,11 @@ test("3. S50.5 without a look left, Try again is not offered because of a page t
   const { check, state } = await readingCheck(
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
+      // a.jpg has fewer rows than b.jpg, so that they are not one page twice.
       sees: (...what) =>
         what[1].includes("b.jpg")
           ? (withDoubts(5, 2)(what[0], "", 1) as never)
-          : pageWithRows(1, 5),
+          : pageWithRows(1, 3),
       replies: says(["UNREADABLE"], { extraLooks: 0 }),
     },
   );
@@ -237,7 +238,7 @@ test("5. S53.6 pages that are read later get their second look too", async () =>
     [wholePhoto("a.jpg"), wholePhoto("b.jpg")],
     {
       sees: (_, picture) =>
-        picture.includes("b.jpg") ? "hang" : pageWithRows(1, 5),
+        picture.includes("b.jpg") ? "hang" : pageWithRows(6, 10),
       replies: says([ofAi(part(1, 5))]),
     },
   );
@@ -252,7 +253,7 @@ test("5. S53.6 pages that are read later get their second look too", async () =>
   plan.sees = (reader, picture, count) =>
     picture.includes("b.jpg")
       ? (withDoubts(5, 2)(reader, picture, count) as never)
-      : pageWithRows(1, 5);
+      : pageWithRows(6, 10);
   await check.readRest();
   expect(reads(sent)).toBe(1);
   expect(state().reading!.bill.firstLookLeft).toBe(false);

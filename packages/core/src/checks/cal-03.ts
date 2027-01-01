@@ -14,7 +14,8 @@ export const cal03: Check = (bill, { allowancePaise }) => {
   const { lines, subtotals, totals } = bill;
   const { gross, tax = 0, roundOff = 0 } = totals;
   if (gross === undefined) return cannot("not_printed");
-  if (bill.gapPages.length || bill.pageNumbersSkip)
+  // F4 S63.3: numbers out of step only mean that the pages are not proven, and the family has said that they are here.
+  if (bill.gapPages.length || (bill.pageNumbersSkip && !bill.pagesByWord))
     return cannot("missing_page", { pages: bill.gapPages });
   if (lines.some(({ amountPaise }) => amountPaise === null))
     return cannot("figure_not_read");
@@ -26,7 +27,7 @@ export const cal03: Check = (bill, { allowancePaise }) => {
     of + Math.max(Math.abs(tax), extra) + Math.abs(roundOff);
   if (!againstFamily(gross, rows, allowancePaise)) return nothing();
   if (fulls.includes(null)) return cannot("figure_not_read");
-  if (!bill.pagesProven) return cannot("pages_unproven");
+  if (!bill.pagesProven && !bill.pagesByWord) return cannot("pages_unproven");
   // A tax of which only a part was read can be in the total.
   if (bill.taxUnclear) return cannot("totals_unclear");
 

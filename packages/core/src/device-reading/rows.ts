@@ -65,6 +65,8 @@ export type Entry = {
       dates: Piece | null;
       /** The lines that a long name goes on in. */
       more: Line[];
+      /** No heading of this page stands above it: its section is the one of the page before. */
+      carried?: boolean;
     }
   | {
       is: "subtotal";
@@ -72,6 +74,8 @@ export type Entry = {
       amount: Piece;
       /** It stands above its rows. These are the ones that add up to it, if any do. */
       above?: Line[];
+      /** It names no section, and no heading of its page stands above it. */
+      carried?: boolean;
     }
   | {
       is: "total";
@@ -812,6 +816,7 @@ export function readEntries(
   section: string | null;
   sections: string[];
   group: Group | null;
+  lastHeading: string | null;
 } {
   const { lines, height } = layout;
   const { heads, group, charges } = headsOf(layout, carry, loose);
@@ -819,6 +824,8 @@ export function readEntries(
   const entries: Entry[] = [];
   const sections = [...carry.sections];
   let section = carry.section;
+  // No heading of this page yet: the rows stand under one of the page before.
+  let carried = true;
   let inReceipts = false;
   let inAdvances = false;
   const hospital = hospitalOf(layout);
@@ -839,6 +846,7 @@ export function readEntries(
         above: rows,
       });
       ({ section } = head);
+      carried = false;
       inReceipts = false;
       continue;
     }
@@ -850,6 +858,7 @@ export function readEntries(
           line,
           section: named || (section ?? ""),
           amount,
+          ...(!named && carried && { carried }),
         });
         continue;
       }
@@ -888,6 +897,7 @@ export function readEntries(
         charges.has(line) || (onlyAmounts && !isNamed(label, sections, loose));
       if (isSection(label, sections, loose)) {
         const row = isCharge && readRow(line, columns, height, section, loose);
+        if (row && carried) row.carried = true;
         entries.push(row || { is: "subtotal", line, section: label, amount });
         continue;
       }
@@ -904,8 +914,12 @@ export function readEntries(
     }
     if (!columns.length) continue;
     const row = readRow(line, columns, height, section, loose);
+    if (row && carried) row.carried = true;
     if (row) {
-      entries.push(sumLine(row, loose) ?? row);
+      const summed = sumLine(row, loose);
+      if (summed?.is === "subtotal" && row.is === "row" && row.carried)
+        summed.carried = !subtotalOf(labelOf(row.line), [], loose);
+      entries.push(summed ?? row);
       continue;
     }
     // A line that lost its amount is no heading, and no more of the name above it.
@@ -942,12 +956,14 @@ export function readEntries(
       )
         continue;
       section = label;
+      carried = false;
       inReceipts = false;
       if (!sections.some((name) => simple(name) === simple(label)))
         sections.push(label);
     }
   }
-  return { entries, section, sections, group };
+  const lastHeading = carried ? null : section;
+  return { entries, section, sections, group, lastHeading };
 }
 
 /** The numbers that a reading used, each one as often as it used it. */
@@ -1066,6 +1082,7 @@ export function toPage(
       )
         page.taxUnclear = true;
       page.rows.push({
+        ...(entry.carried && { carried: true as const }),
         section,
         serial,
         text: name,
@@ -1086,6 +1103,7 @@ export function toPage(
     } else if (entry.is === "subtotal")
       page.subtotals.push({
         section: entry.section,
+        ...(entry.carried && { carried: true as const }),
         amount: entry.amount.text,
       });
     else if (entry.is === "total") {

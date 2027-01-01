@@ -2,7 +2,7 @@
 
 A free, anonymous web app that helps families in India check a hospital bill. One builder. The repository is public.
 
-The design is version 4, in `../design-v4/` (outside this repository). Start with its `README.md`, then open only the part you need. Do not build from `low-level-design.html` or `architecture-review.html`: they are old.
+The design is version 4, in `../design-v4/` (outside this repository). It is the source of truth for design. Anything else marked v4 (for example `mockup-v4.html`) is also a source of truth. Start with its `README.md`, then open only the part you need. Do not build from `low-level-design.html` or `architecture-review.html`: they are old.
 
 Read the file that fits the task before you start:
 

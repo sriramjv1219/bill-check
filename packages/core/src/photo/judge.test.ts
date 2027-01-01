@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { items } from "../items";
-import { newBill, type BillRecord, type PageRecord } from "../reading";
+import {
+  asDoubted,
+  newBill,
+  statusOf,
+  type BillRecord,
+  type PageRecord,
+} from "../reading";
 import { slipsOf } from "./guard";
 import { judge } from "./judge";
 import {
@@ -435,4 +441,39 @@ test("S51.13 the same readings always give the same answer", () => {
     { rows: [{ ...wrongSum, tesseract: { qty: 11 } }, ...others] },
   ];
   expect(judged(pages)).toEqual(judged(pages));
+});
+
+test("F4 S64.4: a doubtful added page has the same doubts and status every time", () => {
+  const row = (name: string, qty: number, more = {}) => ({
+    name,
+    section: "Pharmacy",
+    qty,
+    rate: 40,
+    amount: qty * 40,
+    ...more,
+  });
+  const bad = (name: string, qty: number) =>
+    row(name, qty, { tesseract: { amount: 9999 } });
+  const records: PageRecord[] = [
+    photoRecord({ rows: [row("Syringe", 3), row("Gauze", 2)] }, 1),
+    {
+      ...photoRecord(
+        {
+          rows: [bad("Bandage", 7), bad("Cotton", 5), bad("Gloves", 4)],
+          totals: [{ name: "gross", value: 5000 }],
+        },
+        2,
+      ),
+      added: true,
+    },
+  ];
+  const bill = newBill("test");
+  const passes = Array.from({ length: 4 }, () => {
+    const judged = judge(bill, asDoubted(records), items)!;
+    records.forEach((page, i) => {
+      records[i] = { ...page, doubts: judged.evidence.pages.get(i + 1) };
+    });
+    return [statusOf(bill, records[1]!, 2), JSON.stringify(records[1]!.doubts)];
+  });
+  expect(passes).toEqual(Array(4).fill(passes[0]));
 });

@@ -397,7 +397,14 @@ export function rowsOfPhoto(
 ): { rows: SeenRow[]; gaps: Gap[]; section: string | null } {
   const ran = photo ? ranOn(photo) : [];
   let drafts = (photo?.rows ?? []).map((row, i) =>
-    fromPhone(row, i, page, ran, isKnown),
+    fromPhone(
+      // F4 S59.4: the heading that goes on is the one of the page that now stands before.
+      row.carried ? { ...row, section: before, sections: undefined } : row,
+      i,
+      page,
+      ran,
+      isKnown,
+    ),
   );
   const first = drafts;
   const gaps: Gap[] = [];
@@ -488,7 +495,8 @@ export function rowsOfPhoto(
     ]
       .sort((a, b) => a.place - b.place)
       .map(({ after, reason }): Gap => ({ after, reason })),
-    section: last ? headingOf(last.sections).value : null,
+    section:
+      photo?.lastHeading ?? (last ? headingOf(last.sections).value : null),
   };
 }
 

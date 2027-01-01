@@ -8,8 +8,12 @@ import { repository } from "./bills.ts";
 // What the real readers saw on the made-up photos, saved so that the rules can be tested on all of them in a second.
 // They are made again with: npm run read-photos
 
-/** "all" are the photos of the first 60 bills and the harder ones. "photos" are those that F5 added. */
-const names = { all: "readings.json.gz", photos: "photo-readings.json.gz" };
+/** "all" are the photos of the first 60 bills and the harder ones, "photos" those of F5, and "pages" those of F4. */
+const names = {
+  all: "readings.json.gz",
+  photos: "photo-readings.json.gz",
+  pages: "page-readings.json.gz",
+};
 type Saved = keyof typeof names;
 const placeOf = (which: Saved) => join(repository, "test-bills", names[which]);
 

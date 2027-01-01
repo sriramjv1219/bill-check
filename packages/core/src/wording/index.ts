@@ -315,7 +315,7 @@ export const wording = {
 } as const;
 
 /** page 4, pages 5 and 6, pages 1, 2 and 7, or pages 9 to 12. */
-function pages(numbers: number[]) {
+export function pages(numbers: number[]) {
   if (numbers.length === 1) return `page ${numbers[0]}`;
   const [first, last] = [numbers[0]!, numbers.at(-1)!];
   const inOneGo = last - first === numbers.length - 1;
@@ -323,12 +323,15 @@ function pages(numbers: number[]) {
     ? `pages ${first} to ${last}`
     : `pages ${numbers.slice(0, -1).join(", ")} and ${last}`;
 }
-const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+export const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Sentences with a number in them. */
 export const say = {
+  /** F4 S61.2. Here, not with the other page sentences, because the first look shows it. */
+  pageKept: (page: number) =>
+    `Page ${page} was kept. It has nothing on it to check.`,
   page: (n: number) => `Page ${n}`,
   pages: (n: number) => count(n, "page"),
   pagesAdded: (n: number) => `${count(n, "page")} added`,

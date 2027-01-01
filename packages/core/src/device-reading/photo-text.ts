@@ -149,6 +149,7 @@ export type PhotoText = {
   layout: Layout;
   entries: Entry[];
   section: string | null;
+  lastHeading: string | null;
   sections: string[];
   group: Carry["group"];
   dropsZeros: ColumnName[];

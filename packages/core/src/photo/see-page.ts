@@ -1,5 +1,5 @@
 import { toMoney } from "../device-reading/figures";
-import type { Reader, ReadPage, TotalName, Vote } from "../schema";
+import type { Reader, ReadPage, TotalName, Vote, VotedTotal } from "../schema";
 import { pageOf, type PageRecord } from "../reading";
 import {
   isRegional,
@@ -40,7 +40,7 @@ function pdfPage(
   };
   gapsAt(0);
   for (const [i, row] of read.rows.entries()) {
-    section = row.section ?? section;
+    section = row.carried ? before : (row.section ?? section);
     if (isRegional(row.text))
       gaps.push({ after: rows.at(-1)?.id ?? null, reason: "language" });
     else rows.push(rowOfPdf(row, i, number, section));
@@ -85,8 +85,10 @@ function pdfPage(
       ...parts.flatMap(({ name, label, amount }, i) =>
         total(`p${i}`, name, amount, { part: label }),
       ),
-      ...read.subtotals.flatMap(({ section, amount }, i) =>
-        total(`s${i}`, "subtotal", amount, { of: section }),
+      ...read.subtotals.flatMap(({ section, carried, amount }, i) =>
+        total(`s${i}`, "subtotal", amount, {
+          of: carried ? before : section,
+        }),
       ),
       ...read.receipts.flatMap(({ ref, date, amount }, i) =>
         total(`r${i}`, "receipt", amount, { of: ref, date }),
@@ -99,9 +101,23 @@ function pdfPage(
     billType: exact(read.header?.billType ?? null),
     printedPage: exact(read.printedPage),
     printedPages: exact(read.printedPages),
-    section,
+    section: read.lastHeading ?? section,
     isUnfinished: false,
     removed: [],
+  };
+}
+
+/** F4 S59.4: a bare subtotal goes with the heading of the page that now stands before, as a row does. */
+function underHeading(
+  { other, ...total }: VotedTotal,
+  before: string | null,
+): VotedTotal {
+  return {
+    ...total,
+    ...(total.carried && { of: before }),
+    ...(other && {
+      other: other.carried ? { ...other, of: before } : other,
+    }),
   };
 }
 
@@ -152,7 +168,14 @@ export function seePage(
     photo: true,
     rows,
     gaps,
-    totals: totalsOfPhoto(phone, looks, number),
+    totals: totalsOfPhoto(
+      phone && {
+        ...phone,
+        totals: phone.totals.map((one) => underHeading(one, before)),
+      },
+      looks,
+      number,
+    ),
     percent: resolve(
       [
         ...(phone?.notes ?? []).map(({ reader, discountPercent }) => ({

@@ -1,0 +1,222 @@
+{
+  "bill": "three-bills-photo",
+  "kind": "good-photo",
+  "files": [
+    "three-bills-page-1.jpg",
+    "three-bills-page-2.jpg",
+    "three-bills-page-3.jpg"
+  ],
+  "pages": 3,
+  "synthetic": true,
+  "about": "three bills in one upload",
+  "header": {
+    "hospital": "Silver Birch Hospital",
+    "admitted": "2026-03-02",
+    "discharged": "2026-03-03",
+    "nights": 1,
+    "mrp_printed": false
+  },
+  "lines": [
+    {
+      "section": "Room charges",
+      "item": "Private Ward Bed",
+      "qty": 1,
+      "rate": 450000,
+      "amount": 450000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 1,
+      "page": 1
+    },
+    {
+      "section": "Nursing and daily care",
+      "item": "Nursing Charge per day",
+      "qty": 1,
+      "rate": 85000,
+      "amount": 85000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 2,
+      "page": 1
+    },
+    {
+      "section": "Nursing and daily care",
+      "item": "Diet Charge per day",
+      "qty": 1,
+      "rate": 48000,
+      "amount": 48000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 3,
+      "page": 1
+    },
+    {
+      "section": "Professional fees",
+      "item": "Consultant Visit - Dr. Rao",
+      "qty": 1,
+      "rate": 90000,
+      "amount": 90000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 4,
+      "page": 1
+    },
+    {
+      "section": "Investigations",
+      "item": "Complete Blood Count",
+      "qty": 1,
+      "rate": 45000,
+      "amount": 45000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 5,
+      "page": 1
+    },
+    {
+      "section": "Investigations",
+      "item": "Serum Creatinine",
+      "qty": 1,
+      "rate": 32000,
+      "amount": 32000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 6,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Tab Paracetamol 650",
+      "qty": 1,
+      "rate": 300,
+      "amount": 300,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 7,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Inj Ceftriaxone 1g",
+      "qty": 2,
+      "rate": 9500,
+      "amount": 19000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 8,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Inj Pantoprazole 40mg",
+      "qty": 3,
+      "rate": 6200,
+      "amount": 18600,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 9,
+      "page": 1
+    },
+    {
+      "section": "Pharmacy",
+      "item": "Tab Metformin 500",
+      "qty": 4,
+      "rate": 250,
+      "amount": 1000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 10,
+      "page": 1
+    },
+    {
+      "section": "Consumables",
+      "item": "Syringe 5ml",
+      "qty": 1,
+      "rate": 1200,
+      "amount": 1200,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 11,
+      "page": 1
+    },
+    {
+      "section": "Consumables",
+      "item": "IV Cannula 20G",
+      "qty": 3,
+      "rate": 14000,
+      "amount": 42000,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 12,
+      "page": 1
+    },
+    {
+      "section": "Consumables",
+      "item": "Examination Gloves",
+      "qty": 2,
+      "rate": 900,
+      "amount": 1800,
+      "date": "2026-03-02",
+      "end_date": "2026-03-02",
+      "mrp": null,
+      "no": 13,
+      "page": 1
+    }
+  ],
+  "subtotals": {
+    "Room charges": 450000,
+    "Nursing and daily care": 133000,
+    "Professional fees": 90000,
+    "Investigations": 77000,
+    "Pharmacy": 38900,
+    "Consumables": 45000
+  },
+  "totals": {
+    "gross": 833900,
+    "net": 833900,
+    "receipts": [
+      {
+        "no": "R41011",
+        "date": "2026-03-02",
+        "amount": 80000
+      },
+      {
+        "no": "R41012",
+        "date": "2026-03-03",
+        "amount": 170000
+      }
+    ],
+    "advance_credited": 250000,
+    "balance": 583900
+  },
+  "ask": [
+    {
+      "ask": "two_bills",
+      "pages": [[1], [2], [3]]
+    }
+  ],
+  "others": [
+    {
+      "number": "SB/7730",
+      "admitted": "2026-05-11",
+      "gross": 894950
+    },
+    {
+      "number": "KD/9915",
+      "admitted": "2026-07-20",
+      "gross": 859000
+    }
+  ],
+  "expected_findings": []
+}

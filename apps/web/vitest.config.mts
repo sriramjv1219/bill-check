@@ -5,6 +5,10 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
   test: {
     include: ["{app,components,lib,scripts}/**/*.test.{ts,tsx}"],
+    // Test files run side by side with coverage on, which makes the photo tests many times slower than alone. These
+    // limits only stop a test that hangs. They say nothing about speed on a phone.
+    testTimeout: 30_000,
+    hookTimeout: 300_000,
     coverage: {
       enabled: true,
       include: ["{app,components,lib,scripts}/**/*.{ts,mts,tsx,mjs}"],

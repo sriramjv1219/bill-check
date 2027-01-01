@@ -536,7 +536,7 @@ F1 left these gaps. They matter now, because a page can be 25 MB and slow to sav
 - **S34.1** Given any F2 journey, then 0 requests go to another website, also from pdf.js and both readers.
 - **S34.2** Given a PDF bill or a good photo bill that needs no AI, then 0 pages leave the phone.
 - **S34.3** Given the built site, then every reader works under the live protection rules, without `'unsafe-eval'` or `blob:` workers, and every worker script carries its own rules.
-- **S34.4** Given any page, then its own JavaScript stays within 300 KB and holds no reader. The PDF, item list and reader files are measured and reported separately. The build fails otherwise.
+- **S34.4** Given any page, then its own JavaScript stays within 300 KB (the start page: 310 KB, since F4 Q20) and holds no reader. The PDF, item list and reader files are measured and reported separately. The build fails otherwise.
 - **S34.5** Given the packages, then each has one exact version, and a list in the repository names the size, SHA-256, source and licence of each reader file. The build stops if one differs.
 - **S34.6** Given the built site, then OpenCV, the native picture program, and the viewer and script sandbox of pdf.js are not in it.
 - **S34.7** Given the reader files are published, then their licence texts are published beside them.

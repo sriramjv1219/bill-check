@@ -9,6 +9,8 @@ export type SavedScreen =
   | "moment"
   | "upload"
   | "reading"
+  /** F4: a question about the pages. */
+  | "page_question"
   | "unreadable"
   | "nothing_read"
   | "first_look";
@@ -32,6 +34,7 @@ export const toSave = (rest: Omit<Saved, "version">): Saved => ({
 const withoutBill: SavedScreen[] = ["consent", "moment", "upload"];
 const withBill: SavedScreen[] = [
   "reading",
+  "page_question",
   "unreadable",
   "nothing_read",
   "first_look",
@@ -89,7 +92,21 @@ const isEdit = (edit: Partial<LineEdit> | null) =>
   typeof edit.was?.text === "string" &&
   [edit.was.qtyMilli, edit.was.ratePaise, edit.was.amountPaise].every(isFigure);
 
+const isPlace = (value: unknown) => {
+  const place = value as { file?: unknown; at?: unknown } | null;
+  return !!place && Number.isInteger(place.file) && Number.isInteger(place.at);
+};
+
+const isAnswer = (value: unknown) =>
+  typeof (value as { ask?: unknown } | null)?.ask === "string";
+
+const isList = (value: unknown, each: (one: unknown) => boolean) =>
+  value === undefined || (Array.isArray(value) && value.every(each));
+
 const isBill = (bill: BillRecord) =>
+  isList(bill.removed, isPlace) &&
+  isList(bill.order, isPlace) &&
+  isList(bill.answers, isAnswer) &&
   (bill.edits === undefined ||
     (Array.isArray(bill.edits) && bill.edits.every(isEdit))) &&
   (bill.marks === undefined ||

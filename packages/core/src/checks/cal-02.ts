@@ -129,7 +129,9 @@ export const cal02: Check = (bill, { allowancePaise }) => {
           Math.abs(bill.totals.tax ?? 0) + allowancePaise)
         ? "totals_unclear"
         : null) ??
-      (higher && !bill.pagesProven ? "pages_unproven" : null);
+      (higher && !bill.pagesProven && !bill.pagesByWord
+        ? "pages_unproven"
+        : null);
     if (why)
       result.notRun.push({
         reason: why,

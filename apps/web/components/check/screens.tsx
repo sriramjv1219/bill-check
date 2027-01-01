@@ -8,6 +8,7 @@ import { Ended } from "./ended";
 import { FirstLook } from "./first-look";
 import { Moment } from "./moment";
 import { NothingRead } from "./nothing-read";
+import { PageQuestion } from "./page-question-lazy";
 import { Password } from "./password";
 import { Reading } from "./reading";
 import { Unreadable } from "./unreadable";
@@ -32,6 +33,8 @@ export function CheckScreens() {
       return <Upload />;
     case "reading":
       return <Reading reading={reading!} />;
+    case "page_question":
+      return <PageQuestion reading={reading!} items={items} />;
     case "unreadable": {
       // None is left once the family has answered. Then the bill is read on.
       const [page] = hardPages(reading!);

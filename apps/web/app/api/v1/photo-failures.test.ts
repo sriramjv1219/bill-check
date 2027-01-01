@@ -32,7 +32,7 @@ describe("S50 AI fails halfway", () => {
       // Nothing that was answered is asked again.
       expect([...done, ...again.sent.slice(before)]).toEqual(whole.sent);
     },
-    30_000,
+    120_000,
   );
 
   test.each(["UNREADABLE", "BAD_READING", "COST_LIMIT"])(
@@ -44,6 +44,6 @@ describe("S50 AI fails halfway", () => {
       expect(wrongOf(failed)).toEqual([]);
       expect(sum([failed]).extra).toEqual([]);
     },
-    30_000,
+    120_000,
   );
 });

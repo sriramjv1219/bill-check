@@ -39,6 +39,8 @@ export type Header = {
  */
 export type ReadRow = {
   section: string | null;
+  /** No heading on its own page stands above it. Only from the readers of the phone. */
+  carried?: true;
   serial: number | null;
   text: string;
   from: IsoDate | null;
@@ -66,7 +68,14 @@ export type ReadPage = {
   /** Whether a PDF page was complete. Null for a photo. */
   pdfCheck: "passed" | "failed" | null;
   rows: ReadRow[];
-  subtotals: { section: string; amount: string }[];
+  /** The heading that the page ends on, if it has one. Only from the readers of the phone. */
+  lastHeading?: string;
+  subtotals: {
+    /** No heading of its page stands above it, and it names no section. */
+    carried?: true;
+    section: string;
+    amount: string;
+  }[];
   discountPercent: string | null;
   totals: Partial<Record<TotalName, string>>;
   /** Only from the phone: the parts that a total above was made of, such as each of several discounts. */
@@ -100,6 +109,8 @@ export type LineField = "text" | "from" | "to" | FigureField;
 /** One row of a photo, with what each reader saw. Money is paise, quantity is thousandths, a percentage is text. */
 export type VotedRow = {
   section: string | null;
+  /** No heading on its own page stands above it, for any reader. */
+  carried?: true;
   /** The heading above it, as each reader saw it. Not in a page saved before F5. */
   sections?: Vote<string>[];
   serial: number | null;
@@ -119,6 +130,8 @@ export type VotedRow = {
 };
 
 export type VotedTotal = {
+  /** A subtotal under no heading of its own page, for every reader. */
+  carried?: true;
   name: TotalName | "subtotal" | "receipt";
   /** The label, if it is one discount of several or an amount before or after one. */
   part?: string;
@@ -132,5 +145,5 @@ export type VotedTotal = {
   votes: Vote<number>[];
   clear: boolean;
   /** Only if the second reader saw another label here: what it saw. */
-  other?: Pick<VotedTotal, "name" | "part" | "of" | "date">;
+  other?: Pick<VotedTotal, "name" | "part" | "of" | "date" | "carried">;
 };

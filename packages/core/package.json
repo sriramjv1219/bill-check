@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./items": "./src/items.ts",
+    "./pages": "./src/pages/index.ts",
     "./made-up-page": "./src/device-reading/made-up-page.ts",
     "./made-up-photo": "./src/photo/made-up-photo.ts"
   },

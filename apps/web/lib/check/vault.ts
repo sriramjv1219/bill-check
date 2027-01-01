@@ -20,6 +20,8 @@ export type BillFile = {
   small: Bytes | null;
   /** The page that this photo replaces, because it could not be read: its file, and its number in that file. */
   instead?: { file: number; at: number };
+  /** F4 S64: added to a bill that was read already. A clearer photo of a page is not marked. */
+  later?: true;
 };
 
 /** The saved check is no longer there, or this tab has no key for it. */
