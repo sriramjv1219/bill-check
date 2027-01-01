@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { CheckId, NotRun } from "../checks/types";
 import { say } from "../wording";
 import { checkScreen } from "../wording/check";
 import { paperWords, sayPapers } from "../wording/papers";
@@ -260,31 +261,60 @@ describe("findings of the review of stage 3", () => {
     );
   });
 
-  test("B1 S67.4 a check that left out some rows is still listed as run", () => {
-    const withNotRun = (lineIds: string[]) =>
-      words(
-        toReport({
-          ...samples.oneFinding,
-          result: {
-            ...result,
-            notRun: [
+  /** The checks that the report lists as run, if these parts of one check were left out. */
+  const ranWith = (notRun: Partial<NotRun>[], checkId: CheckId = "CAL-01") =>
+    words(
+      toReport({
+        ...samples.oneFinding,
+        result: {
+          ...result,
+          checkBill: {
+            ...result.checkBill,
+            subtotals: ["Pharmacy", "Room"].map((section) => ({
+              section,
+              paise: 100,
+              page: 1,
+            })),
+            lines: [
+              { ...result.checkBill.lines[0]!, category: "medicines" },
               {
-                checkId: "CAL-01",
-                reason: "figure_not_read",
-                pages: [1],
-                lineIds,
+                ...result.checkBill.lines[1]!,
+                section: "Room",
+                category: "room",
               },
             ],
           },
-        }),
-      )
-        .split(paperWords.report.notDone)[0]!
-        .split(paperWords.report.ran)[1]!;
-    const name = checkScreen.checkNames["CAL-01"];
-    const ids = result.checkBill.lines.map(({ id }) => id);
-    expect(withNotRun(ids.slice(0, 1))).toContain(name);
-    expect(withNotRun(ids)).not.toContain(name);
-    expect(withNotRun([])).toContain(name);
+          notRun: notRun.map((one) => ({
+            checkId,
+            reason: "figure_not_read",
+            pages: [1],
+            lineIds: [],
+            ...one,
+          })),
+        },
+      }),
+    )
+      .split(paperWords.report.notDone)[0]!
+      .split(paperWords.report.ran)[1]!
+      .split("\n")
+      .includes(checkScreen.checkNames[checkId]);
+
+  test("B1 S67.4 only a check that ran on something is listed as run", () => {
+    const [first, second] = result.checkBill.lines.map(({ id }) => id);
+    expect(ranWith([{ lineIds: [first!] }])).toBe(true);
+    expect(ranWith([{ lineIds: [first!, second!] }])).toBe(false);
+    // The whole check, also where it names pages.
+    expect(ranWith([{}])).toBe(false);
+    expect(ranWith([{ section: "Balance" }], "CAL-07")).toBe(true);
+    expect(
+      ranWith([{ section: "Amount to pay" }, { section: "Balance" }], "CAL-07"),
+    ).toBe(false);
+    expect(ranWith([{ section: "Room" }], "CAL-02")).toBe(true);
+    expect(
+      ranWith([{ section: "Room" }, { section: "Pharmacy" }], "CAL-02"),
+    ).toBe(false);
+    // The medicine row is the only one that this check looks at.
+    expect(ranWith([{ lineIds: [first!] }], "RX-01")).toBe(false);
   });
 
   test("B1 S67.3 names a missing page beside a page that failed", () => {

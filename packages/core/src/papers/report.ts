@@ -1,3 +1,4 @@
+import type { Category } from "../categories";
 import { amountInQuestion } from "../checks/run";
 import type { CheckId } from "../checks/types";
 import { rulesFile } from "../checks/rules";
@@ -57,19 +58,37 @@ function headingOf({ result, looks }: PaperInput) {
   return part ? checkScreen.nonePart : checkScreen.none;
 }
 
-/** False for a check that could not run at all: as a whole, or on any row. One that left out only some did run. */
+/** The checks that look at the rows of one category only. */
+const onlyRows: Partial<Record<CheckId, Category>> = {
+  "RX-01": "medicines",
+  "CON-04": "consumables",
+};
+
+/** False for a check that could not run at all: as a whole, on any of its parts, or on any of its rows. */
 function couldRun(
   checkId: CheckId,
   { notRun, checkBill }: NonNullable<PaperInput["result"]>,
 ) {
   const own = notRun.filter((one) => one.checkId === checkId);
+  // Without rows and without a part, it is the whole check, whatever pages are named.
+  if (own.some(({ lineIds, section }) => !lineIds.length && !section))
+    return false;
+  const parts = new Set(own.flatMap(({ section }) => section ?? []));
+  // CAL-07 has two parts: the amount to pay and the balance.
+  if (checkId === "CAL-07") return parts.size < 2;
+  if (checkId === "CAL-02" && parts.size) {
+    const printed = checkBill.subtotals.flatMap(({ section }) =>
+      checkBill.lines.some((line) => line.section === section)
+        ? (section ?? [])
+        : [],
+    );
+    return printed.some((section) => !parts.has(section));
+  }
   const left = new Set(own.flatMap(({ lineIds }) => lineIds));
-  return (
-    !own.some(
-      ({ lineIds, pages, section }) =>
-        !lineIds.length && !pages.length && !section,
-    ) && !(left.size && checkBill.lines.every(({ id }) => left.has(id)))
+  const rows = checkBill.lines.filter(
+    ({ category }) => !onlyRows[checkId] || category === onlyRows[checkId],
   );
+  return !left.size || rows.some(({ id }) => !left.has(id));
 }
 
 export function toReport(input: PaperInput): Paper {
