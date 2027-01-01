@@ -2,6 +2,16 @@ import { items } from "@bill-check/core/items";
 import { expect, test, vi } from "vitest";
 import { readingCheck, wholePhoto } from "./made-up-check";
 
+const checkable = vi.hoisted(() => ({ value: true }));
+vi.mock("@bill-check/core", async (original) => {
+  const core = await original<typeof import("@bill-check/core")>();
+  return {
+    ...core,
+    canCheck: (...pages: Parameters<typeof core.canCheck>) =>
+      checkable.value && core.canCheck(...pages),
+  };
+});
+
 // F6: what is saved from the screens of the papers.
 
 async function onTheResult() {
@@ -72,4 +82,14 @@ test("S75.3 '← Back' after the item list failed to load asks for it again", as
   await again.check.leavePapers();
   expect(loads).toBeGreaterThan(before);
   expect(again.state().items).not.toBeNull();
+});
+
+test("S70.2 '← Back' from the request for a bill that cannot be checked is the first look", async () => {
+  const opened = await onTheResult();
+  checkable.value = false;
+  await opened.check.openPaper("item");
+  expect(opened.check.hasPapers()).toBe(false);
+  await opened.check.leaveLetter();
+  expect(opened.state().screen).toBe("first_look");
+  checkable.value = true;
 });

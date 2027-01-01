@@ -63,6 +63,15 @@ test("S66.1 S66.2 S72.5 S75.1 S75.3 the four papers are made on the phone, and n
   await toChoose(page);
   // Nothing is chosen in advance.
   await expect(page.getByText(sayPapers.willAsk(0))).toBeVisible();
+  // Each button is described by its own point.
+  const described = await page
+    .getByRole("button", { name: checkScreen.willAsk })
+    .first()
+    .evaluate((button) => {
+      const id = button.getAttribute("aria-describedby")!;
+      return document.getElementById(id)?.textContent ?? "";
+    });
+  expect(described).not.toBe("");
   await expect(page.locator("[aria-pressed=true]")).toHaveCount(0);
   await expect(page.getByText(wording.progress.ask)).toBeVisible();
   await checkScreenOf(page);
@@ -238,4 +247,23 @@ test("S72.4 a PDF that cannot be made says so, and can be tried again", async ({
   // The browser writes the failed answers in its console. Those are the ones that the test asked for.
   expect(watch.errors.every((error) => error.includes("500"))).toBe(true);
   watch.errors.length = 0;
+});
+
+test("S74.3 the idle warning offers the papers also on Start", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await toPapers(page);
+  // The family goes to Start, where the check is still open.
+  await page.goto("/");
+  await expect(page.getByText(wording.start.begin)).toBeVisible();
+  // The check comes back a moment after the page. The clock is moved only then.
+  await page.waitForFunction(
+    () => !!window.testTools?.check.getState().reading,
+  );
+  await page.clock.fastForward("25:10");
+  const warning = page.getByRole("dialog", { name: wording.idle.heading });
+  await warning.getByRole("button", { name: leaving.go }).click();
+  await expect(heading(page)).toHaveText(papers.heading);
+  await expect(page).toHaveURL(/\/check$/);
 });

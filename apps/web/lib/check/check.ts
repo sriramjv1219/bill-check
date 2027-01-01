@@ -1,4 +1,6 @@
 import {
+  isCounted,
+  canCheck,
   statusOf,
   afterRemoving,
   withPlace,
@@ -582,6 +584,18 @@ export function createCheck(vault: Vault, browser: Browser) {
     set({ items });
   };
 
+  /** The screen that a letter was opened from, and that is behind all papers of this bill. */
+  const behindLetter = (view: ReadingView, items: Items | null) => {
+    if (!isAnyRead(view)) return "nothing_read" as const;
+    if (items && pageRules!.openQuestion(view.bill, view.pages, items))
+      return "page_question" as const;
+    // F6 Q8: a bill that cannot be checked has only the request, which its first look offers.
+    const counted = view.pages.filter((page, i) =>
+      isCounted(view.bill, page, i + 1),
+    );
+    return canCheck(counted) ? ("papers" as const) : ("first_look" as const);
+  };
+
   /** Has the doubtful parts looked at once more, while the family sees the first look. */
   const lookAgain = async () => {
     const mine = visit;
@@ -1120,24 +1134,37 @@ export function createCheck(vault: Vault, browser: Browser) {
     async leaveLetter() {
       const { reading: view, items, answers } = state;
       if (saving || left || !view) return;
-      const screen: SavedScreen = !isAnyRead(view)
-        ? "nothing_read"
-        : items && pageRules!.openQuestion(view.bill, view.pages, items)
-          ? "page_question"
-          : "papers";
-      await saveAndOpen(screen, answers, vault.save, "failed");
+      await saveAndOpen(
+        behindLetter(view, items),
+        answers,
+        vault.save,
+        "failed",
+      );
     },
 
     /** F6: "← Back" from the papers to the result. */
     async leavePapers() {
       if (saving || left) return;
-      await saveAndOpen("first_look", state.answers, vault.save, "failed");
+      // A question about the pages that is still open is asked again, also if the papers were reached meanwhile.
+      const { reading: view, items } = state;
+      const asks = !!view && behindLetter(view, items) === "page_question";
+      await saveAndOpen(
+        asks ? "page_question" : "first_look",
+        state.answers,
+        vault.save,
+        "failed",
+      );
       // The item list did not load after a reload. The result needs it, so it is asked for again.
       if (!state.items) await readAfter(() => {});
     },
 
+    /** Whether the bill check has been reached, so that there are papers to go to. */
+    hasPapers: () =>
+      !!state.reading && behindLetter(state.reading, state.items) === "papers",
+
     /** F6 S74.3: from the idle warning, which can be on any page. */
     async goToPapers() {
+      if (!this.hasPapers()) return;
       await this.openPaper("papers");
       if (state.screen === "papers" && path() !== "/check") go("/check");
     },

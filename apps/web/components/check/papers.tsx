@@ -76,7 +76,10 @@ export function Papers({
       }
     >
       <Problems />
-      <p className="rounded-lg bg-muted p-3">{words.next[input.moment]}</p>
+      {/* F6 Q12: assumed. With no point, there is no question to send or show. */}
+      {!!input.result?.findings.length && (
+        <p className="rounded-lg bg-muted p-3">{words.next[input.moment]}</p>
+      )}
       {failed && <p role="alert">{paperWords.pdf.failed}</p>}
       <ul className="grid gap-3">
         {kinds.map((kind) => (

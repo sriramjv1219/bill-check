@@ -288,6 +288,12 @@ describe("a summary bill", () => {
     expect(shown).toContain(paperWords.letter.request);
     await opened.check.openPaper("item");
     expect(opened.state().screen).toBe("item");
+    // S74.3: the question is still open, so there are no papers to go to, and no way round the question.
+    expect(opened.check.hasPapers()).toBe(false);
+    await opened.check.goToPapers();
+    await opened.check.leavePapers();
+    expect(opened.state().screen).toBe("page_question");
+    await opened.check.openPaper("item");
     await opened.check.leaveLetter();
     expect(opened.state().screen).toBe("page_question");
     await opened.check.answerPages({ ask: "summary_bill" });

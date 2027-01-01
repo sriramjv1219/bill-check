@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import {
   checkScreen,
   markKeys,
@@ -23,6 +24,8 @@ const words = paperWords.choose;
 
 /** F6 S66: every point with "Will ask" and "Not pursuing". Nothing is chosen in advance. */
 export function ChoosePoints({ input }: { input: PaperInput }) {
+  // A key of a point has a space, which an id must not have.
+  const id = useId();
   const { findings = [], checkBill } = input.result ?? {};
   return (
     <Screen
@@ -42,7 +45,7 @@ export function ChoosePoints({ input }: { input: PaperInput }) {
       <Problems />
       <p>{words.text}</p>
       <ul className="grid gap-3">
-        {findings.map((finding) => {
+        {findings.map((finding, i) => {
           const mark = markOf(input.marks, finding);
           const choice = (value: Mark, label: string) => (
             <Button
@@ -51,7 +54,7 @@ export function ChoosePoints({ input }: { input: PaperInput }) {
               // No fade: halfway through it the words are too faint to read.
               className="border-input transition-none"
               aria-pressed={mark === value}
-              aria-describedby={`point-${finding.key}`}
+              aria-describedby={`${id}-${i}`}
               // A second tap takes the mark away.
               onClick={() =>
                 void check.mark(
@@ -67,7 +70,7 @@ export function ChoosePoints({ input }: { input: PaperInput }) {
           return (
             <li key={finding.key} className="grid gap-2 rounded-lg border p-4">
               <Tags finding={finding} />
-              <div id={`point-${finding.key}`} className="grid gap-1">
+              <div id={`${id}-${i}`} className="grid gap-1">
                 <Row strong label={titleOf(finding, checkBill!)}>
                   {finding.atStakePaise !== 0 && rupees(finding.atStakePaise)}
                 </Row>

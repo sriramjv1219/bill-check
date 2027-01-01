@@ -367,3 +367,17 @@ describe("findings of the review of stage 3", () => {
     expect(text).not.toContain(paperWords.summary.none);
   });
 });
+
+describe("found by the review of the whole branch", () => {
+  test("S68.1 points beyond the five are said to be in the full report", () => {
+    expect(words(toSummary(samples.manyFindings))).toContain(
+      paperWords.summary.more,
+    );
+  });
+
+  test("F6 Q12 with no point, no next step points to questions", () => {
+    const report = words(toReport(samples.noFindings));
+    for (const next of Object.values(paperWords.papers.next))
+      expect(report).not.toContain(next);
+  });
+});

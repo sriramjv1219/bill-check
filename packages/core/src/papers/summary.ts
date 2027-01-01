@@ -76,7 +76,11 @@ export function toSummary(input: PaperInput, fit: Fit = {}): Paper {
         }
       : { is: "text", text: words.none },
   ];
-  if (shown.length < all.length) blocks.push({ is: "text", text: words.more });
+  const asked = (input.result?.findings ?? []).filter(
+    (finding) => markOf(input.marks, finding) !== "not_pursuing",
+  );
+  if (shown.length < asked.length)
+    blocks.push({ is: "text", text: words.more });
   blocks.push({ is: "rule" }, { is: "text", text: words.closing });
   return { kind: "summary", blocks };
 }

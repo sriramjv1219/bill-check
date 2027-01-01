@@ -30,6 +30,9 @@ function readByOf({ looksUsed }: BillRecord, pages: PageRecord[]): ReadBy {
   return looksUsed > 0 ? "rows" : "phone";
 }
 
+const sure = (read: { value: string; clear: boolean } | null | undefined) =>
+  read?.clear ? read.value : null;
+
 /**
  * What the papers are made from: the bill as the screens show it, with the family's corrections. Only points that hold
  * are taken. Those that could still change stay out of every paper (F6 S73.2).
@@ -52,10 +55,11 @@ export function toPaperInput(
   });
   const after = judged?.seen ? afterLooks(record, pages, judged) : null;
   return {
-    hospital: bill.hospital?.value ?? null,
-    admitted: bill.admitted?.value ?? null,
-    discharged: bill.discharged?.value ?? null,
-    nights: bill.nights,
+    // F6 Q11: assumed. A paper leaves a line blank rather than state what we are not sure that we read.
+    hospital: sure(bill.hospital),
+    admitted: sure(bill.admitted),
+    discharged: sure(bill.discharged),
+    nights: sure(bill.admitted) && sure(bill.discharged) ? bill.nights : null,
     moment,
     result: judged && {
       bill,

@@ -112,6 +112,8 @@ export function Letter({
       </label>
       <textarea
         id={id}
+        // Some browsers send typed words to their maker to check the spelling.
+        spellCheck={false}
         className="min-h-96 w-full rounded-lg border border-input p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-solid"
         value={text}
         onChange={({ target }) =>

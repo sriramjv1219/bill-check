@@ -37,7 +37,8 @@ function notReadOf({ result, unread, kept }: PaperInput): string[] {
     ...unread.map(({ page, why: reason }) => why[reason](page)),
     ...(missing ? [words.missing] : []),
     ...(result && !result.bill.total
-      ? [unread.length ? words.totalPageNotRead : words.totalNotRead]
+      ? // F6 Q13: assumed. Said as the bill check says it, also where nobody knows which page had the total.
+        [unread.length ? words.totalPageNotRead : words.totalNotRead]
       : []),
     ...kept.map(say.pageKept),
   ];
@@ -185,7 +186,12 @@ export function toReport(input: PaperInput): Paper {
   }
 
   part(5);
-  text(paperWords.papers.next[input.moment]);
+  // F6 Q12: assumed. The next steps speak of questions, and here there are none.
+  text(
+    result?.findings.length
+      ? paperWords.papers.next[input.moment]
+      : paperWords.summary.none,
+  );
 
   part(6);
   text(
