@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, type ComponentType } from "react";
+import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
+import { Button } from "@/components/ui/button";
 import {
   laterScreens,
   loadLaterScreens,
@@ -18,23 +20,39 @@ function later<Props extends object>(
 ) {
   return function Later(props: Props) {
     const [screens, setScreens] = useState(laterScreens);
+    // A file that did not load without a signal is asked for again, when the family asks and when the signal is back.
+    const [tries, setTries] = useState(0);
+    const [failed, setFailed] = useState(false);
     useEffect(() => {
       if (screens) return;
       let isShown = true;
+      const again = () => setTries((count) => count + 1);
+      addEventListener("online", again);
       loadLaterScreens().then(
         (found) => isShown && setScreens(found),
         // If our site can be reached, the file is gone: a newer version was published.
         async () => {
           if (await siteAnswers()) check.appUpdated();
+          if (isShown) setFailed(true);
         },
       );
       return () => {
         isShown = false;
+        removeEventListener("online", again);
       };
-    }, [screens]);
+    }, [screens, tries]);
     if (!screens)
       return (
-        <Screen>
+        <Screen
+          heading={failed ? wording.failed.heading : undefined}
+          actions={
+            failed && (
+              <Button size="touch" onClick={() => setTries(tries + 1)}>
+                {wording.reading.signal.again}
+              </Button>
+            )
+          }
+        >
           <Problems />
         </Screen>
       );

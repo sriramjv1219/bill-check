@@ -1132,6 +1132,14 @@ export function createCheck(vault: Vault, browser: Browser) {
     async leavePapers() {
       if (saving || left) return;
       await saveAndOpen("first_look", state.answers, vault.save, "failed");
+      // The item list did not load after a reload. The result needs it, so it is asked for again.
+      if (!state.items) await readAfter(() => {});
+    },
+
+    /** F6 S74.3: from the idle warning, which can be on any page. */
+    async goToPapers() {
+      await this.openPaper("papers");
+      if (state.screen === "papers" && path() !== "/check") go("/check");
     },
 
     /**

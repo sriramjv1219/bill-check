@@ -66,3 +66,31 @@ test("S70.2 S70.3 when nothing could be read, with blank lines", async ({
   await expect(heading(page)).toHaveText(wording.nothingRead.heading);
   takeSent(watch, baseURL!);
 });
+
+test("S75.2 a screen whose file does not load without a signal says so, and can be tried again", async ({
+  page,
+  watch,
+}) => {
+  let offline = true;
+  // The file with the screens that come later, and the small file that says whether our site can be reached.
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    if (!offline) return route.continue();
+    const response = await route.fetch();
+    const isLater = (await response.text()).includes(papers.heading);
+    return isLater ? route.abort() : route.fulfill({ response });
+  });
+  await page.route("**/icon.svg", (route) =>
+    offline ? route.abort() : route.continue(),
+  );
+  await readBill(page, [billFile("summary.pdf")]);
+  await button(page, letter.request).click();
+  await expect(heading(page)).toHaveText(wording.failed.heading, {
+    timeout: 15_000,
+  });
+  offline = false;
+  await button(page, wording.reading.signal.again).click();
+  await expect(heading(page)).toHaveText(names.item);
+  // The browser writes the aborted files in its console. Those are the ones that the test asked for.
+  expect(watch.errors.every((error) => error.includes("Failed"))).toBe(true);
+  watch.errors.length = 0;
+});

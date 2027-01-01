@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { items } from "@bill-check/core/items";
+import { expect, test, vi } from "vitest";
 import { readingCheck, wholePhoto } from "./made-up-check";
 
 // F6: what is saved from the screens of the papers.
@@ -32,4 +33,43 @@ test("S71.2 a save that failed is said, and the message goes once one works", as
   opened.store.update = update;
   await opened.check.saveLetter("query", own);
   expect(opened.state().problem).toBeNull();
+});
+
+test("S74.3 'Go to my papers' on another page goes to the check", async () => {
+  const opened = await onTheResult();
+  opened.where.path = "/";
+  await opened.check.goToPapers();
+  expect(opened.state().screen).toBe("papers");
+  expect(opened.where.gone).toEqual(["/check"]);
+  opened.where.path = "/check";
+  await opened.check.goToPapers();
+  expect(opened.where.gone).toEqual(["/check"]);
+});
+
+test("S75.3 '← Back' after the item list failed to load asks for it again", async () => {
+  let fails = false;
+  let loads = 0;
+  const opened = await readingCheck(
+    [wholePhoto("sheet1.jpg")],
+    {},
+    async () => {
+      loads++;
+      if (fails) throw new Error("no signal");
+      return items;
+    },
+  );
+  await opened.check.read();
+  await opened.check.openPaper("papers");
+  opened.check.close();
+  fails = true;
+  const again = opened.openTab();
+  await again.check.start();
+  await vi.waitFor(() =>
+    expect(again.state().problem).toEqual({ field: "failed" }),
+  );
+  fails = false;
+  const before = loads;
+  await again.check.leavePapers();
+  expect(loads).toBeGreaterThan(before);
+  expect(again.state().items).not.toBeNull();
 });

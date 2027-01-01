@@ -38,7 +38,7 @@ export function StillThere() {
           className="border-input"
           onClick={() => {
             check.keepGoing();
-            void check.openPaper("papers");
+            void check.goToPapers();
           }}
         >
           {paperLinks.goToPapers}
