@@ -1,3 +1,4 @@
+export { paperWords, sayPapers } from "../wording/papers";
 export * from "./types";
 export * from "./points";
 export * from "./letters";

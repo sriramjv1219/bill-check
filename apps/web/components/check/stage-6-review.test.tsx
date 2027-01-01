@@ -33,6 +33,8 @@ import { CheckScreens } from "./screens";
 // What the review of Stage 6 of F5 found on the screens. Each of these showed something else before.
 
 let state: State = opening;
+// Loaded later in the app (F6 S75.2). Here they are there at once.
+vi.mock("./later", () => import("./later-screens"));
 vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
 afterEach(() => void (state = opening));
 

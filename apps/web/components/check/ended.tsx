@@ -3,7 +3,7 @@
 import { wording } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
-import { Finished } from "./finished";
+import { Finished } from "./later";
 import { useCheck } from "./use-check";
 
 export function Ended() {

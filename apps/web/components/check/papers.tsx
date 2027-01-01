@@ -2,17 +2,21 @@
 
 import { useState } from "react";
 import {
-  letterBasis,
-  paperWords,
-  sayPapers,
-  willAsk,
   type OwnLetter,
   type PaperInput,
   type PaperKind,
 } from "@bill-check/core";
+
+import {
+  letterBasis,
+  willAsk,
+  paperWords,
+  sayPapers,
+} from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { loadMaker } from "@/lib/papers/load";
+import { paperOf } from "@/lib/papers/paper-of";
 import { Problems } from "./problems";
 import { useDownload } from "./use-download";
 import { check } from "./use-check";
@@ -27,7 +31,7 @@ export function Papers({
   input: PaperInput;
   letters?: Partial<Record<"query" | "item", OwnLetter>>;
 }) {
-  const { download, failed } = useDownload(input);
+  const { download, failed, busy } = useDownload(input);
   const [waiting, setWaiting] = useState(false);
   const about: Record<PaperKind, string> = {
     ...words.about,
@@ -48,7 +52,10 @@ export function Papers({
     setWaiting(true);
     try {
       const maker = await loadMaker().catch(() => null);
-      const text = own?.text ?? JSON.stringify(input);
+      // Only what this paper prints, which is what its own screen says a word about.
+      const text = JSON.stringify(paperOf(kind, input, own?.text));
+      // A slow load: the family may have gone on meanwhile.
+      if (check.getState().screen !== "papers") return;
       if (maker && !maker.canDraw(text)) return await check.openPaper(kind);
       await download(kind, own?.text);
     } finally {
@@ -60,7 +67,7 @@ export function Papers({
     <Screen
       heading={words.heading}
       selectOnLoad
-      step={3}
+      step={4}
       onBack={() => void check.leavePapers()}
       actions={
         <Button size="touch" onClick={() => void check.openPaper("leaving")}>
@@ -92,7 +99,7 @@ export function Papers({
                 size="touch"
                 variant="outline"
                 className="border-input"
-                disabled={waiting}
+                disabled={waiting || busy}
                 onClick={() => void get(kind)}
               >
                 {words.download}

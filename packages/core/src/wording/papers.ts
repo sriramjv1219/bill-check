@@ -2,15 +2,16 @@
 // are. The rest are drafts: see Q1 in docs/features/F6-open-questions.md.
 
 import type { Moment } from "./moments";
+import { paperLinks } from "./paper-links";
 
 const some = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export const paperWords = {
   choose: {
-    open: "Choose what to ask",
+    open: paperLinks.choose,
     heading: "What would you like to ask about?",
     text: 'Only the points you mark "Will ask" go into the query letter. It is your choice.',
-    done: "See the report and letters",
+    done: paperLinks.papers,
   },
   papers: {
     heading: "Your papers for the hospital",
@@ -57,7 +58,7 @@ export const paperWords = {
       heading: "No questions chosen yet",
       text: 'Mark at least one point "Will ask" to create this letter.',
     },
-    request: "See the request letter",
+    request: paperLinks.request,
     summaryBill: "We have a short letter you can use to ask for one.",
   },
   text: {
@@ -124,7 +125,7 @@ export const paperWords = {
     downloaded: "You have downloaded at least one paper.",
     nothing: "You have not downloaded anything",
     erased: "The bill and papers are erased when you finish.",
-    go: "Go to my papers",
+    go: paperLinks.goToPapers,
     finish: "Finish and erase the bill",
   },
   finished: {

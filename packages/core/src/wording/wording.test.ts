@@ -524,6 +524,8 @@ test("S5.1 S5.2 S5.3 S5.4 S8.1 progress, the Menu and its boxes have exactly the
     before: "Step 1 of 5: Before you start",
     upload: "Step 2 of 5: Add the bill",
     check: "Step 3 of 5: Check",
+    ask: "Step 4 of 5: Ask",
+    finish: "Step 5 of 5: Finish",
   });
   expect([wording.close, wording.back]).toEqual(["Close", "Back"]);
   expect(wording.menu).toEqual({

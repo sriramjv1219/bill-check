@@ -1,6 +1,8 @@
 "use client";
 
-import { paperWords, type PaperInput } from "@bill-check/core";
+import { paperWords } from "@bill-check/core/papers";
+import { type PaperInput } from "@bill-check/core";
+
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { paperOf } from "@/lib/papers/paper-of";
@@ -18,16 +20,20 @@ export function PaperView({
   kind: "summary" | "report";
   input: PaperInput;
 }) {
-  const { download, failed } = useDownload(input);
+  const { download, failed, busy } = useDownload(input);
   const back = () => void check.openPaper("papers");
   return (
     <Screen
       heading={paperWords.names[kind]}
       selectOnLoad
-      step={3}
+      step={4}
       onBack={back}
       actions={
-        <Button size="touch" onClick={() => void download(kind)}>
+        <Button
+          size="touch"
+          disabled={busy}
+          onClick={() => void download(kind)}
+        >
           {paperWords.papers.download}
         </Button>
       }

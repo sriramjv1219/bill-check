@@ -11,7 +11,8 @@ import { Leaving } from "./leaving";
 import { Letter } from "./letter";
 import { PaperView } from "./paper-view";
 import { Papers } from "./papers";
-import { useCheck } from "./use-check";
+import { Problems } from "./problems";
+import { check, useCheck } from "./use-check";
 
 /** F6: the screens from "Choose what to ask" to "Before you go". */
 export function PaperScreens({
@@ -26,11 +27,24 @@ export function PaperScreens({
 }) {
   const { answers } = useCheck();
   const moment = answers.moment!;
-  const input = useMemo(
-    () => items && toPaperInput(bill, pages, items, moment),
-    [bill, pages, items, moment],
+  // Typing in a letter changes the saved record, and nothing of the bill. The checks are not run again for that.
+  const checked = JSON.stringify({
+    ...bill,
+    letters: undefined,
+    downloaded: undefined,
+  });
+  const made = useMemo(
+    () => items && toPaperInput(JSON.parse(checked), pages, items, moment),
+    [checked, pages, items, moment],
   );
-  if (!input) return <Screen />;
+  const input = made && { ...made, marks: bill.marks ?? {} };
+  // Without the item list nothing can be shown, and what went wrong has to be said.
+  if (!input)
+    return (
+      <Screen onBack={() => void check.leavePapers()}>
+        <Problems />
+      </Screen>
+    );
   switch (screen) {
     case "choose":
       return <ChoosePoints input={input} />;

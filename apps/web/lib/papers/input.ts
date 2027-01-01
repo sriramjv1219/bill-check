@@ -68,6 +68,7 @@ export function toPaperInput(
     unread,
     kept: pages.flatMap(({ keptAnyway }, i) => (keptAnyway ? [i + 1] : [])),
     readBy: readByOf(record, pages),
+    itemsVersion: items.version,
     looks: after?.failed ? "failed" : after?.open ? "open" : null,
   };
 }

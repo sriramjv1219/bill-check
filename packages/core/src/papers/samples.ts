@@ -117,6 +117,7 @@ function sample(
     marks: {},
     readBy: "phone",
     looks: null,
+    itemsVersion: 1,
     ...changes,
   };
 }
@@ -148,6 +149,7 @@ const nothing: PaperInput = {
   kept: [],
   readBy: "phone",
   looks: null,
+  itemsVersion: 1,
 };
 
 export const samples = {

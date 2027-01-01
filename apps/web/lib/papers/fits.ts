@@ -1,4 +1,4 @@
-import { paperLimits, type Fit } from "@bill-check/core";
+import { paperLimits, type Fit } from "@bill-check/core/papers";
 
 /**
  * F6 S68.3, Q3: assumed. What is tried, in this order, until the summary fits one page: long names are shortened, then the

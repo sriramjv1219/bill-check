@@ -680,6 +680,9 @@ export function createCheck(vault: Vault, browser: Browser) {
     lastPassword = null;
   };
 
+  // The message of a save of this kind that failed. It goes once one works.
+  let unsaved: State["problem"] = null;
+
   /** Changes something that no reading depends on, and shows it before it is saved. */
   const keepQuietly = async (
     changes: Partial<BillRecord>,
@@ -692,15 +695,15 @@ export function createCheck(vault: Vault, browser: Browser) {
     set({ reading: { ...view, bill } });
     try {
       await keep(toSave({ screen: screen as SavedScreen, answers, bill }));
+      if (mine === visit && unsaved && state.problem === unsaved)
+        set({ problem: null });
     } catch (error) {
       if (mine !== visit || left) return;
       if (error instanceof Gone) return await reportGone();
-      set({ problem: { field: "failed" } });
+      unsaved = { field: "failed" };
+      set({ problem: unsaved });
     }
   };
-
-  // The message of a save of this kind that failed. It goes once one works.
-  let unsaved: State["problem"] = null;
 
   /** Changes what the family set on the result, while it is open and nothing is being read. */
   const keepOnResult = async (
@@ -1125,7 +1128,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       await saveAndOpen(screen, answers, vault.save, "failed");
     },
 
-    /** F6 S69.4: "← Back" from the papers to the result. */
+    /** F6: "← Back" from the papers to the result. */
     async leavePapers() {
       if (saving || left) return;
       await saveAndOpen("first_look", state.answers, vault.save, "failed");
@@ -1147,8 +1150,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     /** F6 S74.1: a paper was downloaded. */
     async noteDownload() {
       const { reading: view, screen, answers } = state;
-      if (left || !view || view.bill.downloaded || !isPaperScreen(screen))
-        return;
+      // Also if the family has gone back meanwhile: the file is saved.
+      if (left || !view || view.bill.downloaded) return;
       await keepQuietly({ downloaded: true }, view, screen, answers);
     },
 

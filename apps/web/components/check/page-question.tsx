@@ -10,7 +10,7 @@ import {
   type OneBill,
   type PageQuestion as Question,
   type Place,
-  paperWords,
+  paperLinks,
 } from "@bill-check/core";
 import { openQuestion, pageProblems, sayPages } from "@bill-check/core/pages";
 import type { ReactNode } from "react";
@@ -360,7 +360,7 @@ export function PageQuestion({
             className="border-input"
             onClick={() => void check.openPaper("item")}
           >
-            {paperWords.letter.request}
+            {paperLinks.request}
           </Button>
         </Frame>
       );

@@ -2,7 +2,6 @@ import type { Category } from "../categories";
 import { amountInQuestion } from "../checks/run";
 import type { CheckId } from "../checks/types";
 import { rulesFile } from "../checks/rules";
-import catalogue from "../data/catalogue.json" with { type: "json" };
 import { day, rupees } from "../show";
 import { say } from "../wording";
 import { checkScreen } from "../wording/check";
@@ -191,7 +190,7 @@ export function toReport(input: PaperInput): Paper {
   part(6);
   text(
     [
-      sayPapers.versions(rulesFile.version, catalogue.version),
+      sayPapers.versions(rulesFile.version, input.itemsVersion),
       words.readBy[input.readBy],
       words.made,
     ].join(" "),

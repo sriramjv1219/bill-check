@@ -32,8 +32,11 @@ function save(bytes: Uint8Array<ArrayBuffer>, name: string) {
 /** Makes a paper as a PDF on the phone and saves it. "failed" until the next try. */
 export function useDownload(input: PaperInput) {
   const [failed, setFailed] = useState(false);
+  // A second tap on a slow phone would save the same paper twice.
+  const [busy, setBusy] = useState(false);
   const download = async (kind: PaperKind, own?: string) => {
     setFailed(false);
+    setBusy(true);
     try {
       const maker = await loadMaker();
       const bytes =
@@ -45,7 +48,9 @@ export function useDownload(input: PaperInput) {
     } catch (error) {
       if (error instanceof Updated) check.appUpdated();
       else setFailed(true);
+    } finally {
+      setBusy(false);
     }
   };
-  return { download, failed };
+  return { download, failed, busy };
 }

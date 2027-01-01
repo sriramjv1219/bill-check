@@ -1,12 +1,10 @@
+import { type Paper, type PaperInput, type PaperKind } from "@bill-check/core";
 import {
   toItemRequest,
   toQueryLetter,
   toReport,
   toSummary,
-  type Paper,
-  type PaperInput,
-  type PaperKind,
-} from "@bill-check/core";
+} from "@bill-check/core/papers";
 
 /** One of the four papers. "own" is a letter in the family's own words. */
 export function paperOf(

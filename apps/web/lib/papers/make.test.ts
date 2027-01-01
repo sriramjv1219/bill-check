@@ -1,8 +1,10 @@
+import { paperWords } from "@bill-check/core/papers";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { paperWords, type PaperInput, type PaperKind } from "@bill-check/core";
+import { type PaperInput, type PaperKind } from "@bill-check/core";
+
 import { samples } from "../../../../packages/core/src/papers/samples";
 import { createMaker } from "./make";
 import { paperOf } from "./paper-of";

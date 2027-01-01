@@ -1,4 +1,4 @@
-import { paperWords } from "@bill-check/core";
+import { paperWords } from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { paperWords, wording } from "@bill-check/core";
+import { wording, paperLinks } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Term } from "@/components/term";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export function NothingRead() {
             className="border-input"
             onClick={() => void check.openPaper("item")}
           >
-            {paperWords.letter.request}
+            {paperLinks.request}
           </Button>
         </>
       }

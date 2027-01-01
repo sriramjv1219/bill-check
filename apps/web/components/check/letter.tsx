@@ -1,17 +1,17 @@
 "use client";
 
 import { useId } from "react";
+import { type OwnLetter, type PaperInput } from "@bill-check/core";
+
 import {
   accusingWord,
   letterBasis,
   letterText,
-  paperWords,
-  sayPapers,
   willAsk,
   type LetterKind,
-  type OwnLetter,
-  type PaperInput,
-} from "@bill-check/core";
+  paperWords,
+  sayPapers,
+} from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Info } from "./info";
@@ -33,7 +33,7 @@ export function Letter({
   own: OwnLetter | undefined;
 }) {
   const id = useId();
-  const { download, failed } = useDownload(input);
+  const { download, failed, busy } = useDownload(input);
   const back = () => void check.leaveLetter();
   const name = paperWords.names[kind];
   // S69.2, Q9: without a question there is no query letter, also if they had changed one. Their words are kept.
@@ -43,7 +43,7 @@ export function Letter({
       <Screen
         heading={words.none.heading}
         selectOnLoad
-        step={3}
+        step={4}
         onBack={back}
         actions={
           <Button
@@ -69,10 +69,14 @@ export function Letter({
     <Screen
       heading={name}
       selectOnLoad
-      step={3}
+      step={4}
       onBack={back}
       actions={
-        <Button size="touch" onClick={() => void download(kind, own?.text)}>
+        <Button
+          size="touch"
+          disabled={busy}
+          onClick={() => void download(kind, own?.text)}
+        >
           {paperWords.papers.download}
         </Button>
       }

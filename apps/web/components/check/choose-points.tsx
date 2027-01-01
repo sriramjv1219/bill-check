@@ -3,16 +3,15 @@
 import {
   checkScreen,
   markKeys,
-  paperWords,
   rupees,
-  sayPapers,
   markOf,
   sentencesOf,
   titleOf,
-  willAsk,
   type Mark,
   type PaperInput,
 } from "@bill-check/core";
+
+import { willAsk, paperWords, sayPapers } from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Tags } from "./finding";
@@ -29,7 +28,7 @@ export function ChoosePoints({ input }: { input: PaperInput }) {
     <Screen
       heading={words.heading}
       selectOnLoad
-      step={3}
+      step={4}
       onBack={() => void check.leavePapers()}
       actions={
         <>

@@ -70,7 +70,7 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 **Other option:** a report with lines and no checks.
 
-**To change:** `apps/web/components/check/first-look.tsx` and its S70 screen test. Small.
+**To change:** `apps/web/components/check/first-look.tsx` and the test "S70.2 a bill that no check can run on" in `bill-check.test.tsx`. Small.
 
 **Status:** assumed, waiting for the founder.
 
@@ -101,6 +101,20 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 **To change:** `apps/web/lib/papers/make.ts` and `apps/web/scripts/copy-papers.mjs`. Medium.
 
 **Status:** assumed, waiting for the founder.
+
+## Q10. The PDF library has code we do not use, which the security tests caught
+
+**Question.** The PDF library (jsPDF) can also open a PDF in a new browser window. For that it carries the name of the pdf.js viewer and the address of a script on another website. The test "S34.6 the viewer and the script sandbox of pdf.js are not on the site" failed because of it. What should happen?
+
+- **Built:** a small step in the build takes this code out of the library before it goes into the site (`apps/web/scripts/strip-jspdf.cjs`). We only make files, so nothing is lost. The build stops if a new version of the library is written differently.
+- Another option: let the test allow the name. The test would then be weaker, so I did not.
+- Another option: another PDF library. That is a new choice of package.
+
+**A family would see:** no difference with any option.
+
+**To change:** `strip-jspdf.cjs` and one rule in `next.config.ts`. Small.
+
+Status: assumed, waiting for the founder.
 
 ## Q1. Are the new sentences right?
 

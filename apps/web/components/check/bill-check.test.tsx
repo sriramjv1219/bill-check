@@ -19,6 +19,7 @@ import {
   type ReadPage,
   type ReadRow,
   markKeys,
+  paperLinks,
 } from "@bill-check/core";
 import { items } from "@bill-check/core/items";
 import { opening, type State } from "@/lib/check/check";
@@ -28,6 +29,8 @@ import { notCheckedItems } from "./not-checked-list";
 import { CheckScreens } from "./screens";
 
 let state: State = opening;
+// Loaded later in the app (F6 S75.2). Here they are there at once.
+vi.mock("./later", () => import("./later-screens"));
 vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
 
 const row = (serial: number, more: Partial<ReadRow> = {}): ReadRow => ({
@@ -280,6 +283,16 @@ test("S41.3 a repeat of three rows names only the third as another", () => {
   const same = { text: "Item" };
   const shown = show(pdfPage([row(1, same), row(2, same), row(3, same)]));
   expect(shown).toContain(sayCheck.same(1, "Page 1, row 3"));
+});
+
+test("S70.2 a bill that no check can run on still offers the request letter", () => {
+  const unread = {
+    ...pdfPage(wrong(2)),
+    handledAs: "photo" as const,
+    results: { P1: { ok: false, why: "no_columns" as const } },
+  };
+  expect(show([pdfPage(wrong(1)), unread])).toContain(paperLinks.request);
+  expect(show(pdfPage(wrong(1)))).not.toContain(paperLinks.request);
 });
 
 test("S42.1 Q22 no amount in question is shown where the points are about totals only", () => {

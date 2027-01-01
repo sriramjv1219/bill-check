@@ -1,6 +1,6 @@
 "use client";
 
-import { paperWords } from "@bill-check/core";
+import { paperWords } from "@bill-check/core/papers";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Info } from "./info";
@@ -15,7 +15,7 @@ export function Leaving({ downloaded }: { downloaded: boolean }) {
     <Screen
       heading={words.heading}
       selectOnLoad
-      step={3}
+      step={5}
       onBack={() => void check.openPaper("papers")}
       actions={
         <Button size="touch" onClick={() => void check.finish()}>

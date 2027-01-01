@@ -1,13 +1,8 @@
 // F6 S72: the PDF of a paper, made on the phone. The one renderer for all four. It is loaded only when needed.
 
 import { jsPDF } from "jspdf";
-import {
-  toSummary,
-  type Block,
-  type Fit,
-  type Paper,
-  type PaperInput,
-} from "@bill-check/core";
+import { type Block, type Paper, type PaperInput } from "@bill-check/core";
+import { toSummary, type Fit } from "@bill-check/core/papers";
 import { summaryFits } from "./fits";
 import { charactersOf } from "./glyphs";
 

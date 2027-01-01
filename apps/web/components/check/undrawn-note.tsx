@@ -1,7 +1,8 @@
 "use client";
 
+import { paperWords } from "@bill-check/core/papers";
 import { useEffect, useState } from "react";
-import { paperWords } from "@bill-check/core";
+
 import { loadMaker } from "@/lib/papers/load";
 import type { Maker } from "@/lib/papers/make";
 

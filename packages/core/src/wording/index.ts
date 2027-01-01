@@ -25,6 +25,8 @@ export const wording = {
     before: "Step 1 of 5: Before you start",
     upload: "Step 2 of 5: Add the bill",
     check: "Step 3 of 5: Check",
+    ask: "Step 4 of 5: Ask",
+    finish: "Step 5 of 5: Finish",
   },
   start: {
     heading: "Understand a hospital bill, one line at a time",

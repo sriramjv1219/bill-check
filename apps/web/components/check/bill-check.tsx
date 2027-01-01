@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import {
   amountInQuestion,
   checkScreen as words,
-  paperWords,
   restOf,
   rupees,
   sayCheck,
@@ -17,6 +16,7 @@ import {
   type Finding,
   type Mark,
   type Unconfirmed,
+  paperLinks,
 } from "@bill-check/core";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -137,7 +137,7 @@ export function BillCheck({
             void check.openPaper(findings.length ? "choose" : "papers")
           }
         >
-          {findings.length ? paperWords.choose.open : paperWords.choose.done}
+          {findings.length ? paperLinks.choose : paperLinks.papers}
         </Button>
       }
     >

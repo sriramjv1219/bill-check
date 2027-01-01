@@ -17,7 +17,7 @@ export function Screen({
   /** Left out only while the right screen is not known yet. */
   heading?: string;
   selectOnLoad?: boolean;
-  step?: 1 | 2 | 3;
+  step?: 1 | 2 | 3 | 4 | 5;
   onBack?: () => void;
   actions?: ReactNode;
   children?: ReactNode;

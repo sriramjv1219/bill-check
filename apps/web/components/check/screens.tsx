@@ -1,18 +1,17 @@
 "use client";
 
+import { FirstLook, PaperScreens } from "./later";
+import { NothingRead } from "./nothing-read";
+import { Password } from "./password";
+import { Unreadable } from "./unreadable";
 import { Screen } from "@/components/screen";
 import { hardPages } from "@/lib/check/reading";
 import { Consent } from "./consent";
 import { Declined } from "./declined";
 import { Ended } from "./ended";
-import { FirstLook } from "./first-look";
 import { Moment } from "./moment";
-import { NothingRead } from "./nothing-read";
-import { PaperScreens } from "./paper-screens";
 import { PageQuestion } from "./page-question-lazy";
-import { Password } from "./password";
 import { Reading } from "./reading";
-import { Unreadable } from "./unreadable";
 import { Upload } from "./upload";
 import { useCheck } from "./use-check";
 

@@ -1,3 +1,4 @@
+import { paperWords } from "@bill-check/core/papers";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
@@ -7,8 +8,8 @@ import {
   statusOf,
   toCheckBill,
   wording,
-  paperWords,
 } from "@bill-check/core";
+
 import { items } from "@bill-check/core/items";
 import { pageProblems, sayPages } from "@bill-check/core/pages";
 import { pageOf, type Cells } from "@bill-check/core/made-up-page";
@@ -29,6 +30,8 @@ import { CheckScreens } from "./screens";
 
 let state: State = opening;
 // The screens are loaded when they are first needed. Here they are there at once.
+// Loaded later in the app (F6 S75.2). Here they are there at once.
+vi.mock("./later", () => import("./later-screens"));
 vi.mock("./page-question-lazy", () => import("./page-question"));
 vi.mock("./use-check", () => ({ check: {}, useCheck: () => state }));
 afterEach(() => void (state = opening));

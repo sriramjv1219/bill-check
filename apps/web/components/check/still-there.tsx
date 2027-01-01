@@ -1,15 +1,25 @@
 "use client";
 
-import { wording } from "@bill-check/core";
+import { wording, paperLinks } from "@bill-check/core";
 import { DialogBox } from "@/components/dialog-box";
 import { Button } from "@/components/ui/button";
+import { isPaperScreen } from "@/lib/check/saved";
 import { check, useCheck } from "./use-check";
 
 const { heading, text, keep } = wording.idle;
 
 /** The warning before an unused check is erased. It can open on any page. */
 export function StillThere() {
-  const { warning } = useCheck();
+  const { warning, screen, reading } = useCheck();
+  // F6 S74.3: from the bill check onwards there are papers to save. Not from the first look, and not while reading.
+  const hasPapers =
+    !!reading &&
+    !reading.now &&
+    (isPaperScreen(screen)
+      ? screen !== "papers"
+      : screen === "first_look" &&
+        (!!reading.bill.firstLookLeft ||
+          reading.pages.every(({ handledAs }) => handledAs !== "photo")));
   return (
     <DialogBox
       open={warning}
@@ -21,6 +31,19 @@ export function StillThere() {
       <Button size="touch" onClick={check.keepGoing}>
         {keep}
       </Button>
+      {hasPapers && (
+        <Button
+          size="touch"
+          variant="outline"
+          className="border-input"
+          onClick={() => {
+            check.keepGoing();
+            void check.openPaper("papers");
+          }}
+        >
+          {paperLinks.goToPapers}
+        </Button>
+      )}
     </DialogBox>
   );
 }

@@ -1,12 +1,8 @@
+import { paperWords, sayPapers } from "@bill-check/core/papers";
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import {
-  checkScreen,
-  paperWords,
-  runChecks,
-  sayPapers,
-  wording,
-} from "@bill-check/core";
+import { checkScreen, runChecks, wording } from "@bill-check/core";
+
 import { holds, readBack } from "../lib/papers/read-back";
 import { billOfKey } from "../lib/test-tools/check-bills";
 import { answers } from "../lib/test-tools/bills";
@@ -60,7 +56,7 @@ async function checkScreenOf(page: Page) {
 
 const box = (page: Page) => page.getByRole("textbox", { name: letter.label });
 
-test("S66 S72 the four papers are made on the phone, and nothing is sent", async ({
+test("S66.1 S66.2 S72.5 S75.1 S75.3 the four papers are made on the phone, and nothing is sent", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -68,6 +64,7 @@ test("S66 S72 the four papers are made on the phone, and nothing is sent", async
   // Nothing is chosen in advance.
   await expect(page.getByText(sayPapers.willAsk(0))).toBeVisible();
   await expect(page.locator("[aria-pressed=true]")).toHaveCount(0);
+  await expect(page.getByText(wording.progress.ask)).toBeVisible();
   await checkScreenOf(page);
   await page.getByRole("button", { name: checkScreen.willAsk }).first().click();
   await button(page, choose.done).click();
@@ -95,7 +92,7 @@ test("S66 S72 the four papers are made on the phone, and nothing is sent", async
   }
 });
 
-test("S71 an edited letter survives a reload, and the family is told when the points change", async ({
+test("S66.3 S71.1 S71.3 S71.4 S73.1 an edited letter survives a reload, and the family is told when the points change", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -123,7 +120,7 @@ test("S71 an edited letter survives a reload, and the family is told when the po
   await expect(box(page)).not.toHaveValue(/My own words/);
 });
 
-test("S69.2 with no point chosen there is no query letter", async ({
+test("S69.2 S66.4 with no point chosen there is no query letter", async ({
   page,
 }) => {
   await toPapers(page, 0);
@@ -134,12 +131,13 @@ test("S69.2 with no point chosen there is no query letter", async ({
   await expect(heading(page)).toHaveText(choose.heading);
 });
 
-test("S74 before you go: the reminder, then the bill is erased", async ({
+test("S74.1 S74.2 before you go: the reminder, then the bill is erased", async ({
   page,
 }) => {
   await toPapers(page);
   await button(page, papers.finish).click();
   await expect(heading(page)).toHaveText(leaving.heading);
+  await expect(page.getByText(wording.progress.finish)).toBeVisible();
   await expect(page.getByText(leaving.nothing)).toBeVisible();
   await checkScreenOf(page);
   await button(page, leaving.go).click();
@@ -152,4 +150,92 @@ test("S74 before you go: the reminder, then the bill is erased", async ({
   await checkScreenOf(page);
   await page.reload();
   await expect(heading(page)).not.toHaveText(papers.heading);
+});
+
+test("S66.5 S66.3 the next step, and a mark that is the one of the point", async ({
+  page,
+}) => {
+  await toPapers(page);
+  await expect(page.getByText(papers.next.discharge)).toBeVisible();
+  await page.getByRole("button", { name: wording.back }).click();
+  await page.locator("li > button").first().click();
+  await expect(button(page, checkScreen.willAsk)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("S73.1 S73.4 a corrected hospital is in the papers, and the family is told", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await toPapers(page);
+  await open(page, names.item);
+  await box(page).fill("My own request.");
+  await page.getByRole("button", { name: wording.back }).click();
+  await page.getByRole("button", { name: wording.back }).click();
+  await button(page, wording.firstLook.change).click();
+  await expect(page.getByText(wording.stay.text)).toBeVisible();
+  await page.getByLabel(wording.stay.hospital).fill("Lakeside Test Clinic");
+  await button(page, wording.stay.save).click();
+  await button(page, choose.open).click();
+  // The mark stays.
+  await expect(page.getByText(sayPapers.willAsk(1))).toBeVisible();
+  await button(page, choose.done).click();
+  for (const name of [names.summary, names.query, names.report]) {
+    const made = await download(page, `${papers.download} ${name}`);
+    expect(holds(made.pages, "Lakeside Test Clinic"), name).toBe(true);
+  }
+  // S72.6: the changed letter is opened first, and no file is made from it unasked.
+  await button(page, `${papers.download} ${names.item}`).click();
+  await expect(page.getByText(letter.changed.item.heading)).toBeVisible();
+  await expect(box(page)).toHaveValue("My own request.");
+});
+
+test("S72.6 S72.3 letters that cannot be shown are said before the download", async ({
+  page,
+}) => {
+  await toPapers(page);
+  await open(page, names.query);
+  await box(page).fill("कृपया बताइए");
+  await expect(page.getByText(paperWords.pdf.characters)).toBeVisible();
+  await page.getByRole("button", { name: wording.back }).click();
+  await button(page, `${papers.download} ${names.query}`).click();
+  await expect(heading(page)).toHaveText(names.query);
+  await expect(page.getByText(paperWords.pdf.characters)).toBeVisible();
+  // A paper that does not print them is downloaded at once.
+  await page.getByRole("button", { name: wording.back }).click();
+  const made = await download(page, `${papers.download} ${names.item}`);
+  expect(made.name).toBe("itemised-bill-request.pdf");
+});
+
+test("S74.3 the idle warning offers the papers from the bill check onwards", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await toChoose(page);
+  await page.clock.fastForward("25:10");
+  const warning = page.getByRole("dialog", { name: wording.idle.heading });
+  await warning.getByRole("button", { name: leaving.go }).click();
+  await expect(warning).toBeHidden();
+  await expect(heading(page)).toHaveText(papers.heading);
+});
+
+test("S72.4 a PDF that cannot be made says so, and can be tried again", async ({
+  page,
+  watch,
+}) => {
+  let fails = true;
+  await page.route("**/papers/*.ttf", (route) =>
+    fails ? route.fulfill({ status: 500 }) : route.continue(),
+  );
+  await toPapers(page);
+  await button(page, `${papers.download} ${names.item}`).click();
+  await expect(page.getByText(paperWords.pdf.failed)).toBeVisible();
+  fails = false;
+  const made = await download(page, `${papers.download} ${names.item}`);
+  expect(made.pages.length).toBeGreaterThan(0);
+  // The browser writes the failed answers in its console. Those are the ones that the test asked for.
+  expect(watch.errors.every((error) => error.includes("500"))).toBe(true);
+  watch.errors.length = 0;
 });
