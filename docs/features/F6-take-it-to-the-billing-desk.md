@@ -89,7 +89,7 @@ Sources: the feature plan (F6), the approved mockup, the version 4 design (mainl
 
 ## S72. Download a paper
 
-- **S72.1** Each paper is a PDF made on the phone, with ₹ shown. The PDF builder and the font are no part of any page. They are loaded in the background once the family has agreed, so that a release during the visit does not take them away, from our own site, and work under the security policy. If a file of the builder is gone, the screen says "The app was updated. Tap to reload.", the tap reloads, and the bill is kept.
+- **S72.1** Each paper is a PDF made on the phone, with ₹ shown. The PDF builder and the font are no part of any page. They are loaded in the background once the family has agreed, so that a release during the visit does not take them away, from our own site, and work under the security policy. If a file of the builder or the font is gone, the screen says "The app was updated. Tap to reload.", the tap reloads, and the bill is kept.
 - **S72.2** The text of each PDF reads back as the words on the screen, and a letter ends with its disclaimer. The one exception is a summary that had to be made smaller to fit its page (Q3).
 - **S72.3** Characters that the font cannot draw are shown as "?", and the screen says so before the download (Q5).
 - **S72.4** If the PDF cannot be made, the screen says so, and it can be tried again.
@@ -161,7 +161,7 @@ Kept up to date while building, so a new session can continue from here.
 | Stage             | State                                                                                                 |
 | ----------------- | ----------------------------------------------------------------------------------------------------- |
 | 0. Starting point | Branch `f6-billing-desk` from main (39af67e). `npm run check` on main: passes. Browser tests: running |
-| 1. This document  | Written                                                                                               |
+| 1. This document  | Done. 3 review rounds: 12, 2 and 2 findings, all fixed                                                |
 | 2. Test material  | Not started                                                                                           |
 | 3. Paper contents | Not started                                                                                           |
 | 4. The PDF        | Not started                                                                                           |

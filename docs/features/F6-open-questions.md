@@ -76,7 +76,7 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 ## Q9. What shows when a family has unmarked every point of a letter they had changed?
 
-**Planned:** "No questions chosen yet", as in the mockup. Their words are kept, and come back once a point is marked, with "Your points have changed".
+**Planned:** "No questions chosen yet", as in the mockup. Their words are kept, and come back once a point is marked, with "Your points have changed" if the points now differ.
 
 **Why:** a letter with questions that the family has since unmarked should not be downloaded by mistake.
 
