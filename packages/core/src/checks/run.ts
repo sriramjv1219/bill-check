@@ -89,10 +89,10 @@ export const markKeys = ({ key, checkId, lineIds, rowIds }: Finding) =>
   lineIds.length ? [key, `${checkId}@${(rowIds ?? lineIds).join(",")}`] : [key];
 
 /** The marks without those kept under a row of this page. After a new photo of it, another row can be in its place. */
-export const marksWithoutPage = (
-  marks: Record<string, Mark>,
+export const marksWithoutPage = <T = Mark>(
+  marks: Record<string, T>,
   page: number,
-): Record<string, Mark> =>
+): Record<string, T> =>
   Object.fromEntries(
     Object.entries(marks).filter(
       ([key]) =>

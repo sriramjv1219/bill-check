@@ -18,7 +18,9 @@ import {
   type Mark,
   marksWithoutPage,
   withEdit,
+  countsAreOn,
 } from "@bill-check/core";
+import type { CountStage } from "@bill-check/core/record-counts";
 import {
   addFiles,
   type Ask,
@@ -57,7 +59,7 @@ import {
   type Saved,
   type SavedScreen,
 } from "./saved";
-import type { Leaving, Tab, Why } from "./tab";
+import type { CopyLeft, Leaving, Tab, Why } from "./tab";
 import { Updated } from "./updated";
 import { Gone, type BillFile, type Bytes, type Vault } from "./vault";
 import { createWork } from "./work";
@@ -102,6 +104,8 @@ export type State = {
   warning: boolean;
   /** Why the session ended, for the ended screen. */
   ended: Exclude<Why, "discarded">;
+  /** F7 S83.2: for "Finished". */
+  copy?: CopyLeft;
 };
 
 export const opening: State = {
@@ -143,6 +147,8 @@ export type Browser = {
   trail: { read: () => string | null; write: (id: string | null) => void };
   /** Tells the other tabs that everything is being erased. */
   tellOthers: (why: Why) => void;
+  /** F7: switches the anonymous counts on, for their tests. The setting decides otherwise. */
+  countsOn?: boolean;
 };
 
 /** Erasing takes a moment. If it takes longer than this, it is stuck. */
@@ -227,6 +233,22 @@ export function createCheck(vault: Vault, browser: Browser) {
         // It could not be cancelled any more, although the family was told that it failed.
         undo: putBack,
       },
+    );
+
+  /**
+   * Notes something about the bill without saying which screen is open, so that it never puts back a screen that the
+   * family is just leaving. It is merged into what was saved last, when its turn comes.
+   */
+  const keepInBill = (changes: Partial<BillRecord>) =>
+    lane.run(
+      async (signal) => {
+        if (!kept?.bill) return;
+        const next = { ...kept, bill: { ...kept.bill, ...changes } };
+        await vault.save(next, signal);
+        if (!signal.aborted) kept = next;
+      },
+      saveLimit,
+      { undo: putBack },
     );
 
   const reading = createReading({
@@ -319,13 +341,17 @@ export function createCheck(vault: Vault, browser: Browser) {
   const eraseAgain = ({ until, id }: Leaving & { done: false }) =>
     eraseFor(until, id);
 
+  /** F7 S83.2: what "Finished" has to say about a copy of this check. */
+  const copyLeft = (): CopyLeft | undefined =>
+    state.reading?.bill.copy?.state === "saved" ? "saved" : undefined;
+
   /**
    * Leaves the check for good. Work stops and the key is forgotten at once. Then everything is erased, for
    * every tab, and a full page load clears the memory. The next page says what happened: see start().
    * "heardAt" is set if another tab began it, at that time. That tab erases everything. This one erases only
    * the checks begun up to then, because it may hear of it late, when the family has a newer check.
    */
-  const leave = async (why: Why, heardAt?: number) => {
+  const leave = async (why: Why, heardAt?: number, copy?: CopyLeft) => {
     if (left) return;
     left = true;
     visit++;
@@ -337,13 +363,14 @@ export function createCheck(vault: Vault, browser: Browser) {
       done: false as const,
       until: heardAt ?? now(),
       id: tab.read()?.id,
+      ...(copy && { copy }),
     };
     vault.forget();
     tab.leave(unfinished);
     set(opening);
     if (heardAt === undefined) tellOthers(why);
     const done = await eraseFor(heardAt);
-    tab.leave(done ? { why, done } : unfinished);
+    tab.leave(done ? { why, done, ...(copy && { copy }) } : unfinished);
     go(done && why !== "discarded" ? "/check" : "/");
   };
 
@@ -384,7 +411,7 @@ export function createCheck(vault: Vault, browser: Browser) {
 
   /** Finishes what leave() began on the page before, and says it. */
   const arrive = async (leaving: Leaving) => {
-    const { why, shown } = leaving;
+    const { why, shown, copy } = leaving;
     const mine = visit;
     if (!leaving.done && !(await eraseAgain(leaving))) {
       if (mine === visit) set({ ...fresh, notice: "notErased" });
@@ -393,8 +420,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     if (mine !== visit) return;
     if (why !== "discarded" && !shown) {
       const here = path() === "/check";
-      tab.leave({ why, done: true, shown: here });
-      if (here) set({ ...fresh, screen: "ended", ended: why });
+      tab.leave({ why, done: true, shown: here, ...(copy && { copy }) });
+      if (here) set({ ...fresh, screen: "ended", ended: why, copy });
       else go("/check");
       return;
     }
@@ -538,6 +565,9 @@ export function createCheck(vault: Vault, browser: Browser) {
     const bill = {
       ...own.bill,
       ...(next.marks && { marks: marksFor(next.marks, view.pages, pages) }),
+      ...(next.ratings && {
+        ratings: marksFor(next.ratings, view.pages, pages),
+      }),
     };
     const { screen, answers } = state;
     await keep(toSave({ screen: screen as SavedScreen, answers, bill }));
@@ -596,6 +626,37 @@ export function createCheck(vault: Vault, browser: Browser) {
     return canCheck(counted) ? ("papers" as const) : ("first_look" as const);
   };
 
+  /**
+   * F7 S84: counts this stage of the bill, once. It is noted on the phone before it is sent. Nothing waits for it,
+   * and nothing is said if it fails.
+   */
+  const count = (stage: CountStage) => {
+    const { reading: view, items } = state;
+    if (!(browser.countsOn ?? countsAreOn) || left || !view || !items) return;
+    if (view.bill.counted?.includes(stage)) return;
+    const bill = {
+      ...view.bill,
+      counted: [...(view.bill.counted ?? []), stage],
+    };
+    set({ reading: { ...view, bill } });
+    const mine = visit;
+    const send = async () => {
+      await keepInBill({ counted: bill.counted });
+      // Loaded only when something is counted, which is never while the counts are off.
+      const [{ countsOf }, { sendCounts }] = await Promise.all([
+        import("@bill-check/core/record-counts"),
+        import("./saving"),
+      ]);
+      if (mine !== visit || left) return;
+      await sendCounts(
+        bill.token,
+        stage,
+        countsOf(stage, bill, view.pages, items),
+      );
+    };
+    void send().catch(() => {});
+  };
+
   /** Has the doubtful parts looked at once more, while the family sees the first look. */
   const lookAgain = async () => {
     const mine = visit;
@@ -624,6 +685,7 @@ export function createCheck(vault: Vault, browser: Browser) {
       await getItems();
       if (mine !== visit || left) return;
       set({ reading: { ...state.reading!, now: null } });
+      count("read");
       await showPages();
       // A family that went on to the bill check is not taken back by itself.
       if (
@@ -633,6 +695,9 @@ export function createCheck(vault: Vault, browser: Browser) {
         !state.reading!.bill.firstLookLeft
       )
         await lookAgain();
+      // Not while a question about the pages is open: the looks come after its answer.
+      if (mine === visit && !left && state.screen !== "page_question")
+        count("looked_again");
     } catch (error) {
       if (mine !== visit || left) return;
       set({ asking: null, reading: { ...state.reading!, now: null } });
@@ -703,12 +768,14 @@ export function createCheck(vault: Vault, browser: Browser) {
     view: ReadingView,
     screen: State["screen"],
     answers: Answers,
+    write = (bill: BillRecord) =>
+      keep(toSave({ screen: screen as SavedScreen, answers, bill })),
   ) => {
     const mine = visit;
     const bill = { ...view.bill, ...changes };
     set({ reading: { ...view, bill } });
     try {
-      await keep(toSave({ screen: screen as SavedScreen, answers, bill }));
+      await write(bill);
       if (mine === visit && unsaved && state.problem === unsaved)
         set({ problem: null });
     } catch (error) {
@@ -971,7 +1038,12 @@ export function createCheck(vault: Vault, browser: Browser) {
         if (error instanceof Updated) return set({ updated: true });
         return set({ problem: { field: "failed" } });
       }
-      if (mine === visit && !left) await showPages();
+      if (mine !== visit || left) return;
+      set({ reading: { ...state.reading!, now: null } });
+      await showPages();
+      if (mine !== visit || left) return;
+      count("read");
+      if (state.screen !== "page_question") count("looked_again");
     },
 
     /** "Read the remaining pages". */
@@ -1036,10 +1108,13 @@ export function createCheck(vault: Vault, browser: Browser) {
           },
         });
         const view = await reading.begin();
-        const { marks } = view.bill;
+        const { marks, ratings } = view.bill;
         set({ reading: view });
         // Saved, so that a reload goes on with the first look too.
-        await changeBill(marks ? { marks: marksWithoutPage(marks, page) } : {});
+        await changeBill({
+          ...(marks && { marks: marksWithoutPage(marks, page) }),
+          ...(ratings && { ratings: marksWithoutPage(ratings, page) }),
+        });
         // The newest photo of a page counts, so one that cannot be erased does no harm.
         await removeFiles(before).catch(() => {});
         if (state.screen !== "first_look")
@@ -1128,6 +1203,7 @@ export function createCheck(vault: Vault, browser: Browser) {
         isPaperScreen(from);
       if (saving || changing || left || !allowed || state.reading?.now) return;
       await saveAndOpen(screen, state.answers, vault.save, "failed");
+      if (state.screen === "report") count("report");
     },
 
     /** F6 S70.2: "← Back" from a letter that was opened from a question, or when nothing was read. */
@@ -1186,17 +1262,72 @@ export function createCheck(vault: Vault, browser: Browser) {
     async noteDownload() {
       const { reading: view, screen, answers } = state;
       // Also if the family has gone back meanwhile: the file is saved.
-      if (left || !view || view.bill.downloaded) return;
-      await keepQuietly({ downloaded: true }, view, screen, answers);
+      if (left || !view) return;
+      if (!view.bill.downloaded)
+        await keepQuietly({ downloaded: true }, view, screen, answers, () =>
+          keepInBill({ downloaded: true }),
+        );
+      // A paper in the hand is a report opened, also if its screen was never shown.
+      count("report");
     },
 
     /** F6 S74.2: "Finish and erase the bill". */
-    finish: () =>
-      leave(
+    finish() {
+      return leave(
         state.answers.relationship === "passed"
           ? "finished_after_death"
           : "finished",
-      ),
+        undefined,
+        copyLeft(),
+      );
+    },
+
+    /** F7 S76: keeps an answer of "Before you go" on the phone. Nothing is sent. */
+    async answerFeedback(
+      changes: Pick<
+        BillRecord,
+        "ratings" | "usefulness" | "recommend" | "plan"
+      >,
+    ) {
+      const { reading: view, screen, answers } = state;
+      if (left || !view || screen !== "leaving") return;
+      await keepQuietly(changes, view, screen, answers);
+    },
+
+    /**
+     * F7 S78.2: keeps the code and what became of the copy. False if that could not be saved, so that nothing is
+     * sent whose code would be lost.
+     */
+    async noteCopy(copy: BillRecord["copy"]) {
+      if (left || !state.reading) return false;
+      const mine = visit;
+      // The server has this copy, so its code is shown, whatever becomes of the note on this phone.
+      if (copy?.state === "saved") {
+        const bill = { ...state.reading.bill, copy };
+        set({ reading: { ...state.reading, bill } });
+      }
+      try {
+        await changeBill({ copy });
+        if (mine === visit && unsaved && state.problem === unsaved)
+          set({ problem: null });
+        return mine === visit;
+      } catch (error) {
+        if (mine !== visit || left) return false;
+        if (error instanceof Gone) await reportGone();
+        else {
+          unsaved = { field: "failed" };
+          set({ problem: unsaved });
+        }
+        return false;
+      }
+    },
+
+    /** F7 S81: the copy of this code was deleted. */
+    async forgetCopy(code: string) {
+      // S78.5: noted as deleted, so that no second copy is offered for this check.
+      if (state.reading?.bill.copy?.code === code)
+        await this.noteCopy({ code, state: "deleted" });
+    },
 
     /** F6 S72.1: a part of the app is gone from our site. */
     appUpdated: () => set({ updated: true }),
@@ -1271,7 +1402,10 @@ export function createCheck(vault: Vault, browser: Browser) {
             next = renumbered(next.bill, back);
           }
           set({ reading: { ...state.reading, ...next } });
-          await changeBill(bill.marks ? { marks: {} } : {});
+          await changeBill({
+            ...(bill.marks && { marks: {} }),
+            ...(bill.ratings && { ratings: {} }),
+          });
         }
       } catch {
         if (mine === visit) set({ problem: { field: "failed" } });
@@ -1369,7 +1503,8 @@ export function createCheck(vault: Vault, browser: Browser) {
     async heard(why: Why, at: number) {
       const open = begun || tab.read() !== null;
       const answered = state.answers !== noAnswers;
-      if (open || (why === "discarded" && answered)) await leave(why, at);
+      if (open || (why === "discarded" && answered))
+        await leave(why, at, copyLeft());
     },
   };
 }

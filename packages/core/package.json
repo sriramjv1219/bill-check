@@ -8,6 +8,11 @@
     "./items": "./src/items.ts",
     "./pages": "./src/pages/index.ts",
     "./papers": "./src/papers/index.ts",
+    "./record": "./src/record/index.ts",
+    "./saving-words": "./src/wording/saving.ts",
+    "./record-code": "./src/record/code.ts",
+    "./record-counts": "./src/record/counts.ts",
+    "./record-types": "./src/record/types.ts",
     "./made-up-page": "./src/device-reading/made-up-page.ts",
     "./made-up-photo": "./src/photo/made-up-photo.ts"
   },

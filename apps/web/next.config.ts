@@ -6,6 +6,8 @@ import { securityHeaders } from "./lib/security-policy.mts";
 const testBuild = process.env.BILL_CHECK_TEST_BUILD === "1";
 // A private preview and the test build also have a page for the tests on a real phone. The live site never has it.
 const phoneTests = hasPhoneTests(process.env);
+// F7 Q4: assumed. A copy is offered only where the server has somewhere to save it, see app/api/v1/server.ts.
+const saving = testBuild || process.env.NODE_ENV === "development";
 
 // Next.js asks again for a file in public/ on every visit. The address of these changes with their contents.
 const readerFiles = {
@@ -21,6 +23,7 @@ const nextConfig: NextConfig = {
     TEST_TOOLS: testBuild ? "on" : "off",
     PHONE_TESTS: phoneTests ? "on" : "off",
     PRIVATE_PREVIEW: isPreview(process.env) ? "on" : "off",
+    SAVING: saving ? "on" : "off",
   },
   // page.phone-test.tsx is a page only where the phone tests are.
   pageExtensions: [...(phoneTests ? ["phone-test.tsx"] : []), "tsx", "ts"],
@@ -29,6 +32,8 @@ const nextConfig: NextConfig = {
     adapterPath: require.resolve("./scripts/security-adapter.mjs"),
   }),
   transpilePackages: ["@bill-check/core", "@bill-check/server"],
+  // The database of local development and tests. It loads its own files, so it is not bundled.
+  serverExternalPackages: ["@electric-sql/pglite"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

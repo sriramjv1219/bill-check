@@ -1,0 +1,6 @@
+{
+  "pdf": "pdfjs-6.5.438",
+  "paddle": "paddle-6.12.0-env4",
+  "tesseract": "tess-7.0.0-eng4",
+  "rules": "read-1"
+}

@@ -52,6 +52,7 @@ export function CheckScreens() {
     case "query":
     case "item":
     case "leaving":
+    case "save":
       return <PaperScreens screen={screen} reading={reading!} items={items} />;
     case "ended":
       return <Ended />;

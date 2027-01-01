@@ -256,6 +256,11 @@ export async function runBill(
           token!,
           { ...request, firstForPage: first } as ReadRequest,
           { file, at, ...about },
+          async ({ slot, tag }) => {
+            const { aiTags } = bill();
+            if (aiTags?.[slot] !== tag)
+              await saveBill({ aiTags: { ...aiTags, [slot]: tag } });
+          },
         );
         desk.progress();
         return page;

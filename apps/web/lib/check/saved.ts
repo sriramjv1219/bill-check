@@ -1,4 +1,12 @@
-import type { BillRecord, LineEdit, PageRecord } from "@bill-check/core";
+import type { CountStage } from "@bill-check/core/record-counts";
+import {
+  countStages,
+  type BillRecord,
+  type LineEdit,
+  type PageRecord,
+} from "@bill-check/core";
+import { toCode } from "@bill-check/core/record-code";
+import { plans, ratings } from "@bill-check/core/record-types";
 import { firstProblem, type Answers } from "./answers";
 
 // What is kept for a check, and how to recognise it when it comes back. The pages are kept apart, one by one.
@@ -18,7 +26,14 @@ export type SavedScreen =
 
 /** F6: the screens of the papers. A reload returns to the same one. */
 export type PaperScreen =
-  "choose" | "papers" | "summary" | "report" | "query" | "item" | "leaving";
+  | "choose"
+  | "papers"
+  | "summary"
+  | "report"
+  | "query"
+  | "item"
+  | "leaving"
+  | "save";
 
 const paperScreens: PaperScreen[] = [
   "choose",
@@ -28,6 +43,7 @@ const paperScreens: PaperScreen[] = [
   "query",
   "item",
   "leaving",
+  "save",
 ];
 export const isPaperScreen = (screen: string): screen is PaperScreen =>
   (paperScreens as string[]).includes(screen);
@@ -123,10 +139,39 @@ const isLetter = (value: unknown) => {
   return typeof letter?.text === "string" && typeof letter.basis === "string";
 };
 
+const isScore = (value: unknown, least: number, most: number) =>
+  value === undefined ||
+  (Number.isInteger(value) &&
+    (value as number) >= least &&
+    (value as number) <= most);
+
 const isList = (value: unknown, each: (one: unknown) => boolean) =>
   value === undefined || (Array.isArray(value) && value.every(each));
 
+/** F7: the answers of "Before you go", the copy, and what was counted. */
+const isFeedback = ({
+  ratings: rated,
+  usefulness,
+  recommend,
+  plan,
+  copy,
+  counted,
+}: BillRecord) =>
+  isList(counted, (one) => countStages.includes(one as CountStage)) &&
+  (rated === undefined ||
+    (typeof rated === "object" &&
+      rated !== null &&
+      Object.values(rated).every((one) => ratings.includes(one)))) &&
+  isScore(usefulness, 1, 5) &&
+  isScore(recommend, 0, 10) &&
+  (plan === undefined || plans.includes(plan)) &&
+  (copy === undefined ||
+    (typeof copy?.code === "string" &&
+      toCode(copy.code) === copy.code &&
+      ["made", "sent", "saved", "deleted"].includes(copy.state)));
+
 const isBill = (bill: BillRecord) =>
+  isFeedback(bill) &&
   isList(bill.removed, isPlace) &&
   isList(bill.order, isPlace) &&
   isList(bill.answers, isAnswer) &&

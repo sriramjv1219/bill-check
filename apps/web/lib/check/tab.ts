@@ -16,6 +16,9 @@ export type TabNote = {
 export type Why =
   "discarded" | "idle" | "clock" | "finished" | "finished_after_death";
 
+/** F7 Q1: a copy that got no answer counts as not saved. */
+export type CopyLeft = "saved";
+
 const reasons: unknown[] = [
   "discarded",
   "idle",
@@ -27,6 +30,8 @@ const reasons: unknown[] = [
 /** What the next page has to say, and maybe to finish. It holds no answers, so it can stay until the next page has said it. */
 export type Leaving = {
   why: Why;
+  /** F7 S83.2: what became of the copy of a family that finished. Without it, none was sent. */
+  copy?: CopyLeft;
   /** The ended screen was shown. After another reload, the family sees Start. */
   shown?: boolean;
 } & (

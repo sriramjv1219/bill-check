@@ -23,3 +23,6 @@ export function isToken(token: string, secret: string, now: number): boolean {
   const given = Buffer.from(signature);
   return right.length === given.length && timingSafeEqual(right, given);
 }
+
+/** The random number of a token that was checked. */
+export const sessionOf = (token: string) => token.split(".")[0]!;

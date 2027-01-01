@@ -7,10 +7,12 @@ import { Finished } from "./later";
 import { useCheck } from "./use-check";
 
 export function Ended() {
-  const { ended } = useCheck();
+  const { ended, copy } = useCheck();
   const { heading, again, ...reasons } = wording.ended;
   if (ended === "finished" || ended === "finished_after_death")
-    return <Finished afterDeath={ended === "finished_after_death"} />;
+    return (
+      <Finished afterDeath={ended === "finished_after_death"} copy={copy} />
+    );
   return (
     <Screen
       heading={heading}

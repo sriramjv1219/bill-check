@@ -92,8 +92,12 @@ export async function keepAllPages(
   page: Page,
   question: "two_bills" | "same_page",
   timeout = 10_000,
-  /** For a test that holds the clock: lets it run once the last question is answered, so that AI can be asked. */
-  afterwards?: () => Promise<unknown>,
+  /**
+   * For a test that holds the clock: it is run once the last question is answered, so that AI can be asked, and only
+   * until the result is on the screen. The second looks go on, and such a test does not wait for them: on a long
+   * bill they block the page again and again, and what the test checks is known before them.
+   */
+  heldClock = false,
 ) {
   const { asks, answer } = {
     two_bills: {
@@ -109,8 +113,12 @@ export async function keepAllPages(
     await button(page, answer).click();
     await expect(heading(page)).not.toHaveText(now, { timeout });
   }
-  await afterwards?.();
-  await atFirstLook(page, timeout);
+  if (!heldClock) return atFirstLook(page, timeout);
+  for (let i = 0; i < 60; i++) {
+    if (resultHeading.test((await heading(page).textContent()) ?? "")) break;
+    await pass(page, 1);
+  }
+  await expect(heading(page)).toHaveText(resultHeading, { timeout });
 }
 
 /** From the first look, "Bill check". From there, every line. */

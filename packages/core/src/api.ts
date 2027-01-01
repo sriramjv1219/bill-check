@@ -37,7 +37,8 @@ export type ErrorCode =
   | "MONTHLY_LIMIT"
   | "COST_LIMIT"
   | "NO_LOOKS_LEFT"
-  | "BUSY";
+  | "BUSY"
+  | "SAVE_FAILED";
 
 export type SessionReply = { token: string; expiresAt: string };
 export type AllowanceReply = {
@@ -52,6 +53,11 @@ export type ReadReply = {
 export type ErrorReply = {
   error: { code: ErrorCode; retryAfterSeconds?: number };
 };
+
+/** F7: both answers of a save are "Saved" to the family. */
+export type SaveReply = { status: "saved" | "already_saved" };
+export type DeleteReply = { deleted: boolean };
+export type JobReply = { removed: number; added: number };
 
 /** The most pages that a bill can have. */
 export const mostPages = 60;

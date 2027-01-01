@@ -21,6 +21,8 @@ export async function readingCheck(
   files: Parameters<ReturnType<typeof createCheck>["addFiles"]>[0],
   plan: Parameters<typeof madeUpPhone>[0] = {},
   loadItems = async () => items,
+  /** F7: left out, the setting decides. */
+  countsOn?: boolean,
 ) {
   const store = memoryStore();
   const tab = memoryTab();
@@ -50,6 +52,7 @@ export async function readingCheck(
       wait: () => new Promise(() => {}),
       trail: { read: () => null, write: () => {} },
       tellOthers: () => {},
+      countsOn,
     });
     return { check, state: () => check.getState() };
   };

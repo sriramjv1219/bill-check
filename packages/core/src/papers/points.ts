@@ -35,10 +35,10 @@ export function restOf(
     : null;
 }
 
-export const markOf = (
-  marks: Record<string, Mark>,
+export const markOf = <T = Mark>(
+  marks: Record<string, T>,
   finding: Finding,
-): Mark | undefined =>
+): T | undefined =>
   markKeys(finding)
     .map((key) => marks[key])
     .find(Boolean);

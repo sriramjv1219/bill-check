@@ -13,6 +13,7 @@ import {
 import type { PdfReading } from "./device-reading/read-pdf";
 import type { Ink, PhotoReading } from "./device-reading/read-photo";
 import { firstPage, type Carry } from "./device-reading/rows";
+import type { Plan, Rating } from "./record/types";
 import type { Header, PageText, ReadPage } from "./schema";
 
 // What is kept about the reading of a bill, and what it says. It is locked on the phone, so a reload repeats nothing
@@ -200,6 +201,20 @@ export type BillRecord = {
   answers?: PageAnswer[];
   removed?: Removed[];
   order?: Place[];
+  /** F7: which AI read for this bill, as the server named it. It is part of the reader versions of a saved record. */
+  aiTags?: { first?: string; second?: string };
+  /** F7 S84: the stages that were counted, so that each is counted once, also after a reload. */
+  counted?: ("read" | "looked_again" | "report")[];
+  /** F7: what the family answered on "Before you go". It leaves the phone only in a copy that they agree to keep. */
+  ratings?: Record<string, Rating>;
+  usefulness?: number;
+  recommend?: number;
+  plan?: Plan;
+  /**
+   * F7 S78.2: the deletion code of this check, kept here before anything is sent, and what became of the copy. "sent":
+   * no answer has said whether it arrived.
+   */
+  copy?: { code: string; state: "made" | "sent" | "saved" | "deleted" };
 };
 
 export const newBill = (readers: string): BillRecord => ({

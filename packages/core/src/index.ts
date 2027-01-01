@@ -45,6 +45,7 @@ export {
   type Checked,
 } from "./checks/run";
 export { rulesFile } from "./checks/rules";
+export { savingShortWords } from "./wording/saving-short";
 export { checkScreen, sayCheck } from "./wording/check";
 export {
   saySecondLook,
@@ -93,3 +94,4 @@ export * from "./papers/points";
 export { notCheckedItems } from "./papers/not-checked";
 export { paperLinks } from "./wording/paper-links";
 export type { Moment } from "./wording/moments";
+export { countsAreOn, countStages } from "./record/counts-setting";

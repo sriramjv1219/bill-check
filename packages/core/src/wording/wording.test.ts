@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { say, wording } from ".";
+import { savingWords } from "./saving";
 import { pageProblems, sayPages } from "./pages";
 import { checkScreen, sayCheck } from "./check";
 import { saySecondLook, sayUnconfirmed, secondLook } from "./second-look";
@@ -26,6 +27,15 @@ test("no sentence contains a blocked word or an exclamation mark", () => {
   expect(
     all.filter((sentence) => blocked.test(sentence) && sentence !== printed),
   ).toEqual([]);
+});
+
+test("F7 no sentence about a saved copy accuses, promises or exclaims", () => {
+  // "you saved" is about a copy here, never about money.
+  const accusing =
+    /\b(fraud\w*|scam\w*|cheat\w*|illegal\w*|overcharg\w*|guilt\w*|refund\w*)|₹|!/i;
+  const all = sentences(savingWords);
+  expect(all.length).toBeGreaterThan(30);
+  expect(all.filter((sentence) => accusing.test(sentence))).toEqual([]);
 });
 
 test("S37.1 no sentence of a point contains a blocked word or an exclamation mark", () => {
