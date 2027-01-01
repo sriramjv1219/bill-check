@@ -4,7 +4,7 @@ Every choice here is "assumed, waiting for the founder" unless it says otherwise
 
 ## Q2. Does the summary fill up with points that have no mark?
 
-**Planned:** "Will ask" points come first, then points with no mark, up to five. "Not pursuing" never.
+**Built:** "Will ask" points come first, then points with no mark, up to five. "Not pursuing" never.
 
 **Why:** the feature plan says the summary takes "Will ask" items first, and the design says up to five findings. A family that marked nothing still gets a useful page.
 
@@ -16,7 +16,7 @@ Every choice here is "assumed, waiting for the founder" unless it says otherwise
 
 ## Q6. How does a family finish, before ratings and saving exist?
 
-**Planned:** "Before you go" shows only whether a paper was downloaded, with "Go to my papers". Its one other button is "Finish and erase the bill", which erases at once and shows "Finished".
+**Built:** "Before you go" shows only whether a paper was downloaded, with "Go to my papers". Its one other button is "Finish and erase the bill", which erases at once and shows "Finished".
 
 **Why:** ratings and saving are F7, and a question whose answer goes nowhere would waste a tired family's time.
 
@@ -30,7 +30,7 @@ Every choice here is "assumed, waiting for the founder" unless it says otherwise
 
 The mockup asks "Keep my letter" or "Make a new letter" for the query letter only.
 
-**Planned:** both letters ask, if the family has changed the words. The request says "The bill details have changed".
+**Built:** both letters ask, if the family has changed the words. The request says "The bill details have changed".
 
 **Why:** the feature plan says the family is told before an edited letter changes.
 
@@ -42,7 +42,7 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 ## Q3. What gives way when the summary would not fit on one page?
 
-**Planned:** first long item names are shortened, then the text gets smaller (never below 9 points), and last the lowest question is left off, with "More points are in the full report."
+**Built:** first long item names are shortened, then the text gets smaller (never below 9 points), and last the lowest question is left off, with "More points are in the full report." A single point of very many rows then says its first sentence and lists the rows.
 
 **Other options:** a second page (breaks the rule of one page), or always fewer than five questions (a family with five short ones would lose some for nothing).
 
@@ -52,7 +52,7 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 ## Q5. What happens to letters that the PDF font cannot draw, such as Hindi?
 
-**Planned:** they show as "?" in the PDF, and the screen says so before the download. The app is in English only.
+**Built:** they show as "?" in the PDF, and the screen says so before the download. This also covers Hindi, whose letters the font has but the builder cannot join. The app is in English only.
 
 **Why:** the builder cannot join the letters of Indian scripts correctly, so a Hindi font would print broken words.
 
@@ -66,7 +66,7 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 Rare: a bill whose pages could not be checked at all, such as one begun before photos were checked.
 
-**Planned:** only the itemised bill request.
+**Built:** only the itemised bill request.
 
 **Other option:** a report with lines and no checks.
 
@@ -76,7 +76,7 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 ## Q9. What shows when a family has unmarked every point of a letter they had changed?
 
-**Planned:** "No questions chosen yet", as in the mockup. Their words are kept, and come back once a point is marked, with "Your points have changed" if the points now differ.
+**Built:** "No questions chosen yet", as in the mockup. Their words are kept, and come back once a point is marked, with "Your points have changed" if the points now differ.
 
 **Why:** a letter with questions that the family has since unmarked should not be downloaded by mistake.
 
@@ -106,4 +106,19 @@ Rare: a bill whose pages could not be checked at all, such as one begun before p
 
 All are drafts. Sentences of the approved mockup and of the design are used as they are and are not listed.
 
-**Status:** the list is filled in as the screens are built. Assumed, waiting for the founder.
+| Where                                     | Sentence                                                                                                                                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A changed request letter, heading (Q4)    | The bill details have changed                                                                                                                                                                                             |
+| A changed request letter, text (Q4)       | Your edited letter still has the earlier details.                                                                                                                                                                         |
+| Summary that had to leave points off (Q3) | More points are in the full report.                                                                                                                                                                                       |
+| Report, total not read                    | The bill's own total was not read.                                                                                                                                                                                        |
+| Report, a page not there                  | A page of the bill is missing.                                                                                                                                                                                            |
+| Report, each page not read                | Page 2 could not be read. / Only part of page 3 was read. / Page 4 was not read, because AI help was not available. / Page 5 was not read: you stopped before it was read. / Page 6 was left out: you went on without it. |
+| Report, counts and evidence               | 1 point to ask about. / 3 points to ask about. (without an amount) / Paper to ask for: ... (without an amount)                                                                                                            |
+| Finish button (Q6)                        | Finish and erase the bill                                                                                                                                                                                                 |
+| A PDF that could not be made              | We could not make the PDF. Please try again.                                                                                                                                                                              |
+| Characters the PDF cannot show (Q5)       | Some letters or signs cannot be shown in the PDF. They will appear as "?".                                                                                                                                                |
+
+**To change:** `packages/core/src/wording/papers.ts` and the tests that quote it. Small.
+
+**Status:** assumed, waiting for the founder.
