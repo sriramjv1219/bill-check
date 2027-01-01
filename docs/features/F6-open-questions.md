@@ -42,7 +42,7 @@ The mockup asks "Keep my letter" or "Make a new letter" for the query letter onl
 
 ## Q3. What gives way when the summary would not fit on one page?
 
-**Built:** first long item names are shortened, then the text gets smaller (never below 9 points), and last the lowest question is left off, with "More points are in the full report." A single point of very many rows then says its first sentence and lists the rows.
+**Built:** first long item names are shortened, then the text gets smaller (never below 9 points), and last the lowest question is left off, with "More points are in the full report." A single point of very many rows then says its first sentence and how many other rows it is about.
 
 **Other options:** a second page (breaks the rule of one page), or always fewer than five questions (a family with five short ones would lose some for nothing).
 
@@ -115,6 +115,7 @@ All are drafts. Sentences of the approved mockup and of the design are used as t
 | Report, a page not there                  | A page of the bill is missing.                                                                                                                                                                                            |
 | Report, each page not read                | Page 2 could not be read. / Only part of page 3 was read. / Page 4 was not read, because AI help was not available. / Page 5 was not read: you stopped before it was read. / Page 6 was left out: you went on without it. |
 | Report, counts and evidence               | 1 point to ask about. / 3 points to ask about. (without an amount) / Paper to ask for: ... (without an amount)                                                                                                            |
+| Summary, one point of very many rows (Q3) | The same applies to 40 more rows.                                                                                                                                                                                         |
 | Finish button (Q6)                        | Finish and erase the bill                                                                                                                                                                                                 |
 | A PDF that could not be made              | We could not make the PDF. Please try again.                                                                                                                                                                              |
 | Characters the PDF cannot show (Q5)       | Some letters or signs cannot be shown in the PDF. They will appear as "?".                                                                                                                                                |
