@@ -256,15 +256,36 @@ describe("S80 save it once, and safely", () => {
       401,
       "BAD_TOKEN",
     ]);
-    for (let i = 0; i < 60; i++) expect((await save({}, at)).status).toBe(400);
-    const refused = await save(built(), at);
+    for (let i = 0; i < 60; i++)
+      expect((await save(built(), at)).status).toBe(200);
+    const refused = await save(built("one more"), at);
     expect(await jsonOf(refused)).toEqual({
       error: { code: "BUSY", retryAfterSeconds: 60 },
     });
     for (let i = 0; i < 30; i++)
       expect((await remove(hash("none"), at)).status).toBe(200);
     expect((await remove(hash("none"), at)).status).toBe(503);
-    expect(await counts()).toEqual(empty);
+    expect(await counts()).toMatchObject({ bills: 1 });
+  });
+
+  test("S80.1 the numbers of lines can run past the count of lines, where rows were left out", async () => {
+    const record = built();
+    const body = {
+      ...record,
+      lines: [{ ...record.lines[0]!, line_no: 2510 }],
+      findings: [{ ...record.findings[0]!, line_nos: [2510] }],
+    };
+    expect(await jsonOf(await save(body))).toEqual({ status: "saved" });
+  });
+
+  test("S80.4 what is refused for its shape uses up no try of a family", async () => {
+    const at = server();
+    for (let i = 0; i < 100; i++) {
+      expect((await save({}, at)).status).toBe(400);
+      expect((await remove("no", at)).status).toBe(400);
+    }
+    expect(await jsonOf(await save(built(), at))).toEqual({ status: "saved" });
+    expect((await remove(hash("made-up"), at)).status).toBe(200);
   });
 
   test("S80.5 no column could hold a session", async () => {
@@ -331,10 +352,16 @@ describe("S82 remove records in time", () => {
     // Saved on 10 March. 1 June is 83 days later, and 2 June is 84.
     await save(built());
     for (const day of ["2026-06-01", "2026-06-01"]) {
-      expect(await jsonOf(await daily(server(day)))).toEqual({ done: true });
+      expect(await jsonOf(await daily(server(day)))).toEqual({
+        removed: 0,
+        added: 0,
+      });
       expect(await counts()).toMatchObject({ bills: 1 });
     }
-    await daily(server("2026-06-02"));
+    expect(await jsonOf(await daily(server("2026-06-02")))).toEqual({
+      removed: 1,
+      added: 0,
+    });
     await daily(server("2026-06-02"));
     expect(await counts()).toEqual(empty);
   });

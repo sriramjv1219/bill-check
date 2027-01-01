@@ -13,6 +13,7 @@ import cityList from "../data/cities.json" with { type: "json" };
 import {
   cityOf,
   codeFrom,
+  namesAPerson,
   inGroups,
   isReaderVersion,
   tidyHospital,
@@ -456,6 +457,52 @@ describe("the review of stage 2", () => {
       { name: "Gross Total", amount: "25,00,000.00" },
     ]);
     expect(record([page]).lines[0]!.qty_milli).toBeNull();
+  });
+});
+
+describe("the review of stage 3", () => {
+  test("S79.2 every way that a number of a person is labelled", () => {
+    for (const label of [
+      "U.H.I.D. No",
+      "UHID",
+      "I.P. No.",
+      "M.R. No.",
+      "Reg. No. 48213377",
+      "Ph. No.",
+      "Mob No",
+      "MRD No",
+      "IP Number",
+      "Admission No",
+      "Patient Mobile",
+      "Mobile : 9840012345",
+      "Patient ID",
+      "Claim No",
+      "Policy No",
+      "A/c No",
+    ])
+      expect(namesAPerson(label), label).toBe(true);
+  });
+
+  test("S79.8 an ordinary charge is not taken for one", () => {
+    for (const charge of [
+      "Mobile X-Ray",
+      "TPA Processing Charges",
+      "Patient ID Band",
+      "Registration Charges",
+      "Admission Charges",
+      "Claim Processing Fee",
+      "Member Surgeon Fee",
+      "Bed Pan",
+      "Contact Lens",
+      "PH Test",
+      "I.P. Consultation",
+    ])
+      expect(namesAPerson(charge), charge).toBe(false);
+  });
+
+  test("S79.5 a hospital named after Shri is kept, and a patient marked Pt is not", () => {
+    expect(tidyHospital("Shri Lantern Hospital")).toBe("shri lantern hospital");
+    expect(tidyHospital("Pt Sunita Lantern Hospital")).toBeNull();
   });
 });
 

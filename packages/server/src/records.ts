@@ -1,4 +1,4 @@
-import { categories, checkIds } from "@bill-check/core";
+import { categories, checkIds, type JobReply } from "@bill-check/core";
 import { items } from "@bill-check/core/items";
 import {
   cityOf,
@@ -19,14 +19,17 @@ import { Refusal } from "./errors";
 // What the server accepts of a record. It builds its own copy from the fields it knows, so a field it does not know is
 // never stored. Anything of the wrong shape refuses the whole record. Nothing here is kept or logged.
 
+/** A line keeps its number on the bill, so it can be past the count of the lines that are sent. */
+const mostLineNumber = 32_767;
+
 /** Where records are kept. On the live site this will be Supabase (F7 Q13). */
 export type RecordStore = {
   /** False if a record with this code was already saved. */
   save: (record: SavedRecord, savedOn: string) => Promise<boolean>;
   /** False if no record has this code. */
   remove: (codeHash: string) => Promise<boolean>;
-  /** Removes old records and adds the monthly totals. */
-  daily: (today: string) => Promise<void>;
+  /** Removes old records and adds the monthly totals, and says how many of each. */
+  daily: (today: string) => Promise<JobReply>;
 };
 
 const refuse = (): never => {
@@ -77,7 +80,7 @@ const maxInt = 2_147_483_647;
 function toLine(value: unknown): SavedLine {
   const line = fields(value);
   return {
-    line_no: whole(line.line_no, 1, mostLines),
+    line_no: whole(line.line_no, 1, mostLineNumber),
     category: oneOf(line.category, categories),
     item_id: known(line.item_id, (id) => (items.byId(id) ? id : null)),
     qty_milli: empty(line.qty_milli, (one) => whole(one, -maxInt, maxInt)),
@@ -94,7 +97,7 @@ function toFinding(value: unknown): SavedFinding {
     check_id: oneOf(finding.check_id, checkIds),
     class: oneOf(finding.class, ["likely_error", "worth_asking"] as const),
     line_nos: list(finding.line_nos, mostLines).map((one) =>
-      whole(one, 1, mostLines),
+      whole(one, 1, mostLineNumber),
     ),
     will_ask: empty(finding.will_ask, flag),
     at_stake_paise: empty(finding.at_stake_paise, money),

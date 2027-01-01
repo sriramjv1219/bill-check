@@ -8,14 +8,30 @@ const saysHospital =
   /(?<![\p{L}])(hospitals?|clinics?|nursing home|medical (centre|center|college|institute|sciences)|institute|medicity|health ?care)(?![\p{L}])/u;
 /** Words that show that more than the name was read into the line. */
 const notOfAName =
-  /(?<![\p{L}])(patient|name|uhid|uh id|mrn|ip no|op no|mr|mrs|ms|miss|master|smt|shri|kumari|dear|doctor|consultant|baby of|s\/o|w\/o|d\/o|c\/o|age|yrs|years|male|female|date|doa|dod|dob|ward|icu|record|claim|bill|invoice|receipt|address|road|phone|ph|mob|mobile|email|policy|gstin|diagnosis|fever|disease|admitted)(?![\p{L}])/u;
-/** A row that gives a number of a person or their papers, whatever stands in its amount column. */
-const ofAPerson =
-  /(?<![\p{L}])(uhid|uh id|mrn|mr no|ip ?no|op ?no|ipd no|phone|mobile|(contact|ph|pan|card|id|reg|registration|bill|invoice|receipt) (no|number)|patient (name|id|no|number)|policy|aadhaa?r|gstin|a\/c|account|pin ?code|member|claim|tpa)(?![\p{L}])/u;
+  /(?<![\p{L}])(patient|name|uhid|uh id|mrn|ip no|op no|mr|mrs|ms|miss|master|pt|smt|kumari|dear|doctor|consultant|baby of|s\/o|w\/o|d\/o|c\/o|age|yrs|years|male|female|date|doa|dod|dob|ward|icu|record|claim|bill|invoice|receipt|address|road|phone|ph|mob|mobile|email|policy|gstin|diagnosis|fever|disease|admitted)(?![\p{L}])/u;
+/** Words of a row that gives a number of a person or their papers, whatever stands in its amount column. */
+const alwaysOfAPerson =
+  /(?<![\p{L}])(uhid|uh id|mrn|gstin|aadhaa?r|policy (no|number)|patient (no|nos|number|name))(?![\p{L}])/u;
+/**
+ * These also name charges, such as "Mobile X-Ray", "Registration Charges" or "Bed Pan". They tell of a person only
+ * where a number or the word for one follows. A few tell of one also where nothing follows.
+ */
+const ofAPersonWithANumber =
+  /(?<![\p{L}])(phone|mobile|mob|ph|contact|pan|card|policy|claim|tpa|member|account|a c|pin ?code|reg|registration|bill|invoice|receipt|admission|mrd|mr|ip|op|ipd|patient id|id)( (no|nos|number|id)(?![\p{L}])| ?\d{3})/u;
+const ofAPersonAtTheEnd = /(?<![\p{L}])(mobile|phone|patient id)$/u;
 
 // F7 Q16: assumed.
-export const namesAPerson = (text: string) =>
-  ofAPerson.test(text.toLowerCase().replace(/[.:#]+/g, " "));
+export function namesAPerson(text: string) {
+  const plain = text
+    .toLowerCase()
+    // "U.H.I.D." is one word.
+    .replace(/(?<=(?<![\p{L}])\p{L})\.(?=\p{L}(?![\p{L}]))/gu, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  return [alwaysOfAPerson, ofAPersonWithANumber, ofAPersonAtTheEnd].some(
+    (rule) => rule.test(plain),
+  );
+}
 
 const company = /(?<![\p{L}])(\(p\)|pvt|private|limited|ltd|llp)(?![\p{L}])/gu;
 

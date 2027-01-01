@@ -17,7 +17,7 @@ Status: assumed, waiting for the founder.
 
 ## Q2. Which hospital name is saved?
 
-- **Built:** only the name as it was read for certain, and only if it holds hospital, clinic, nursing home, medical centre, medical college, medical institute, institute, medicity or health care. "Medical" alone is not enough. It is cut at the first comma or line, set in small letters, without "Pvt Ltd" or punctuation. It is left empty if it holds any digit, or a word such as patient, UHID, doctor, consultant, ward, date, age, bill, phone or address. If the family changed the name, it is left empty.
+- **Built:** only the name as it was read for certain, and only if it holds hospital, clinic, nursing home, medical centre, medical college, medical institute, institute, medicity or health care. "Medical" alone is not enough. It is cut at the first comma or line, set in small letters, without "Pvt Ltd" or punctuation. It is left empty if it holds any digit, or a word such as patient, Pt, Smt, Kumari, UHID, doctor, consultant, ward, date, age, bill, phone or address. If the family changed the name, it is left empty.
 - **What is still possible:** a person's name printed on the same line as a real hospital name, with none of those words, is kept with it. No rule can tell them apart.
 - **Option:** only hospitals from a list we keep. Nothing else could get in, but most hospitals would be empty until the list is long. Medium.
 - **Option:** never save the hospital. Small.
@@ -103,12 +103,10 @@ Status: assumed, waiting for the founder.
 
 ## Q10. How are attempts limited without remembering who asks?
 
-We store no address of a visitor (an accepted risk), and a record must not be linked to a session.
-
-- **Built:** each running copy of the server takes at most 60 saves and 30 deletions a minute, together for everyone, counted in its memory. A code has 130 random bits, so guessing one is hopeless whatever the limit. The limit only slows a flood.
-- **Option:** a real limit for the whole site, at the host's firewall or with the counters of F8.
-
-**A family would see:** at a very busy moment, "We could not save a copy", and "Try again" works a minute later.
+- **Built:** 60 saves and 30 deletions a minute in each copy of the server, shared by everyone, counted without anything about who asks. Only a well-formed record or code hash counts.
+- **What this does not do:** someone who sends well-formed requests without pause can use up the minute, so that families get "busy" for as long as it lasts. A code of 130 random bits cannot be guessed, so the deletion limit only protects the database.
+- **Option:** limit per network address at the host's firewall. It uses addresses, which is for you to decide. Small to set up on the host.
+- **Option:** no deletion limit. Deleting can then never be blocked this way. Small.
 
 **To change:** `packages/server/src/limits.json`. Small.
 
@@ -148,6 +146,8 @@ Status: assumed, waiting for the founder.
 
 - **Built:** `apps/web/vercel.json` asks Vercel to call the job once a day at 20:00 UTC, which is 1:30 am in India. It takes effect only when the site is published with it. Without the secret, the job refuses.
 - **Option:** set the schedule by hand in Vercel.
+
+- **Two missed runs in a row** would keep a record past day 85. Nothing tells us that a run was missed, see Q13.
 
 **To change:** one file. Small.
 

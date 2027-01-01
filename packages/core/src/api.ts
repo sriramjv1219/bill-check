@@ -57,7 +57,7 @@ export type ErrorReply = {
 /** F7: both answers of a save are "Saved" to the family. */
 export type SaveReply = { status: "saved" | "already_saved" };
 export type DeleteReply = { deleted: boolean };
-export type JobReply = { done: true };
+export type JobReply = { removed: number; added: number };
 
 /** The most pages that a bill can have. */
 export const mostPages = 60;

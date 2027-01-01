@@ -128,8 +128,9 @@ export const handleSave = route(
   needsRecords,
   async (request, server, { records, limits }): Promise<SaveReply> => {
     checkToken(request, server);
-    if (!limits.save(server.now())) throw new Refusal("BUSY", 60);
+    // Checked first, so that what is not a record uses up no try.
     const record = toSavedRecord(await bodyOf(request, mostRecord));
+    if (!limits.save(server.now())) throw new Refusal("BUSY", 60);
     const saved = await records
       .save(record, dayInIndia(server.now()))
       .catch(() => {
@@ -144,9 +145,9 @@ export const handleDelete = route(
   needsRecords,
   async (request, server, { records, limits }): Promise<DeleteReply> => {
     checkToken(request, server);
+    const codeHash = toCodeHash((await bodyOf(request, 1024)).codeHash);
     if (!limits.remove(server.now())) throw new Refusal("BUSY", 60);
-    const { codeHash } = await bodyOf(request, 1024);
-    return { deleted: await records.remove(toCodeHash(codeHash)) };
+    return { deleted: await records.remove(codeHash) };
   },
 );
 
@@ -159,8 +160,7 @@ export const handleDaily = route(
     const wanted = Buffer.from(cronSecret);
     if (given.length !== wanted.length || !timingSafeEqual(given, wanted))
       throw new Refusal("BAD_TOKEN");
-    await records.daily(dayInIndia(now()));
-    return { done: true };
+    return records.daily(dayInIndia(now()));
   },
   () => {},
 );

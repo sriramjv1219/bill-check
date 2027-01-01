@@ -71,6 +71,7 @@ test("S82.2 the built site runs the daily job only with its secret", async ({
     });
   expect((await run("guess")).status()).toBe(401);
   expect(await (await run("made-up-cron-secret")).json()).toEqual({
-    done: true,
+    removed: expect.any(Number),
+    added: expect.any(Number),
   });
 });
